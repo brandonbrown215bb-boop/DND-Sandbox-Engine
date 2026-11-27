@@ -32,14 +32,20 @@ func generate_map() -> void:
 			hex_grid.load_from_data(tiles_data)
 			print("[OverworldMap] Successfully loaded %d tiles from campaign %s" % [tiles_data.size(), campaign.get("name", "")])
 	
-	var is_returning: bool = GameManager.transition_context.get("returning_from_dungeon", false) or GameManager.is_loading_save
-	if not is_returning:
+	if not preserves_player_positions():
 		_setup_player_start_positions()
 	else:
 		# Reveal around players
 		for i in PlayerManager.get_player_count():
 			var pos := PlayerManager.get_player_position(i)
 			hex_grid.reveal_radius(pos, 2)
+	for coord in GameManager.overworld_rumor_tiles:
+		hex_grid.reveal_tile(coord)
+
+
+static func preserves_player_positions() -> bool:
+	var context: Dictionary = GameManager.transition_context
+	return context.get("returning_from_dungeon", false) or context.get("returning_from_save", false) or context.has("combat_result") or GameManager.is_loading_save
 
 
 ## Set starting positions for all players based on the map's start tiles.

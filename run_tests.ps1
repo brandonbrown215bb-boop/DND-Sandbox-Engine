@@ -192,6 +192,7 @@ if ($runIntegration) {
     $scenarios += "combat_light_visibility_flow"
 	$scenarios += "local_room_object_flow"
 	$scenarios += "shared_spell_flow", "shared_spell_p1_flow", "shared_numeric_pool_flow", "shared_numeric_breakpoint_flow", "shared_timed_numeric_grant_flow", "shared_timed_numeric_cooldown_flow", "shared_timed_temporary_hp_flow", "shared_next_melee_hit_grant_flow", "shared_dice_pool_flow", "shared_numeric_pool_exchange_flow", "shared_combat_use_limits_flow", "batch_j_limits_flow", "batch_025_payment_replacement_flow", "batch_k_choices_flow", "batch_l_carriers_flow", "batch_m_dice_flow", "batch_n_recovery_flow", "batch_p_grants_flow", "batch_q_party_flow", "batch_018_progression_flow", "shared_spell_normal_controls_flow", "failed_save_numeric_bonus_flow", "s029_save_context_flow", "shared_spell_attack_bonus_flow", "weapon_attack_numeric_bonus_flow", "attack_result_adjustment_flow", "roll_token_normal_controls_flow", "ward_normal_controls_flow", "short_rest_arcane_recovery_normal_controls_flow", "numeric_pool_rest_recovery_normal_controls_flow"
+	$scenarios += "crown_event_routing_flow"
 	$scenarios += "batch_g_protection_flow", "batch_g_floor_flow", "check_context_flow", "runtime_connection_repairs_flow", "optional_check_filters_flow", "shared_fact_predicate_flow", "action_history_flow", "damage_history_flow", "class_level_table_flow", "formula_number_flow", "child_group_flow", "result_reducer_flow", "result_reducer_continuation_flow", "shared_distance_predicate_flow", "shared_entity_binding_flow", "s026_relationship_willingness_flow", "shared_prior_result_identity_flow", "shared_margin_hp_gate_flow", "shared_spell_outcome_maps_flow", "shared_spell_malformed_outcome_preflight_flow", "batch_027_protections_flow", "batch_020_suppression_aura_flow", "batch_021_spell_permissions_flow", "batch_022_slot_ritual_flow"
 	$scenarios += "batch_028_actions_flow", "batch_029_interruption_flow", "batch_030_physical_and_movement_flow"
 	$scenarios += "batch_031_linked_damage_flow"
@@ -275,6 +276,8 @@ if ($runIntegration) {
     # These reload probes consume the preceding flow's saved checkpoint. Keep
     # one isolated profile per pair and launch the probe in a fresh process.
     $scenarioReloads = [ordered]@{
+		ashvale_reward_flow = "ashvale_reward_reload"
+		ashvale_overworld_flow = "ashvale_overworld_reload"
 		crown_condition_finish_flow = "crown_condition_finish_reload"
 		condition_recovery_flow = "condition_recovery_reload"
 		spatial_trigger_flow = "spatial_trigger_reload"
@@ -336,8 +339,10 @@ if ($runIntegration) {
         } else {
             $marker = "SCENARIO PASSED: $scenario"
             $caseProfile = Join-Path $logDirectory "$scenario.user-data"
+            # Ashvale plays three full encounters with normal AI and scene timers.
+            $caseTimeout = if ($scenario -in @("ashvale_reward_flow", "ashvale_overworld_flow") -and -not $env:SCENARIO_TIMEOUT_SECONDS) { 120 } else { $scenarioTimeout }
             if ($scenario -in $crownLegacyChain) { $caseProfile = Join-Path $logDirectory "crown_sc_07_legacy.user-data" }
-            if (-not (Invoke-GodotCase $scenario "res://scenes/viewport_harness.tscn" $marker $scenarioTimeout @("--scenario=$scenario") -UserDataDirectory $caseProfile)) {
+            if (-not (Invoke-GodotCase $scenario "res://scenes/viewport_harness.tscn" $marker $caseTimeout @("--scenario=$scenario") -UserDataDirectory $caseProfile)) {
                 $failed = $true
             } elseif ($crownRecovery.ContainsKey([string]$scenario)) {
                 $recoveryVariable = $crownRecovery[[string]$scenario]
@@ -360,7 +365,7 @@ if ($runIntegration) {
             } elseif ($scenarioReloads.Contains([string]$scenario)) {
                 $profile = Join-Path $logDirectory "$scenario.user-data"
                 $reload = $scenarioReloads[[string]$scenario]
-                if (-not (Invoke-GodotCase -Name $reload -Scene "res://scenes/viewport_harness.tscn" -Marker "SCENARIO PASSED: $reload" -TimeoutSeconds $scenarioTimeout -ExtraArguments @("--scenario=$reload") -UserDataDirectory $profile)) { $failed = $true }
+                if (-not (Invoke-GodotCase -Name $reload -Scene "res://scenes/viewport_harness.tscn" -Marker "SCENARIO PASSED: $reload" -TimeoutSeconds $caseTimeout -ExtraArguments @("--scenario=$reload") -UserDataDirectory $profile)) { $failed = $true }
             } elseif ($scenario -eq "conversion_batch_001_flow") {
                 $profile = Join-Path $logDirectory "$scenario.user-data"
                 $previousRecovery = $env:CONVERSION_BATCH_001_RECOVER

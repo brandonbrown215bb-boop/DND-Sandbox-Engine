@@ -13,16 +13,18 @@ signal event_resolved(result: Dictionary)
 @onready var roll_result_lbl: Label = $MarginContainer/VBoxContainer/RollSection/RollResultLabel
 @onready var btn_roll: Button = $MarginContainer/VBoxContainer/RollSection/BtnRoll
 @onready var btn_close: Button = $MarginContainer/VBoxContainer/BtnClose
+@onready var btn_cancel: Button = $MarginContainer/VBoxContainer/BtnCancel
 
 # Current event tracking
 var active_character: Character
 var event: Dictionary
 var chosen_option: Dictionary
-var resolved_effects: Array = []
-var final_message: String = ""
-var triggered_combat: Array = []
-var teleported: bool = false
 var last_skill_check_result: Dictionary = {}
+var _combat: Dictionary = {}
+var _shop: Dictionary = {}
+var _world_effects: Array[Dictionary] = []
+var _next_event: Dictionary = {}
+var _completed := false
 
 # Pending skill-check payload, so the roll button can rebind to a stable handler.
 var _pending_check_data: Dictionary = {}
@@ -39,15 +41,19 @@ var _active_reroll_keep_decision: Dictionary = {}
 
 func _ready() -> void:
 	ModalSurface.install(self, func():
-		if btn_close.visible: _on_close_pressed()
+		if btn_cancel.visible: _on_cancel_pressed()
+		elif btn_close.visible: _on_close_pressed()
 	, true)
 	theme_type_variation = "OverlayPanel"
 	btn_close.visible = false
 	btn_close.pressed.connect(_on_close_pressed)
+	btn_cancel.pressed.connect(_on_cancel_pressed)
 	roll_section.visible = false
 
 
 func _exit_tree() -> void:
+	if GameManager.active_event_dialog == self:
+		GameManager.active_event_dialog = null
 	_cancel_ability_bonus_prompt()
 	SpellDamageRolls.cancel_ability_check_requests_for_host(self)
 	var parent_node := get_parent()
@@ -59,28 +65,41 @@ func _exit_tree() -> void:
 
 ## Initialize and show the dialog for an event.
 func popup_event(character: Character, event_data: Dictionary) -> void:
+	active_character = character
+	_combat = {}
+	_shop = {}
+	_world_effects.clear()
+	_completed = false
+	GameManager.active_event_dialog = self
+	_show_event(event_data)
+
+
+func _show_event(event_data: Dictionary) -> void:
 	_popup_generation += 1
 	_cancel_ability_bonus_prompt()
 	SpellDamageRolls.cancel_ability_check_requests_for_host(self)
-	active_character = character
 	event = event_data.duplicate(true)
 	var incoming_event_id := str(event.get("id", ""))
 	var loaded_event: Dictionary = DataLoader.get_event_record(incoming_event_id)
 	if not loaded_event.is_empty():
 		event = loaded_event.get("event", {}).duplicate(true)
 	last_skill_check_result.clear()
+	chosen_option = {}
 	_pending_authored_context.clear()
+	_next_event = {}
 	
 	title_label.text = event.get("name", "An Event Occurs")
 	desc_label.text = event.get("description", "")
 	
 	# Clear choices and reset UI state from potential previous events in a chain
 	for child in choice_container.get_children():
+		choice_container.remove_child(child)
 		child.queue_free()
 
 	choice_container.visible = true
 	roll_section.visible = false
 	btn_close.visible = false
+	btn_cancel.visible = false
 	btn_close.text = "Close"
 	btn_roll.disabled = false
 	roll_result_lbl.text = ""
@@ -99,6 +118,13 @@ func popup_event(character: Character, event_data: Dictionary) -> void:
 			_resolve_chain_event()
 		"combat":
 			_resolve_direct_combat_event()
+		"shop":
+			_shop = event.get("data", {}).duplicate(true)
+			_shop["name"] = title_label.text
+			btn_close.text = "Browse wares"
+			btn_close.visible = true
+			btn_cancel.text = "Leave"
+			btn_cancel.visible = true
 		_: # normal / event check fallback
 			_resolve_simple_event()
 
@@ -125,32 +151,25 @@ func _build_choice_buttons() -> void:
 
 
 func _on_choice_selected(option: Dictionary) -> void:
+	if _completed or not choice_container.visible or not option in event.get("choices", []):
+		return
+	var condition: Dictionary = option.get("condition", {})
+	if condition.get("type") == "has_gold" and active_character.inventory.gold < int(condition.get("amount", 0)):
+		return
 	var command := PlayerCommand.event_choice(option)
 	if command == null:
 		return
 	option = command.payload["option"]
 	chosen_option = option
+	choice_container.hide()
 	
 	# Check if this choice requires a skill check
 	var check_data: Dictionary = option.get("check", {})
 	if not check_data.is_empty():
 		_setup_skill_check_section(option, str(event.get("id", "")))
 	else:
-		# Direct effects
-		var effects: Array = option.get("effects", [])
-		var results := EventResolver.apply_effects(active_character, effects)
-		
-		var outcomes_msg: String = option.get("description", "You proceed.")
-		for res in results:
-			outcomes_msg += "\n" + res.get("message", "")
-			if res.get("type", "") == "start_combat":
-				triggered_combat = res.get("monster_ids", [])
-			if res.get("type", "") == "teleport_random":
-				teleported = true
-
-		desc_label.text = outcomes_msg
-		choice_container.visible = false
-		btn_close.visible = true
+		desc_label.text = _apply_branch(option, "You proceed.")
+		_show_finish_button()
 
 
 func _setup_skill_check_section(option_or_event: Dictionary, origin_event_id: String = "") -> void:
@@ -240,6 +259,8 @@ func _refresh_skill_check_label() -> void:
 
 
 func _on_btn_roll_pressed() -> void:
+	if _completed or not roll_section.visible or btn_roll.disabled:
+		return
 	var command := PlayerCommand.event_roll()
 	if command == null:
 		return
@@ -397,10 +418,10 @@ func _perform_roll(check_data: Dictionary, option_or_event: Dictionary, authored
 	# Animate color briefly
 	if result["success"]:
 		roll_result_lbl.add_theme_color_override("font_color", Color.GREEN)
-		_resolve_check_outcome(option_or_event.get("success", {}), true)
+		_resolve_check_outcome(option_or_event.get("success", {}), option_or_event.get("reward", {}))
 	else:
 		roll_result_lbl.add_theme_color_override("font_color", Color.RED)
-		_resolve_check_outcome(option_or_event.get("failure", {}), false)
+		_resolve_check_outcome(option_or_event.get("failure", {}), option_or_event.get("reward", {}))
 
 
 func _request_ability_check_bonus_choice(options: Array[Dictionary], total: int, dc: int) -> String:
@@ -503,28 +524,22 @@ func _cancel_ability_bonus_prompt() -> void:
 	_active_ability_bonus_decision = {}
 
 
-func _resolve_check_outcome(outcome_data: Dictionary, success: bool) -> void:
-	var desc: String = outcome_data.get("description", "Outcome resolved.")
-	var effects: Array = outcome_data.get("effects", [])
-	var results := EventResolver.apply_effects(active_character, effects)
-	
-	for res in results:
-		desc += "\n" + res.get("message", "")
-		if res.get("type", "") == "start_combat":
-			triggered_combat = res.get("monster_ids", [])
-		if res.get("type", "") == "teleport_random":
-			teleported = true
-
+func _resolve_check_outcome(outcome_data: Dictionary, reward: Dictionary) -> void:
+	var generation := _popup_generation
+	var owner := active_character
+	var desc := _apply_branch(outcome_data, "Outcome resolved.", reward)
 	# Wait a small delay to see the roll, then show outcome
 	await get_tree().create_timer(1.2).timeout
-	
+	if not _is_current_roll(generation, owner) or _completed:
+		return
 	roll_section.visible = false
 	desc_label.text = desc
-	btn_close.visible = true
+	_show_finish_button()
 
 
 func _resolve_loot_event() -> void:
-	var effects: Array = event.get("effects", [])
+	var branch := event.duplicate(true)
+	var effects: Array = branch.get("effects", [])
 	if effects.is_empty() and event.has("success_loot"):
 		# Construct list from shorthand success_loot keys
 		var items: Array = event.get("success_loot", [])
@@ -533,74 +548,96 @@ func _resolve_loot_event() -> void:
 				effects.append({"type": "gold", "value": it.substr(5).to_int()})
 			else:
 				effects.append({"type": "give_item", "item_id": it})
-
-	var results := EventResolver.apply_effects(active_character, effects)
-	var desc: String = event.get("description", "You found something!")
-	for res in results:
-		desc += "\n" + res.get("message", "")
-
-	desc_label.text = desc
-	btn_close.visible = true
+		branch["effects"] = effects
+	desc_label.text = _apply_branch(branch, "You found something!")
+	_show_finish_button()
 
 
 func _resolve_chain_event() -> void:
-	var effects: Array = event.get("effects", [])
-	var results := EventResolver.apply_effects(active_character, effects)
-	
-	# Log chain start
-	var desc: String = event.get("description", "")
-	for res in results:
-		desc += "\n" + res.get("message", "")
-		if res.get("type", "") == "teleport_random":
-			teleported = true
-
-	desc_label.text = desc
-	
-	# Instead of closing, clicking next button triggers the chain sub-event
-	btn_close.text = "Next event..."
-	btn_close.visible = true
-	
-	# Override close button to trigger chain
-	btn_close.pressed.disconnect(_on_close_pressed)
-	btn_close.pressed.connect(func():
-		var chain_evt := EventChain.get_chain_event(event)
-		if not chain_evt.is_empty():
-			popup_event(active_character, chain_evt)
-			btn_close.text = "Close"
-			btn_close.visible = false
-			btn_close.pressed.connect(_on_close_pressed, CONNECT_ONE_SHOT)
-		else:
-			_on_close_pressed()
-	, CONNECT_ONE_SHOT)
+	_next_event = EventChain.get_chain_event(event)
+	desc_label.text = _apply_branch(event, "")
+	_show_finish_button()
+	if not _next_event.is_empty():
+		btn_close.text = "Next event..."
 
 
 func _resolve_direct_combat_event() -> void:
 	var combat_data: Dictionary = event.get("data", {})
-	var monsters: Array = combat_data.get("monsters", [])
-	triggered_combat = monsters
-	
+	_capture_combat(combat_data.get("monsters", []), bool(combat_data.get("surprise", false)), event.get("reward", {}))
 	desc_label.text = event.get("description", "Combat is triggered!") + "\nPrepare to fight!"
-	btn_close.text = "Enter Combat"
-	btn_close.visible = true
+	_show_finish_button()
 
 
 func _resolve_simple_event() -> void:
-	var effects: Array = event.get("effects", [])
-	var results := EventResolver.apply_effects(active_character, effects)
-	var desc: String = event.get("description", "")
+	desc_label.text = _apply_branch(event, "")
+	_show_finish_button()
+
+
+func _apply_branch(branch: Dictionary, default_text: String, inherited_reward: Dictionary = {}) -> String:
+	var desc: String = branch.get("description", default_text)
+	var results := EventResolver.apply_effects(active_character, branch.get("effects", []))
 	for res in results:
 		desc += "\n" + res.get("message", "")
-	
-	desc_label.text = desc
+		match res.get("type", ""):
+			"start_combat":
+				_capture_combat(res.get("monster_ids", []), bool(res.get("surprise", false)), branch.get("reward", inherited_reward))
+			"teleport_random", "return_to_origin", "reveal_map":
+				_world_effects.append(res)
+	return desc
+
+
+func _capture_combat(monsters: Array, surprise: bool, reward: Dictionary) -> void:
+	if monsters.is_empty():
+		return
+	var item_id := str(reward.get("item_id", ""))
+	var reward_items: Array[String] = []
+	if reward.get("type", "") == "give_item" and not DataLoader.get_item(item_id).is_empty():
+		reward_items.append(item_id)
+	_combat = {"monsters": monsters.duplicate(), "surprise": surprise, "reward_items": reward_items}
+
+
+func _show_finish_button() -> void:
 	btn_close.visible = true
+	if not _combat.is_empty():
+		btn_close.text = "Enter Combat"
+		var reward_items: Array = _combat.get("reward_items", [])
+		if not reward_items.is_empty():
+			var item_id: String = reward_items[0]
+			desc_label.text += "\nWin to earn %s." % DataLoader.get_item(item_id).get("name", item_id)
+			btn_cancel.text = "Cancel bounty"
+			btn_cancel.visible = true
+
+
+func _on_cancel_pressed() -> void:
+	if not btn_cancel.visible or _completed:
+		return
+	_combat.clear()
+	_shop.clear()
+	_finish_event(true)
 
 
 func _on_close_pressed() -> void:
-	# Emit event finished result to overworld
+	if _completed or not btn_close.visible:
+		return
+	if not _next_event.is_empty():
+		_show_event(_next_event)
+		return
+	_finish_event()
+
+
+func _finish_event(cancelled: bool = false) -> void:
+	_completed = true
+	if GameManager.active_event_dialog == self:
+		GameManager.active_event_dialog = null
 	var result := {
 		"message": title_label.text + " resolved.",
-		"monsters": triggered_combat,
-		"teleported": teleported,
+		"cancelled": cancelled,
+		"monsters": _combat.get("monsters", []),
+		"surprise": _combat.get("surprise", false),
+		"reward_items": _combat.get("reward_items", []),
+		"world_effects": _world_effects.duplicate(true),
+		"teleported": _world_effects.any(func(effect): return effect.type == "teleport_random"),
+		"shop": _shop,
 		"check_result": last_skill_check_result.duplicate(true),
 	}
 	event_resolved.emit(result)

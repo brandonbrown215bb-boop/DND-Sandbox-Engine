@@ -11,6 +11,7 @@ static func generate_dungeon(dungeon_data: Dictionary) -> Dictionary:
 	var room_count: int = int(dungeon_data.get("room_count", 5))
 	var monster_pool: Array = dungeon_data.get("monster_pool", ["goblin"])
 	var boss_data: Dictionary = dungeon_data.get("boss", {})
+	var event_table_id := str(dungeon_data.get("event_table", ""))
 
 	# Start at (0, 0) as Entrance
 	var entrance_coord := Vector2i.ZERO
@@ -46,7 +47,12 @@ static func generate_dungeon(dungeon_data: Dictionary) -> Dictionary:
 				room.monster_ids.append(monster_pool.pick_random())
 		elif roll < 0.7:
 			room.type = Room.RoomType.TRAP
-			room.event_id = "trapped_chest"
+			if event_table_id.is_empty():
+				room.event_id = "trapped_chest"
+			else:
+				room.event_id = str(EventSystem.roll_event(event_table_id).get("id", ""))
+				if room.event_id.is_empty():
+					room.type = Room.RoomType.EMPTY
 		elif roll < 0.9:
 			room.type = Room.RoomType.LOOT
 			room.loot_item_ids.append("gold_100")

@@ -26,6 +26,7 @@ var items_data: Array = []
 var selected_item_idx: int = -1
 var sell_selector: OptionButton
 var btn_sell: Button
+var authored_offer: Dictionary = {}
 
 const TAVERN_REST_COST := 10
 const SHOP_ITEM_TYPES := ["weapon", "armor", "shield", "consumable", "spell_component"]
@@ -59,8 +60,13 @@ func _ready() -> void:
 	_update_player_data()
 
 
-func setup_shop(town_name: String) -> void:
-	location_label.text = "Town: " + town_name
+func setup_shop(town_name: String, offer: Dictionary = {}) -> void:
+	authored_offer = offer.duplicate(true)
+	if not authored_offer.is_empty():
+		title_label.text = str(authored_offer.get("name", "Merchant"))
+	location_label.text = "Town: " + town_name if not town_name.is_empty() else ""
+	btn_rest.visible = authored_offer.is_empty()
+	_populate_items()
 	_update_rest_button_label()
 
 
@@ -93,9 +99,9 @@ func _update_player_data() -> void:
 func _populate_items() -> void:
 	item_list.clear()
 	items_data.clear()
+	selected_item_idx = -1
 
-	# Only expose item types the shop can sell and the runtime can use.
-	var all_items := DataLoader.get_all_items()
+	var all_items := DataLoader.get_all_items() if authored_offer.is_empty() else Array(authored_offer.get("items", [])).map(func(id): return DataLoader.get_item(str(id)))
 	for item in all_items:
 		if not _is_buyable_item(item):
 			continue
@@ -112,7 +118,7 @@ func _populate_items() -> void:
 
 	for item in items_data:
 		var name_str: String = item.get("name", "Unnamed Item")
-		var val: int = int(item.get("value", 0))
+		var val := _purchase_price(item)
 		item_list.add_item("%s (%d gp)" % [name_str, val])
 
 	if not items_data.is_empty():
@@ -127,7 +133,11 @@ func _populate_items() -> void:
 
 func _is_buyable_item(item: Dictionary) -> bool:
 	var type := str(item.get("type", ""))
-	if type not in SHOP_ITEM_TYPES or int(item.get("value", 0)) <= 0:
+	if int(item.get("value", 0)) <= 0:
+		return false
+	if not authored_offer.is_empty():
+		return item.get("id", "") in authored_offer.get("items", [])
+	if type not in SHOP_ITEM_TYPES:
 		return false
 	if type != "consumable":
 		return true
@@ -140,6 +150,10 @@ func _is_buyable_item(item: Dictionary) -> bool:
 	return true
 
 
+func _purchase_price(item: Dictionary) -> int:
+	return maxi(1, roundi(int(item.get("value", 0)) * float(authored_offer.get("price_modifier", 1.0))))
+
+
 func _on_player_selected(index: int) -> void:
 	active_player_index = index
 	_update_player_data()
@@ -150,7 +164,7 @@ func _on_item_selected(index: int) -> void:
 	var item: Dictionary = items_data[index]
 
 	item_name_label.text = item.get("name", "Unnamed Item")
-	price_label.text = "Cost: %d gp" % int(item.get("value", 0))
+	price_label.text = "Cost: %d gp" % _purchase_price(item)
 	
 	# Build details
 	var desc: String = item.get("description", "")
@@ -180,7 +194,7 @@ func _update_buy_button_state() -> void:
 		return
 
 	var item: Dictionary = items_data[selected_item_idx]
-	var cost := int(item.get("value", 0))
+	var cost := _purchase_price(item)
 
 	if active_character.inventory.gold < cost:
 		btn_buy.disabled = true
@@ -227,7 +241,7 @@ func _on_buy_pressed() -> void:
 	if command == null or not _is_buyable_item(item):
 		return
 	item_id = str(command.payload["item_id"])
-	var cost := int(item.get("value", 0))
+	var cost := _purchase_price(item)
 
 	# Add the item before charging so a failed inventory mutation cannot consume gold.
 	if active_character.inventory.gold < cost: return
@@ -273,7 +287,7 @@ func _on_sell_pressed() -> void:
 
 
 func _on_rest_pressed() -> void:
-	if active_character == null: return
+	if active_character == null or not authored_offer.is_empty() or btn_rest.disabled: return
 	var command := PlayerCommand.inventory_rest()
 	if command == null:
 		return

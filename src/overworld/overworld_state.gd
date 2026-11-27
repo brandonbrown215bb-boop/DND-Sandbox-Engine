@@ -20,6 +20,7 @@ var companion_roster_open: bool = false
 # Pathfinding visual highlights
 var reachable_hexes: Dictionary = {}
 var current_hovered_path: Array[Vector2i] = []
+var town_events: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -35,14 +36,14 @@ func _ready() -> void:
 	hud.menu_pressed.connect(_on_menu_pressed)
 	hud.settings_pressed.connect(_on_settings_pressed)
 	hud.sheet_pressed.connect(_on_sheet_pressed)
+	hud.btn_town.get_popup().id_pressed.connect(_on_town_service_pressed)
 	hud.companion_roster_visibility_changed.connect(_on_companion_roster_visibility_changed)
 
 	# Generate map from campaign
 	overworld_map.generate_map()
 	
 	# Start Player turns
-	var is_returning: bool = GameManager.transition_context.get("returning_from_dungeon", false) or GameManager.is_loading_save
-	if not is_returning:
+	if not OverworldMap.preserves_player_positions():
 		PlayerManager.start_game()
 	
 	if PlayerManager.is_party_wiped():
@@ -52,6 +53,15 @@ func _ready() -> void:
 	var initial_location := hex_grid.get_tile(PartyManager.get_exploration_position())
 	GameManager.record_overworld_location(PartyManager.get_exploration_position(), initial_location.location_name if initial_location != null else "")
 	_start_player_turn()
+	var saved_turn: Dictionary = GameManager.transition_context.get("overworld_turn", {})
+	if not saved_turn.is_empty():
+		remaining_speed = float(saved_turn["remaining_speed"])
+		has_moved_this_turn = bool(saved_turn["has_moved"])
+		has_resolved_tile = true
+		_recalculate_reachable()
+	var reward_message := str(GameManager.transition_context.get("event_reward_message", ""))
+	if not reward_message.is_empty():
+		hud.add_log(reward_message)
 
 	# Clear loaded/returned transition flags
 	if GameManager.transition_context.get("returning_from_dungeon", false):
@@ -94,6 +104,7 @@ func _start_player_turn() -> void:
 	# Center camera on player
 	var pos := PartyManager.get_exploration_position()
 	camera.center_on(hex_grid.map_to_local(pos))
+	_update_town_services()
 
 	# Highlight reachable tiles
 	_recalculate_reachable()
@@ -151,6 +162,7 @@ func _execute_move_command(command: PlayerCommand) -> void:
 	_update_grid_entities()
 	var visited_tile := hex_grid.get_tile(coord)
 	GameManager.record_overworld_location(coord, visited_tile.location_name if visited_tile != null else "")
+	_update_town_services()
 
 	# Recalculate Vision
 	FogOfWar.update_visibility(hex_grid)
@@ -198,27 +210,29 @@ func _resolve_destination_tile(coord: Vector2i) -> void:
 		GameManager.enter_dungeon(tile.dungeon_id)
 		return
 
-	# 2. Check if it's a town
+	# Town arrivals roll like other terrain. The Town menu is also available on demand.
 	if tile.terrain == HexTile.TerrainType.TOWN:
-		var town_name := tile.location_name if not tile.location_name.is_empty() else "Elderwick"
-		hud.add_log("[color=green]Entered Town: %s![/color]" % town_name)
-		_trigger_shop_ui(town_name)
-		return
+		hud.add_log("[color=green]Entered Town: %s![/color]" % tile.location_name)
 
 	# 3. Trigger random event based on terrain table
 	var event := EventSystem.trigger_event_for_tile(tile)
 	if not event.is_empty():
 		_trigger_event_ui(event)
+	elif tile.terrain == HexTile.TerrainType.TOWN:
+		_trigger_shop_ui(tile.location_name)
 	else:
 		has_resolved_tile = true
 		_recalculate_reachable()
 
 
 func _trigger_event_ui(event_data: Dictionary) -> void:
-	# Instantiate and show event dialog
+	var recipient: Character = PlayerManager.get_active_player().get("character")
+	if recipient == null or is_instance_valid(GameManager.active_event_dialog):
+		return
+	var origin := PartyManager.get_exploration_position()
 	var dialog: EventDialog = event_dialog_scene.instantiate()
 	add_child(dialog)
-	dialog.popup_event(PlayerManager.get_active_player()["character"], event_data)
+	dialog.popup_event(recipient, event_data)
 	
 	# Block grid clicks until event is closed
 	hex_grid.set_process_input(false)
@@ -230,6 +244,15 @@ func _trigger_event_ui(event_data: Dictionary) -> void:
 		# Log result
 		var msg: String = result.get("message", "Event resolved.")
 		hud.add_log("[color=light_blue]%s[/color]" % msg)
+		_apply_event_world_effects(result.get("world_effects", []), origin)
+		if PlayerManager.is_party_wiped():
+			_handle_party_wiped()
+			return
+		var shop: Dictionary = result.get("shop", {})
+		if not shop.is_empty():
+			var tile := hex_grid.get_tile(PartyManager.get_exploration_position())
+			_trigger_shop_ui(tile.location_name if tile != null else "", shop)
+			return
 		
 		# Check if event triggered combat
 		var next_state_combat: Array = result.get("monsters", [])
@@ -239,40 +262,57 @@ func _trigger_event_ui(event_data: Dictionary) -> void:
 			var current_tile := hex_grid.get_tile(PartyManager.get_exploration_position())
 			if current_tile != null:
 				tile_terrain = current_tile.get_terrain_name()
-			GameManager.enter_combat(next_state_combat, result.get("surprise", false), GameManager.GameState.OVERWORLD, tile_terrain)
-			return
-		
-		# Check if event teleported player
-		if result.get("teleported", false):
-			var destination: Variant = _represented_travel_destination(result)
-			if destination is Vector2i:
-				PartyManager.move_exploration_party(destination)
-				FogOfWar.update_visibility(hex_grid)
-				hud.add_log("Teleported to represented hex %s!" % str(destination))
-			else:
-				hud.add_log("The teleport has no legal represented destination; the party stays where it is.")
+			var turn := {"remaining_speed": remaining_speed, "has_moved": has_moved_this_turn}
+			if GameManager.enter_event_combat(result, recipient, GameManager.GameState.OVERWORLD, tile_terrain, turn):
+				return
+			hud.add_log("This encounter is unavailable.")
 
 		# Check milestone check triggers if any
 		var milestone_trigger: String = result.get("milestone", "")
 		if not milestone_trigger.is_empty():
 			GameManager.check_milestone(milestone_trigger)
 
-		if PlayerManager.is_party_wiped():
-			_handle_party_wiped()
-			return
-
 		# Refresh HUD and highlights
 		hud.update_hud()
 		_recalculate_reachable()
-	)
+	, CONNECT_ONE_SHOT)
+
+
+func _apply_event_world_effects(effects: Array, origin: Vector2i) -> void:
+	var location := origin
+	for effect in effects:
+		match effect.get("type", ""):
+			"teleport_random":
+				var destination: Variant = _represented_travel_destination(effect, location)
+				if destination is Vector2i:
+					location = destination
+				else:
+					hud.add_log("The teleport has no legal destination on this map.")
+			"return_to_origin":
+				location = origin
+			"reveal_map":
+				var radius := maxi(0, int(effect.get("radius", 0)))
+				for coord in hex_grid.tiles:
+					if HexUtils.get_distance(location, coord) <= radius:
+						GameManager.overworld_rumor_tiles[coord] = true
+						hex_grid.reveal_tile(coord)
+	if location != origin:
+		PartyManager.move_exploration_party(location)
+		_update_grid_entities()
+		var tile := hex_grid.get_tile(location)
+		GameManager.record_overworld_location(location, tile.location_name)
+		camera.center_on(hex_grid.map_to_local(location))
+		_update_town_services()
+	if not effects.is_empty():
+		FogOfWar.update_visibility(hex_grid)
 
 
 ## Resolve travel only onto an actual tile on the current map. Explicit event
 ## coordinates are honored only when legal; random-location events choose from
 ## the same live, plane-aware legal candidates. Never synthesize a coordinate.
-func _represented_travel_destination(result: Dictionary) -> Variant:
+func _represented_travel_destination(result: Dictionary, from_location: Variant = null) -> Variant:
 	if hex_grid == null or hex_grid.tiles.is_empty(): return null
-	var origin := PartyManager.get_exploration_position()
+	var origin: Vector2i = from_location if from_location is Vector2i else PartyManager.get_exploration_position()
 	var state := _represented_travel_placement_state()
 	var plane := str(state.get("plane", PhysicalFactsRules.DEFAULT_PLANE))
 	var max_range := 0
@@ -308,10 +348,40 @@ func _travel_tile_plane(coord: Vector2i) -> String:
 	return str(tile.custom_properties.get("plane", GameManager.transition_context.get("plane", PhysicalFactsRules.DEFAULT_PLANE))).to_lower().strip_edges()
 
 
-func _trigger_shop_ui(town_name: String) -> void:
+func _update_town_services() -> void:
+	var tile := hex_grid.get_tile(PartyManager.get_exploration_position())
+	var at_town := tile != null and tile.terrain == HexTile.TerrainType.TOWN
+	hud.btn_town.visible = at_town
+	if not at_town:
+		return
+	var menu := hud.btn_town.get_popup()
+	menu.clear()
+	menu.add_item("General Store", 0)
+	town_events.clear()
+	var table_id := tile.event_table_id if not tile.event_table_id.is_empty() else EventSystem.get_table_for_terrain(tile.get_terrain_name())
+	for event_id in GameManager.active_campaign.get("map", {}).get("town_services", []):
+		var event := EventSystem.get_table_event(table_id, str(event_id))
+		if not event.is_empty():
+			town_events.append(event)
+			menu.add_item(str(event.get("name", event_id)), town_events.size())
+
+
+func _on_town_service_pressed(index: int) -> void:
+	if companion_roster_open or is_instance_valid(GameManager.active_event_dialog):
+		return
+	var tile := hex_grid.get_tile(PartyManager.get_exploration_position())
+	if tile == null or tile.terrain != HexTile.TerrainType.TOWN:
+		return
+	if index == 0:
+		_trigger_shop_ui(tile.location_name)
+	elif index > 0 and index <= town_events.size():
+		_trigger_event_ui(town_events[index - 1])
+
+
+func _trigger_shop_ui(town_name: String, offer: Dictionary = {}) -> void:
 	var shop: ShopUI = shop_scene.instantiate()
 	add_child(shop)
-	shop.setup_shop(town_name)
+	shop.setup_shop(town_name, offer)
 	
 	# Block grid clicks until shop is closed
 	hex_grid.set_process_input(false)

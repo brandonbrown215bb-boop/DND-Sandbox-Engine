@@ -9,7 +9,7 @@ const SUPPORTED_EFFECT_TYPES := [
 	"apply_condition", "remove_condition", "remove_all_conditions", "gold", "rest",
 	"start_combat", "set_concentration", "clear_concentration", "stat_modifier", "cunning_action", "step_of_the_wind", "lay_on_hands", "unarmed_attack", "favored_foe", "hunters_mark", "reckless_attack", "divine_sense", "bardic_inspiration", "pact_magic", "pact_magic_recovery", "sorcery_points", "innate_sorcery", "metamagic",
 	"ac_bonus", "speed_modifier", "movement", "roll_modifier", "reaction",
-	"teleport_random", "reveal_map", "reduce_speed", "vision_bonus", "area_selection",
+	"teleport_random", "return_to_origin", "reveal_map", "reduce_speed", "vision_bonus", "area_selection",
 	"nourish",
 ]
 
@@ -683,7 +683,7 @@ static func _apply_single_effect(character: Character, effect: Dictionary, rolle
 
 		"start_combat":
 			var monster_ids: Array = effect.get("monsters", [])
-			return {"type": "start_combat", "monster_ids": monster_ids, "message": "Combat begins!"}
+			return {"type": "start_combat", "monster_ids": monster_ids, "surprise": bool(effect.get("surprise", false)), "message": "Prepare to fight!"}
 
 		"set_concentration":
 			var spell_id := str(effect.get("spell_id", ""))
@@ -744,6 +744,9 @@ static func _apply_single_effect(character: Character, effect: Dictionary, rolle
 
 		"teleport_random":
 			return {"type": "teleport_random", "message": "%s is teleported to a random location!" % character.character_name}
+
+		"return_to_origin":
+			return {"type": "return_to_origin"}
 
 		"reveal_map":
 			var radius: int = int(effect.get("radius", 2))

@@ -9,7 +9,12 @@ retains vocabulary-first delivery, current save priorities, and Wish/illusion po
 
 ## Current work
 
-**CXM-02–CXM-04 have partial runtime delivery (2026-11-09).** Background
+**CXM-66 and CXM-67 deliver Crown event routing and bounties.** The
+[verified boundary](docs/planning/vocabulary-slices.md#crown-table-routing-and-bounty-settlement)
+covers town services, map rumors, generated dungeon events, the Ashvale and
+Gloom bosses, and the Quest Board's exact victory payout.
+
+**CXM-03–CXM-04 have partial runtime delivery (2026-11-09).** Background
 creation now loads Acolyte, Criminal, Sage and Soldier and grants the selected
 ability spread, skills, tools, equipment or 50 GP, and fixed Origin feat once.
 Legacy characters keep their existing species ability bonuses; background
@@ -26,18 +31,16 @@ it is implemented, not waiting on a decision. Catalog Arrows are stowed in
 Quivers, but catalog bows do not spend them yet. See
 [starting equipment and limits](docs/mechanics/progression-choices.md#class-proficiency-choices-at-creation-crown-g2).
 
-Dungeon clear and generated-room rewards now deliver a whole bundle or refuse;
-a full backpack leaves the clear reward pending for retry instead of losing
-the fragment. Real boss-clear/full-party proof, pending-reward checkpoint
-relaunch and the active/inactive recipient policy remain open. Event item
-delivery reports refusal but does not retain a pending reward. See the
-[reward boundary](docs/planning/vocabulary-slices.md#dungeon-reward-delivery-or-refusal).
+The [CXM-02 Ashvale run](docs/planning/vocabulary-slices.md#dungeon-reward-delivery-or-refusal)
+verifies full-inventory refusal after a normal Guardian victory and one-time
+delivery after a fresh relaunch from either the dungeon entrance or the
+overworld. A dismissed companion's spare backpack becomes eligible once he
+rejoins the active party.
 
 **CXM-06 delivers bounded natural thresholds and whole damage rolls.** The
 [slice boundary](docs/planning/vocabulary-slices.md#src-01-batch-2) records the
 limits. CXM-05 supplies Alert's initial willing initiative exchange. See the
-[exchange boundary](docs/planning/vocabulary-slices.md#initial-willing-initiative-exchange). Keep the partial
-CXM-02–CXM-04 limits visible; these entries are not fully accepted. The
+[exchange boundary](docs/planning/vocabulary-slices.md#initial-willing-initiative-exchange). The
 [assignment queue](docs/planning/crown-engine-mapping/assignments.md) owns the
 remaining work and prerequisites.
 
@@ -67,15 +70,16 @@ floor-half recovery pass the Windows runner, including both allowed DTOs in a
 fresh process. See the [verified boundary](docs/planning/vocabulary-slices.md#exact-ammunition-spending-and-recovery)
 and [ammunition contract](docs/mechanics/ammunition.md). Catalog promotion and
 fired-ammo corrosion remain separate; continue with the remaining ordered
-assignments. CXM-02–CXM-04 have the partial deliveries above.
+assignments. See the Ashvale acceptance and starting-kit and background limits above.
 
 The **Crown cross-set engine mapping is complete as planning** in the
 [mapping and clause ledger](docs/planning/crown-engine-mapping/README.md).
 It reuses all six written sets: 608 indexed candidates plus multiclass, full
 rules/blockers and dependency/acquisition links. The
 [ordered bounded assignments](docs/planning/crown-engine-mapping/assignments.md)
-retain delivered **CXM-01, exact ammunition spending/recovery (S-249)** and
-partial CXM-02–CXM-04 above and the bounded CXM-05–CXM-09 deliveries. General liquids/fuel and
+retain delivered **CXM-01, exact ammunition spending/recovery (S-249)**,
+the CXM-02 Ashvale acceptance, the CXM-03–CXM-04 limits and the bounded
+CXM-05–CXM-09 deliveries. General liquids/fuel and
 whole parent slices are not gates. [Unresolved source/policy decisions](docs/planning/crown-engine-mapping/unresolved.md)
 hold only their affected consumers. The mapping pass ran structural/source/link checks,
 not gameplay acceptance; that pass made no runtime, loaded-data or save changes.

@@ -131,6 +131,9 @@ func _ready() -> void:
 		_handle_combat_result(combat_result)
 	elif _clear_reward_pending():
 		hud.add_log("[color=yellow]The dungeon reward is still unclaimed. Make backpack space, then click the boss room to claim it.[/color]")
+	var reward_message := str(GameManager.transition_context.get("event_reward_message", ""))
+	if not reward_message.is_empty():
+		hud.add_log(reward_message)
 
 	_highlight_accessible_rooms()
 	if not local_room_id.is_empty():
@@ -155,7 +158,7 @@ func _build_tactical_rooms_grid() -> void:
 				tile.location_name = "Encounter"
 			Room.RoomType.TRAP:
 				tile.terrain = HexTile.TerrainType.ROAD
-				tile.location_name = "Trap"
+				tile.location_name = "Event Room"
 			Room.RoomType.LOOT:
 				tile.terrain = HexTile.TerrainType.DESERT
 				tile.location_name = "Chest"
@@ -201,7 +204,7 @@ func _on_room_clicked(coord: Vector2i) -> void:
 		var current: Room = rooms.get(coord)
 		if current == null: return
 		if _clear_reward_pending() and current.type == Room.RoomType.BOSS: _clear_dungeon_successfully()
-		elif current.type == Room.RoomType.LOOT and not current.is_cleared: _resolve_room_encounter(current)
+		elif current.type in [Room.RoomType.LOOT, Room.RoomType.TRAP] and not current.is_cleared: _resolve_room_encounter(current)
 		elif dungeon_data.get("tactical_rooms", {}).has(str(current.id)): _enter_local_room(str(current.id))
 		return
 
@@ -259,19 +262,12 @@ func _resolve_room_encounter(room: Room) -> void:
 			GameManager.enter_combat(room.monster_ids, false, GameManager.GameState.DUNGEON, tile_terrain)
 			
 		Room.RoomType.TRAP:
-			# Pop up chest event
-			var event_table := DataLoader.get_event_table("dungeon_events")
-			var event_data: Dictionary = {}
-			for ev in event_table.get("events", []):
-				if ev["id"] == room.event_id:
-					event_data = ev
-					break
-			
+			var table_id := str(dungeon_data.get("event_table", ""))
+			var event_data := EventSystem.get_table_event(table_id if not table_id.is_empty() else "dungeon_events", room.event_id)
 			if not event_data.is_empty():
 				_trigger_dungeon_event_ui(event_data, room)
 			else:
-				room.is_cleared = true
-				_save_dungeon_state_to_manager()
+				hud.add_log("This room's event is unavailable.")
 
 		Room.RoomType.LOOT:
 			hud.add_log("[color=green]You found a treasure chest![/color]")
@@ -284,7 +280,8 @@ func _resolve_room_encounter(room: Room) -> void:
 		Room.RoomType.BOSS:
 			hud.add_log("[color=purple]Entering the Boss Chamber! The guardian awaits.[/color]")
 			_begin_room_combat(room)
-			GameManager.enter_combat(room.monster_ids, false, GameManager.GameState.DUNGEON, tile_terrain)
+			var boss: Dictionary = dungeon_data.get("boss", {})
+			GameManager.enter_combat(room.monster_ids, false, GameManager.GameState.DUNGEON, tile_terrain, {}, "", {"monster_overrides": {0: boss}})
 
 		_:
 			room.is_cleared = true
@@ -292,13 +289,21 @@ func _resolve_room_encounter(room: Room) -> void:
 
 
 func _trigger_dungeon_event_ui(event_data: Dictionary, room: Room) -> void:
+	var recipient: Character = PlayerManager.get_active_player().get("character")
+	if recipient == null or is_instance_valid(GameManager.active_event_dialog):
+		return
 	var dialog: EventDialog = event_dialog_scene.instantiate()
 	add_child(dialog)
-	dialog.popup_event(PlayerManager.get_active_player()["character"], event_data)
+	dialog.popup_event(recipient, event_data)
 	
 	dialog.event_resolved.connect(func(result: Dictionary):
 		hud.add_log(result.get("message", "Trap resolved."))
 		hud.update_hud()
+		if PlayerManager.is_party_wiped():
+			_handle_defeat()
+			return
+		if bool(result.get("cancelled", false)):
+			return
 		
 		# Check if trap triggered combat
 		var next_combat: Array = result.get("monsters", [])
@@ -308,14 +313,15 @@ func _trigger_dungeon_event_ui(event_data: Dictionary, room: Room) -> void:
 			if current_tile != null:
 				tile_terrain = current_tile.get_terrain_name()
 			_begin_room_combat(room)
-			GameManager.enter_combat(next_combat, result.get("surprise", false), GameManager.GameState.DUNGEON, tile_terrain)
+			if not GameManager.enter_event_combat(result, recipient, GameManager.GameState.DUNGEON, tile_terrain):
+				pending_combat_room_id = -1
+				_save_dungeon_state_to_manager()
+				hud.add_log("This encounter is unavailable.")
 			return
 		
 		room.is_cleared = true
 		_save_dungeon_state_to_manager()
-		if PlayerManager.is_party_wiped():
-			_handle_defeat()
-	)
+	, CONNECT_ONE_SHOT)
 
 
 func _handle_combat_result(combat_result: String) -> void:
@@ -324,8 +330,13 @@ func _handle_combat_result(combat_result: String) -> void:
 		var completed_room := _complete_pending_combat()
 		if completed_room != null and completed_room.type == Room.RoomType.BOSS:
 			_clear_dungeon_successfully()
-	else:
+	elif combat_result == "defeat":
+		pending_combat_room_id = -1
+		_save_dungeon_state_to_manager()
 		_handle_defeat()
+	else:
+		pending_combat_room_id = -1
+		_save_dungeon_state_to_manager()
 
 
 ## Record the room being resolved without consuming the encounter.

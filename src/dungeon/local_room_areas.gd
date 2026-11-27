@@ -162,6 +162,8 @@ static func next_movement_event(state: Dictionary) -> String:
 	return "room:%s:move:%d" % [state.get("id", ""), state.area_event_serial]
 
 static func turn_event(state: Dictionary, actor_id: String, position: Vector2i, event: String, clocks: Dictionary = {}, plane: String = "", event_id: String = "") -> Array[Dictionary]:
+	if state.is_empty():
+		return []
 	expire(state, int(GameManager.campaign_elapsed_seconds))
 	var deliveries: Array[Dictionary] = []
 	if clocks.is_empty(): clocks = turn_clocks(state)

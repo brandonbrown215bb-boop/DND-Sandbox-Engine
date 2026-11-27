@@ -33,6 +33,13 @@ static func roll_event(table_id: String) -> Dictionary:
 	return events[0]
 
 
+static func get_table_event(table_id: String, event_id: String) -> Dictionary:
+	for event in DataLoader.get_event_table(table_id).get("events", []):
+		if event.get("id", "") == event_id:
+			return event
+	return {}
+
+
 ## Get the event table ID for a terrain type from the active campaign.
 static func get_table_for_terrain(terrain_name: String) -> String:
 	var campaign: Dictionary = GameManager.active_campaign

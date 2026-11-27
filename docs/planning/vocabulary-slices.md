@@ -1838,10 +1838,10 @@ the existing modules instead of rebuilding these bounded hosts.
 
 | Slice | State | Capability coverage | Build and acceptance finish line | After |
 |---|---|---|---|---|
-| S-214 — Weighted table executes declared child procedure | Planned | V-080 | Roll a source-defined weighted table once and invoke supported child operations/templates on actual eligible targets; unavailable children refuse before unintended cost. | S-036, S-148 |
-| S-215 — Controlled reroll/choose and nested tables | Planned | V-080 | Apply declared reroll/choose/forbidden-result/no-recursion policy with retained rolled choices; nested outcomes don't replay parent costs or settled children. | S-214, S-106 |
-| S-216 — Real objective facts and once-only rewards | Planned | V-082, V-057 | Query actual collection/defeat/exploration progress and commit source-owned milestone/reward only after matching completion, retaining receipt across reload. | S-030, S-049, S-048 |
-| S-217 — Child encounter/event completion continuation | Planned | V-082 | Bind pending reward to the actual spawned child event/encounter and original objective; leaving/repeating/canceling does not issue early/duplicate rewards. | S-216, S-149 |
+| S-214 — Weighted table executes declared child procedure | Bounded, [CXM-66](#crown-table-routing-and-bounty-settlement) | V-080 | Roll a source-defined weighted table once and invoke supported child operations/templates on actual eligible targets; unavailable children refuse before unintended cost. | S-036, S-148 |
+| S-215 — Controlled reroll/choose and nested tables | Bounded, [CXM-66](#crown-table-routing-and-bounty-settlement) | V-080 | Apply declared reroll/choose/forbidden-result/no-recursion policy with retained rolled choices; nested outcomes don't replay parent costs or settled children. | S-214, S-106 |
+| S-216 — Real objective facts and once-only rewards | Bounded, [CXM-02](#dungeon-reward-delivery-or-refusal) and [CXM-67](#crown-table-routing-and-bounty-settlement) | V-082, V-057 | Query actual collection/defeat/exploration progress and commit source-owned milestone/reward only after matching completion, retaining receipt across reload. | S-030, S-049, S-048 |
+| S-217 — Child encounter/event completion continuation | Bounded, [CXM-67](#crown-table-routing-and-bounty-settlement) | V-082 | Bind pending reward to the actual spawned child event/encounter and original objective; leaving/repeating/canceling does not issue early/duplicate rewards. | S-216, S-149 |
 | S-218 — Sender/listener/language and bounded communication | In progress; bounded [gesture Influence](#ordinary-action-continuation), unaccepted | V-083 | Represent actual language/sender/listener and permitted communication range/type; telepathy or a message does not automatically grant knowledge or obedience. | S-026, S-193 |
 | S-219 — Authored knowledge/attitude and explicit unknown | In progress; bounded [object Study and gesture Influence](#ordinary-action-continuation), unaccepted | V-083, V-057 | Store declared per-actor knowledge/attitude/outcome facts and explicit campaign/owner judgment with source/permission; unrepresented questions remain unknown, with no universal GM system required. | S-025, S-218 |
 | S-220 — Executable campaign-authored special outcome | Planned | V-083, V-086 | Select only available authored requirements/costs/effects and execute them once; unknown/unavailable special outcome keeps ordinary supported actions available. | S-219, S-222, S-149 |
@@ -3956,20 +3956,48 @@ gates. Syntax and recovery policy live in [ammunition](../mechanics/ammunition.m
 
 ## Dungeon reward delivery or refusal
 
-**S-216 / CXM-02 partial, 2026-11-09.** `Inventory.grant_bundle` delivers a
+**S-216 / CXM-02 bounded, 2026-11-27.** `Inventory.grant_bundle` delivers a
 reward bundle whole or not at all; `gold_N` loot entries pay coins. Dungeon
 clears and generated loot rooms give the whole bundle to the first active member
 with room. A dungeon is added to `cleared_dungeons` only after its reward is
 paid. That fixes the defect where a full backpack recorded the clear but lost
-the fragment. A refused clear leaves the boss defeated and the reward pending;
-clicking the boss room (or re-entering) retries it. A refused chest stays
-uncleared. Event `give_item` now reports a full backpack instead of claiming
-delivery, but does not hold the item; that is EVENT_REWARD.
+the fragment. A refused clear leaves the boss defeated and the reward pending.
+Clicking the boss hex while standing there retries it. A refused chest stays
+uncleared. Immediate event `give_item` reports a full backpack and leaves the
+item undelivered.
 
-Checked by the `world` logic group (full/roomy recipient, no partial payment,
-no double payment) and the dungeon/Crown/event integration scenarios. Not yet
-proven: a real boss clear with a full party, checkpoint relaunch while a reward
-is pending, and the active/inactive recipient policy.
+The Ashvale run starts with a fresh four-member party at Elderwick and uses
+normal travel, room and combat controls. The generated chest pays its own
+100 GP. With every backpack full, the Guardian's defeat leaves the clear
+pending with no fragment, clear gold or clear milestone. The dungeon entrance
+quicksave restores that state in a fresh process. Putting down one item lets
+the only active member with space collect one fragment and 100 GP, with one
+level for each party member. A repeat click and dungeon re-entry preserve the
+paid totals.
+
+The overworld checkpoint also preserves the defeated Guardian and pending
+reward in the dormant Ashvale snapshot. In that run, three full fighters
+cannot claim the reward while Aldric has space but is dismissed. Recruiting
+him through the Camp Roster makes him eligible for the same one-time payout
+and clear milestone. He keeps the fragment if dismissed again. It counts
+toward the Crown objective while he is in the active party.
+
+## Crown table routing and bounty settlement
+
+**CXM-66/CXM-67, S-214/S-215/S-217 bounded.** The four Crown tables route
+through the overworld and generated dungeon rooms. Crown's loaded choices,
+checks, surprise, encounter multiplicity, merchant stock and prices, and the
+Fairy Court child and decline return use the production hosts. The Town menu
+also reaches the General Store and Quest Board. Rumors reveal represented fog
+and persist as map knowledge. Ashvale and Gloom apply their declared boss
+names and Gloom adds 20 HP to the existing Goblin Chief instance.
+
+Quest Board victory pays exactly 100 GP once to the character who accepted the
+actual child encounter. Cancel, defeat, abandoned combat and stale or repeated
+results pay zero. Saving after settlement preserves paid gold and map rumors.
+The event and combat steps remain transient. The
+[campaign event contract](../mechanics/campaign-events.md) records the held
+timed-rest, cure, custom duration and other non-Crown extensions.
 
 ## Background acquisition at creation
 

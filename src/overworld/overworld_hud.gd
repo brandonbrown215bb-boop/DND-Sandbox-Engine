@@ -23,6 +23,7 @@ func _resolve_node(primary: String, fallback: String = "", fallback2: String = "
 @onready var btn_end_turn: Button = _resolve_node("ActionDock/DockBox/Margin/HBox/BtnEndTurn", "MarginContainer/HBoxContainer/Sidebar/BtnEndTurn") as Button
 @onready var btn_companions: Button = _resolve_node("PartyRail/Margin/RailBox/BtnCompanions", "MarginContainer/HBoxContainer/Sidebar/BtnCompanions") as Button
 @onready var btn_rest: Button = _resolve_node("ActionDock/DockBox/Margin/HBox/BtnRest", "MarginContainer/HBoxContainer/Sidebar/BtnRest") as Button
+@onready var btn_town: MenuButton = _resolve_node("ActionDock/DockBox/Margin/HBox/BtnTown") as MenuButton
 @onready var btn_save: Button = _resolve_node("ContextBar/Margin/HBox/RightBox/BtnSave", "MarginContainer/HBoxContainer/Sidebar/BtnSave") as Button
 @onready var btn_menu: Button = _resolve_node("ContextBar/Margin/HBox/RightBox/BtnMenu", "MarginContainer/HBoxContainer/Sidebar/BtnMenu") as Button
 @onready var btn_settings: Button = _resolve_node("ContextBar/Margin/HBox/RightBox/BtnSettings", "MarginContainer/HBoxContainer/Sidebar/BtnSettings") as Button
@@ -78,7 +79,7 @@ func is_companion_roster_open() -> bool:
 
 
 func _set_underlay_controls_disabled(disabled: bool) -> void:
-	for button in [btn_end_turn, btn_companions, btn_rest, btn_save, btn_menu, btn_settings, btn_sheet]:
+	for button in [btn_end_turn, btn_companions, btn_rest, btn_town, btn_save, btn_menu, btn_settings, btn_sheet]:
 		button.disabled = disabled
 	if not disabled:
 		btn_companions.disabled = PartyManager.get_companion_ids().is_empty()

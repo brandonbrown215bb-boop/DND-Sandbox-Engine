@@ -92,6 +92,7 @@
           },
           {
             "text": "Politely decline",
+            "effects": [{"type": "return_to_origin"}],
             "description": "The fairy queen nods respectfully. 'Wise, perhaps. Or foolish.' You find yourself back where you started."
           },
           {

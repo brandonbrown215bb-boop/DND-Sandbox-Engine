@@ -332,6 +332,7 @@
         "terrain": "desert"
       }
     ],
+    "town_services": ["quest_board"],
     "event_tables": {
       "forest": "forest_events",
       "mountain": "mountain_events",

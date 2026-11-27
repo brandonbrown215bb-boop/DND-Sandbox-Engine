@@ -213,9 +213,9 @@ func _ready() -> void:
 	print("==================================================")
 	print(" Rook's Headless Viewport Harness (per-beat)")
 	print("==================================================")
-	_setup_world()
-
 	var scenario := _requested_scenario()
+	if scenario not in ["ashvale_reward_flow", "ashvale_reward_reload", "ashvale_overworld_flow", "ashvale_overworld_reload"]:
+		_setup_world()
 	if scenario == "all":
 		await _run_all_scenarios()
 	else:
@@ -610,6 +610,9 @@ func _run_scenario(scenario: String) -> void:
 		"batch_i_review_flow": await test_batch_i_review_flow()
 		"check_context_flow": await test_check_context_flow()
 		"crown_event_fairy_ring": await test_crown_event_fairy_ring()
+		"crown_event_routing_flow": await CrownEventRoutingFlow.run(self)
+		"ashvale_reward_flow", "ashvale_reward_reload", "ashvale_overworld_flow", "ashvale_overworld_reload":
+			await AshvaleRewardFlow.run(self, scenario)
 		"dungeon_reentry_round_trip": await test_dungeon_reentry_round_trip()
 		"local_room_object_flow": await test_local_room_object_flow()
 		"wave_three_foundations_flow": await test_wave_three_foundations_flow()
@@ -10548,7 +10551,7 @@ func test_crown_event_fairy_ring() -> void:
 		{"STR": 15, "DEX": 14, "CON": 13, "INT": 12, "WIS": 10, "CHA": 8})
 	var decline_hp_before := decline_character.current_hp
 	var decline_results := EventResolver.apply_effects(decline_character, choices[1].get("effects", []))
-	_assert(decline_results.is_empty() and decline_character.current_hp == decline_hp_before and not decline_character.has_condition("fairy_luck"), "Polite decline preserves the character without hidden effects")
+	_assert(decline_results.size() == 1 and decline_results[0].get("type") == "return_to_origin" and decline_character.current_hp == decline_hp_before and not decline_character.has_condition("fairy_luck"), "Polite decline returns to the event origin without changing the character")
 
 	var steal_success_character := _fresh_char("Fairy Thief", "halfling", "rogue",
 		{"STR": 10, "DEX": 18, "CON": 12, "INT": 12, "WIS": 10, "CHA": 10})

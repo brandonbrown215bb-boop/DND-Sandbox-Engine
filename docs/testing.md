@@ -1,5 +1,23 @@
 # Testing
 
+`crown_event_routing_flow` uses the real Crown scenes and transitions for town
+arrivals and services, merchant stock and prices, Fairy Court decline, rumor
+fog, cancel/flee/defeat and exact bounty victory, the normal overworld save/load,
+the generated dungeon ambush, and both Ashvale and Gloom boss clears.
+
+`ashvale_reward_flow` creates four characters through the production menu,
+fills their backpacks through Elderwick purchases, and travels and fights
+through Ashvale. The Windows runner automatically launches
+`ashvale_reward_reload` in a fresh process sharing the entrance quicksave.
+The reload uses Continue, makes one slot through the room's Place control, and
+checks the exact payout and cleared-state re-entry.
+
+`ashvale_overworld_flow` leaves the pending reward behind and saves beside
+Ashvale on the overworld. Its paired fresh-process
+`ashvale_overworld_reload` uses the Camp Roster to verify refusal while Aldric
+is dismissed, the one-time payout after he rejoins, and the Crown objective
+count as he leaves and rejoins with the fragment.
+
 The Crown SC-06/SC-07 scenarios and earlier source-condition flows are registered
 in the Windows runner with their separate-process recovery flags. Selecting
 `crown_sc_07_support_06_flow` automatically runs the earlier support-05 producer

@@ -119,7 +119,11 @@ var _waiting_for_owner_rebind := false
 var _rebind_wait_before_turn_setup := false
 
 
+var _encounter_context: Dictionary
+
+
 func _ready() -> void:
+	_encounter_context = GameManager.transition_context
 	DamageWitnessRules.bind(self)
 	hud.turn_budget = turn_budget
 	# Connect HUD action selectors
@@ -731,6 +735,7 @@ func _setup_combat_players() -> void:
 func _setup_combat_monsters() -> void:
 	monster_entities.clear()
 	var monster_ids: Array = GameManager.transition_context.get("monster_ids", [])
+	var overrides: Dictionary = GameManager.transition_context.get("monster_overrides", {})
 	if monster_ids.is_empty() and LocalRoomCombat.room().is_empty():
 		# Fallback to simple goblins if debug combat launched
 		monster_ids = ["goblin", "goblin"]
@@ -754,13 +759,14 @@ func _setup_combat_monsters() -> void:
 
 		# Make a unique clone for this combat instance
 		var hp_str: String = base_monster.get("hit_points", "2d6")
-		var max_hp := Dice.parse_dice_string(hp_str)
+		var override: Dictionary = overrides.get(i, {})
+		var max_hp := Dice.parse_dice_string(hp_str) + int(override.get("bonus_hp", 0))
 		
 		var monster_inst := {
 			"encounter_index": i,
 			"free_hands": int(base_monster.get("free_hands", 2)),
 			"id": "monster_%d" % i,
-			"name": "%s %d" % [base_monster.get("name", m_id), i + 1],
+			"name": override.get("name", "%s %d" % [base_monster.get("name", m_id), i + 1]),
 			"monster_id": m_id,
 			"max_hp": max_hp,
 			"current_hp": max_hp,
@@ -846,7 +852,7 @@ func _roll_initiative_and_start() -> void:
 		else:
 			var char_init_seeded: Dictionary = seeded_init_map.get(char_data.character_id, {}) if seeded_init_map.get(char_data.character_id) is Dictionary else {}
 			var init_decisions := await _collect_roll_token_decision(char_data, "initiative", "Initiative roll", char_init_seeded)
-			var init_d20 := InitiativeTracker.roll_result(char_data, dex, init_decisions)
+			var init_d20 := InitiativeTracker.roll_result(char_data, dex, init_decisions, bool(_encounter_context.get("surprise", false)))
 			total = int(init_d20.total)
 			await _recover_combat_pools(char_data, "initiative_rolled", 0)
 			if not is_inside_tree(): return
@@ -5809,8 +5815,9 @@ func _end_battle(result: String) -> void:
 	_clear_monk_battle_effects()
 	_clear_delayed_spell_damage()
 	set_process_input(false)
+	var reward_message := GameManager.settle_event_combat(_encounter_context, result)
 	var presenter := CombatResultPresenter.new()
-	var choice: String = await presenter.present(self, result, GameManager.test_mode)
+	var choice: String = await presenter.present(self, result, GameManager.test_mode, reward_message)
 	if GameManager.test_mode:
 		# Headless / test: never block on a button press or replace the harness.
 		# The viewport harness owns the scene tree. A real scene transition here
@@ -5818,10 +5825,12 @@ func _end_battle(result: String) -> void:
 		# The battle has already resolved and registered its defeated monsters.
 		print("[CombatState] Test mode: skipping post-battle scene transition")
 		return
+	if GameManager.current_state != GameManager.GameState.COMBAT or not is_same(GameManager.transition_context, _encounter_context):
+		return
 	if choice == "menu":
 		GameManager.return_to_menu()
 	else:
-		GameManager.exit_combat(result)
+		GameManager.exit_combat(result, reward_message)
 
 
 func _clear_monk_battle_effects() -> void:

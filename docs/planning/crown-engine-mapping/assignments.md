@@ -50,9 +50,9 @@ Reuse: cleared_dungeons/mark_dungeon_cleared, generated loot/room state, native 
 
 Deliver: Prove actual delivery/full-inventory before clear/claim, dungeon-clear distinct from generated room. Shared replacement consumes existing receipt, never pays beside native route.
 
-Runtime status: **Partial CXM-02 delivery (2026-11-09)** in the [slice registry](../vocabulary-slices.md#dungeon-reward-delivery-or-refusal): `Inventory.grant_bundle` delivers dungeon clear and loot-room rewards whole or not at all, and the clear is recorded only after payment. Real boss-clear gameplay, checkpoint relaunch proof and the active/inactive policy remain.
+Runtime status: **Ashvale acceptance verified (2026-11-27)** in the [slice registry](../vocabulary-slices.md#dungeon-reward-delivery-or-refusal). The full-inventory clear and one-time retry pass through both checkpoint kinds. Reward and fragment objective eligibility follow the active party, including a companion who rejoins.
 
-Source check (2026-11-09): Live defect: dungeon clear marks itself cleared (src/dungeon/dungeon_state.gd:372) before paying, and ignores add_item returning false on a full backpack, so a fragment can be lost. The loot room (:281) and event give_item (src/events/event_resolver.gd:615) also ignore it, and gold_ is parsed separately in each route. Build one deliver-or-refuse helper here, preflighting with PermanentProgressionRules.can_fit. PACK, EVENT_REWARD and MONSTER_REWARD use it. Moved forward.
+Original defect (2026-11-09): The dungeon recorded its clear before checking backpack fit, which could lose the fragment. The delivery helper now checks capacity before any item or gold changes hands.
 
 Acceptance: Real boss clear/loot pickup normal/full inventory/recipient; failure cannot lose reward or misleadingly claim. Reentry/both checkpoint relaunches never duplicate GP/items/levels. Three fragments plus actual Lich defeat; active/inactive policy remains explicit. Existing shortcut fixtures keep bounded purpose.
 
@@ -1106,6 +1106,8 @@ Conditional dependencies: WARD: Only matching exact lock state/key policy. TOOL:
 
 ## CXM-66 — Table routing and nested continuations (EVENT)
 
+Runtime boundary: [Crown table routing](../vocabulary-slices.md#crown-table-routing-and-bounty-settlement).
+
 Owner: **S-214/S-215/S-217; existing event hosts reuse**. Prerequisites: accepted reuse only.
 
 Consumers: Every table/event/branch, Fairy Ring/Court/Quest Board/Merchant/Inn/Healer/generated events.
@@ -1121,6 +1123,8 @@ Evidence: [event_system.gd](../../../src/events/event_system.gd), [event_dialog.
 Conditional dependencies: KNOWLEDGE: Only a branch that grants/queries authored information. REST: Only inn/rest service; other table routing independent.
 
 ## CXM-67 — Event and bounty victory settlement (EVENT_REWARD)
+
+Runtime boundary: [Crown bounty settlement](../vocabulary-slices.md#crown-table-routing-and-bounty-settlement).
 
 Owner: **S-217; S-216 continuation**. Prerequisites: CLEAR_REWARD.
 

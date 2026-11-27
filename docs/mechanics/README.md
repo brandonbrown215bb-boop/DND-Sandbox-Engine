@@ -35,6 +35,7 @@ behavior before reopening a finding or claiming broader support.
 | Source-owned condition suppression and moving combat auras (VS-73/74/75 accepted) | [Condition suppression and auras](condition-suppression-and-auras.md) |
 | Ordinary combat actions and their remaining hosts | [Ordinary actions](ordinary-actions.md) |
 | Purpose-aware event skill-check context and owned tools | [Check context](purpose-aware-check-context.md) |
+| Weighted campaign events, shops, map rumors, bosses and bounties | [Campaign events](campaign-events.md) |
 | Exact item/cast/progression AC and speed benefits (VS-59/60) | [Source carriers](source-benefit-carriers.md) |
 | Starting/multiclass grants and permanent level gains (VS-68/69 accepted) | [Permanent progression](permanent-progression.md) |
 | Filtered progression choices and safe replacement | [Progression choices](progression-choices.md) |

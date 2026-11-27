@@ -25,13 +25,13 @@ var _exchange_offered: Dictionary = {}
 
 ## One d20-test owner for encounter entry, late arrivals and rolled groups.
 ## Groups capture the first authored member's live modes once, then keep the count.
-static func roll_result(actor, dex: int = -1, decisions: Dictionary = {}) -> Dictionary:
+static func roll_result(actor, dex: int = -1, decisions: Dictionary = {}, surprised: bool = false) -> Dictionary:
 	if dex < 0:
 		dex = actor.ability_scores.get_score("DEX") if actor is Character else int(actor.get("ability_scores", {}).get("DEX", 10))
 	var advantage := CombatAction.is_invisible(actor)
 	if actor is Character:
 		advantage = advantage or actor.has_feature("champion_remarkable_athlete") or actor.has_feature_effect("initiative_advantage")
-	var result := RollTokenRules.resolve_d20_test(actor, "initiative", advantage, CombatAction.is_incapacitated(actor) or (actor is Character and actor.untrained_worn_armor()), decisions)
+	var result := RollTokenRules.resolve_d20_test(actor, "initiative", advantage, surprised or CombatAction.is_incapacitated(actor) or (actor is Character and actor.untrained_worn_armor()), decisions)
 	var exhaustion: int = actor.exhaustion_level if actor is Character else int(actor.get("exhaustion_level", actor.get("conditions", {}).get("exhaustion", 0)))
 	result["modifier"] = AbilityScores.get_modifier(dex) - exhaustion * 2
 	if actor is Character and FeatRules.initiative_benefit(actor, "proficiency"):

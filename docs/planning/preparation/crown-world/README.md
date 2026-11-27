@@ -5,6 +5,11 @@ is complete as planning. Follow its [bounded queue](../../crown-engine-mapping/a
 starting with CXM-01/S-249 ammunition. The writing snapshot below and its unchanged
 candidate rules/blockers remain inputs; no candidate is promoted or accepted.
 
+For current shop, rumor, dungeon and bounty behavior, see the
+[CXM-66/CXM-67 runtime boundary](../../vocabulary-slices.md#crown-table-routing-and-bounty-settlement).
+The pins and trace below record the authoring snapshot and differ from the
+current game files after runtime changes.
+
 **74 written candidates, outside production.** This is the final Crown catalog
 writing pass. It reuses the full [spell](../crown-spells/README.md),
 [character](../crown-characters/README.md), [equipment](../crown-equipment/README.md),

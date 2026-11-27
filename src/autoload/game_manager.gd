@@ -42,6 +42,7 @@ var claimed_rewards: Array[String] = []
 var recruited_companions: Array[String] = []
 var dismissed_companions: Array[String] = []
 var visited_overworld_locations: Array[Dictionary] = []
+var overworld_rumor_tiles: Dictionary = {} # Vector2i keys for map knowledge, not visited destinations.
 var animal_messenger_deliveries: Array[Dictionary] = []
 var campaign_elapsed_seconds: int = 0
 var next_animal_messenger_id: int = 1
@@ -67,6 +68,8 @@ const STATE_SCENES := {
 ## Context data passed when transitioning between states.
 ## For example, combat state needs to know which monsters to spawn.
 var transition_context: Dictionary = {}
+var active_event_dialog: Node
+var _transition_overlay: CanvasLayer
 
 ## Whether the game is currently in progress.
 var game_in_progress: bool = false
@@ -90,6 +93,7 @@ func change_state(new_state: GameState, context: Dictionary = {}) -> void:
 	
 	# Instantiate transition overlay CanvasLayer
 	var cl := CanvasLayer.new()
+	_transition_overlay = cl
 	cl.layer = 128
 	var cr := ColorRect.new()
 	cr.color = Color(0, 0, 0, 0)
@@ -118,10 +122,16 @@ func change_state(new_state: GameState, context: Dictionary = {}) -> void:
 
 	# Cleanup
 	cl.queue_free()
+	if _transition_overlay == cl:
+		_transition_overlay = null
 
 	# Check campaign victory if we transitioned to overworld or dungeon
 	if current_state in [GameState.OVERWORLD, GameState.DUNGEON]:
 		check_campaign_victory()
+
+
+func is_transitioning() -> bool:
+	return is_instance_valid(_transition_overlay)
 
 
 ## Start a new game with the given campaign and player count.
@@ -153,7 +163,7 @@ func on_character_creation_complete() -> void:
 
 
 ## Enter combat from the overworld or a dungeon.
-func enter_combat(monster_ids: Array, surprise: bool = false, return_state: GameState = GameState.OVERWORLD, terrain: String = "plains", local_room: Dictionary = {}, ambient_light: String = "") -> void:
+func enter_combat(monster_ids: Array, surprise: bool = false, return_state: GameState = GameState.OVERWORLD, terrain: String = "plains", local_room: Dictionary = {}, ambient_light: String = "", encounter: Dictionary = {}) -> void:
 	if ContainmentRules.active(local_room):
 		push_warning("Contained bodies cannot enter an encounter yet.")
 		return
@@ -166,13 +176,44 @@ func enter_combat(monster_ids: Array, surprise: bool = false, return_state: Game
 	}
 	if not ambient_light.is_empty():
 		context["ambient_light"] = ambient_light
+	context.merge(encounter)
 	change_state(GameState.COMBAT, context)
 
 
+## Attach a bounty only to the actual child encounter and the character who accepted it.
+func enter_event_combat(result: Dictionary, recipient: Character, return_state: GameState, terrain: String, overworld_turn: Dictionary = {}) -> bool:
+	var monsters: Array = result.get("monsters", [])
+	if monsters.is_empty() or monsters.any(func(id): return DataLoader.get_monster(str(id)).is_empty()):
+		return false
+	var encounter := {"event_reward_items": result.get("reward_items", []).duplicate(), "event_reward_recipient": recipient, "overworld_turn": overworld_turn}
+	enter_combat(monsters, bool(result.get("surprise", false)), return_state, terrain, {}, "", encounter)
+	return true
+
+
+func settle_event_combat(encounter: Dictionary, outcome: String) -> String:
+	if current_state != GameState.COMBAT or not is_same(transition_context, encounter):
+		return ""
+	var entries: Array = encounter.get("event_reward_items", [])
+	var recipient: Character = encounter.get("event_reward_recipient")
+	encounter.erase("event_reward_items")
+	encounter.erase("event_reward_recipient")
+	if outcome != "victory" or entries.is_empty() or recipient == null or recipient not in PartyManager.get_active_characters():
+		return ""
+	var receipt := recipient.inventory.grant_bundle(entries)
+	if not receipt.success:
+		return "%s has no room for the victory reward." % recipient.character_name
+	var awards: Array[String] = []
+	if receipt.gold > 0:
+		awards.append("%d GP" % receipt.gold)
+	for id in receipt.items:
+		awards.append(str(DataLoader.get_item(id).get("name", id)))
+	return "%s received %s." % [recipient.character_name, ", ".join(awards)] if not awards.is_empty() else ""
+
+
 ## Exit combat and return to the previous state.
-func exit_combat(result: String) -> void:
+func exit_combat(result: String, reward_message: String = "") -> void:
 	var return_state: GameState = transition_context.get("return_state", GameState.OVERWORLD)
-	change_state(return_state, {"combat_result": result})
+	change_state(return_state, {"combat_result": result, "event_reward_message": reward_message, "overworld_turn": transition_context.get("overworld_turn", {})})
 
 
 ## Enter a dungeon from the overworld.
@@ -437,6 +478,7 @@ func _reset_campaign_ledgers() -> void:
 	recruited_companions.clear()
 	dismissed_companions.clear()
 	visited_overworld_locations.clear()
+	overworld_rumor_tiles.clear()
 	animal_messenger_deliveries.clear()
 	campaign_elapsed_seconds = 0
 	next_animal_messenger_id = 1

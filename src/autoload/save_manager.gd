@@ -117,6 +117,8 @@ func get_save_block_reason() -> String:
 		return "no campaign is active"
 	if GameManager.is_loading_save:
 		return "a save is currently loading"
+	if GameManager.is_transitioning() or is_instance_valid(GameManager.active_event_dialog):
+		return "finish the current event or transition before saving"
 	for room in GameManager.saved_local_room_states():
 		if LocatedSourceEndRules.pending_choice(room): return "finish the source-end child decision before saving"
 	match GameManager.current_state:
@@ -183,7 +185,7 @@ func load_game(slot_name: String) -> bool:
 		print("[SaveManager] Test mode: restored save state without scene transition")
 		return true
 	GameManager.is_loading_save = false
-	GameManager.change_state(loaded_state)
+	GameManager.change_state(loaded_state, {"returning_from_save": true})
 	print("[SaveManager] Successfully loaded game from %s%s" % [SAVE_DIR, slot_name])
 	return true
 
@@ -466,6 +468,12 @@ func _validate_save_data(data: Dictionary) -> String:
 	var visit_error := _validate_visited_overworld_locations(campaign_ledger.get("visited_overworld_locations", []))
 	if not visit_error.is_empty():
 		return visit_error
+	var rumor_tiles: Variant = campaign_ledger.get("overworld_rumor_tiles", [])
+	if not rumor_tiles is Array or rumor_tiles.size() > 2000:
+		return "overworld rumor tiles are not a bounded array"
+	for coord in rumor_tiles:
+		if not coord is Array or coord.size() != 2 or not _valid_json_coordinate(coord[0]) or not _valid_json_coordinate(coord[1]):
+			return "overworld rumor tile coordinates are invalid"
 	if int(campaign_ledger.get("campaign_elapsed_seconds", 0)) < 0 or int(campaign_ledger.get("next_animal_messenger_id", 1)) < 1:
 		return "campaign travel clock is invalid"
 	var clock_characters: Array = []
@@ -654,6 +662,7 @@ func _serialize_campaign_ledger() -> Dictionary:
 		"recruited_companions": GameManager.recruited_companions.duplicate(),
 		"dismissed_companions": GameManager.dismissed_companions.duplicate(),
 		"visited_overworld_locations": GameManager.visited_overworld_locations.duplicate(true),
+		"overworld_rumor_tiles": GameManager.overworld_rumor_tiles.keys().map(func(coord): return [coord.x, coord.y]),
 		"animal_messenger_deliveries": GameManager.animal_messenger_deliveries.duplicate(true),
 		"campaign_elapsed_seconds": GameManager.campaign_elapsed_seconds,
 		"next_animal_messenger_id": GameManager.next_animal_messenger_id,
@@ -674,6 +683,9 @@ func _apply_campaign_ledger(data: Dictionary) -> void:
 	GameManager.recruited_companions.assign(_string_array(data.get("recruited_companions", [])))
 	GameManager.dismissed_companions.assign(_string_array(data.get("dismissed_companions", [])))
 	GameManager.visited_overworld_locations.assign(_dictionary_array(data.get("visited_overworld_locations", [])))
+	GameManager.overworld_rumor_tiles.clear()
+	for coord in data.get("overworld_rumor_tiles", []):
+		GameManager.overworld_rumor_tiles[Vector2i(int(coord[0]), int(coord[1]))] = true
 	for location in GameManager.visited_overworld_locations:
 		location["coord"] = [int(location["coord"][0]), int(location["coord"][1])]
 	GameManager.animal_messenger_deliveries.assign(_dictionary_array(data.get("animal_messenger_deliveries", [])))
