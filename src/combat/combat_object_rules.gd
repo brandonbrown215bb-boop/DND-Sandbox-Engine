@@ -81,8 +81,10 @@ static func _make_item_object(record: Dictionary, source_id: String, carried: bo
 	# Absence is an unknown physical fact, not a one-pound Tiny object.
 	for field in ["material", "size", "thickness_inches"]:
 		if item.has(field): object[field] = item[field]
-	if item.has("weight"): object["weight_lb"] = item.weight
+	var known_mass: Variant = QuantityRules.known_mass_lb(record) if QuantityRules.has_measured(record) else item.get("weight", null)
+	if known_mass != null: object["weight_lb"] = known_mass
 	for field in ["material", "size", "weight_lb", "fixed"]:
+		if field == "weight_lb" and QuantityRules.has_measured(record): continue
 		if physical.has(field): object[field] = physical[field]
 	return object
 

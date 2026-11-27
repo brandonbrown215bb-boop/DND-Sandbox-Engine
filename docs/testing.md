@@ -29,6 +29,15 @@ paired `ammunition_reload` checks pending and completed recovery through both
 allowed DTOs in a fresh process. See [ammunition](mechanics/ammunition.md) for the
 bounded data contract and catalog/corrosion exclusions.
 
+`QuantityChecks` (`classes` group) and `quantity_flow` cover CXM-09 / S-197
+measured units distinct from purchase lots, independent identical copies,
+partial/full/clamped/refused container and room-stock transfers, contamination
+and `food_servings` refusals, `weight_basis: "full"` and `unit_weight`
+compartment/carrying mass, and combat/room light, extinguish, wait, refuel and
+rekindle fuel accounting. Its paired `quantity_reload` verifies both allowed
+checkpoints and empty-vessel survival in a fresh process. See
+[quantities and fuel](mechanics/quantities-and-fuel.md).
+
 `SharedInitiativeChecks` covers the feat-declared initiative bonus, consenting
 exchange, replay, refusal, incapacitation and stale participants.
 `shared_initiative_flow` also drives the owner and ally controls.

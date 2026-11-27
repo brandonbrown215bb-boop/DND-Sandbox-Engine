@@ -56,7 +56,7 @@ static func _count_copy(copy: Dictionary, load: Dictionary, seen: Dictionary, ma
 	seen[id] = true
 	var state: Dictionary = copy.get("state", {})
 	var physical: Dictionary = state.get("physical", {})
-	if mass == null and physical.has("weight_lb") and "weight_lb" not in RoomMeasurements.legacy_invented(physical, str(copy.get("definition_id", ""))):
+	if mass == null and not QuantityRules.has_measured(copy) and physical.has("weight_lb") and "weight_lb" not in RoomMeasurements.legacy_invented(physical, str(copy.get("definition_id", ""))):
 		mass = physical.weight_lb
 	if mass == null: mass = PhysicalFactsRules.get_mass_lb(copy)
 	_count_mass(PhysicalFactsRules._known_measure(mass), load)
@@ -70,7 +70,7 @@ static func object_load(object: Dictionary) -> Dictionary:
 	var mass: Variant = PhysicalFactsRules.get_mass_lb(object)
 	var contents: Array = object.get("contents", [])
 	if object.get("kind", "") == "loose" and contents.size() == 1:
-		if "weight_lb" in RoomMeasurements.legacy_invented(object, str(contents[0].get("definition_id", ""))): mass = null
+		if QuantityRules.has_measured(contents[0]) or "weight_lb" in RoomMeasurements.legacy_invented(object, str(contents[0].get("definition_id", ""))): mass = null
 		_count_copy(contents[0], load, {}, mass)
 	else:
 		_count_mass(mass, load)

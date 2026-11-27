@@ -87,9 +87,7 @@ static func get_mass_lb(target) -> Variant:
 		if obj.has("mass_lb") and obj["mass_lb"] != null:
 			return _known_measure(obj["mass_lb"])
 		if obj.has("definition_id"):
-			var item := DataLoader.get_item(str(obj["definition_id"]))
-			if item.has("weight") and item["weight"] != null:
-				return _known_measure(item["weight"])
+			return QuantityRules.known_mass_lb(obj)
 		if obj.has("item_id"):
 			var item2 := DataLoader.get_item(str(obj["item_id"]))
 			if item2.has("weight") and item2["weight"] != null:

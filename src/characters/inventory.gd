@@ -816,6 +816,7 @@ func destroy_instance(instance_id: String) -> Dictionary:
 				if not receive_instance(child): left[key] = left.get(key, []) + [child]
 		if left.is_empty(): record.state.erase("contents")
 		else: record.state["contents"] = left
+	WorkRules.on_removed(record)
 	CurseRules.on_removed(owner_character_ref.get_ref() if owner_character_ref != null else null, record)
 	BondRules.on_copy_removed(owner_character_ref.get_ref() if owner_character_ref != null else null, [instance_id], "destruction")
 	return record
@@ -965,42 +966,35 @@ func equipment_control_unequip(slot: Slot, combat_state = null) -> Dictionary:
 
 
 func consume_instance(id: String, target: Character) -> Dictionary:
+	if QuantityRules._actor_unable(self, target):
+		return {"success": false, "message": "That character cannot use an item right now."}
 	copies.sync(self)
 	if id not in copies.backpack: return {"success": false, "message": "Item is not in the backpack."}
 	var definition := str(copies.records[id]["definition_id"])
 	var item := DataLoader.get_item(definition)
 	var light_source: Dictionary = item.get("light_source", {})
 	if not light_source.is_empty():
-		var record: Dictionary = copies.records[id].duplicate(true)
-		var state: Dictionary = record.get("state", {}).duplicate(true)
-		if bool(state.get("light_source_lit", false)):
-			return {"success": false, "message": "%s is already lit." % item.get("name", definition)}
-		var fuel_item_id := str(light_source.get("fuel_item_id", ""))
-		if not fuel_item_id.is_empty():
-			var fuel_instance_id := ""
-			for owned_id in copies.backpack:
-				if str(owned_id) == id:
-					continue
-				if str(copies.records.get(str(owned_id), {}).get("definition_id", "")) == fuel_item_id:
-					fuel_instance_id = str(owned_id)
-					break
-			if fuel_instance_id.is_empty():
-				return {"success": false, "message": "%s needs one %s to light." % [item.get("name", definition), DataLoader.get_item(fuel_item_id).get("name", fuel_item_id)]}
-			take_instance(fuel_instance_id, "destruction")
-		state["light_source_lit"] = true
-		state["light_source_remaining_seconds"] = maxi(1, int(light_source.get("duration_seconds", 0)))
-		record["state"] = state
-		update_instance(record)
-		return {"success": true, "item_id": definition, "instance_id": id, "consumed": false, "results": [{"message": "%s is lit and sheds Bright Light for %d feet and Dim Light for an additional %d feet." % [item.get("name", definition), int(light_source.get("bright_radius_feet", 0)), maxi(0, int(light_source.get("dim_radius_feet", 0)) - int(light_source.get("bright_radius_feet", 0)))]}]}
+		return LightSourceRules.light(self, id)
 	var effects: Array = item.get("effects", [])
 	if target == null or str(item.get("type", "")) != "consumable" or effects.is_empty():
+		if QuantityRules.has_measured(copies.records[id]):
+			return QuantityRules.consume(self, id, 1.0, target, true)
 		return {"success": false, "message": "This item has no supported use."}
 	for effect in effects:
 		if not EventResolver.is_effect_supported(str(effect.get("type", ""))):
 			return {"success": false, "message": "This item has an unsupported effect."}
+	if QuantityRules.has_measured(copies.records[id]):
+		var consume_err := QuantityRules.consume_error(self, id, 1.0, target, true)
+		if not consume_err.is_empty():
+			return {"success": false, "message": consume_err}
+		var measured_results := EventResolver.apply_effects(target, effects)
+		if measured_results.is_empty():
+			return {"success": false, "message": "Item had no effect."}
+		var spent := QuantityRules.consume(self, id, 1.0, target, true, true)
+		return {"success": true, "results": measured_results, "message": str(spent.get("message", "%s used." % item.get("name", definition)))}
 	var results := EventResolver.apply_effects(target, effects)
 	if results.is_empty(): return {"success": false, "message": "Item had no effect."}
-	take_instance(id, "destruction")
+	remove_exact(id, "destruction")
 	return {"success": true, "results": results, "message": "%s used." % item.get("name", definition)}
 
 

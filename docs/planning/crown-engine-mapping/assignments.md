@@ -168,6 +168,8 @@ Evidence: [exact-contents-and-parts.md](../../../docs/mechanics/exact-contents-a
 
 ## CXM-09 — Measured portions and cumulative fuel (QUANTITY)
 
+Runtime status: **Bounded delivery**. Measured units distinct from purchase lots, partial/full/clamped/refused vessel and room-supply transfers, empty-vessel retention, and active-only fuel across burn/extinguish/wait/refuel/rekindle pass Windows logic, `quantity_flow`, and fresh-process `quantity_reload`. Catalog promotion and separate hazard/stabilization/spoilage consumers remain in their own assignments. See the [verified scope](../vocabulary-slices.md#measured-portions-and-cumulative-fuel).
+
 Owner: **S-197; S-196/S-064 reuse**. Prerequisites: accepted reuse only.
 
 Consumers: Oil six-hour fuel, Torch/Candle/Lanterns, Waterskin/Cistern/Food Basket/Rations, ten-use Healer Kit, created batches.

@@ -41,11 +41,14 @@ CXM-02–CXM-04 limits visible; these entries are not fully accepted. The
 [assignment queue](docs/planning/crown-engine-mapping/assignments.md) owns the
 remaining work and prerequisites.
 
-**CXM-07 and CXM-08 have bounded runtime delivery.** The room and combat
+**CXM-07, CXM-08 and CXM-09 have bounded runtime delivery.** The room and combat
 armor controls support [worn penalties and base AC choice](docs/planning/vocabulary-slices.md#worn-penalties-and-legal-base-ac).
 Exact inventory weight, the Speed cap and one-hex room handling have a
 [verified carrying boundary](docs/planning/vocabulary-slices.md#carrying-capacity-and-room-load-handling).
-The next ordered assignment is [CXM-09, measured portions and cumulative fuel](docs/planning/crown-engine-mapping/assignments.md#cxm-09--measured-portions-and-cumulative-fuel-quantity).
+Measured units, partial/clamped vessel and room-stock transfers, empty-vessel
+survival and cumulative active fuel have a
+[verified quantity/fuel boundary](docs/planning/vocabulary-slices.md#measured-portions-and-cumulative-fuel).
+The next ordered assignment is [CXM-10, exact materials, hands and focus roles](docs/planning/crown-engine-mapping/assignments.md#cxm-10--exact-materials-hands-and-focus-roles-component).
 
 Verification repairs (2026-11-09): full Windows logic is **7,035 passed / 0
 failed**, with bootstrap, parse and boot gates passing. The earlier failures
@@ -72,7 +75,7 @@ It reuses all six written sets: 608 indexed candidates plus multiclass, full
 rules/blockers and dependency/acquisition links. The
 [ordered bounded assignments](docs/planning/crown-engine-mapping/assignments.md)
 retain delivered **CXM-01, exact ammunition spending/recovery (S-249)** and
-partial CXM-02–CXM-04 above and the bounded CXM-05–CXM-08 deliveries. General liquids/fuel and
+partial CXM-02–CXM-04 above and the bounded CXM-05–CXM-09 deliveries. General liquids/fuel and
 whole parent slices are not gates. [Unresolved source/policy decisions](docs/planning/crown-engine-mapping/unresolved.md)
 hold only their affected consumers. The mapping pass ran structural/source/link checks,
 not gameplay acceptance; that pass made no runtime, loaded-data or save changes.

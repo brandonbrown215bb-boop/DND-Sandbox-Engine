@@ -463,6 +463,8 @@ func update_hud(active_char: Character, tracker: InitiativeTracker) -> void:
 			has_active = true
 		if not has_active:
 			has_active = not ModeControls.row(active_char, ModeControls.BASE_AC_CONTROL).actions.is_empty()
+		if not has_active:
+			has_active = active_char.inventory.backpack_instances().any(func(copy): return LightSourceRules.is_lit(copy) or LightSourceRules.can_light(active_char.inventory, str(copy.get("instance_id", ""))))
 		btn_features.disabled = not has_active or CombatAction.is_incapacitated(active_char)
 		btn_features.tooltip_text = "No active class features available." if not has_active else "Choose a class feature; unavailable choices explain their requirements."
 
@@ -783,9 +785,25 @@ func _show_feature_selection() -> void:
 
 	for copy in active_character.inventory.backpack_instances():
 		var item := DataLoader.get_item(str(copy.definition_id))
+		var copy_id := str(copy.instance_id)
+		var item_name := str(item.get("name", copy.definition_id))
+		if LightSourceRules.is_lit(copy):
+			var ext_disabled := turn_budget != null and not turn_budget.can_spend("action")
+			feature_list.add_item("Extinguish %s [%s] (Action)%s" % [item_name, copy_id, " [Unavailable]" if ext_disabled else ""])
+			feature_list.set_item_disabled(feature_list.item_count - 1, ext_disabled)
+			features_registered.append({"id": "extinguish_light_copy", "instance_id": copy_id})
+			continue
+		if LightSourceRules.can_light(active_character.inventory, copy_id):
+			var authored_cost := str(item.get("action_cost", "action"))
+			var light_cost := CombatTurnBudget.budget_kind(authored_cost)
+			var light_disabled := CombatAction.is_incapacitated(active_character) or (turn_budget != null and not turn_budget.can_spend(light_cost))
+			feature_list.add_item("Light %s [%s] (%s)%s" % [item_name, copy_id, CombatTurnBudget.cost_label(authored_cost), " [Unavailable]" if light_disabled else ""])
+			feature_list.set_item_disabled(feature_list.item_count - 1, light_disabled)
+			features_registered.append({"id": "consume_copy", "item_id": copy.definition_id, "instance_id": copy_id})
+			continue
 		if item.get("type") != "consumable" or CombatChildActions.units(item) == 0: continue
-		feature_list.add_item("Use %s [%s]" % [str(item.get("name", copy.definition_id)), str(copy.instance_id)])
-		features_registered.append({"id":"consume_copy", "item_id":copy.definition_id, "instance_id":copy.instance_id})
+		feature_list.add_item("Use %s [%s]" % [item_name, copy_id])
+		features_registered.append({"id":"consume_copy", "item_id":copy.definition_id, "instance_id":copy_id})
 	for offer in ItemLifecycleControls.offers(active_character):
 		var blocked := ItemLifecycleControls.error(active_character, offer, _mode_budget())
 		feature_list.add_item(str(offer.text) + (" [%s]" % blocked if not blocked.is_empty() else ""))
@@ -1067,6 +1085,9 @@ func _on_feature_selected(index: int) -> void:
 		return
 	if str(feature.get("id", "")) == "consume_copy":
 		if active_character == feature_owner: action_selected.emit("use_item", {"item":{"id":feature.item_id, "instance_id":feature.instance_id}})
+		return
+	if str(feature.get("id", "")) == "extinguish_light_copy":
+		if active_character == feature_owner: action_selected.emit("extinguish_light", {"instance_id": str(feature.instance_id)})
 		return
 	if feature.has("child_actions"):
 		if active_character == feature_owner: action_selected.emit("use_feature", {"feature":feature})

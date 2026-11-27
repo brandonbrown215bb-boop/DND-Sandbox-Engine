@@ -1,0 +1,126 @@
+[
+  {
+    "id": "fixture:oil_flask_lot",
+    "name": "Lamp Oil Flask",
+    "type": "consumable",
+    "weight": 1,
+    "purchase_quantity": 2,
+    "measured": {
+      "unit": "flasks",
+      "capacity": 1,
+      "substance": "oil",
+      "fuel_kind": "lamp_oil",
+      "fuel_seconds_per_unit": 21600
+    }
+  },
+  {
+    "id": "fixture:oil_jug",
+    "name": "Measured Oil Jug",
+    "type": "tool",
+    "measured": {
+      "unit": "pints",
+      "capacity": 2,
+      "retain_empty": true,
+      "substance": "oil",
+      "fuel_kind": "lamp_oil",
+      "fuel_seconds_per_unit": 21600,
+      "empty_weight": 1,
+      "unit_weight": 1
+    }
+  },
+  {
+    "id": "fixture:fuel_lantern",
+    "name": "Measured Lantern",
+    "type": "tool",
+    "weight": 2,
+    "action_cost": "bonus_action",
+    "light_source": {
+      "bright_radius_feet": 30,
+      "dim_radius_feet": 60,
+      "duration_seconds": 21600,
+      "fuel_kind": "lamp_oil",
+      "enclosed": true
+    }
+  },
+  {
+    "id": "fixture:wax_taper",
+    "name": "Wax Taper",
+    "type": "consumable",
+    "action_cost": "bonus_action",
+    "light_source": {
+      "bright_radius_feet": 5,
+      "dim_radius_feet": 10,
+      "duration_seconds": 3600
+    }
+  },
+  {
+    "id": "fixture:waterskin_full",
+    "name": "Measured Waterskin",
+    "type": "tool",
+    "weight": 5,
+    "measured": {
+      "unit": "pints",
+      "capacity": 4,
+      "retain_empty": true,
+      "substance": "water",
+      "weight_basis": "full"
+    }
+  },
+  {
+    "id": "fixture:water_cask",
+    "name": "Measured Water Cask",
+    "type": "tool",
+    "measured": {
+      "unit": "gallons",
+      "capacity": 2,
+      "initial": 0,
+      "retain_empty": true,
+      "substance": "water",
+      "empty_weight": 2,
+      "unit_weight": 8
+    }
+  },
+  {
+    "id": "fixture:field_kit",
+    "name": "Ten-Use Field Kit",
+    "type": "tool",
+    "weight": 3,
+    "measured": {
+      "unit": "uses",
+      "capacity": 10
+    }
+  },
+  {
+    "id": "fixture:parchment_bundle",
+    "name": "Parchment Stack",
+    "type": "tool",
+    "purchase_quantity": 10,
+    "measured": {
+      "unit": "sheets",
+      "capacity": 5
+    }
+  },
+  {
+    "id": "fixture:travel_rations",
+    "name": "Measured Rations",
+    "type": "consumable",
+    "weight": 2,
+    "measured": {
+      "unit": "days",
+      "capacity": 1,
+      "substance": "food"
+    }
+  },
+  {
+    "id": "fixture:created_loaf",
+    "name": "Created Food Batch",
+    "type": "consumable",
+    "measured": {
+      "unit": "pounds",
+      "capacity": 45,
+      "initial": 35,
+      "substance": "food",
+      "unit_weight": 1
+    }
+  }
+]

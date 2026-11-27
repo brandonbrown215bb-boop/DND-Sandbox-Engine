@@ -380,14 +380,18 @@ static func local_error(state: Variant) -> String:
 			if object.has(field):
 				if not object[field] is int and not object[field] is float: return "food or water quantity is invalid"
 				var quantity := float(object[field])
-				if not is_finite(quantity) or quantity < 0.0 or not is_equal_approx(quantity * 16.0, roundf(quantity * 16.0)): return "food or water quantity is invalid"
+				var step_unit := "gallons" if field == "water_gallons" else "pounds"
+				if not QuantityRules.step_valid(quantity, step_unit): return "food or water quantity is invalid"
 		if not object.get("contents") is Array: return "container items are malformed"
 		if int(object.get("hp", 1)) > int(object.get("max_hp", 1)): return "object health exceeds its maximum"
 		if float(object.get("water_gallons", 0.0)) > float(object.get("capacity_gallons", 0.0)): return "stored water exceeds its container capacity"
+		var stock_error := QuantityRules.room_stock_error(object)
+		if not stock_error.is_empty(): return stock_error
 		if object.has("food_servings") and not bool(object.get("food_or_drink", false)): return "food servings are attached to a non-food object"
 		if bool(object.get("removed", false)) and not object["contents"].is_empty(): return "removed object retains inaccessible items"
 		for item in object["contents"]:
 			if not item is Dictionary or not item.get("instance_id") is String or str(item["instance_id"]).is_empty() or instances.has(item["instance_id"]) or not item.get("state") is Dictionary or DataLoader.get_item(str(item.get("definition_id", ""))).is_empty(): return "world item identity is invalid"
+			if str(object.get("kind", "")) == "container" and LightSourceRules.is_lit(item): return "room container cannot hold a lit light source"
 			instances[item["instance_id"]] = true
 			item_records[str(item.instance_id)] = item
 	var item_error := InventoryCopies.world_records_error(item_records)

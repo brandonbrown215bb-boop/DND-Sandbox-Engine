@@ -370,10 +370,22 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 		if bool(dropped_object.get("removed", false)) or int(dropped_object.get("hp", 1)) <= 0:
 			continue
 		var raw_position: Array = dropped_object.get("position", [0, 0])
+		var drop_pos := Vector2i(int(raw_position[0]), int(raw_position[1]))
 		hex_grid.add_entity({
-			"hex_position": Vector2i(int(raw_position[0]), int(raw_position[1])),
+			"hex_position": drop_pos,
 			"world_object": dropped_object,
 		})
+		var dropped_rec := LightSourceRules.dropped_record(dropped_object)
+		var dropped_dim := LightSourceRules.dim_radius_hexes(dropped_rec)
+		if dropped_dim > 0:
+			hex_grid.add_entity({
+				"hex_position": drop_pos,
+				"is_physical_light_source": true,
+				"color": Color(1.0, 0.78, 0.36),
+				"light_instance_id": str(dropped_rec.get("instance_id", "")),
+				"bright_light_radius_hexes": LightSourceRules.bright_radius_hexes(dropped_rec),
+				"dim_light_radius_hexes": dropped_dim,
+			})
 	_refresh_detect_evil_and_good_senses()
 	_refresh_detect_poison_and_disease_senses()
 
@@ -1288,7 +1300,7 @@ func _on_monster_condition_consequence(monster: Dictionary, consequence: String)
 	var held: Array = monster.get("held_items", []).duplicate()
 	for item_index in held.size():
 		var definition_id := str(held[item_index])
-		var record := {"instance_id": "monster:%s:drop:%d:%d" % [str(monster.get("id", "monster")), tracker.current_round, item_index], "definition_id": definition_id, "state": {}}
+		var record := InventoryCopies.make_world_record("monster:%s:drop:%d:%d" % [str(monster.get("id", "monster")), tracker.current_round, item_index], definition_id)
 		var dropped_object := CombatObjectRules.make_dropped_item(record, origin, str(monster.get("id", "")))
 		if not dropped_object.is_empty():
 			dropped_combat_items.append(dropped_object)
@@ -1540,7 +1552,7 @@ func _resolve_monster_command(monster: Dictionary, command: Dictionary) -> void:
 		var held: Array = monster.get("held_items", []).duplicate()
 		for item_index in held.size():
 			var definition_id := str(held[item_index])
-			var record := {"instance_id": "monster:%s:drop:%d:%d" % [str(monster.get("id", "monster")), tracker.current_round, item_index], "definition_id": definition_id, "state": {}}
+			var record := InventoryCopies.make_world_record("monster:%s:drop:%d:%d" % [str(monster.get("id", "monster")), tracker.current_round, item_index], definition_id)
 			var dropped_object := CombatObjectRules.make_dropped_item(record, origin, str(monster.get("id", "")))
 			if not dropped_object.is_empty():
 				dropped_combat_items.append(dropped_object)
@@ -3401,6 +3413,8 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 		"use_item":
 			var item: Dictionary = extra_data.get("item", {})
 			await _execute_item(item, attack_substitution_units if use_attack_substitution else 0)
+		"extinguish_light":
+			await _execute_extinguish_light(str(extra_data.get("instance_id", "")))
 		"eat_goodberry":
 			await _execute_goodberry()
 		"dodge":
@@ -5668,8 +5682,10 @@ func _tick_portable_light_sources() -> void:
 				character.inventory.update_instance(LightSourceRules.tick_record(record, 6))
 	for index in dropped_combat_items.size():
 		var dropped: Dictionary = dropped_combat_items[index]
-		if LightSourceRules.is_lit(dropped):
-			dropped_combat_items[index] = LightSourceRules.tick_record(dropped, 6)
+		if LightSourceRules.is_lit(LightSourceRules.dropped_record(dropped)):
+			dropped_combat_items[index] = LightSourceRules.tick_dropped_object(dropped, 6)
+	if not LocalRoomCombat.room().is_empty():
+		LightSourceRules.advance_rooms([LocalRoomCombat.room()], 6)
 	_update_grid_entities()
 
 
@@ -6080,7 +6096,7 @@ func _execute_cleric_turn_undead(feature: Dictionary) -> void:
 func _execute_item(item: Dictionary, substitution_units: int = 0) -> void:
 	var item_id := str(item.get("id", ""))
 	var item_data := DataLoader.get_item(item_id)
-	var cost_type := str(item_data.get("action_cost", "action"))
+	var cost_type := CombatTurnBudget.budget_kind(str(item_data.get("action_cost", "action")))
 	if substitution_units <= 0 and not _can_spend_action_cost(cost_type):
 		hud.add_log("You have no %s available to use that item." % cost_type.replace("_", " "))
 		return
@@ -6094,6 +6110,23 @@ func _execute_item(item: Dictionary, substitution_units: int = 0) -> void:
 	for effect_result in result.get("results", []):
 		hud.add_log(effect_result.get("message", ""))
 	await _completed_player_action()
+	_update_grid_entities()
+	hud.update_hud(active_character, tracker)
+	_highlight_reachable()
+
+
+func _execute_extinguish_light(instance_id: String) -> void:
+	if not _can_spend_action_cost("action"):
+		hud.add_log("You have no Action available to extinguish that light.")
+		return
+	var result := LightSourceRules.extinguish(active_character.inventory, instance_id)
+	if not bool(result.get("success", false)):
+		hud.add_log("[color=orange]%s[/color]" % str(result.get("message", "Light could not be extinguished.")))
+		return
+	_spend_action_cost("action")
+	hud.add_log(str(result.get("message", "")))
+	await _completed_player_action()
+	_update_grid_entities()
 	hud.update_hud(active_character, tracker)
 	_highlight_reachable()
 
@@ -6473,7 +6506,8 @@ func _toggle_shield_from_equipment_control() -> Dictionary:
 
 func _action_cost_for_command(action_type: String, extra_data: Dictionary) -> String:
 	if action_type == "toggle_shield": return "action"
-	if action_type == "use_item": return str(DataLoader.get_item(str(extra_data.get("item", {}).get("id", ""))).get("action_cost", "action"))
+	if action_type == "extinguish_light": return "action"
+	if action_type == "use_item": return CombatTurnBudget.budget_kind(str(DataLoader.get_item(str(extra_data.get("item", {}).get("id", ""))).get("action_cost", "action")))
 	if action_type == "toggle_find_steed_mount":
 		return "free"
 	if action_type == "activate_magic_item":

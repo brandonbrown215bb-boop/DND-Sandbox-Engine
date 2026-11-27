@@ -29,7 +29,7 @@ static func create(definition: Dictionary, characters: Array) -> Dictionary:
 		for index in object.get("contents", []).size():
 			var entry: Variant = object["contents"][index]
 			if entry is String:
-				contents.append({"instance_id": "world:%s:%s:%d" % [state["id"], object["id"], index], "definition_id": entry, "state": {}})
+				contents.append(InventoryCopies.make_world_record("world:%s:%s:%d" % [state["id"], object["id"], index], entry))
 			else: contents.append(entry.duplicate(true))
 		object["contents"] = contents
 	return state
@@ -945,6 +945,7 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 				record["state"]["combat_object_hp"] = int(object.get("hp", 1))
 				record["state"]["physical"] = {"room_id": state["id"], "object_id": object["id"]}
 				for field in ["material", "size", "weight_lb", "fixed", "hp", "max_hp"]:
+					if field == "weight_lb" and QuantityRules.has_measured(record): continue
 					if object.has(field): record["state"]["physical"][field] = object[field]
 				record["state"]["physical"] = RoomMeasurements.known_fields(record["state"]["physical"], str(record.get("definition_id", ""))) # S-032
 			var load_error := CarryingRules.carry_error(character, record)
@@ -956,6 +957,7 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 			if str(object.get("kind", "")) != "container" or not bool(object.get("open", false)): return failure("Choose an open container.")
 			var capacity_error := RoomMeasurements.put_error(object) # S-032/S-196 Batch 078
 			if not capacity_error.is_empty(): return failure(capacity_error)
+			if LightSourceRules.is_lit(character.inventory.get_instance(instance_id)): return failure("Extinguish that light source before stowing it in a container.")
 			var record := character.inventory.remove_exact(instance_id, "stow")
 			if record.is_empty(): return failure("Select an item from your backpack.")
 			object["contents"].append(record)
@@ -1130,12 +1132,27 @@ static func create_or_destroy_water_area(state: Dictionary, mode: String, center
 			if not object_value is Dictionary:
 				continue
 			var object: Dictionary = object_value
-			if bool(object.get("removed", false)) or not bool(object.get("burning", false)) or not _rain_exposes(object):
+			if bool(object.get("removed", false)) or not _rain_exposes(object):
 				continue
 			if HexUtils.get_distance(center, coord(object.get("position", [9999, 9999]))) > cube_radius:
 				continue
-			if CombatObjectRules.extinguish(object):
+			if bool(object.get("burning", false)) and CombatObjectRules.extinguish(object):
 				changed += 1
+			var obj_contents: Variant = object.get("contents", [])
+			if obj_contents is Array:
+				for c_idx in obj_contents.size():
+					if not obj_contents[c_idx] is Dictionary:
+						continue
+					var rec: Dictionary = obj_contents[c_idx]
+					var rec_ls := LightSourceRules.policy(str(rec.get("definition_id", "")))
+					if rec_ls.is_empty() or not bool(rec.get("state", {}).get("light_source_lit", false)) or bool(rec_ls.get("enclosed", LightSourceRules.uses_external_fuel(rec_ls))):
+						continue
+					var doused: Dictionary = rec.duplicate(true)
+					var doused_state: Dictionary = doused.get("state", {}).duplicate(true)
+					doused_state["light_source_lit"] = false
+					doused["state"] = doused_state
+					obj_contents[c_idx] = doused
+					changed += 1
 		for target in party:
 			if not target is Character:
 				continue
@@ -1143,7 +1160,8 @@ static func create_or_destroy_water_area(state: Dictionary, mode: String, center
 			if not target_position is Array or HexUtils.get_distance(center, coord(target_position)) > cube_radius:
 				continue
 			for record in target.inventory.owned_instances():
-				if str(record.get("definition_id", "")) != "torch" or not LightSourceRules.is_lit(record):
+				var ls := LightSourceRules.policy(str(record.get("definition_id", "")))
+				if ls.is_empty() or not bool(record.get("state", {}).get("light_source_lit", false)) or bool(ls.get("enclosed", LightSourceRules.uses_external_fuel(ls))):
 					continue
 				var extinguished: Dictionary = record.duplicate(true)
 				var item_state: Dictionary = extinguished.get("state", {}).duplicate(true)
@@ -1458,8 +1476,10 @@ static func placed_item(state: Dictionary, record: Dictionary, position: Vector2
 	var object := {"id": object_id, "kind": "loose", "name": item.get("name", record.definition_id), "fixed": false, "hp": 1, "max_hp": 1, "position": [position.x, position.y], "contents": [record], "removed": false}
 	for field in ["material", "size"]:
 		if item.has(field): object[field] = item[field]
-	if item.has("weight"): object["weight_lb"] = item.weight
+	var known_mass: Variant = QuantityRules.known_mass_lb(record) if QuantityRules.has_measured(record) else item.get("weight", null)
+	if known_mass != null: object["weight_lb"] = known_mass
 	for field in ["material", "size", "weight_lb", "fixed", "hp", "max_hp"]:
+		if field == "weight_lb" and QuantityRules.has_measured(record): continue
 		if physical.has(field): object[field] = physical[field]
 	if record.state.has("combat_object_hp"):
 		object.hp = int(record.state.combat_object_hp)

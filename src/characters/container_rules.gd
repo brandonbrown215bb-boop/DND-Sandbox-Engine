@@ -81,19 +81,31 @@ static func _bonded(inventory: Inventory, id: String) -> bool:
 	return false
 
 static func _fits(compartment: Dictionary, existing: Array, definition_id: String) -> String:
+	return _fits_record(compartment, existing, {"definition_id": definition_id, "state": {}})
+
+static func _fits_record(compartment: Dictionary, existing: Array, child_record: Dictionary) -> String:
+	var definition_id := str(child_record.get("definition_id", ""))
 	var item := DataLoader.get_item(definition_id)
 	if compartment.has("item_types") and str(item.get("type", "")) not in compartment.item_types: return "That compartment does not hold this kind of item."
 	if compartment.has("max_count") and existing.size() + 1 > int(compartment.max_count): return "That compartment is full."
-	for pair in [["max_weight", "weight"], ["max_volume", "volume"]]:
-		if not compartment.has(pair[0]): continue
-		if not item.has(pair[1]): return "This item has no recorded %s, so it cannot be measured into that compartment." % pair[1]
-		var total := float(item[pair[1]])
+	if compartment.has("max_weight"):
+		var child_mass: Variant = QuantityRules.known_mass_lb(child_record)
+		if child_mass == null: return "This item has no recorded weight, so it cannot be measured into that compartment."
+		var total_w := float(child_mass)
+		for child in existing:
+			var held_mass: Variant = QuantityRules.known_mass_lb(child)
+			var held := DataLoader.get_item(str(child.definition_id))
+			if held_mass == null: return "%s inside has no recorded weight, so the compartment's weight limit cannot be checked." % held.get("name", "An item")
+			total_w += float(held_mass)
+		if total_w > float(compartment["max_weight"]) + 0.00001: return "That would exceed the compartment's weight limit."
+	if compartment.has("max_volume"):
+		if not item.has("volume"): return "This item has no recorded volume, so it cannot be measured into that compartment."
+		var total_v := float(item["volume"])
 		for child in existing:
 			var held := DataLoader.get_item(str(child.definition_id))
-			# S-032/S-196: an unmeasured occupant is unknown, never weightless.
-			if not held.has(pair[1]): return "%s inside has no recorded %s, so the compartment's %s limit cannot be checked." % [held.get("name", "An item"), pair[1], pair[1]]
-			total += float(held[pair[1]])
-		if total > float(compartment[pair[0]]) + 0.00001: return "That would exceed the compartment's %s limit." % pair[1]
+			if not held.has("volume"): return "%s inside has no recorded volume, so the compartment's volume limit cannot be checked." % held.get("name", "An item")
+			total_v += float(held["volume"])
+		if total_v > float(compartment["max_volume"]) + 0.00001: return "That would exceed the compartment's volume limit."
 	return ""
 
 static func put_error(inventory: Inventory, container_id: String, child_id: String, compartment: String) -> String:
@@ -104,6 +116,7 @@ static func put_error(inventory: Inventory, container_id: String, child_id: Stri
 	if child_id == container_id: return "A container cannot hold itself."
 	if WorkRules.is_active(inventory.get_instance(child_id)): return "Stop working on that copy before stowing it." # S-066.
 	if ActiveTimeRules.is_active(inventory.get_instance(child_id)): return "Pause that copy before stowing it."
+	if LightSourceRules.is_lit(inventory.get_instance(child_id)): return "Extinguish that light source before stowing it."
 	if child_id not in inventory.backpack_instances().map(func(c): return str(c.instance_id)): return "Only an unequipped carried copy can be stowed."
 	var child := inventory.get_instance(child_id)
 	var state: Dictionary = child.get("state", {})
@@ -111,7 +124,7 @@ static func put_error(inventory: Inventory, container_id: String, child_id: Stri
 	if is_container(str(child.definition_id)): return "Nested containers are not supported."
 	if state.has("attached"): return "Detach parts before stowing that copy." # S-210: keeps attached identities visible to ownership checks.
 	if _bonded(inventory, child_id): return "A bonded copy stays in hand; stowing bonded copies is not supported."
-	return _fits(comps[compartment], contents(inventory, container_id, compartment), str(child.definition_id))
+	return _fits_record(comps[compartment], contents(inventory, container_id, compartment), child)
 
 ## Move the exact carried copy into the container compartment.
 static func put(inventory: Inventory, container_id: String, child_id: String, compartment: String) -> Dictionary:
@@ -275,9 +288,9 @@ static func saved_error(dto: Dictionary) -> String:
 				if bool(child.state.get("cursed_attunement", false)): return "saved contained copy is cursed"
 				var state_error := InventoryCopies.record_state_error(child)
 				if not state_error.is_empty(): return "saved contained copy: " + state_error
-				if ActiveTimeRules.is_active(child) or WorkRules.is_active(child): return "saved contained copy must be paused and not worked on"
+				if ActiveTimeRules.is_active(child) or WorkRules.is_active(child) or LightSourceRules.is_lit(child): return "saved contained copy must be paused, unlit, and not worked on"
 				if child.state.has("attuned_to"): contained_attuned.append(child)
-				var error := _fits(comps[str(key)], placed, str(child.definition_id))
+				var error := _fits_record(comps[str(key)], placed, child)
 				if not error.is_empty(): return "saved contents exceed their compartment"
 				placed.append(child)
 	# Review 043 R2: contained attuned copies still count toward the attunement limits.

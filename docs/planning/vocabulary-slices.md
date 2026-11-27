@@ -1816,7 +1816,7 @@ the existing modules instead of rebuilding these bounded hosts.
 | Slice | State | Capability coverage | Build and acceptance finish line | After |
 |---|---|---|---|---|
 | S-196 — Exact contents and mass/volume compartments | Verified (VS-131; non-nested exact compartment contents) | V-076, V-057 | Track actual copy contents with category/compartment/mass/volume limits; insertion/removal validates before moving anything and preserves identities on reload. | S-032, S-049 |
-| S-197 — Liquid/portion/fuel quantities and overflow | Planned | V-076 | Consume/transfer actual quantities with declared portion/container constraints and overflow; cumulative active fuel time reuses its own budget rather than item count. | S-196, S-064 |
+| S-197 — Liquid/portion/fuel quantities and overflow | Bounded, [CXM-09](#measured-portions-and-cumulative-fuel) | V-076 | Consume/transfer actual quantities with declared portion/container constraints and overflow; cumulative active fuel time reuses its own budget rather than item count. | S-196, S-064 |
 | S-198 — Recipe materials/time to exact output | Planned | V-077 | Validate required actual recipe/tools/materials and qualified completed work before creating output copies; interruption follows stated paid-material policy. | S-067, S-028, S-196 |
 | S-199 — Completed work creates a real world change | Planned | V-077 | Run declared repair/door/pit/object change at the actual eligible location after work completes; recipe narration is not geometry or automatic item duplication. | S-198, S-212, S-033 |
 | S-200 — Food/water/travel/environment exposure | Planned | V-078, V-057 | Track actual eligible cause-specific exposure and elapsed budget by actor; checkpoint recovery can't restart deprivation or count combat Exhaustion as travel exposure. | S-064, S-032 |
@@ -4019,3 +4019,19 @@ stowed copy and recalculated totals from both checkpoint types. The
 records data, scope and unknown-weight behavior. Hoisting and object shift are
 one-hex room operations. Catalog consumers, measured-liquid mass, combat load
 shifts and mounted loads remain separate.
+
+## Measured portions and cumulative fuel
+
+**CXM-09 / S-197.** `QuantityChecks` and `quantity_flow` prove measured item
+units (`gallons`, `pints`, `ounces`, `pounds`, `sheets`, `days`, `flasks`,
+`uses`) distinct from `purchase_quantity` lots, independent identical copies,
+partial/full/clamped/refused transfers between carried vessels and room
+supplies, contamination and `food_servings` refusals, `unit_weight` and
+`weight_basis: "full"` carrying/compartment checks, and active-only fuel
+spending across combat and room burn, extinguish, wait, fractional refuel and
+rekindling. Exhausted non-vessels are removed once while empty reusable vessels
+survive. Both checkpoint forms reject malformed quantities or fuel counters and
+restore exact states in `quantity_reload`. See
+[quantities and fuel](../mechanics/quantities-and-fuel.md). Catalog item
+promotion, Healer's Kit target stabilization, thrown/ground Oil hazards, hood
+controls and spoilage remain separate.

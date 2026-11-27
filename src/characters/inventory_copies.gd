@@ -11,20 +11,24 @@ var equipped: Dictionary = {}
 static func display_name(record: Dictionary, ordinal: int) -> String:
 	var name := str(DataLoader.get_item(str(record["definition_id"])).get("name", record["definition_id"]))
 	var state: Dictionary = record.get("state", {})
-	return "%s · %d%s" % [name, ordinal, " (%d charges)" % int(state["charges"]) if state.has("charges") else ""]
+	return "%s · %d%s%s" % [name, ordinal, " (%d charges)" % int(state["charges"]) if state.has("charges") else "", QuantityRules.label_suffix(record)]
 
 func _init() -> void:
 	# Identity allocation must not consume the game's random dice stream.
 	inventory_id = "bag_%s_%s" % [Time.get_unix_time_from_system(), get_instance_id()]
 
-func create(definition_id: String) -> Dictionary:
-	var id := "%s:%d" % [inventory_id, next_id]
-	next_id += 1
+static func make_world_record(instance_id: String, definition_id: String) -> Dictionary:
 	var state: Dictionary = {}
 	var maximum_charges := int(DataLoader.get_item(definition_id).get("maximum_charges", 0))
 	if maximum_charges > 0:
 		state["charges"] = maximum_charges
-	return {"instance_id": id, "definition_id": definition_id, "state": state}
+	QuantityRules.initialize_record_state(definition_id, state)
+	return {"instance_id": instance_id, "definition_id": definition_id, "state": state}
+
+func create(definition_id: String) -> Dictionary:
+	var id := "%s:%d" % [inventory_id, next_id]
+	next_id += 1
+	return make_world_record(id, definition_id)
 
 ## Accommodate older code that writes the catalog projections directly.
 func sync(inventory: RefCounted) -> void:
@@ -93,6 +97,7 @@ static func restore_legacy_charges(record: Dictionary) -> void:
 	var item := DataLoader.get_item(str(record.get("definition_id", "")))
 	if not state.has("charges") and int(item.get("maximum_charges", 0)) > 0 and str(item.get("legacy_charge_state", "")) == "full":
 		state["charges"] = int(item.maximum_charges)
+	QuantityRules.restore_legacy_quantity(record)
 	var contents: Variant = state.get("contents", {})
 	if contents is Dictionary:
 		for children in contents.values():
@@ -164,6 +169,10 @@ static func record_state_error(record: Dictionary) -> String:
 	if not physical_error.is_empty(): return physical_error
 	var form_error := ItemProjectionRules.copy_error(record) # S-166 exact form HP.
 	if not form_error.is_empty(): return form_error
+	var quantity_error := QuantityRules.record_error(record) # S-197 measured portions.
+	if not quantity_error.is_empty(): return quantity_error
+	var light_error := LightSourceRules.record_error(record) # S-197 cumulative active fuel.
+	if not light_error.is_empty(): return light_error
 	if state.has("food_remaining_daily_fraction"):
 		var remaining_food: Variant = state["food_remaining_daily_fraction"]
 		if str(record["definition_id"]) != "rations" or (not remaining_food is int and not remaining_food is float) or not is_finite(float(remaining_food)) or float(remaining_food) <= 0.0 or float(remaining_food) >= 1.0:
@@ -237,6 +246,8 @@ static func world_records_error(records: Dictionary) -> String:
 	var seen := {}
 	for id in records: seen[str(id)] = true
 	for record in records.values():
+		var state_error := record_state_error(record)
+		if not state_error.is_empty(): return state_error
 		var inventory := {"copies": {"records": {str(record.instance_id): record}, "inventory_id": "world-validation", "next_id": 2147483647}}
 		var dto := {"inventory": inventory}
 		for error in [ContainerRules.saved_error(dto), AttachmentRules.saved_error(dto)]:

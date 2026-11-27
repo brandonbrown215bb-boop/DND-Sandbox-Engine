@@ -4,7 +4,7 @@
 class_name CombatCommand
 extends RefCounted
 
-const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
+const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
 
 var action_type: String
 var payload: Dictionary
@@ -188,12 +188,18 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 			var item: Dictionary = command.payload.get("item", {})
 			var item_id := str(item.get("id", ""))
 			var production := DataLoader.get_item(item_id).duplicate(true)
-			if production.get("type") != "consumable" or not character.inventory.has_item(item_id): return null
+			if (production.get("type") != "consumable" and production.get("light_source", {}).is_empty()) or not character.inventory.has_item(item_id): return null
 			if item.has("instance_id"):
 				var copy := character.inventory.get_instance(str(item.instance_id))
 				if copy.get("definition_id") != item_id or not character.inventory.backpack_instances().any(func(entry): return entry.instance_id == item.instance_id): return null
 				production["instance_id"] = str(item.instance_id)
 			command.payload = {"item":production}
+		"extinguish_light":
+			var light_id := str(command.payload.get("instance_id", ""))
+			var light_copy := character.inventory.get_instance(light_id)
+			if light_copy.is_empty() or not LightSourceRules.is_lit(light_copy) or not character.inventory.backpack_instances().any(func(entry): return str(entry.instance_id) == light_id):
+				return null
+			command.payload = {"instance_id": light_id}
 		"eat_goodberry":
 			if SpellEffects.goodberry_count_for_party(PartyManager.characters.values()) <= 0:
 				return null
@@ -257,6 +263,8 @@ func is_valid() -> bool:
 			return not str(payload.get("source_instance_id", "")).is_empty() and not str(payload.get("grant_instance_id", "")).is_empty()
 		"use_item":
 			return payload.get("item", {}) is Dictionary and not payload.get("item", {}).is_empty()
+		"extinguish_light":
+			return not str(payload.get("instance_id", "")).is_empty()
 		"activate_magic_item":
 			return not str(payload.get("instance_id", "")).is_empty() and int(payload.get("charges", 0)) in [1, 2, 3]
 		"font_of_magic_convert", "font_of_magic_create":

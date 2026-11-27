@@ -401,6 +401,7 @@ func advance_campaign_time(elapsed_seconds: int) -> Array[Dictionary]:
 	for room_state in saved_local_room_states():
 		containment_receipts.append_array(ContainmentRules.advance_internal_damage(room_state, PartyManager.characters.values(), campaign_elapsed_seconds))
 		LocatedSourceEndRules.observe(room_state, PartyManager.characters.values())
+	LightSourceRules.advance_rooms(saved_local_room_states(), elapsed_seconds)
 	remember_dungeon() # Commit consumed children to the dormant snapshot too.
 	AnimatedObjectRules.reconcile()
 	for room_state in saved_local_room_states():

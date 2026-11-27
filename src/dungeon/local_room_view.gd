@@ -52,6 +52,11 @@ var attach_button: Button
 var detach_button: Button
 var activate_button: Button
 var pause_button: Button
+var use_item_button: Button
+var extinguish_light_button: Button
+var refuel_button: Button
+var use_portion_button: Button
+var pour_button: Button
 var encounter_button: Button
 var pending_teleport_spell := ""
 var pending_water_area_mode := ""
@@ -225,7 +230,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 		_result(actor().inventory.equipment_control_equip(slots.selected, _selected(items))))
 	_add_button(item_row, "Unequip", func():
 		_result(actor().inventory.equipment_control_unequip(slots.selected)))
-	_add_button(item_row, "Use", func():
+	use_item_button = _add_button(item_row, "Use", func():
 		var result := actor().inventory.consume_instance(_selected(items), actor())
 		result["seconds"] = 6 if result.get("success", false) else 0
 		_result(result))
@@ -241,7 +246,12 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	_add_button(item_action_row, "Inspect item", func():
 		var record := actor().inventory.get_instance(_selected(items))
 		var definition := DataLoader.get_item(str(record.get("definition_id", "")))
-		hud.add_log("%s: %s %s" % [definition.get("name", "Item"), definition.get("description", "No details are recorded."), RoomMeasurements.describe_item(str(record.get("definition_id", "")))]))
+		var extra: Array[String] = [RoomMeasurements.describe_item(str(record.get("definition_id", "")))]
+		var q_desc := QuantityRules.describe(record)
+		if not q_desc.is_empty(): extra.append(q_desc)
+		var l_desc := LightSourceRules.describe(record)
+		if not l_desc.is_empty(): extra.append(l_desc)
+		hud.add_log("%s: %s %s" % [definition.get("name", "Item"), definition.get("description", "No details are recorded."), " ".join(extra)]))
 	ration_quarter_button = _add_button(item_action_row, "Eat ¼ day", func(): _result(actor().inventory.consume_ration_portion(_selected(items), actor(), 0.25)))
 	ration_half_button = _add_button(item_action_row, "Eat ½ day", func(): _result(actor().inventory.consume_ration_portion(_selected(items), actor(), 0.5)))
 	ration_full_button = _add_button(item_action_row, "Eat full day", func(): _result(actor().inventory.consume_ration_portion(_selected(items), actor(), 1.0)))
@@ -268,6 +278,17 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	# S-064: start or pause the selected copy's cumulative active time.
 	activate_button = _add_button(item_action_row, "Activate", func(): _result(ActiveTimeRules.activate(actor(), _selected(items), int(GameManager.campaign_elapsed_seconds))))
 	pause_button = _add_button(item_action_row, "Pause", func(): _result(ActiveTimeRules.pause(actor(), _selected(items))))
+	# S-197 / CXM-09: cumulative active fuel and measured portions.
+	extinguish_light_button = _add_button(item_action_row, "Extinguish light", func(): _result(LightSourceRules.extinguish(actor().inventory, _selected(items))))
+	refuel_button = _add_button(item_action_row, "Refuel", func():
+		var light_id := _selected(items)
+		choose_exact("Refuel with which fuel?", LightSourceRules.refuel_options(actor().inventory, light_id), func(o): return LightSourceRules.refuel_from_option(actor().inventory, _selected(items), o), func(): return LightSourceRules.refuel(actor().inventory, _selected(items)), true))
+	use_portion_button = _add_button(item_action_row, "Use portion", func():
+		var selected_id := _selected(items)
+		choose_exact("Use how much?", QuantityRules.portion_options(actor().inventory, selected_id, actor()), func(o): return QuantityRules.consume_option(actor().inventory, _selected(items), actor(), o), func(): return QuantityRules.consume(actor().inventory, _selected(items), 1.0, actor()), true))
+	pour_button = _add_button(item_action_row, "Pour", func():
+		var source_id := _selected(items)
+		choose_exact("Pour into which container?", QuantityRules.pour_options(actor().inventory, source_id), func(o): return QuantityRules.pour_option(actor().inventory, _selected(items), o), func(): return QuantityRules.pour_refusal(actor().inventory, _selected(items)), true))
 	# S-066: start, join or stop qualified work on the selected copy.
 	_add_button(item_action_row, "Start work", func(): _result(WorkRules.start(actor(), _selected(items))))
 	# Batch 074: offer every other member's active work; the pick is rechecked (site proximity included) when confirmed.
@@ -405,18 +426,24 @@ func _refresh_bodies() -> void:
 func _refresh_item_actions() -> void:
 	if expand_pack_button == null or items == null:
 		return
+	var can_act := actor().is_alive and not CombatAction.is_incapacitated(actor())
 	var record := actor().inventory.get_instance(_selected(items))
 	var definition := DataLoader.get_item(str(record.get("definition_id", "")))
 	var is_ration := str(record.get("definition_id", "")) == "rations"
-	ration_quarter_button.disabled = not is_ration
-	ration_half_button.disabled = not is_ration
-	ration_full_button.disabled = not is_ration
-	expand_pack_button.disabled = definition.get("pack_contents", []).is_empty()
-	var state: Dictionary = record.get("state", {})
-	attune_button.disabled = not bool(definition.get("requires_attunement", false)) or not str(state.get("attuned_to", "")).is_empty()
-	unattune_button.disabled = str(state.get("attuned_to", "")) != actor().character_id
-	if detach_button != null: detach_button.disabled = AttachmentRules.attached(actor().inventory, str(record.get("instance_id", ""))).is_empty()
-	if retrieve_button != null: retrieve_button.disabled = ContainerRules.contents(actor().inventory, str(record.get("instance_id", ""))).is_empty()
+	ration_quarter_button.disabled = not can_act or not is_ration
+	ration_half_button.disabled = not can_act or not is_ration
+	ration_full_button.disabled = not can_act or not is_ration
+	expand_pack_button.disabled = not can_act or definition.get("pack_contents", []).is_empty()
+	var item_state: Dictionary = record.get("state", {})
+	attune_button.disabled = not can_act or not bool(definition.get("requires_attunement", false)) or not str(item_state.get("attuned_to", "")).is_empty()
+	unattune_button.disabled = not can_act or str(item_state.get("attuned_to", "")) != actor().character_id
+	if use_item_button != null: use_item_button.disabled = not can_act or record.is_empty()
+	if detach_button != null: detach_button.disabled = not can_act or AttachmentRules.attached(actor().inventory, str(record.get("instance_id", ""))).is_empty()
+	if retrieve_button != null: retrieve_button.disabled = not can_act or ContainerRules.contents(actor().inventory, str(record.get("instance_id", ""))).is_empty()
+	if extinguish_light_button != null: extinguish_light_button.disabled = not can_act or not LightSourceRules.is_lit(record)
+	if refuel_button != null: refuel_button.disabled = not can_act or not LightSourceRules.can_refuel(actor().inventory, str(record.get("instance_id", "")))
+	if use_portion_button != null: use_portion_button.disabled = not can_act or QuantityRules.portion_options(actor().inventory, str(record.get("instance_id", "")), actor()).is_empty()
+	if pour_button != null: pour_button.disabled = not can_act or not QuantityRules.has_measured(record) or QuantityRules.amount(record) <= QuantityRules.EPSILON
 
 func click(position: Vector2i) -> void:
 	if not pending_search.is_empty():
@@ -610,7 +637,12 @@ func refresh() -> void:
 	objects.clear()
 	for object in state["objects"]:
 		if bool(object.get("removed", false)) or not ContainmentRules.relation(state, "object", str(object.id)).is_empty(): continue
-		grid.add_entity({"hex_position": LocalRoomRules.coord(object["position"]), "world_object": object, "color": Color(0.85, 0.69, 0.39)})
+		var obj_pos := LocalRoomRules.coord(object["position"])
+		grid.add_entity({"hex_position": obj_pos, "world_object": object, "color": Color(0.85, 0.69, 0.39)})
+		if str(object.get("kind", "")) == "loose":
+			for rec in object.get("contents", []):
+				if rec is Dictionary and LightSourceRules.dim_radius_hexes(rec) > 0:
+					grid.add_entity({"hex_position": obj_pos, "is_physical_light_source": true, "color": Color(1.0, 0.78, 0.36), "light_instance_id": str(rec.get("instance_id", "")), "bright_light_radius_hexes": LightSourceRules.bright_radius_hexes(rec), "dim_light_radius_hexes": LightSourceRules.dim_radius_hexes(rec)})
 		if not LocalRoomSearchRules.known(object, actor()): continue
 		objects.add_item("%s%s" % [object["name"], " [locked]" if object.get("locked", false) else ""])
 		objects.set_item_metadata(objects.item_count - 1, object["id"])
@@ -806,6 +838,18 @@ func refresh() -> void:
 				_add_button(action_row, "Drink ¼ day", func(): _result(LocalRoomRules.drink_water(state, str(object["id"]), actor(), daily_water_need * 0.25)))
 				_add_button(action_row, "Drink ½ day", func(): _result(LocalRoomRules.drink_water(state, str(object["id"]), actor(), daily_water_need * 0.5)))
 				_add_button(action_row, "Drink full day", func(): _result(LocalRoomRules.drink_water(state, str(object["id"]), actor(), daily_water_need)))
+		if QuantityRules.room_can_interact(object):
+			var supply_id := str(object["id"])
+			var supply_name := str(object.get("name", "supply"))
+			var supply_room := state
+			_add_button(action_row, "Fill container", func():
+				choose_exact("Fill from %s" % supply_name, QuantityRules.room_fill_options(supply_room, supply_id, actor()), func(o):
+					if not is_same(state, supply_room): return LocalRoomRules.failure("That room is no longer open.")
+					return QuantityRules.fill_from_room_option(supply_room, _selected(objects), actor(), o), func(): return QuantityRules.fill_from_room(state, _selected(objects), actor(), _selected(items)), true))
+			_add_button(action_row, "Pour into", func():
+				choose_exact("Pour into %s" % supply_name, QuantityRules.room_pour_options(supply_room, supply_id, actor()), func(o):
+					if not is_same(state, supply_room): return LocalRoomRules.failure("That room is no longer open.")
+					return QuantityRules.pour_into_room_option(supply_room, _selected(objects), actor(), o), func(): return QuantityRules.pour_into_room(state, _selected(objects), actor(), _selected(items)), true))
 		if "prestidigitation" in actor().known_spells:
 			if float(object.get("volume_cubic_feet", 1001.0)) <= 1.0:
 				_add_button(action_row, "Clean", func():
@@ -1161,6 +1205,7 @@ func stop() -> void:
 		if character.condition_consequence_handler == _on_condition_consequence:
 			character.condition_consequence_handler = Callable()
 	containment_serial += 1
+	exact_choice_serial += 1
 	save_exit_serial += 1
 	_finish_save_exit_choice("")
 	item_lifecycle_serial += 1

@@ -221,6 +221,7 @@ static func run(check: Callable) -> void:
 	var rain_torch: Dictionary = purifier.inventory.backpack_instances().back().duplicate(true)
 	var rain_torch_state: Dictionary = rain_torch.get("state", {}).duplicate(true)
 	rain_torch_state["light_source_lit"] = true
+	rain_torch_state["light_source_remaining_seconds"] = 3600
 	rain_torch["state"] = rain_torch_state
 	purifier.inventory.update_instance(rain_torch)
 	var rain_result := LocalRoomRules.create_or_destroy_water_area(state, "rain", Vector2i(1, 1), purifier, [purifier])

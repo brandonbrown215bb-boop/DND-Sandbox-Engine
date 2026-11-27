@@ -24,7 +24,12 @@ static func bind_grid(grid: HexGrid) -> void:
 static func add_objects(grid: HexGrid) -> void:
 	for object in room().get("objects", []):
 		if not bool(object.get("removed", false)):
-			grid.add_entity({"hex_position": LocalRoomRules.coord(object["position"]), "world_object": object})
+			var pos := LocalRoomRules.coord(object["position"])
+			grid.add_entity({"hex_position": pos, "world_object": object})
+			if str(object.get("kind", "")) == "loose":
+				for rec in object.get("contents", []):
+					if rec is Dictionary and LightSourceRules.dim_radius_hexes(rec) > 0:
+						grid.add_entity({"hex_position": pos, "is_physical_light_source": true, "color": Color(1.0, 0.78, 0.36), "light_instance_id": str(rec.get("instance_id", "")), "bright_light_radius_hexes": LightSourceRules.bright_radius_hexes(rec), "dim_light_radius_hexes": LightSourceRules.dim_radius_hexes(rec)})
 
 
 ## Room-owned wards remain active while an encounter uses the room's grid.

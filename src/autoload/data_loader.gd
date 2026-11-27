@@ -483,6 +483,15 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 	if content_type == "item" and data.has("lift_multiplier") and not ResourcePoolRules._integer(data.lift_multiplier, 2, 10):
 		_load_errors.append("%s %s lift_multiplier must be a whole number from 2 to 10" % [source, data.id])
 		return false
+	if content_type == "item":
+		var quantity_error := QuantityRules.definition_error(data)
+		if not quantity_error.is_empty():
+			_load_errors.append("Item %s in %s: %s" % [data.get("id", ""), source, quantity_error])
+			return false
+		var light_error := LightSourceRules.definition_error(data)
+		if not light_error.is_empty():
+			_load_errors.append("Item %s in %s: %s" % [data.get("id", ""), source, light_error])
+			return false
 	if content_type == "item" and data.has("incoming_negation_rule"):
 		var negation_error := CastInterruptionRules.incoming_negation_rule_error(data.incoming_negation_rule)
 		if not negation_error.is_empty():
