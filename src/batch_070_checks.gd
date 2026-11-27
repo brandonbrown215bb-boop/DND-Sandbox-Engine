@@ -160,6 +160,9 @@ static func _review_stacking(check: Callable) -> void:
 
 
 static func _base_choice(check: Callable) -> void:
+	var trained := actor("cxm07_live_passive_base")
+	trained.ability_scores.set_score("WIS", 16)
+	check.call(trained.get_ac() == 15, "CXM-07 automatic AC reads the live passive formula without an upgrade or equipment refresh")
 	var a := actor("cxm07_base_choice")
 	var row := ModeControls.row(a, ModeControls.BASE_AC_CONTROL)
 	var ordinary := JSON.stringify(["unarmored"])
@@ -255,3 +258,15 @@ static func _base_choice(check: Callable) -> void:
 	reloaded.from_dict(packed)
 	var reequipped := reloaded.inventory.equip_instance(Inventory.Slot.HEAD, bracers)
 	check.call(picked.success and packed.base_ac_choice == upgraded_choice and reequipped and reloaded.base_ac_choice == upgraded_choice and reloaded.get_ac() == 15, "CXM-07 saving while an owned upgrade copy is unequipped preserves its exact base preference")
+	var stunned_ac := actor("cxm07_incapacitated_choice")
+	var valid_token := str(ModeControls.row(stunned_ac, ModeControls.BASE_AC_CONTROL).token)
+	var wrong_budget := Batch057Checks.Budget.new()
+	wrong_budget.active_character = item_owner
+	var wrong_turn := ModeControls.apply(stunned_ac, ModeControls.BASE_AC_CONTROL, "base_ac", ordinary, valid_token, wrong_budget)
+	stunned_ac.add_condition("stunned", 2)
+	var prior_state: int = GameManager.current_state
+	GameManager.current_state = GameManager.GameState.DUNGEON
+	var stunned_room_offers := LocalRoomModes.offers(stunned_ac)
+	var stunned_apply := ModeControls.apply(stunned_ac, ModeControls.BASE_AC_CONTROL, "base_ac", ordinary, str(ModeControls.row(stunned_ac, ModeControls.BASE_AC_CONTROL).token), ModeControls.outside_combat())
+	GameManager.current_state = prior_state
+	check.call(wrong_turn.reason == "wrong_turn" and stunned_room_offers.is_empty() and not stunned_apply.success and stunned_ac.base_ac_choice.is_empty(), "CXM-07 base AC selection refuses wrong-turn combat budgets and incapacitated actors")

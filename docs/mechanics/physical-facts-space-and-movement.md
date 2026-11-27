@@ -38,6 +38,39 @@ Actions or spell steps requiring physical criteria (e.g. Catapult requiring a lo
 - Status checks require the facts they use: `fixed: false` alone proves
   `not_fixed`, but cannot prove that the copy is also unworn and uncarried.
 
+### Carrying and handling measured loads (S-266)
+
+`CarryingRules.limits` uses live Strength and physical size. Carry limits per
+point of Strength are 7.5 lb. for Tiny, 15 for Small or Medium, 30 for Large,
+60 for Huge and 120 for Gargantuan. The ordinary push, drag and lift limit is
+twice the carry limit. `carrying_size_offset` on a race or monster definition
+shifts only the capacity calculation by that many size categories (0–5).
+Forms use their current Strength and size. Caps apply only to supported
+movement modes and preserve a Speed of 0.
+
+Load is derived from exact equipped and backpack copies and their contained or
+attached copies. A copy's measured `state.physical.weight_lb` takes precedence
+over its definition's `weight`. Projected copies on the ground and gear merged
+into a form are excluded according to the form's equipment policy. Unknown
+weights are recorded separately from known pounds. Room Take, combat Utilize
+Take and room party transfers refuse a known overweight result before moving
+any item. Ordinary acquisition can still succeed with unmeasured gear when
+the known weight fits. Already-owned loads whose known weight exceeds capacity
+cap Character Speed at 5 feet. Lowering the load recalculates Speed and the
+combat movement budget retains the distance already used.
+
+**Move load** in a room shifts a loose object or movable container by one hex.
+Push and Drag keep the object on the same level. Lift can set it down on an
+adjacent surface within 5 feet vertically. Selecting an exact carried item
+with `lift_multiplier` (a whole number from 2–10) also offers Hoist, which
+multiplies only the lift limit. The action checks reach, ground, known mass and
+one-hex size, and placement again at confirmation. Unknown target mass refuses
+measured handling. Above the carry limit the operation allows at
+most 5 feet of Speed. A successful shift takes six seconds and preserves the
+object and its contents. Room provisions recorded in pounds add directly to the
+load. Currency weight, unweighed liquids, extended dragging, rigging or
+suspension, mounted loads and combat object shifts are outside this host.
+
 ## 2. Plane, location, and available-space facts (S-033)
 
 S-033 provides side-effect-free querying of placement facts:

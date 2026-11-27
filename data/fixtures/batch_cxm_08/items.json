@@ -1,0 +1,8 @@
+[
+  {"id": "fixture:carry_case", "name": "Test Case", "type": "tool", "weight": 5,
+    "container": {"compartments": [{"id": "main", "max_weight": 250}]}},
+  {"id": "fixture:carry_ballast", "name": "Test Ballast", "type": "tool", "weight": 140, "size": "small"},
+  {"id": "fixture:carry_shield", "name": "Test Shield", "type": "shield", "weight": 5, "ac_bonus": 2},
+  {"id": "fixture:carry_pulley", "name": "Test Pulley", "type": "tool", "weight": 5, "lift_multiplier": 4},
+  {"id": "fixture:carry_unknown", "name": "Test Unweighed Load", "type": "tool"}
+]

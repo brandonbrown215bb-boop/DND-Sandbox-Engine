@@ -770,6 +770,8 @@ func refresh() -> void:
 	var object := LocalRoomRules.get_object(state, _selected(objects))
 	if not object.is_empty():
 		_add_button(action_row, "Inspect", func(): _interact("inspect"))
+		if LocalRoomRules.movable_load(object):
+			_add_button(action_row, "Move load", func(): _move_load(object))
 		if not object.get("tethers", {}).is_empty() and not bool(object.get("fixed", false)):
 			_add_button(action_row, "Move tether anchor", func():
 				pending_search.clear()
@@ -870,6 +872,44 @@ func refresh() -> void:
 	hud.btn_rest.disabled = true
 	hud.update_hud()
 	grid.queue_redraw()
+
+func _move_load(object: Dictionary) -> void:
+	var owner := actor()
+	var room := state
+	var from := LocalRoomRules.coord(object.position)
+	var position: Array = room.get("party_positions", {}).get(owner.character_id, [])
+	var size := PhysicalFactsRules.get_size(owner)
+	if position.is_empty() or SummonArrivalRules.body_distance(from, LocalRoomRules.coord(position), size) != 1:
+		_result(LocalRoomRules.failure("Stand next to the load first."))
+		return
+	var origin := LocalRoomRules.coord(position)
+	var tool_id := _selected(items)
+	var actions := [{"operation": "push", "tool": "", "label": "Push"}, {"operation": "drag", "tool": "", "label": "Drag"}, {"operation": "lift", "tool": "", "label": "Lift"}]
+	if CarryingRules.lift_multiplier(owner, tool_id) > 1:
+		actions.append({"operation": "lift", "tool": tool_id, "label": "Hoist"})
+	var options := []
+	var refusal := "There is no nearby space for that load."
+	for action in actions:
+		var handling := CarryingRules.handling(owner, object, action.operation, action.tool)
+		if not str(handling.error).is_empty():
+			refusal = str(handling.error)
+			continue
+		var directions := ["east", "northeast", "northwest", "west", "southwest", "southeast"]
+		for index in directions.size():
+			var destination := HexUtils.get_neighbor(from, index)
+			var distance := SummonArrivalRules.body_distance(destination, origin, size)
+			if distance == 0 or (action.operation != "push" and distance > 1): continue
+			if not LocalRoomRules.passable(room, destination): continue
+			var error := LocalRoomRules.shift_load_error(room, owner, object, from, destination, action.operation, action.tool, characters)
+			if not error.is_empty():
+				if error not in ["Another object occupies that space.", "Choose a neighboring space within reach."]: refusal = error
+				continue
+			options.append({"label": "%s %s" % [action.label, directions[index]], "destination": destination, "operation": action.operation, "tool": action.tool})
+	choose_exact("Move %s" % str(object.get("name", "load")), options, func(option):
+		if not is_same(state, room): return LocalRoomRules.failure("That room is no longer open.")
+		return LocalRoomRules.shift_load(room, owner, object, from, option.destination, option.operation, option.tool, characters),
+		func(): return LocalRoomRules.failure(refusal), true)
+
 
 func _interact(action: String, instance_id: String = "") -> void:
 	if room_strike_pending: return

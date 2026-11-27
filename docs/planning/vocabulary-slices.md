@@ -3717,7 +3717,7 @@ catalog or complete the newly planned rows.
 | S-248 — Non-EventResolver check hosts apply proficiency and condition modes (P3) | Accepted 2026-10-29 ([verified boundary](#srd-condition-and-roll-host-spine)) | V-100, V-012, V-003 | EventResolver.resolve_skill_check, a new monster-check helper, both Cunning Action Hide branches, overworld ambush Stealth, monster zone escape and monster tether escape/rescue apply proficiency consistently and Poisoned/Frightened/Exhaustion check modes. Source: [core-8](../audits/core-rules-2.md). | S-235, S-237 |
 | S-249 — Ammunition consumption and recovery (P8) | Verified CXM-01 2026-11-08 ([boundary](#exact-ammunition-spending-and-recovery)) | V-076 | A Longbow attack with 0 arrows is refused; two attacks from 3 leave 1; one minute after combat recovers floor(half) spent; the count survives save/load. Source: [items-1](../audits/items.md). | S-049/S-196/S-064 reuse; no S-197 gate |
 | S-250 — Weapon range bands and the Heavy predicate (P3) | Verified ([boundary](#five-quick-wins)) | V-012, V-005 | Long-range attacks roll with Disadvantage and beyond-long are refused; Heavy weapons give Disadvantage below STR 13 (melee) or DEX 13 (ranged); thrown weapons keep the wielder's ability. Source: [items-2](../audits/items.md). | S-091 |
-| S-251 — Worn-armor predicates (P1) | Planned | V-005, V-012 | Armor STR requirement Speed −10, Stealth Disadvantage and untrained-armor STR/DEX D20 Disadvantage plus casting refusal apply while worn and clear when removed. Source: [items-3](../audits/items.md). | S-028, S-091 |
+| S-251 — Worn-armor predicates (P1) | Bounded, [CXM-07](#worn-penalties-and-legal-base-ac) | V-005, V-012 | Armor STR requirement Speed −10, Stealth Disadvantage and untrained-armor STR/DEX D20 Disadvantage plus casting refusal apply while worn and clear when removed. Source: [items-3](../audits/items.md). | S-028, S-091 |
 | S-252 — Don/Doff timing (P2) | Verified ([boundary](#five-quick-wins)) | V-045 | Equipping or removing armor outside combat advances campaign time by the table value; Medium/Heavy cannot be donned in combat; a Shield costs the Utilize action; the result reports time spent. Source: [items-4](../audits/items.md). | S-064 |
 | S-253 — Attunement prerequisites (P8) | Planned | V-079 | Class-qualified attunement refuses an ineligible creature with the reason, accepts an eligible one, and leaves unqualified items unchanged. Source: [items-5](../audits/items.md). | S-202 |
 | S-254 — Item-sourced spell casting with item overrides (P5) | Planned | V-028, V-024, V-030 | One item-casting host replaces the wand_of_magic_missiles ID branch: Spell Scrolls (list check, DC 10 + level read check, consumed), potion-delivered spell effects with source overrides (no Concentration, fixed DC, rolled-once duration, not a cast), and charge-spending wands/staffs/worn items with fixed DC/level, limited options and self-only targets. Source: [items-6 + items-10 + items-14](../audits/items.md). | S-134, S-126, S-139, S-006, S-060 |
@@ -3732,7 +3732,7 @@ catalog or complete the newly planned rows.
 | S-263 — Item reactions on the wielder's own save, attack-target swaps and absorption (P3) | Planned | V-013 | A failed DEX save offers the item's Reaction + charge to succeed; no Reaction or wrong ability offers nothing. Extension (4221f89): attack-target swap reactions (Arrow-Catching Shield; Shield of Missile Attraction curse), Dwarven Plate forced-movement reduction and Staff of the Magi absorption are additional affects. Source: [items-17](../audits/items.md). | S-092, S-006 |
 | S-264 — Multi-day and long cooldowns on item powers (P2) | Planned | V-041, V-045 | An item power with `uses_per: days` is refused until its day count elapses from the use time on that copy (Figurine of Wondrous Power, Horn of Valhalla, Oathbow, Manuals/Tomes); separate copies keep separate clocks; save/load keeps the refusal. Source: [items-19](../audits/items.md). | S-064, S-014 |
 | S-265 — Dice-expression charge recovery and recharge branches (P2) | Planned | V-044 | Charge recovery accepts a dice expression (Staff of Power 2d8+4 gives the 6–20 distribution over seeded dawns) and the last-charge roll can branch to a regain outcome (20 regains 1d8+2) instead of degrading. Source: [items-20](../audits/items.md). | S-006, S-063 |
-| S-266 — Carrying capacity, drag/lift/push and lift multipliers (P8) | Planned | V-076, V-005 | STR- and size-derived carry and drag/lift/push limits: over the carry limit Speed is at most 5 ft; an item can multiply the lift limit (Block and Tackle ×4); removing weight restores Speed. Mount riding stays out of scope. Source: [items-21](../audits/items.md). | S-196, S-049 |
+| S-266 — Carrying capacity, drag/lift/push and lift multipliers (P8) | Bounded, [CXM-08](#carrying-capacity-and-room-load-handling) | V-076, V-005 | STR- and size-derived carry and drag/lift/push limits. Speed is at most 5 ft above the carry limit. An exact tool can multiply the lift limit. Source: [items-21](../audits/items.md). | S-196, S-049 |
 | S-267 — Result-triggered retarget chain (leap) (P5) | Planned | V-032 | A matching captured damage face offers a new legal target within range of the previous one with a fresh attack and damage roll, capped by slot level, no repeat creatures, refusal spends nothing. Source: [spells-2](../audits/spells.md). | S-127 |
 | S-268 — Surface state change with trapped occupants (P7) | Planned | V-069, V-064 | A water terrain cell becomes ice for a timed duration; swimmers at its surface gain a source-owned Restrained that an Athletics check ends; expiry restores water; both states survive reload. Source: [spells-3](../audits/spells.md). | S-179, S-168, S-087 |
 | S-269 — Compelled movement directive (P7) | Planned | V-069, V-059 | A source compels movement away/toward/in a direction by the safest route (Fear, Antipathy/Sympathy, Compulsion, Confusion, Command Approach/Flee), using S-241 granted-movement mechanics and stopping where no legal move remains. Source: [spells-4](../audits/spells.md). | S-241, S-179, S-183 |
@@ -3995,3 +3995,27 @@ must agree; incapacitated participants and stale or repeated selections cannot
 exchange. Exact totals move, and dependent steed counts follow their owners.
 The choice is transient and late or grouped arrivals do not reopen it. The
 loaded feat syntax is in [progression choices](../mechanics/progression-choices.md#backgrounds-cxm-04--s-231).
+
+## Worn penalties and legal base AC
+
+**CXM-07 / S-251.** The Windows logic suite and `quick_wins_flow` prove the
+actual room and combat armor controls, the inclusive Strength threshold,
+untrained penalties and spell refusal before payment, Shield training, live
+base AC selection, and movement already spent after doffing. The combat
+Features menu opens for a passive-only chooser. Barkskin floors the resulting
+total AC. Both checkpoint types reject forged or malformed AC choices and
+restore the legal room choice on a fresh launch in `quick_wins_reload`.
+The [armor contract](../mechanics/equipment-timing.md#worn-armor-and-base-ac-choice-cxm-07)
+describes the data and controls. Catalog conversion stays separate.
+
+## Carrying capacity and room load handling
+
+**CXM-08 / S-266.** The Windows logic suite and `quick_wins_flow` exercise an
+exact load at and over capacity, size changes, an overweight room Take and
+transfer, a stale room destination, room push/drag/hoist, and preservation of
+spent combat movement after unloading. `quick_wins_reload` recovers the exact
+stowed copy and recalculated totals from both checkpoint types. The
+[handling contract](../mechanics/physical-facts-space-and-movement.md#carrying-and-handling-measured-loads-s-266)
+records data, scope and unknown-weight behavior. Hoisting and object shift are
+one-hex room operations. Catalog consumers, measured-liquid mass, combat load
+shifts and mounted loads remain separate.

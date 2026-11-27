@@ -477,6 +477,12 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 		if not data.has(field):
 			_load_errors.append("%s missing required field '%s' in %s" % [content_type.capitalize(), field, source])
 			return false
+	if content_type in ["race", "monster"] and data.has("carrying_size_offset") and not ResourcePoolRules._integer(data.carrying_size_offset, 0, 5):
+		_load_errors.append("%s %s carrying_size_offset must be a whole number from 0 to 5" % [source, data.id])
+		return false
+	if content_type == "item" and data.has("lift_multiplier") and not ResourcePoolRules._integer(data.lift_multiplier, 2, 10):
+		_load_errors.append("%s %s lift_multiplier must be a whole number from 2 to 10" % [source, data.id])
+		return false
 	if content_type == "item" and data.has("incoming_negation_rule"):
 		var negation_error := CastInterruptionRules.incoming_negation_rule_error(data.incoming_negation_rule)
 		if not negation_error.is_empty():

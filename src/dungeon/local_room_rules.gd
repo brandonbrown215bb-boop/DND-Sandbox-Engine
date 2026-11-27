@@ -752,6 +752,54 @@ static func finish_strike(object: Dictionary, weapon: Dictionary, character: Cha
 	var dealt := CombatObjectRules.apply_damage(object, int(result.get("damage", 0)), str(weapon.get("damage_type", "bludgeoning"))) if bool(result.get("hit", false)) else 0
 	return {"success": true, "seconds": 6, "message": "%s strikes %s and deals %d damage%s." % [character.character_name, str(object["name"]), dealt, "; the barrier breaks" if int(object.get("hp", 1)) == 0 else ""], "damage": dealt, "hit": bool(result.get("hit", false))}
 
+static func movable_load(object: Dictionary) -> bool:
+	return object.get("kind", "") in ["loose", "container"] and object.get("fixed", true) == false and int(object.get("hp", 1)) > 0 and not bool(object.get("copy_destroyed", false)) and not bool(object.get("removed", false)) and object.get("tethers", {}).is_empty()
+
+
+static func shift_load_error(state: Dictionary, actor: Character, object: Dictionary, from: Vector2i, to: Vector2i, operation: String, tool_id: String, party: Array) -> String:
+	if actor == null or not actor.is_alive or CombatAction.is_incapacitated(actor): return "That character cannot move the load."
+	var id := str(object.get("id", ""))
+	if not is_same(get_object(state, id, actor), object) or not movable_load(object) or coord(object.position) != from:
+		return "That load is no longer in place."
+	if ContainmentRules.involved(state, "object", id) or not ContainmentRules.relation(state, "character", actor.character_id).is_empty():
+		return "Release the contained occupants before handling the load."
+	var position: Array = state.get("party_positions", {}).get(actor.character_id, [])
+	if position.is_empty() or PhysicalFactsRules.get_plane(actor, state) != PhysicalFactsRules.get_plane(object, state):
+		return "That load is out of reach."
+	var origin := coord(position)
+	var actor_size := PhysicalFactsRules.get_size(actor)
+	var floor_feet := elevation_feet(state, from)
+	if SummonArrivalRules.body_distance(from, origin, actor_size) != 1 or altitude_feet(state, actor.character_id) != floor_feet or int(object.get("altitude_feet", floor_feet)) != floor_feet:
+		return "Stand next to the load on the same level."
+	var size := PhysicalFactsRules.get_size(object)
+	if size not in ["tiny", "small", "medium"]: return "Only loads with a known one-hex size can be moved here."
+	var handling := CarryingRules.handling(actor, object, operation, tool_id)
+	if not str(handling.error).is_empty(): return str(handling.error)
+	if int(handling.speed_feet) < 5: return "That character cannot move the load 5 feet."
+	var range_to_destination := SummonArrivalRules.body_distance(to, origin, actor_size)
+	if HexUtils.get_distance(from, to) != 1 or range_to_destination == 0 or range_to_destination > (2 if operation == "push" else 1):
+		return "Choose a neighboring space within reach."
+	if not object_at(state, to).is_empty(): return "Another object occupies that space."
+	var height_change := absi(floor_feet - elevation_feet(state, to))
+	if height_change > (5 if operation == "lift" else 0) or requires_surface_traversal(surface_at(state, to)):
+		return "The surface cannot receive that load."
+	var placement := ContainmentRules.placement_state(state, party)
+	var blocked := PlacementRules.legal_error(placement, from, to, size, 1, placement.reserved)
+	placement._placement_grid.free()
+	return blocked
+
+
+static func shift_load(state: Dictionary, actor: Character, object: Dictionary, from: Vector2i, to: Vector2i, operation: String, tool_id: String, party: Array) -> Dictionary:
+	var error := shift_load_error(state, actor, object, from, to, operation, tool_id, party)
+	if not error.is_empty(): return failure(error)
+	var floor_feet := elevation_feet(state, from)
+	var destination_feet := elevation_feet(state, to)
+	object.position = [to.x, to.y]
+	if object.has("altitude_feet") or destination_feet != floor_feet:
+		object["altitude_feet"] = destination_feet
+	return {"success": true, "seconds": 6, "message": "%s moved %s 5 feet (%s)." % [actor.character_name, object.get("name", "the load"), operation]}
+
+
 static func interact(state: Dictionary, id: String, action: String, character: Character, instance_id: String = "", check_context: Dictionary = {}) -> Dictionary:
 	if ContainmentRules.involved(state, "object", id) or (character != null and not ContainmentRules.relation(state, "character", character.character_id).is_empty()): return failure("Internal interaction and occupied container changes require release support.")
 	var object := get_object(state, id, character)
@@ -899,6 +947,8 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 				for field in ["material", "size", "weight_lb", "fixed", "hp", "max_hp"]:
 					if object.has(field): record["state"]["physical"][field] = object[field]
 				record["state"]["physical"] = RoomMeasurements.known_fields(record["state"]["physical"], str(record.get("definition_id", ""))) # S-032
+			var load_error := CarryingRules.carry_error(character, record)
+			if not load_error.is_empty(): return failure(load_error)
 			if not character.inventory.receive_instance(record): return failure("Your backpack is full or that item cannot be received.")
 			contents.remove_at(selected)
 			if str(object.get("kind", "")) == "loose" and contents.is_empty(): object["removed"] = true
@@ -1431,5 +1481,9 @@ static func transfer(state: Dictionary, character: Character, recipient: Charact
 	var origin := coord(state["party_positions"][character.character_id])
 	var destination := coord(state["party_positions"][recipient.character_id])
 	if HexUtils.get_distance(origin, destination) > 1: return failure("Move next to the recipient first.")
+	var copy := character.inventory.get_instance(instance_id)
+	if copy.is_empty(): return failure("Select an item that is still carried.")
+	var load_error := CarryingRules.carry_error(recipient, copy)
+	if not load_error.is_empty(): return failure(load_error)
 	if not character.inventory.transfer_instance(instance_id, recipient.inventory): return failure("Transfer refused; items unchanged.")
 	return {"success": true, "seconds": 6, "message": "Item transferred to %s." % recipient.character_name}

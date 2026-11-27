@@ -36,7 +36,8 @@ occur once. Extra fields and malformed values refuse at content loading.
 `SourceBenefitRules.query(character)` returns separate plain receipts containing
 owner, recipient, carrier kind, exact source, definition and payload. Querying
 does not acquire anything, charge resources, allocate identities or roll dice.
-`Character.get_ac()` and walking `get_speed()` sum the eligible additions. This
+`Character.get_ac()` and walking `get_speed()` sum the eligible additions.
+Barkskin's floor applies to the resulting total AC. This
 operation explicitly adds all independent authored sources, including identical
 definitions. It does not implement named spell nonstacking or general stacking
 policies. Authors must not treat it as certification of those rules.

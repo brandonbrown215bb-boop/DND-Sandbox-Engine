@@ -132,7 +132,7 @@ static func run(check: Callable) -> void:
 	check.call(not SorcererRules.can_extend_spell(extender, DataLoader.get_spell("fixture:l_spell_plain")) and SorcererRules.can_extend_spell(extender, DataLoader.get_spell("barkskin")), "L: unsupported duration extension is unavailable before payment; ordinary Extended Spell remains eligible")
 	ClassProgression.choose_feature_option(floor_actor, "fixture:l_choice_plain", "l_grant_plain")
 	SpellEffects.grant_barkskin(floor_actor, SpellEffects.begin_cast(floor_actor, DataLoader.get_spell("barkskin")))
-	check.call(floor_actor.get_ac() == 19, "L: additive AC benefit applies after existing AC floor")
+	check.call(floor_actor.get_ac() == 17, "L: Barkskin floors total AC after the source-owned addition")
 	var passive := actor("passive")
 	check.call(SourceBenefitRules.query(passive).size() == 1 and passive.get_ac() == passive.base_ac + 4 and passive.get_speed() == passive.speed + 2, "L: direct passive feature uses the same projection and exact entitlement")
 	var passive_restored := Character.new()

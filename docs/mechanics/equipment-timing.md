@@ -14,18 +14,17 @@ control in combat spends the character's Action; outside combat its one-action
 don/doff is represented as six seconds. Armor class updates only after the
 equipment change succeeds.
 
-## Worn armor work in progress
+## Worn armor and base AC choice (CXM-07)
 
-CXM-07 is not complete. The current implementation reads an armor item's
-`strength_requirement` and `stealth_disadvantage`, checks its armor category
-against the wearer's training, and checks Shield training separately. It applies
-the resulting movement and roll penalties and refuses new casts while wearing
-untrained armor. Chain Mail, Splint and Plate carry their source Strength
-requirements. The room and combat mode controls also offer a base AC choice
-when multiple formulas are legal. Choices retain the exact source; the automatic
-option takes the highest legal base. A source that is no longer eligible falls
-back to the automatic result. A temporarily ineligible owned source keeps its
-preference; a source that has gone is cleared when saving.
-Protection additions and Barkskin's later floor still apply independently.
-CXM-07 remains open until the actual controls and both fresh-process checkpoint
-routes have passed the full assignment checks.
+Worn armor reads `strength_requirement` and `stealth_disadvantage` from the
+item. Strength below the requirement reduces Speed by 10 feet. Wearing armor
+without its category training imposes Disadvantage on Strength and Dexterity
+D20 Tests and prevents new casts before payment. Shield training gates its AC
+bonus separately. Chain Mail, Splint and Plate declare Strength requirements.
+
+The room mode controls and combat Features menu offer a free base AC choice when
+multiple formulas are legal. Automatic uses the highest live formula. If the selected
+source is temporarily ineligible, Automatic takes effect until that source
+returns. A source that is gone is cleared when saving. Additions contribute to
+total AC before Barkskin applies its floor. See the
+[verified scope](../planning/vocabulary-slices.md#worn-penalties-and-legal-base-ac).

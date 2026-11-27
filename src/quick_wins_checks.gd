@@ -6,6 +6,7 @@ static func load_fixtures() -> void:
 	DataLoader._load_json_file("res://data/fixtures/quick_wins/items.json", "item")
 	DataLoader._load_json_file("res://data/fixtures/quick_wins/feats.json", "feat")
 	DataLoader._load_json_file("res://data/fixtures/quick_wins/spells.json", "spell")
+	DataLoader._load_json_file("res://data/fixtures/batch_cxm_08/items.json", "item")
 
 static func target() -> Dictionary:
 	return {"id":"quick_target", "name":"Quick target", "current_hp":200, "max_hp":200, "is_alive":true, "armor_class":-100, "conditions":{}, "ability_scores":{"DEX":10}}
@@ -18,6 +19,65 @@ static func run(check: Callable) -> void:
 	_ranges(check)
 	_budget(check)
 	_armor(check)
+	_carrying(check)
+
+static func _carrying(check: Callable) -> void:
+	var carrier := Character.new()
+	carrier.character_id = "cxm08_carrier"
+	carrier.ability_scores.strength = 10
+	var case_id := Batch041Checks.add_copy(carrier, "fixture:carry_case")
+	var ballast := Batch041Checks.add_copy(carrier, "fixture:carry_ballast")
+	var shield := Batch041Checks.add_copy(carrier, "fixture:carry_shield")
+	carrier.inventory.equip_instance(Inventory.Slot.SHIELD, shield)
+	var at_limit := CarryingRules.inventory_load(carrier)
+	var stowed := ContainerRules.put(carrier.inventory, case_id, ballast, "main")
+	check.call(stowed.success and at_limit == {"known_lb": 150.0, "unknown": 0} and CarryingRules.inventory_load(carrier) == at_limit and carrier.get_speed() == 6, "CXM-08 worn, carried and stowed copies count once, with full Speed at the carry limit")
+	var giver := Character.new()
+	giver.character_id = "cxm08_giver"
+	var gift := Batch041Checks.add_copy(giver, "fixture:carry_case")
+	var transfer := LocalRoomRules.transfer({"party_positions": {giver.character_id: [0, 0], carrier.character_id: [1, 0]}}, giver, carrier, gift)
+	check.call(not transfer.success and not giver.inventory.get_instance(gift).is_empty() and carrier.inventory.get_instance(gift).is_empty(), "CXM-08 overweight room transfer leaves the exact gift with the giver")
+	var pulley := Batch041Checks.add_copy(carrier, "fixture:carry_pulley")
+	carrier.set_movement_speed_feet("swim", 20)
+	check.call(carrier.get_speed() == 1 and carrier.movement_speed_feet("swim") == 5, "CXM-08 an already-owned overweight load caps walking and swimming at 5 feet")
+	carrier.add_condition("enlarge", 2)
+	check.call(CarryingRules.limits(carrier) == {"carry_lb": 300.0, "handle_lb": 600.0} and carrier.get_speed() == 6, "CXM-08 live size changes raise capacity without changing the carried copies")
+	carrier.remove_condition("enlarge")
+	var heavy := {"weight_lb": 450, "kind": "loose", "contents": []}
+	var bare_lift := CarryingRules.handling(carrier, heavy, "lift")
+	var hoist := CarryingRules.handling(carrier, heavy, "lift", pulley)
+	check.call(not str(bare_lift.error).is_empty() and str(hoist.error).is_empty() and hoist.speed_feet == 5 and not CarryingRules.handling(carrier, heavy, "push", pulley).error.is_empty(), "CXM-08 the exact owned pulley multiplies lifting only, with the over-carry 5-foot cap")
+	var removed := carrier.inventory.take_instance(pulley)
+	check.call(not removed.is_empty() and carrier.get_speed() == 6 and not CarryingRules.handling(carrier, heavy, "lift", pulley).error.is_empty(), "CXM-08 unloading restores Speed and a removed tool cannot hoist")
+	var unknown_item := Batch041Checks.add_copy(carrier, "fixture:carry_unknown")
+	var legacy_copy := carrier.inventory.get_instance(unknown_item)
+	legacy_copy.state.physical = {"room_id": "old_room", "object_id": "placed:" + unknown_item, "weight_lb": 1.0, "size": "Tiny", "material": "mixed"}
+	carrier.inventory.update_instance(legacy_copy)
+	var full_push := CarryingRules.handling(carrier, {"weight_lb": 300}, "push")
+	check.call(CarryingRules.inventory_load(carrier) == {"known_lb": 150.0, "unknown": 1} and full_push.error.is_empty() and full_push.speed_feet == 5 and not CarryingRules.handling(carrier, {}, "drag").error.is_empty(), "CXM-08 a legacy stamped copy stays unmeasured, a measured load can be pushed at the exact limit, and an unmeasured target refuses")
+	var beast := {"id": "fixture:carry_beast", "name": "Pack Beast", "hit_points": 11, "armor_class": 10, "speed": 8, "attacks": [], "ai_behavior": "aggressive", "size": "medium", "ability_scores": {"STR": 14}, "carrying_size_offset": 1}
+	var valid_beast := DataLoader._validate_content(beast, "monster", "fixture")
+	DataLoader.monsters["fixture:carry_beast"] = beast
+	var spawned_limits := CarryingRules.limits({"monster_id": "fixture:carry_beast", "size": "medium", "ability_scores": {"STR": 14}})
+	DataLoader.monsters.erase("fixture:carry_beast")
+	check.call(valid_beast and CarryingRules.limits(beast) == {"carry_lb": 420.0, "handle_lb": 840.0} and spawned_limits == {"carry_lb": 420.0, "handle_lb": 840.0} and PhysicalFactsRules.get_size(beast) == "medium", "CXM-08 a creature's capacity size offset validates and applies on raw and spawned records while leaving its actual footprint unchanged")
+	var broken_chest := {"id": "broken_chest", "kind": "container", "fixed": false, "hp": 0, "weight_lb": 25.0, "size": "small", "contents": []}
+	var spilled_pack := {"id": "spilled_pack", "kind": "container", "fixed": false, "hp": 1, "copy_destroyed": true, "weight_lb": 5.0, "size": "small", "contents": []}
+	check.call(not LocalRoomRules.movable_load(broken_chest) and not LocalRoomRules.movable_load(spilled_pack) and not CarryingRules.handling(carrier, broken_chest, "drag").error.is_empty(), "CXM-08 destroyed containers and spilled copy remnants cannot be moved as intact loads")
+	var druid := Character.new()
+	druid.character_id = "cxm08_druid"
+	druid.class_id = "druid"
+	druid.level = 2
+	druid.features.append({"id": "druid_wild_shape", "name": "Wild Shape", "resource_id": "druid_wild_shape_uses"})
+	DruidRules.learn_form(druid, "wolf")
+	druid.feature_uses["druid_wild_shape_uses"] = 1
+	Batch041Checks.add_copy(druid, "fixture:carry_ballast")
+	var shaped := DruidRules.transform(druid, "wolf")
+	var merged_load := CarryingRules.inventory_load(druid)
+	var wolf_speed := druid.get_speed()
+	Batch041Checks.add_copy(druid, "fixture:carry_ballast")
+	Batch041Checks.add_copy(druid, "fixture:carry_ballast")
+	check.call(shaped.get("success", false) and merged_load == {"known_lb": 0.0, "unknown": 0} and wolf_speed > 1 and CarryingRules.inventory_load(druid) == {"known_lb": 280.0, "unknown": 0} and druid.get_speed() == 1, "CXM-08 pre-Wild Shape gear merges, while items acquired in beast form count against beast capacity and Speed")
 
 static func _generation(check: Callable) -> void:
 	var rolled := AbilityScores.roll_generation(123456)

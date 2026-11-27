@@ -33,6 +33,8 @@ __pycache__/
 venv/
 
 # Machine-specific agent/index state and editor layouts
+/.claude/
+/CLAUDE.md
 /.codex/
 /.codex-remote-attachments/
 /.codegraph/*

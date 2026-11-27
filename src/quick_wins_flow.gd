@@ -3,6 +3,7 @@ extends RefCounted
 
 const SLOT := "quick_wins"
 const PLAYER_SLOT := "quick_wins_players"
+const CARRY_RECEIPT := "user://quick_wins_carry.json"
 
 static func run(h: Node) -> void:
 	h._enter_test("quick_wins_flow")
@@ -12,6 +13,14 @@ static func run(h: Node) -> void:
 	if c == null: h._exit_test(); return
 	await combat_controls(h, c)
 	await room_controls(h, c)
+	var case_id := Batch041Checks.add_copy(c, "fixture:carry_case")
+	var ballast := Batch041Checks.add_copy(c, "fixture:carry_ballast")
+	var stowed := ContainerRules.put(c.inventory, case_id, ballast, "main")
+	var receipt := FileAccess.open(CARRY_RECEIPT, FileAccess.WRITE)
+	if receipt != null:
+		receipt.store_string(JSON.stringify({"case": case_id, "ballast": ballast, "load": CarryingRules.inventory_load(c)}))
+		receipt.close()
+	h._assert(stowed.success and receipt != null, "CXM-08 an exact stowed copy and its carrying totals are ready for both checkpoints")
 	# An ordinary damage-only cast retains 50 of its 60-point budget.
 	var spell := DataLoader.get_spell("fixture:budget_light")
 	var victim := QuickWinsChecks.target()
@@ -43,7 +52,7 @@ static func run(h: Node) -> void:
 	h._assert(SaveManager._validate_save_data(players).contains("method is not allowed") and SaveManager._validate_save_data(party_only_receipts).contains("method is not allowed"), "S242 campaign restrictions validate both player receipts and party-only receipts")
 	if old_methods == null: campaign.erase("ability_generation_methods")
 	else: campaign["ability_generation_methods"] = old_methods
-	for defect in ["generation", "repeat", "budget", "base_ac"]:
+	for defect in ["generation", "repeat", "budget", "base_ac", "legacy_mage_ac"]:
 		for players_only in [false, true]:
 			var bad := (players if players_only else dto).duplicate(true)
 			var actor: Dictionary = bad.players[0].character if players_only else bad.party.characters[c.character_id]
@@ -52,7 +61,10 @@ static func run(h: Node) -> void:
 				for key in actor.feature_choices:
 					if actor.feature_choices[key] == ["feat:fixture:distinct_origin|divine"]: actor.feature_choices[key] = ["feat:fixture:distinct_origin|arcane"]
 			elif defect == "budget": actor.spell_effects[source].damage_budget_total = 60
-			else: actor["base_ac_choice"] = JSON.stringify(["protection", "forged:protection:999"])
+			elif defect == "base_ac": actor["base_ac_choice"] = JSON.stringify(["protection", "forged:protection:999"])
+			else:
+				actor["base_ac_choice"] = JSON.stringify(["mage", "legacy"])
+				actor.erase("conditions")
 			h._assert(not SaveManager._validate_save_data(bad).is_empty() and PlayerManager.get_player(0).get("character") == c, "Quick wins malformed %s refuses %s checkpoint before session mutation" % [defect, "players" if players_only else "party"])
 	h._exit_test()
 
@@ -240,9 +252,56 @@ static func combat_controls(h: Node, c: Character) -> void:
 	var doffed := c.inventory.equipment_control_unequip(Inventory.Slot.BODY, combat)
 	combat._sync_changed_movement_speed()
 	h._assert(spent > 0 and doffed.success and is_equal_approx(combat.remaining_speed, float(c.get_speed()) - spent), "CXM-07 removing heavy armor refreshes Speed without refunding movement already spent")
+	await combat_base_ac(h, combat, c)
+	await combat_carry(h, combat, c)
 	h._teardown_scene(combat)
 	await h.get_tree().process_frame
 	c.inventory.equip(Inventory.Slot.BODY, "chain_mail")
+
+static func combat_base_ac(h: Node, combat: Node, c: Character) -> void:
+	var cast := CombatAction.resolve_spell(c, c, DataLoader.get_spell("mage_armor"), false, {}, [], 1, 0)
+	if cast.get("success", false):
+		SpellEffects.grant(c, cast.get("effect_cast", {}), "mage_armor", "start")
+	var features := c.features.duplicate(true)
+	c.features.clear()
+	combat.hud.update_hud(c, combat.tracker)
+	var ordinary := JSON.stringify(["unarmored"])
+	var ordinary_ac := 10 + c.ability_scores.get_ability_modifier("DEX") + c.trained_shield_bonus()
+	var row := ModeControls.row(c, ModeControls.BASE_AC_CONTROL)
+	var menu: PopupMenu = null
+	if not combat.hud.btn_features.disabled:
+		combat.hud.btn_features.pressed.emit()
+		menu = await Batch057Controls._open(h, combat, "Choose base AC:", "Choose base AC: Base Armor Class")
+	var offered := menu != null
+	await Batch052Controls._press(h, menu, ModeControls.option_label(row, "base_ac", ordinary))
+	h._assert(offered and c.has_condition("mage_armor") and c.base_ac_choice == ordinary and c.get_ac() == ordinary_ac and combat._can_spend_action_cost("action"), "CXM-07 actual combat Features opens for a passive-only base AC choice, changes AC and leaves the Action available")
+	c.base_ac_choice = ""
+	c.features.assign(features)
+
+static func combat_carry(h: Node, combat: Node, c: Character) -> void:
+	var original_strength := c.ability_scores.strength
+	var original_load: float = CarryingRules.inventory_load(c).known_lb
+	c.ability_scores.strength = maxi(10, ceili(original_load / 15.0))
+	var original_speed := c.get_speed()
+	var ballast := Batch041Checks.add_copy(c, "fixture:carry_ballast")
+	var extra_ballast := Batch041Checks.add_copy(c, "fixture:carry_ballast")
+	h._p_focus(combat, c, false)
+	combat._reset_turn_action_economy()
+	combat.remaining_speed = float(c.get_speed())
+	var start: float = combat.remaining_speed
+	var origin: Vector2i = combat.player_entities[combat.current_player_idx].hex_position
+	for destination in HexUtils.get_neighbors(origin):
+		if combat.hex_grid.tiles.has(destination): combat.hex_grid.tiles[destination].terrain = HexTile.TerrainType.PLAINS
+	for destination in combat._player_reachable(origin, start, c):
+		if HexUtils.get_distance(origin, destination) != 1: continue
+		await combat._on_hex_clicked(destination)
+		break
+	var spent: float = start - combat.remaining_speed
+	c.inventory.take_instance(ballast)
+	c.inventory.take_instance(extra_ballast)
+	combat._sync_changed_movement_speed()
+	h._assert(start == 1.0 and spent == 1.0 and original_speed > 1 and c.get_speed() == original_speed and is_equal_approx(combat.remaining_speed, float(original_speed) - spent), "CXM-08 combat caps actual overload movement and unloading preserves the spent hex (start=%s spent=%s remaining=%s speed=%s)" % [start, spent, combat.remaining_speed, c.get_speed()])
+	c.ability_scores.strength = original_strength
 
 static func room_controls(h: Node, c: Character) -> void:
 	GameManager.current_state = GameManager.GameState.DUNGEON
@@ -300,14 +359,69 @@ static func room_controls(h: Node, c: Character) -> void:
 				popup.id_pressed.emit(options.find(ordinary) + 1)
 				chosen = ally.base_ac_choice == ordinary
 		h._assert(cast.get("success", false) and chosen and ally.get_ac() == 10 + ally.ability_scores.get_ability_modifier("DEX") + ally.trained_shield_bonus(), "CXM-07 actual room menu selects ordinary AC over Mage Armor: cast=%s chosen=%s offer=%d ac=%d expected=%d armor=%s" % [str(cast), str(chosen), offer_index, ally.get_ac(), 10 + ally.ability_scores.get_ability_modifier("DEX") + ally.trained_shield_bonus(), ally.inventory.get_armor()])
+		await room_carry(h, view, ally)
 	else:
 		h._assert(false, "CXM-07 second player is available in the room")
 	h._teardown_scene(dungeon)
 	await h.get_tree().process_frame
 
+static func room_carry(h: Node, view: LocalRoomView, ally: Character) -> void:
+	var saved_inventory := ally.inventory.to_dict()
+	var strength := ally.ability_scores.strength
+	ally.inventory.from_dict({})
+	ally.ability_scores.strength = 10
+	var pulley := Batch041Checks.add_copy(ally, "fixture:carry_pulley")
+	var ballast := Batch041Checks.add_copy(ally, "fixture:carry_ballast")
+	var object := LocalRoomRules.placed_item(view.state, ally.inventory.take_instance(ballast), Vector2i(0, 1))
+	object.weight_lb = 450.0
+	view.state.objects.append(object)
+	view.refresh()
+	var selected := TetherGroupFlow.select_room_object(view, object.id) and Batch068Controls._select(view, pulley)
+	var clock := int(GameManager.campaign_elapsed_seconds)
+	var took := selected and TetherGroupFlow.press(view, "Take")
+	h._assert(took and not view.last_action_result.success and ally.inventory.get_instance(ballast).is_empty() and object.contents[0].instance_id == ballast and int(GameManager.campaign_elapsed_seconds) == clock, "CXM-08 room Take refuses an overweight copy without moving it or advancing time")
+	var opened := TetherGroupFlow.press(view, "Move load")
+	var menu := view.exact_choice_menu
+	var obstruction := {"id": "carry_test_obstruction", "name": "Unmeasured obstacle", "kind": "loose", "position": [-1, 2], "contents": []}
+	view.state.objects.append(obstruction)
+	await Batch052Controls._press(h, menu, "Hoist southwest")
+	h._assert(opened and LocalRoomRules.coord(object.position) == Vector2i(0, 1) and int(GameManager.campaign_elapsed_seconds) == clock, "CXM-08 a newly occupied destination refuses before moving the load or advancing time")
+	view.state.objects.erase(obstruction)
+	view.refresh()
+	opened = TetherGroupFlow.press(view, "Move load")
+	menu = view.exact_choice_menu
+	var has_menu := menu != null
+	await Batch052Controls._press(h, menu, "Hoist southwest")
+	h._assert(opened and has_menu and LocalRoomRules.coord(object.position) == Vector2i(-1, 2) and object.contents[0].instance_id == ballast and int(GameManager.campaign_elapsed_seconds) == clock + 6, "CXM-08 room Hoist moves the same overweight copy to a free neighboring hex once (opened=%s menu=%s result=%s)" % [opened, has_menu, view.last_action_result])
+	object.weight_lb = 300.0
+	TetherGroupFlow.press(view, "Move load")
+	await Batch052Controls._press(h, view.exact_choice_menu, "Drag west")
+	var dragged := LocalRoomRules.coord(object.position) == Vector2i(-2, 2)
+	TetherGroupFlow.press(view, "Move load")
+	await Batch052Controls._press(h, view.exact_choice_menu, "Push east")
+	h._assert(dragged and LocalRoomRules.coord(object.position) == Vector2i(-1, 2) and object.contents[0].instance_id == ballast and int(GameManager.campaign_elapsed_seconds) == clock + 18, "CXM-08 room Drag and Push move the same measured copy at the exact handling limit")
+	object["altitude_feet"] = 0
+	var elevations: Array = view.state.get_or_add("cell_elevations", [])
+	var ledge_west := {"position": [-2, 2], "feet": 5}
+	var ledge_east := {"position": [-1, 2], "feet": 5}
+	elevations.append(ledge_west)
+	var flat_drag_refused := not bool(LocalRoomRules.shift_load(view.state, ally, object, Vector2i(-1, 2), Vector2i(-2, 2), "drag", "", view.characters).success)
+	var lifted_ledge := LocalRoomRules.shift_load(view.state, ally, object, Vector2i(-1, 2), Vector2i(-2, 2), "lift", "", view.characters)
+	var altitudes: Dictionary = view.state.get_or_add("party_altitudes", {})
+	altitudes[ally.character_id] = 5
+	elevations.append(ledge_east)
+	var pushed_ledge := LocalRoomRules.shift_load(view.state, ally, object, Vector2i(-2, 2), Vector2i(-1, 2), "push", "", view.characters)
+	elevations.erase(ledge_west)
+	elevations.erase(ledge_east)
+	altitudes.erase(ally.character_id)
+	h._assert(flat_drag_refused and lifted_ledge.success and int(object.get("altitude_feet", -1)) == 5 and pushed_ledge.success, "CXM-08 vertical Lift updates object altitude so follow-up handling on the ledge succeeds")
+	ally.inventory.from_dict(saved_inventory)
+	ally.ability_scores.strength = strength
+
 static func run_reload(h: Node) -> void:
 	h._enter_test("quick_wins_reload")
 	QuickWinsChecks.load_fixtures()
+	var expected: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARRY_RECEIPT))
 	for slot in [SLOT, PLAYER_SLOT]:
 		h._assert(SaveManager.load_game(slot), "Quick wins fresh-process load: " + slot)
 		var c: Character = PlayerManager.get_player(0).get("character")
@@ -317,6 +431,10 @@ static func run_reload(h: Node) -> void:
 		h._assert(ally != null and ally.creation_choices.get("ability_generation", {}).get("method", "") == "random_4d6" and ally.creation_choices.ability_generation.seed == 123456 and AbilityScores.saved_generation_error(ally.to_dict()).is_empty(), "S242 fresh process retains seeded random generation without rerolling")
 		h._assert(receipt.get("method", "") == "standard_array" and AbilityScores.saved_generation_error(c.to_dict()).is_empty() and receipt.get("assigned_abilities", []) == ["CHA","DEX","CON","INT","WIS","STR"] and c.origin_feat == "fixture:distinct_origin|arcane" and "fixture:distinct_origin|arcane" not in FeatRules.options(c, "") and "fixture:distinct_origin|divine" not in FeatRules.options(c, ""), "S242/S233 fresh-process checkpoint retains assigned rolls and both distinct parameters")
 		h._assert(c.inventory.get_equipped(Inventory.Slot.BODY) == "chain_mail", "S252 fresh-process checkpoint retains completed armor change")
+		var carried: Array = ContainerRules.contents(c.inventory, str(expected.get("case", "")), "main") if expected is Dictionary else []
+		var actual_load := CarryingRules.inventory_load(c)
+		var same_load := expected is Dictionary and is_equal_approx(float(actual_load.known_lb), float(expected.load.known_lb)) and int(actual_load.unknown) == int(expected.load.unknown)
+		h._assert(carried.size() == 1 and carried[0].instance_id == expected.ballast and same_load, "CXM-08 fresh-process checkpoint restores the exact contained copy and carrying totals (actual=%s receipt=%s)" % [actual_load, expected])
 		if ally != null:
 			h._assert(ally.base_ac_choice == JSON.stringify(["unarmored"]) and ally.has_condition("mage_armor") and ally.get_ac() == 10 + ally.ability_scores.get_ability_modifier("DEX") + ally.trained_shield_bonus(), "CXM-07 fresh-process checkpoint restores the selected ordinary base beside Mage Armor")
 		var source := ""

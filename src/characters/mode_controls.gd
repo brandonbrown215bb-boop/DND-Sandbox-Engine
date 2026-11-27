@@ -45,7 +45,8 @@ static func rows(actor: Character) -> Array[Dictionary]:
 static func row(actor: Character, feature_id: String) -> Dictionary:
 	if feature_id == BASE_AC_CONTROL:
 		var candidates := actor.base_ac_candidates()
-		return {"feature_id": feature_id, "name": "Base Armor Class", "boundary": "passive", "available": true, "reason": "", "active": false, "mode": "", "uses": 0, "max_uses": 0, "alternatives": [], "candidates": candidates, "actions": ["base_ac"] if candidates.size() > 1 and not DruidRules.is_shaped(actor) and ActorProjectionRules.ac(actor) < 0 else [], "token": token(actor, feature_id)}
+		var blocked := "incapacitated" if not actor.is_alive or FeatureModeRules.incapacitated(actor) else ""
+		return {"feature_id": feature_id, "name": "Base Armor Class", "boundary": "passive", "available": blocked.is_empty(), "reason": blocked, "active": false, "mode": "", "uses": 0, "max_uses": 0, "alternatives": [], "candidates": candidates, "actions": ["base_ac"] if blocked.is_empty() and candidates.size() > 1 and not DruidRules.is_shaped(actor) and ActorProjectionRules.ac(actor) < 0 else [], "token": token(actor, feature_id)}
 	var feature := actor.get_feature(feature_id)
 	var owned := FeatureModeRules.owned_rule(actor, feature_id)
 	var live := FeatureModeRules.rule(actor, feature_id)
@@ -158,7 +159,16 @@ static func cost(actor: Character, feature_id: String, kind: String) -> String:
 ## budget is the combat state (or null outside combat: no turn to pay from).
 static func cost_error(actor: Character, feature_id: String, kind: String, budget: Object) -> String:
 	var c := cost(actor, feature_id, kind)
-	if c == "none": return ""
+	if c == "none":
+		if budget == null: return ""
+		if budget is ReactionPayer: return "reaction_trigger_only"
+		if budget is OutsideCombat:
+			if GameManager.current_state == GameManager.GameState.COMBAT: return "in_combat"
+			if FeatureModeRules.incapacitated(actor) or not actor.is_alive: return "incapacitated"
+			return ""
+		if budget.active_character != actor: return "wrong_turn"
+		if FeatureModeRules.incapacitated(actor) or not actor.is_alive: return "incapacitated"
+		return ""
 	if c == "reaction" or budget is ReactionPayer:
 		if c != "reaction" or not budget is ReactionPayer: return "reaction_trigger_only"
 		if FeatureModeRules.incapacitated(actor) or not actor.is_alive: return "incapacitated"
@@ -184,12 +194,12 @@ static func apply(actor: Character, feature_id: String, kind: String, option: St
 	var r := row(actor, feature_id)
 	if kind not in r.actions: return {"success": false, "reason": "unavailable"}
 	if option not in options(r, kind): return {"success": false, "reason": "unknown_option"}
-	if kind == "base_ac":
-		actor.base_ac_choice = "" if option == JSON.stringify(["automatic"]) else option
-		return {"success": true, "reason": "chosen"}
 	var price := cost(actor, feature_id, kind)
 	var refused := cost_error(actor, feature_id, kind, budget)
 	if not refused.is_empty(): return {"success": false, "reason": refused}
+	if kind == "base_ac":
+		actor.base_ac_choice = "" if option == JSON.stringify(["automatic"]) else option
+		return {"success": true, "reason": "chosen"}
 	var seconds := FeatureModeRules.activation_seconds(actor, feature_id, kind)
 	var done := {}
 	match kind:

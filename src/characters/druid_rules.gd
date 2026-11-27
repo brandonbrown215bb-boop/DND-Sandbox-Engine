@@ -262,11 +262,13 @@ static func transform(character: Character, form_id: String) -> Dictionary:
 		return {"success": false, "message": "No Wild Shape uses remain."}
 	if is_shaped(character):
 		revert(character)
+	character.inventory.copies.sync(character.inventory)
 	character.wild_shape_state = {
 		"form_id": form_id,
 		"original_ability_scores": character.ability_scores.to_dict(),
 		"original_speed": character.speed,
-		"equipment_mode": "merged"
+		"equipment_mode": "merged",
+		"merged_copies": character.inventory.copies.records.keys()
 	}
 	var replacement := AbilityScores.new()
 	replacement.from_dict(form.get("ability_scores", {}))

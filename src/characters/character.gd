@@ -610,7 +610,7 @@ func get_speed(ignore_restrained: bool = false) -> int:
 	if DruidRules.is_shaped(self):
 		var form := DruidRules.current_form(self)
 		if not form.is_empty():
-			return maxi(0, int(floor(float(form.get("speed_feet", 5)) / 5.0)) - exhaustion_level)
+			return _cap_load_speed(maxi(0, int(floor(float(form.get("speed_feet", 5)) / 5.0)) - exhaustion_level), 1)
 	var movement_bonus := 0
 	if has_condition("longstrider"):
 		movement_bonus += 2
@@ -628,17 +628,22 @@ func get_speed(ignore_restrained: bool = false) -> int:
 				if int(key) <= level and int(key) > threshold:
 					threshold = int(key)
 			movement_bonus += int(table[str(threshold)]) if threshold > 0 else int(effect.get("bonus", 0))
-	return maxi(0, speed + movement_bonus + SourceBenefitRules.total(self, "speed") + get_modifier("stat", "speed") - exhaustion_level - SpellEffects.condition_amount(self, "speed_reduced") - armor_speed_penalty())
+	var effective_speed := maxi(0, speed + movement_bonus + SourceBenefitRules.total(self, "speed") + get_modifier("stat", "speed") - exhaustion_level - SpellEffects.condition_amount(self, "speed_reduced") - armor_speed_penalty())
+	return _cap_load_speed(effective_speed, 1)
+
+
+func _cap_load_speed(value: int, maximum: int) -> int:
+	return maximum if value > maximum and CarryingRules.over_capacity(self) else value
 
 
 func movement_speed_feet(mode: String = "walk", ignore_restrained: bool = false) -> int:
 	if mode == "walk": return get_speed(ignore_restrained) * 5
 	if mode not in ["climb", "swim", "fly"]: return 0
 	if CombatAction.is_speed_zero(self, ignore_restrained): return 0
-	if mode == "fly" and SpellEffects.has_spell(self, "fly"): return maxi(0, 60 - armor_speed_penalty() * 5)
+	if mode == "fly" and SpellEffects.has_spell(self, "fly"): return _cap_load_speed(maxi(0, 60 - armor_speed_penalty() * 5), 5)
 	if mode == "climb" and SpellEffects.has_spell(self, "spider_climb"): return movement_speed_feet("walk", ignore_restrained)
 	if mode == "swim" and SpellEffects.has_spell(self, "freedom_of_movement"): return movement_speed_feet("walk", ignore_restrained)
-	return maxi(0, int(movement_speeds_feet.get(mode, 0)) - exhaustion_level * 5 - armor_speed_penalty() * 5)
+	return _cap_load_speed(maxi(0, int(movement_speeds_feet.get(mode, 0)) - exhaustion_level * 5 - armor_speed_penalty() * 5), 5)
 
 
 func set_movement_speed_feet(mode: String, feet: int) -> void:
@@ -1686,7 +1691,8 @@ static func saved_base_ac_choice_error(data: Dictionary) -> String:
 		var effects: Variant = data.get("spell_effects", {})
 		if not effects is Dictionary: return "Invalid Mage Armor source."
 		if parts[1] == "legacy":
-			if not data.get("conditions", {}) is Dictionary or not data.conditions.has("mage_armor"): return "Mage Armor source is not active."
+			var saved_conditions: Variant = data.get("conditions", {})
+			if not saved_conditions is Dictionary or not saved_conditions.has("mage_armor"): return "Mage Armor source is not active."
 		elif not effects.get(parts[1]) is Dictionary or effects[parts[1]].get("spell_id", "") != "mage_armor": return "Mage Armor source is not owned."
 	if parts[0] == "protection":
 		var grants: Variant = data.get("protection_grants", [])
@@ -1745,13 +1751,13 @@ func get_ac() -> int:
 			return form_ac
 	var projected_ac := ActorProjectionRules.ac(self)
 	if projected_ac >= 0:
-		return SpellEffects.effective_ac(self, projected_ac) + SourceBenefitRules.total(self, "AC")
-	# Batch 070: an owned base_ac upgrade (even suppressed or merged) reads live, so suppression and switches apply at once.
+		return SpellEffects.effective_ac(self, projected_ac + trained_shield_bonus() + SourceBenefitRules.total(self, "AC"))
 	var template_actor := class_id in ["familiar", "created_actor", "created_creature"]
-	var ac := _equipment_base_ac() if not template_actor and (not protection_grants.is_empty() or features.any(func(f): return f.get("type", "") == "rule_upgrade" and f.get("changes", {}).has("base_ac"))) else base_ac
+	var armor_id := inventory.get_armor()
+	var live_defense := armor_id.is_empty() and features.any(func(f): return not RuleUpgradeRules._effect_of(self, f, "unarmored_defense").is_empty())
+	var ac := _equipment_base_ac() if not template_actor and (not protection_grants.is_empty() or live_defense) else base_ac
 	var protection := ProtectionRules.ac(self,ac)
 	ac = int(protection.base)
-	var armor_id := inventory.get_armor()
 	
 	# Mage Armor offers the 13 + DEX calculation; retain any better unarmored base.
 	if has_condition("mage_armor"):
@@ -1774,7 +1780,7 @@ func get_ac() -> int:
 	if FighterRules.has_style(self, "defense") and not armor_id.is_empty():
 		ac += 1
 	ac += inventory.magic_item_saving_bonus(character_id)
-	return SpellEffects.effective_ac(self, ac) + SourceBenefitRules.total(self, "AC")
+	return SpellEffects.effective_ac(self, ac + SourceBenefitRules.total(self, "AC"))
 
 
 ## Take damage. Returns actual damage dealt after temp HP absorption.

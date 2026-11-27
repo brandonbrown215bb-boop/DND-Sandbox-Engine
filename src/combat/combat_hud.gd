@@ -452,7 +452,6 @@ func update_hud(active_char: Character, tracker: InitiativeTracker) -> void:
 		btn_dodge.disabled = true
 
 	if active_char != null:
-		# Disable features button if character has no active features
 		var has_active := not FamiliarRules.state(active_char).is_empty()
 		for f in active_char.features:
 			if f.get("type", "") in ["active", "triggered", "mode_choice"]:
@@ -462,7 +461,9 @@ func update_hud(active_char: Character, tracker: InitiativeTracker) -> void:
 			has_active = true
 		if SpellEffects.goodberry_count_for_party(PartyManager.characters.values()) > 0:
 			has_active = true
-		btn_features.disabled = not has_active
+		if not has_active:
+			has_active = not ModeControls.row(active_char, ModeControls.BASE_AC_CONTROL).actions.is_empty()
+		btn_features.disabled = not has_active or CombatAction.is_incapacitated(active_char)
 		btn_features.tooltip_text = "No active class features available." if not has_active else "Choose a class feature; unavailable choices explain their requirements."
 
 
@@ -1794,12 +1795,13 @@ func request_mode_control(owner: Character, offer: Dictionary) -> Dictionary:
 		labels[option] = ModeControls.option_label(row, kind, option)
 	_mode_popup_serial += 1
 	var serial := _mode_popup_serial
+	var turn := CombatAction.active_turn_serial
 	var picked := await _request_popup_choice("%s: %s" % [ModeControls.kind_label(kind), row.name], choices, labels)
 	var result := {"success": false, "reason": "canceled"}
 	if picked.is_empty() or picked == "cancel":
 		add_log("%s: canceled; nothing was spent." % row.name)
 		return result
-	if serial != _mode_popup_serial or active_character != owner:
+	if serial != _mode_popup_serial or turn != CombatAction.active_turn_serial or active_character != owner:
 		add_log("That choice is no longer current; nothing was spent.")
 		return {"success": false, "reason": "stale"}
 	result = ModeControls.apply(owner, feature_id, kind, picked, str(offer.token), _mode_budget())

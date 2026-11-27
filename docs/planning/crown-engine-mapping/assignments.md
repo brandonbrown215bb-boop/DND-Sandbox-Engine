@@ -136,7 +136,7 @@ Evidence: [shared-spells.md](../../../docs/mechanics/shared-spells.md), [attack-
 
 ## CXM-07 — Worn penalties and legal base AC (ARMOR)
 
-Runtime status: **In progress**. Worn-item penalties and Shield training are being wired; explicit legal base-AC choice, production-control verification and checkpoint recovery remain open. See [equipment timing](../../mechanics/equipment-timing.md).
+Runtime status: **Bounded delivery**. Worn penalties, Shield training and the legal base AC picker run through room and combat controls. Both checkpoint types retain the chosen formula. See the [verified scope](../vocabulary-slices.md#worn-penalties-and-legal-base-ac).
 
 Owner: **S-251; S-085/S-252 reuse**. Prerequisites: accepted reuse only.
 
@@ -146,13 +146,13 @@ Reuse: Real don/doff and Shield Action; ProtectionRules/RuleUpgradeRules base al
 
 Deliver: Strength Speed penalty, Stealth Disadvantage, untrained STR/DEX D20 penalties/cast refusal on actual hosts; Shield training and choice among legal AC bases. Keep native armor behavior until its consumers are covered.
 
-Source check (2026-11-09): Mage Armor base AC is native (src/characters/character.gd:1603). armor_proficiencies has no gameplay consumer, so untrained penalties and Shield training are genuinely new.
-
 Acceptance: Real Equip/Unequip, checks/attacks/casts at/below STR threshold, trained/untrained and Shield-only. Removal clears only its penalties, never refunds movement. Compare competing base AC and checkpoint recovery; reuse accepted timing proof.
 
 Evidence: [equipment-timing.md](../../../docs/mechanics/equipment-timing.md), [attack-and-ac-upgrades.md](../../../docs/mechanics/attack-and-ac-upgrades.md), [protection_rules.gd](../../../src/characters/protection_rules.gd).
 
 ## CXM-08 — Capacity, mass and handling (CARRY)
+
+Runtime status: **Bounded delivery**. Exact carried weights, character limits, and one-hex room handling have production hosts. Catalog promotion and broader handling remain separate. See the [verified scope](../vocabulary-slices.md#carrying-capacity-and-room-load-handling).
 
 Owner: **S-266; S-196/S-210 reuse**. Prerequisites: accepted reuse only.
 
