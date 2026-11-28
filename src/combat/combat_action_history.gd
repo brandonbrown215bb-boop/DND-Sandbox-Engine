@@ -16,6 +16,7 @@ var _damage_totals_by_pair: Dictionary = {}
 var _combat_turn_damage_start: Dictionary = {}
 var _owner_turn_damage_starts: Dictionary = {}
 var _last_damage_events: Dictionary = {}
+var _turn_attacked_targets_by_actor: Dictionary = {}
 
 
 func reset() -> void:
@@ -32,6 +33,7 @@ func reset() -> void:
 	_combat_turn_damage_start.clear()
 	_owner_turn_damage_starts.clear()
 	_last_damage_events.clear()
+	_turn_attacked_targets_by_actor.clear()
 
 
 func begin_turn(actor, round_number: int) -> void:
@@ -51,6 +53,7 @@ func begin_turn(actor, round_number: int) -> void:
 	_owner_turn_start_events[actor_id] = _event_serial
 	_combat_turn_damage_start = _copy_damage_totals()
 	_owner_turn_damage_starts[actor_id] = _copy_damage_totals()
+	_turn_attacked_targets_by_actor[actor_id] = {}
 
 
 func record_action(actor) -> void:
@@ -73,10 +76,22 @@ func begin_scheduled_interval(round_number: int) -> void:
 
 func record_attack(attacker, target) -> void:
 	var target_id := _actor_id(target)
-	if target_id.is_empty() or _actor_id(attacker).is_empty():
+	var attacker_id := _actor_id(attacker)
+	if target_id.is_empty() or attacker_id.is_empty():
 		return
 	_event_serial += 1
 	_last_attack_events[target_id] = _event_serial
+	var attacked: Dictionary = _turn_attacked_targets_by_actor.get(attacker_id, {})
+	attacked[target_id] = true
+	_turn_attacked_targets_by_actor[attacker_id] = attacked
+
+
+func attacked_this_turn(attacker, target) -> bool:
+	var attacker_id := _actor_id(attacker)
+	var target_id := _actor_id(target)
+	if attacker_id.is_empty() or target_id.is_empty():
+		return false
+	return bool(_turn_attacked_targets_by_actor.get(attacker_id, {}).get(target_id, false))
 
 
 func record_damage(target, source, source_instance_id: String, receipt: Dictionary) -> void:

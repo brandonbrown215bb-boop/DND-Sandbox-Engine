@@ -1,0 +1,125 @@
+{
+  "id": "life_domain",
+  "name": "Life Domain",
+  "class_id": "cleric",
+  "description": "The Life Domain focuses on the vibrant positive energy that sustains all life, bolstering healing magic and restoring Bloodied allies.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "life_domain_spells",
+        "name": "Life Domain Spells",
+        "description": "Your connection to this divine domain ensures you always have Aid, Bless, Cure Wounds, and Lesser Restoration prepared.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "always_prepared_spells",
+            "spells": [
+              "aid",
+              "bless",
+              "cure_wounds",
+              "lesser_restoration"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      },
+      {
+        "id": "life_domain_disciple_of_life",
+        "name": "Disciple of Life",
+        "description": "When a spell you cast with a spell slot restores Hit Points to a creature, that creature regains additional Hit Points on the turn you cast the spell equal to 2 plus the spell slot's level.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "spell_healing_bonus",
+            "amount": {
+              "op": "add",
+              "left": 2,
+              "right": {
+                "selected_slot_level": true
+              }
+            },
+            "requires_spell_slot": true,
+            "cast_turn_only": true
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      },
+      {
+        "id": "life_domain_preserve_life",
+        "name": "Preserve Life",
+        "description": "As a Magic action, present your Holy Symbol and expend a use of Channel Divinity to restore Hit Points totaling five times your Cleric level, divided among Bloodied creatures within 30 feet of yourself, restoring each creature to no more than half its Hit Point maximum.",
+        "type": "active",
+        "executor": "class_feature",
+        "target": "self",
+        "action_cost": "magic_action",
+        "resource_id": "cleric_channel_divinity",
+        "resource_cost": 1,
+        "effects": [],
+        "allocation": {
+          "mode": "fixed_total",
+          "effect": "heal",
+          "total_formula": {
+            "op": "multiply",
+            "left": 5,
+            "right": {
+              "caster_class_level": "cleric"
+            }
+          },
+          "max_recipients": 12,
+          "recipient_hp_ceiling_fraction": 0.5,
+          "requires_item": "holy_symbol",
+          "recipients": {
+            "include_downed": true,
+            "when": {
+              "all": [
+                {
+                  "fact": "target.is_bloodied",
+                  "eq": true
+                },
+                {
+                  "fact": "target.actor_hex_distance_feet",
+                  "lte": 30
+                },
+                {
+                  "fact": "target.creature_type",
+                  "ne": "undead"
+                },
+                {
+                  "fact": "target.creature_type",
+                  "ne": "construct"
+                }
+              ]
+            }
+          },
+          "unspent_policy": "forfeit",
+          "cancel_policy": "no_payment"
+        },
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
+    ],
+    "5": [
+      {
+        "id": "life_domain_spells_5",
+        "name": "Life Domain Spells",
+        "description": "You always have Mass Healing Word and Revivify prepared.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "always_prepared_spells",
+            "spells": [
+              "mass_healing_word",
+              "revivify"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
+    ]
+  }
+}

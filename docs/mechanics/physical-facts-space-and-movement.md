@@ -99,6 +99,12 @@ S-179 governs mode selection, surface traversal requirements, terrain multiplier
   - Climbing: Character declared climb speed (or monster climb speed).
   - Swimming: Character declared swim speed (or monster swim speed).
   - Flying: Declared fly speed (or monster fly speed), with explicit `hover` boolean.
+- A passive `{"type": "speed_equals", "mode": "climb", "equals": "walk"}`
+  sets a climb/swim/fly speed to another mode's current speed (so it follows
+  Speed changes and drops to 0 with it). Second-Story Work uses climb = walk.
+- A passive `{"type": "ability_substitution", "purpose": "jump_distance",
+  "ability": "DEX"}` lets jump distances use that ability when its score is
+  higher than Strength. `jump_distance` is the only purpose so far.
 - The combat picker also exposes ordinary climbing/swimming using walking
   allowance at the additional per-step cost below. Changing modes retains spent
   distance and grants a Dash allowance once; prone mode changes preserve it too.

@@ -1051,7 +1051,7 @@ func _feature_content_error(feature: Dictionary) -> String:
 	supported.append_array(["darkvision", "truesight", "tremorsense"])
 	supported.append("check_floor")
 	supported.append("avoided_spell_damage")
-	supported.append_array(["warlock_invocations", "warlock_mystic_arcanum", "concentration_save_advantage", "dark_ones_blessing", "dark_ones_own_luck", "fiendish_resilience", "hurl_through_hell", "roll_token_pool", "roll_token_pool_upgrade", "damage_ward_pool", "damage_ward_projection", "rest_slot_recovery", "failed_save_numeric_bonus", "failed_save_outcome_override", "roll_outcome_override", "weapon_attack_numeric_bonus", "attack_total_adjustment", "defending_ac_adjustment", "ability_check_numeric_bonus", "ability_check_mandatory_reroll", "ability_check_roll_mode", "ability_check_roll_mode_policy", "recipient_damage_map", "incoming_spell_negation"])
+	supported.append_array(["warlock_invocations", "warlock_mystic_arcanum", "concentration_save_advantage", "dark_ones_blessing", "dark_ones_own_luck", "fiendish_resilience", "hurl_through_hell", "roll_token_pool", "roll_token_pool_upgrade", "damage_ward_pool", "damage_ward_projection", "rest_slot_recovery", "failed_save_numeric_bonus", "failed_save_outcome_override", "roll_outcome_override", "weapon_attack_numeric_bonus", "attack_total_adjustment", "defending_ac_adjustment", "ability_check_numeric_bonus", "ability_check_mandatory_reroll", "ability_check_roll_mode", "ability_check_roll_mode_policy", "recipient_damage_map", "incoming_spell_negation", "spell_healing_bonus", "reveal_target_traits", "action_cost_substitution", "speed_equals", "ability_substitution"])
 	var effects: Array = feature.get("effects", []).duplicate()
 	effects.append_array(feature.get("passive_effects", []))
 	if effects.filter(func(e): return e is Dictionary and e.get("type", "") == "source_benefits").size() > 1: return "One source benefits payload per feature."
@@ -1069,8 +1069,35 @@ func _feature_content_error(feature: Dictionary) -> String:
 			if not hit_error.is_empty(): return hit_error
 		if not effect is Dictionary or effect.get("type", "") not in supported:
 			return "Unknown or unimplemented effect operation"
-		if effect.get("type", "") in ["asi", "ability_score_increase", "skill_proficiency_choice", "skill_expertise_choice", "jack_of_all_trades", "short_rest_recharge", "initiative_resource_recovery", "resource_from_spell_slot", "spellcasting", "spell_list_expansion", "always_prepared_spells", "concentration_protection", "spell_damage_dice_override", "attack_advantage_against_condition", "saving_throw_proficiency", "protection_aura", "saving_throw_aura", "aura_radius_expansion", "condition_immunity_aura", "additional_spell_target", "countercharm", "epic_boon_choice", "feature_choice", "modify_crit_range", "extra_attack", "speed_bonus", "initiative_advantage", "saving_throw_advantage", "ability_check_override", "ability_check_advantage", "ability_check_floor", "ability_check_roll_mode", "ability_check_roll_mode_policy", "weapon_mastery", "blindsight", "wizard_ritual_casting", "wizard_memorize_spell", "wizard_spell_mastery", "wizard_signature_spells", "sorcerer_font_of_magic", "roll_token_pool", "roll_token_pool_upgrade", "damage_ward_pool", "damage_ward_projection", "failed_save_numeric_bonus", "weapon_attack_numeric_bonus", "attack_total_adjustment", "defending_ac_adjustment", "incoming_spell_negation"] and feature.get("type", "") != "passive":
+		if effect.get("type", "") in ["asi", "ability_score_increase", "skill_proficiency_choice", "skill_expertise_choice", "jack_of_all_trades", "short_rest_recharge", "initiative_resource_recovery", "resource_from_spell_slot", "spellcasting", "spell_list_expansion", "always_prepared_spells", "concentration_protection", "spell_damage_dice_override", "attack_advantage_against_condition", "saving_throw_proficiency", "protection_aura", "saving_throw_aura", "aura_radius_expansion", "condition_immunity_aura", "additional_spell_target", "countercharm", "epic_boon_choice", "feature_choice", "modify_crit_range", "extra_attack", "speed_bonus", "initiative_advantage", "saving_throw_advantage", "ability_check_override", "ability_check_advantage", "ability_check_floor", "ability_check_roll_mode", "ability_check_roll_mode_policy", "weapon_mastery", "blindsight", "wizard_ritual_casting", "wizard_memorize_spell", "wizard_spell_mastery", "wizard_signature_spells", "sorcerer_font_of_magic", "roll_token_pool", "roll_token_pool_upgrade", "damage_ward_pool", "damage_ward_projection", "failed_save_numeric_bonus", "weapon_attack_numeric_bonus", "attack_total_adjustment", "defending_ac_adjustment", "incoming_spell_negation", "spell_healing_bonus", "reveal_target_traits", "action_cost_substitution", "speed_equals", "ability_substitution"] and feature.get("type", "") != "passive":
 			return "This class progression effect requires a passive feature"
+		if effect.get("type", "") == "spell_healing_bonus":
+			for field in effect:
+				if field not in ["type", "amount", "requires_spell_slot", "cast_turn_only"]:
+					return "spell_healing_bonus contains an unsupported field"
+			if not effect.has("amount") or not SharedStepExecutor.formula_content_error(effect["amount"]).is_empty():
+				return "spell_healing_bonus requires a supported amount formula"
+			if not effect.get("requires_spell_slot", false) is bool or not effect.get("cast_turn_only", false) is bool:
+				return "spell_healing_bonus flags must be booleans"
+		if effect.get("type", "") == "reveal_target_traits":
+			for field in effect:
+				if field not in ["type", "traits", "while_concentration_target"]:
+					return "reveal_target_traits contains an unsupported field"
+			var reveal_traits: Variant = effect.get("traits", [])
+			if not reveal_traits is Array or reveal_traits.is_empty() or reveal_traits.any(func(t): return not t is String or t not in CombatAction.REVEALABLE_TRAITS):
+				return "reveal_target_traits traits must name revealable traits"
+			var reveal_gate: Variant = effect.get("while_concentration_target", null)
+			if not reveal_gate is Dictionary or reveal_gate.keys().any(func(k): return k not in ["spell_id", "condition"]) or not str(reveal_gate.get("spell_id", "")).is_valid_identifier() or not reveal_gate.get("condition", "") is String:
+				return "reveal_target_traits requires while_concentration_target with a spell_id and optional condition"
+		if effect.get("type", "") == "action_cost_substitution":
+			var substitution_error := OrdinaryActionRules.substitution_error(effect)
+			if not substitution_error.is_empty(): return substitution_error
+		if effect.get("type", "") == "speed_equals":
+			if effect.keys().any(func(k): return k not in ["type", "mode", "equals"]) or str(effect.get("mode", "")) not in ["climb", "swim", "fly"] or str(effect.get("equals", "")) not in ["walk", "climb", "swim", "fly"] or effect.get("mode") == effect.get("equals"):
+				return "speed_equals requires a climb/swim/fly mode equal to another mode"
+		if effect.get("type", "") == "ability_substitution":
+			if effect.keys().any(func(k): return k not in ["type", "purpose", "ability"]) or str(effect.get("purpose", "")) not in ["jump_distance"] or str(effect.get("ability", "")).to_upper() not in VALID_ABILITIES:
+				return "ability_substitution requires purpose jump_distance and a valid ability"
 		if effect.get("type", "") in ["darkvision", "truesight", "tremorsense", "blindsight"]:
 			if feature.get("type", "") != "passive": return "Senses require a passive feature"
 			var sense_error := CombatPerception.sense_effect_error(effect)
@@ -1353,6 +1380,11 @@ func _feature_content_error(feature: Dictionary) -> String:
 				return "Feature choice allow_duplicates must be a boolean"
 			if effect.has("allow_replacement") and not effect["allow_replacement"] is bool:
 				return "Feature choice allow_replacement must be a boolean"
+			if effect.has("replacement_boundary"):
+				if not effect["replacement_boundary"] is String or str(effect["replacement_boundary"]) not in ["anytime", "short_or_long_rest"]:
+					return "Feature choice replacement_boundary must be anytime or short_or_long_rest"
+				if str(effect["replacement_boundary"]) == "short_or_long_rest" and not bool(effect.get("allow_replacement", false)):
+					return "Feature choice replacement_boundary requires allow_replacement"
 			var seen_feature_options: Array[String] = []
 			for option in options:
 				if not option is Dictionary or not option.get("id", "") is String or option.get("id", "").is_empty() or not option.get("name", "") is String or option.get("name", "").is_empty() or option.get("id", "") in seen_feature_options or not option.get("effects", []) is Array:
@@ -1377,7 +1409,7 @@ func _feature_content_error(feature: Dictionary) -> String:
 						return "Feature choice option predicate is invalid: " + when_err
 				if option["effects"].filter(func(e): return e is Dictionary and e.get("type", "") == "source_benefits").size() > 1: return "One source benefits payload per option."
 				for option_effect in option["effects"]:
-					if not option_effect is Dictionary or option_effect.get("type", "") not in ["proficiency_grant", "spellcasting_capacity_bonus", "ability_check_bonus", "weapon_damage_rider", "spell_damage_bonus", "spell_range_bonus", "spell_cast_temporary_hp", "fighting_style", "spell_list_expansion", "extra_attack", "source_benefits"]:
+					if not option_effect is Dictionary or option_effect.get("type", "") not in ["proficiency_grant", "spellcasting_capacity_bonus", "ability_check_bonus", "weapon_damage_rider", "follow_up_attack", "spell_damage_bonus", "spell_range_bonus", "spell_cast_temporary_hp", "fighting_style", "spell_list_expansion", "extra_attack", "source_benefits"]:
 						return "Feature choice contains an unsupported option effect"
 					if option_effect.get("type", "") == "source_benefits" and (option_effect.size() != 2 or not SourceBenefitRules.benefits_error(option_effect.get("benefits")).is_empty()): return "Invalid choice source benefits"
 					if option_effect.get("type", "") == "fighting_style" and option_effect.get("style", "") not in ["archery", "defense", "great_weapon_fighting", "two_weapon_fighting"]:
@@ -1400,12 +1432,22 @@ func _feature_content_error(feature: Dictionary) -> String:
 						var dice_table: Variant = option_effect.get("dice_by_level", {})
 						var valid_damage_types := ["radiant", "necrotic", "fire", "cold", "lightning", "thunder", "acid", "poison", "psychic", "force"]
 						var damage_type_options: Variant = option_effect.get("damage_type_options", [])
-						var damage_type_valid: bool = str(option_effect.get("damage_type", "")) in valid_damage_types or (damage_type_options is Array and not damage_type_options.is_empty() and damage_type_options.all(func(value): return str(value) in valid_damage_types))
+						var single_damage_type := str(option_effect.get("damage_type", ""))
+						var damage_type_valid: bool = single_damage_type in valid_damage_types or (single_damage_type == "weapon" and (not damage_type_options is Array or damage_type_options.is_empty())) or (damage_type_options is Array and not damage_type_options.is_empty() and damage_type_options.all(func(value): return str(value) in valid_damage_types))
+						if option_effect.has("requires_target_missing_hp") and not option_effect["requires_target_missing_hp"] is bool:
+							return "Weapon damage rider requires_target_missing_hp must be a boolean"
 						if option_effect.get("trigger", "") != "weapon_attack_hit" or option_effect.get("uses_per", "") != "turn" or not damage_type_valid or not dice_table is Dictionary or dice_table.is_empty():
 							return "Weapon damage riders require a weapon-hit trigger, damage type, turn limit, and dice table"
 						for key in dice_table:
 							if not str(key).is_valid_int() or str(int(key)) != str(key) or int(key) < 1 or int(key) > 20 or str(dice_table[key]).is_empty():
 								return "Weapon damage rider levels and dice are invalid"
+					if option_effect.get("type", "") == "follow_up_attack":
+						var follow_range: Variant = option_effect.get("max_feet_from_original_target", null)
+						if not str(option_effect.get("id", "")).is_valid_identifier() or str(option_effect.get("trigger", "")) != "weapon_attack" or not SharedStepExecutor._integer(follow_range, 5, 30) or int(follow_range) % 5 != 0 or str(option_effect.get("uses_per", "")) != "turn" or not option_effect.get("own_turn_only", true) is bool or not option_effect.get("exclude_attacked_this_turn", true) is bool:
+							return "follow_up_attack requires an id, weapon_attack trigger, 5-foot max_feet_from_original_target, turn limit and boolean flags"
+						for follow_field in option_effect:
+							if follow_field not in ["type", "id", "trigger", "max_feet_from_original_target", "uses_per", "own_turn_only", "exclude_attacked_this_turn"]:
+								return "follow_up_attack contains an unsupported field"
 					if option_effect.get("type", "") in ["spell_damage_bonus", "spell_range_bonus", "spell_cast_temporary_hp"] and (int(option_effect.get("spell_level", -1)) != 0 or not str(option_effect.get("spell_list", "")).is_valid_identifier()):
 						return "Spell damage bonuses require a valid ability, cantrip level and class spell list"
 					if option_effect.get("type", "") == "spell_damage_bonus" and str(option_effect.get("ability", "")).to_upper() not in VALID_ABILITIES:
@@ -1872,6 +1914,12 @@ func _validate_cross_references() -> void:
 		for tool_id in feats[feat_id].get("proficiency_choices", {}).get("tools", []):
 			if get_item(str(tool_id)).get("type", "") != "tool":
 				_load_errors.append("Feat '%s' references missing tool '%s'" % [feat_id, tool_id])
+		var sc: Dictionary = feats[feat_id].get("spell_choices", {})
+		if not sc.is_empty():
+			var params: Array = feats[feat_id].get("repeatable_parameter_options", [""]) if bool(sc.get("spell_lists_from_parameter", false)) else [""]
+			for param in params:
+				if FeatRules.spell_options(str(feat_id), str(param), true, true).size() < int(sc.get("cantrips", 0)) or FeatRules.spell_options(str(feat_id), str(param), false, true).size() < int(sc.get("spells", 0)):
+					_load_errors.append("Feat '%s' parameter '%s' lacks enough available spells for spell_choices" % [feat_id, param])
 	for background_id in backgrounds: # CXM-04: feat, tool and item references must resolve.
 		var background_error := BackgroundRules.reference_error(backgrounds[background_id])
 		if not background_error.is_empty(): _load_errors.append(background_error)
@@ -1883,6 +1931,14 @@ func _validate_cross_references() -> void:
 			for key in subclasses[id].get("features_by_level", {}):
 				if int(key) < int(classes[parent].get("subclass_level", 3)):
 					_load_errors.append("Subclass '%s' grants features before class '%s' allows selection" % [id, parent])
+	# Allocation features can require a carried item; it must be a loaded item.
+	for source in [classes, subclasses]:
+		for owner_id in source:
+			for level_features in source[owner_id].get("features_by_level", {}).values():
+				for level_feature in level_features:
+					var needed := str(level_feature.get("allocation", {}).get("requires_item", "")) if level_feature is Dictionary and level_feature.get("allocation") is Dictionary else ""
+					if not needed.is_empty() and get_item(needed).is_empty():
+						_load_errors.append("Feature '%s' requires missing item '%s'" % [str(level_feature.get("id", "")), needed])
 	for class_id in classes:
 		var class_data: Dictionary = classes[class_id]
 		var legacy_id := str(class_data.get("legacy_subclass", ""))

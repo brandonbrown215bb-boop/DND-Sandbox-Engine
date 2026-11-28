@@ -182,6 +182,25 @@ Ready movement for that. All held responses, transient grants and chooser
 state clear at encounter teardown. Nothing here is serialized or creates a
 new save checkpoint.
 
+## Taking an action at another cost
+
+A passive feature effect lets named actions be taken at another cost:
+
+```json
+{"type": "action_cost_substitution", "cost": "bonus_action", "actions": ["utilize", "magic_item"], "utilize_operations": ["pick_lock"]}
+```
+
+`cost` is `bonus_action`. `actions` are distinct names from `dash`,
+`disengage`, `dodge`, `hide`, `utilize`, `study`, `influence` and `magic_item`
+(activating a held magic item that normally takes the Magic action; currently
+the Wand of Magic Missiles). Optional `utilize_operations` limits which Utilize
+operations the substituted cost allows; omitted means all of them. The Actions
+menu and the held-wand entries add a variant at each owned cost; commands
+request `"cost"`, and `CombatCommand` refuses a cost the actor doesn't own.
+CombatState pays the requested cost through the same guards as the ordinary
+action. Fast Hands (Thief) is `["utilize", "magic_item"]` at a Bonus Action.
+Search, Help and Ready aren't substitutable yet.
+
 ## Utilize room objects
 
 `{"action":"utilize"}` uses the ordinary Action command and highlights visible,

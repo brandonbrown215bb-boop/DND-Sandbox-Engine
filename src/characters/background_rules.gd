@@ -98,7 +98,7 @@ static func starting_gold(background_id: String, choices: Dictionary) -> int:
 
 ## Grants an already validated background to a character being created.
 ## The ability increases are applied earlier by Character.initialize, before HP.
-static func apply(c: Character, background_id: String, choices: Dictionary) -> void:
+static func apply(c: Character, background_id: String, choices: Dictionary, origin_feat_picks: Dictionary = {}) -> void:
 	var data := DataLoader.get_background(background_id)
 	c.background_id = background_id
 	c.background_choices = {"abilities": {}, "tools": choices.tools.duplicate(), "equipment": str(choices.equipment)}
@@ -109,7 +109,7 @@ static func apply(c: Character, background_id: String, choices: Dictionary) -> v
 		ClassProgression.grant_tool_proficiency(c, str(tool_id), "background:%s" % background_id)
 	c.inventory.add_starting_equipment(starting_items(background_id, choices))
 	c.inventory.gold += starting_gold(background_id, choices)
-	FeatRules.choose_origin(c, str(data.origin_feat))
+	FeatRules.choose_origin(c, str(data.origin_feat), origin_feat_picks)
 
 ## Save check: a saved background is loaded, its picks are legal, and its feat,
 ## skills and tool sources are still held. Saves without a background are legacy.

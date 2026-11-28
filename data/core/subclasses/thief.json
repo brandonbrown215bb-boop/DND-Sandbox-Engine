@@ -1,0 +1,50 @@
+{
+  "id": "thief",
+  "name": "Thief",
+  "class_id": "rogue",
+  "description": "A mix of burglar, treasure hunter, and explorer, Thieves hone agility, nimble hands, and second-story mobility.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "thief_fast_hands",
+        "name": "Fast Hands",
+        "description": "As a Bonus Action, make a Dexterity (Sleight of Hand) check to pick a lock or disarm a trap with Thieves' Tools, take the Utilize action, or take the Magic action to use a magic item that requires that action.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "action_cost_substitution",
+            "cost": "bonus_action",
+            "actions": [
+              "utilize",
+              "magic_item"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      },
+      {
+        "id": "thief_second_story_work",
+        "name": "Second-Story Work",
+        "description": "You gain a Climb Speed equal to your Speed, and you can determine your jump distance using your Dexterity rather than your Strength.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "speed_equals",
+            "mode": "climb",
+            "equals": "walk"
+          },
+          {
+            "type": "ability_substitution",
+            "purpose": "jump_distance",
+            "ability": "DEX"
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
+    ]
+  }
+}

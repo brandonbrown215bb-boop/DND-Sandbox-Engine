@@ -414,6 +414,8 @@ var legacy_tool_proficiencies: Array = []
 ## G4: feat instance ("origin" or an ASI feature id) -> {"feat_id", "skills", "tools"}
 ## chosen through a feat's proficiency_choices (Skilled). Restore replays nothing.
 var feat_proficiency_choices: Dictionary = {}
+## CXM-60: feat instance -> {"feat_id", "parameter", "ability", "cantrips", "spells", "trained_level"}.
+var feat_spell_choices: Dictionary = {}
 var creation_choices: Dictionary = {}
 ## Batch 051: the Origin feat chosen at creation (SRD 5.2.1 p.83).
 var origin_feat: String = ""
@@ -642,8 +644,49 @@ func movement_speed_feet(mode: String = "walk", ignore_restrained: bool = false)
 	if CombatAction.is_speed_zero(self, ignore_restrained): return 0
 	if mode == "fly" and SpellEffects.has_spell(self, "fly"): return _cap_load_speed(maxi(0, 60 - armor_speed_penalty() * 5), 5)
 	if mode == "climb" and SpellEffects.has_spell(self, "spider_climb"): return movement_speed_feet("walk", ignore_restrained)
+	# Generic `speed_equals`: this mode's speed is another mode's current speed.
+	var equal_speed := 0
+	for effect in get_feature_effects("speed_equals"):
+		if str(effect.get("mode", "")) == mode and str(effect.get("equals", "")) != mode:
+			equal_speed = maxi(equal_speed, movement_speed_feet(str(effect.get("equals", "walk")), ignore_restrained))
+	if equal_speed > 0: return equal_speed
 	if mode == "swim" and SpellEffects.has_spell(self, "freedom_of_movement"): return movement_speed_feet("walk", ignore_restrained)
 	return _cap_load_speed(maxi(0, int(movement_speeds_feet.get(mode, 0)) - exhaustion_level * 5 - armor_speed_penalty() * 5), 5)
+
+
+## Generic `ability_substitution` with purpose `jump_distance`: the jump uses
+## the best of Strength and any substitute ability the actor's features name.
+func jump_ability() -> String:
+	return substituted_ability("jump_distance", "STR")
+
+
+func substituted_ability(purpose: String, base_ability: String) -> String:
+	var best_ability := base_ability
+	var best_score := ability_scores.get_score(base_ability)
+	for effect in get_feature_effects("ability_substitution"):
+		if str(effect.get("purpose", "")) != purpose:
+			continue
+		var ability := str(effect.get("ability", "")).to_upper()
+		if ability not in AbilityScores.ABILITIES:
+			continue
+		if ability_scores.get_score(ability) > best_score:
+			best_ability = ability
+			best_score = ability_scores.get_score(ability)
+	return best_ability
+
+
+func long_jump_feet(running_start: bool = true) -> int:
+	if movement_speed_feet("walk") <= 0:
+		return 0
+	var base := maxi(0, ability_scores.get_score(jump_ability()))
+	return base if running_start else int(floor(float(base) / 2.0))
+
+
+func high_jump_feet(running_start: bool = true) -> int:
+	if movement_speed_feet("walk") <= 0:
+		return 0
+	var base := maxi(0, 3 + ability_scores.get_ability_modifier(jump_ability()))
+	return base if running_start else int(floor(float(base) / 2.0))
 
 
 func set_movement_speed_feet(mode: String, feet: int) -> void:
@@ -666,6 +709,19 @@ func get_feature_effect(effect_type: String) -> Dictionary:
 
 func has_feature_effect(effect_type: String) -> bool:
 	return not get_feature_effect(effect_type).is_empty()
+
+
+## Every effect of this type from owned features and selected feature options.
+func get_feature_effects(effect_type: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var effects: Array = []
+	for feature in features:
+		effects.append_array(_feature_effects(feature))
+	effects.append_array(ClassProgression.selected_feature_effects(self))
+	for effect in effects:
+		if effect is Dictionary and str(effect.get("type", "")) == effect_type:
+			result.append(effect)
+	return result
 
 
 func get_weapon_mastery_capacity() -> int:
@@ -726,7 +782,7 @@ func free_spell_cast_feature(spell_id: String, preferred_source_id: String = "")
 			var signature_resource := "wizard_signature_spell:%s" % spell_id
 			if (preferred_source_id.is_empty() or preferred_source_id == "wizard_signature_spells") and int(feature_uses.get(signature_resource, 1)) > 0:
 				return {"feature_id": "wizard_signature_spells", "resource_id": signature_resource, "effect": {"uses": 1, "uses_per": "short_or_long_rest"}}
-	return {}
+	return FeatRules.free_cast_feature(self, spell_id, preferred_source_id)
 
 
 func _spell_free_cast_maximum(effect: Dictionary, at_level: int = -1) -> int:
@@ -742,8 +798,8 @@ func _spell_free_cast_maximum(effect: Dictionary, at_level: int = -1) -> int:
 	return maximum
 
 
-func has_free_spell_cast(spell_id: String) -> bool:
-	return not free_spell_cast_feature(spell_id).is_empty()
+func has_free_spell_cast(spell_id: String, preferred_source_id: String = "") -> bool:
+	return not free_spell_cast_feature(spell_id, preferred_source_id).is_empty()
 
 
 func spend_free_spell_cast(spell_id: String, preferred_source_id: String = "") -> bool:
@@ -775,7 +831,7 @@ func restore_free_spell_cast(spell_id: String, preferred_source_id: String = "")
 			var maximum := _spell_free_cast_maximum(effect)
 			feature_uses[resource_id] = mini(maximum, int(feature_uses.get(resource_id, 0)) + 1)
 			return true
-	return false
+	return FeatRules.restore_free_cast(self, spell_id, preferred_source_id)
 
 
 static func _free_spell_cast_resource_id(feature_id: String) -> String:
@@ -859,6 +915,7 @@ func refresh_spell_selection_from_choices() -> void:
 	if spellcasting_id.is_empty() or not feature_choices.has(spellcasting_id):
 		_append_warlock_arcanum_spells()
 		_append_separate_repertoires()
+		_append_feat_spells()
 		return
 	known_spells.clear()
 	for spell_id in feature_choices[spellcasting_id]:
@@ -870,6 +927,13 @@ func refresh_spell_selection_from_choices() -> void:
 	_append_always_prepared_spells()
 	_append_warlock_arcanum_spells()
 	_append_separate_repertoires()
+	_append_feat_spells()
+
+
+func _append_feat_spells() -> void:
+	for id in FeatRules.spell_ids(self):
+		if str(id) not in known_spells:
+			known_spells.append(str(id))
 
 func _append_separate_repertoires() -> void:
 	for source in SpellRepertoireRules.sources(self):
@@ -1156,7 +1220,7 @@ func use_uncanny_metabolism() -> Dictionary:
 
 
 ## Initialize a character from race and class data.
-func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: AbilityScores, starting_equipment_choice: String = "equipment", selected_creation_choices: Dictionary = {}, p_background_id: String = "", p_background_choices: Dictionary = {}) -> void:
+func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: AbilityScores, starting_equipment_choice: String = "equipment", selected_creation_choices: Dictionary = {}, p_background_id: String = "", p_background_choices: Dictionary = {}, p_origin_feat_picks: Variant = null) -> void:
 	if not permanent_progression.is_empty(): return # Creation is not a repeatable acquisition.
 	if not class_id.is_empty(): return # Confirmed creation (and its starting items) is granted once per character.
 	var managed := PermanentProgressionRules.enabled(p_class_id)
@@ -1173,11 +1237,24 @@ func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: A
 		if not ClassProgression.creation_choices_error(p_class_id, p_race_id, choices).is_empty():
 			return # Validate before changing character or granting inventory.
 	var equipment_choices: Dictionary = choices if not choices.is_empty() else {"equipment": "equipment"}
+	var resolved_bg_feat_picks := {}
 	if not p_background_id.is_empty():
 		# shortcut: a managed (permanent_progression) class kit isn't counted in the background fit check; only fixtures use one. Count its receipts when a core class opts in.
 		var class_items: Array = [] if managed else ClassProgression.creation_starting_equipment(p_class_id, equipment_choices)
 		if not BackgroundRules.creation_error(p_background_id, p_background_choices, scores, p_race_id, choices.get("skills", []), class_items).is_empty():
 			return # CXM-04: a background is granted whole or not at all.
+		var bg_feat_spec := FeatRules.selection(str(DataLoader.get_background(p_background_id).get("origin_feat", "")))
+		if p_origin_feat_picks == null:
+			var post_bg_scores := scores.duplicate_scores()
+			for ability in p_background_choices.get("abilities", {}):
+				post_bg_scores.set_score(str(ability), post_bg_scores.get_permanent_score(str(ability)) + int(p_background_choices.abilities[ability]))
+			resolved_bg_feat_picks = FeatRules.default_spell_picks(str(bg_feat_spec.feat_id), str(bg_feat_spec.parameter), post_bg_scores)
+		elif p_origin_feat_picks is Dictionary:
+			resolved_bg_feat_picks = p_origin_feat_picks.duplicate(true)
+		else:
+			return
+		if not FeatRules.spell_picks_error(str(bg_feat_spec.feat_id), str(bg_feat_spec.parameter), resolved_bg_feat_picks).is_empty():
+			return
 	spell_repertoire_state.clear()
 	character_name = p_name
 	race_id = p_race_id
@@ -1251,6 +1328,7 @@ func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: A
 	tool_proficiency_sources.clear()
 	legacy_tool_proficiencies.clear()
 	feat_proficiency_choices.clear()
+	feat_spell_choices.clear()
 	if not managed:
 		ClassProgression.grant_creation_tools(self, choices)
 
@@ -1278,7 +1356,7 @@ func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: A
 	# Unlock level 1 features
 	_unlock_features_for_level(1)
 	OwnedFeatureSources.sync(self) # Batch 049: species and species-granted feat features.
-	if not p_background_id.is_empty(): BackgroundRules.apply(self, p_background_id, p_background_choices)
+	if not p_background_id.is_empty(): BackgroundRules.apply(self, p_background_id, p_background_choices, resolved_bg_feat_picks)
 	weapon_masteries.clear()
 	if not managed and class_id == "fighter":
 		for mastery_id in fighter_training.get("masteries", []):
@@ -1547,6 +1625,7 @@ func _initialize_spell_access() -> void:
 		if class_id == "warlock":
 			warlock_invocation_pending = WarlockRules.invocation_capacity(level)
 		_append_always_prepared_spells()
+		_append_feat_spells()
 		spell_choices_pending = true
 		return
 	var class_data := DataLoader.get_character_class(class_id)
@@ -1554,6 +1633,7 @@ func _initialize_spell_access() -> void:
 		if str(spell_id) not in known_spells and not DataLoader.get_spell(str(spell_id)).is_empty():
 			known_spells.append(str(spell_id))
 	_add_spells_for_level(level)
+	_append_feat_spells()
 
 
 func _add_spells_for_level(lvl: int) -> void:
@@ -2038,6 +2118,10 @@ func get_spellcasting_ability() -> String:
 	var ability := str(get_feature_effect("spellcasting").get("ability", "")).to_upper()
 	if ability in AbilityScores.ABILITIES:
 		return ability
+	for instance in feat_spell_choices:
+		var feat_ability := str(feat_spell_choices[instance].get("ability", "")).to_upper() if feat_spell_choices[instance] is Dictionary else ""
+		if feat_ability in AbilityScores.ABILITIES:
+			return feat_ability
 	# Older records and synthetic monster casters may not declare spellcasting.
 	return str(DataLoader.get_character_class(class_id).get("primary_ability", "INT"))
 
@@ -2236,6 +2320,7 @@ func short_rest() -> void:
 		feature_uses["focus_points"] = get_max_focus_points()
 	RollTokenRules.generate_for_rest(self, "short_rest")
 	FeatureModeRules.on_rest(self, "short_rest")
+	ClassProgression.on_rest(self, "short_rest")
 
 
 ## Restore long-rest resources and the character's normal between-encounter state.
@@ -2279,6 +2364,7 @@ func long_rest(recover_hit_dice: bool = false) -> void:
 		for effect in _feature_effects(feature):
 			if effect.get("type", "") == "spell_free_cast" and effect.get("uses_per", "long_rest") == "long_rest":
 				feature_uses[_free_spell_cast_resource_id(str(feature.get("id", "")))] = _spell_free_cast_maximum(effect)
+	FeatRules.on_long_rest(self)
 	if class_id == "druid" and has_feature("druid_wild_shape") and not DruidRules.known_form_ids(self).is_empty():
 		feature_uses[DruidRules.FORM_REPLACEMENT_RESOURCE_ID] = 1
 	feature_uses.erase("druid_wild_resurgence_long_rest_used")
@@ -2296,6 +2382,7 @@ func long_rest(recover_hit_dice: bool = false) -> void:
 	feature_uses.erase("uncanny_metabolism_used")
 	RollTokenRules.generate_for_rest(self, "long_rest")
 	FeatureModeRules.on_rest(self, "long_rest")
+	ClassProgression.on_rest(self, "long_rest")
 	WardRules.clear_for_long_rest(self)
 	if class_id == "paladin":
 		PaladinRules.restore_find_steed_ability(self)
@@ -2896,6 +2983,7 @@ func to_dict() -> Dictionary:
 		"tool_proficiency_sources": tool_proficiency_sources.duplicate(true),
 		"legacy_tool_proficiencies": legacy_tool_proficiencies.duplicate(),
 		"feat_proficiency_choices": feat_proficiency_choices.duplicate(true),
+		"feat_spell_choices": feat_spell_choices.duplicate(true),
 		"creation_choices": creation_choices.duplicate(true),
 		"origin_feat": origin_feat,
 		"background_id": background_id,
@@ -3074,6 +3162,10 @@ func from_dict(data: Dictionary) -> void:
 	background_choices = data.get("background_choices", {}).duplicate(true) if not background_id.is_empty() else {}
 	for ability in background_choices.get("abilities", {}): background_choices.abilities[ability] = int(background_choices.abilities[ability]) # JSON numbers arrive as floats.
 	feat_proficiency_choices = data.get("feat_proficiency_choices", {}).duplicate(true) if data.get("feat_proficiency_choices", {}) is Dictionary and FeatRules.saved_error(data).is_empty() else {}
+	feat_spell_choices = data.get("feat_spell_choices", {}).duplicate(true) if data.get("feat_spell_choices", {}) is Dictionary and FeatRules.saved_error(data).is_empty() else {}
+	for instance in feat_spell_choices:
+		if feat_spell_choices[instance] is Dictionary and feat_spell_choices[instance].has("trained_level"):
+			feat_spell_choices[instance]["trained_level"] = int(feat_spell_choices[instance]["trained_level"])
 	for val in data.get("skill_proficiencies", []):
 		skill_proficiencies.append(str(val))
 

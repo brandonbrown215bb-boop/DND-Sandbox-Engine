@@ -16,7 +16,7 @@ this base-class pass.
 |---:|---|---|
 | 1 | Spellcasting, Favored Enemy, Weapon Mastery | Prepared Wisdom half-caster slots and capacity; Hunter's Mark always prepared with two free Long Rest casts; shared saved weapon mastery. Spell selection is a three-spell curated subset. |
 | 2 | Deft Explorer, Fighting Style | Shared skill Expertise choice; four available fighting styles through the common saved-choice UI. Language choices and other 2024 styles are not modeled. |
-| 3 | Ranger Subclass | Selection is at level 3; no Ranger subclass records currently ship. |
+| 3 | Ranger Subclass | Hunter (only loaded Ranger subclass) is selected at level 3: Hunter's Lore reveals the marked target's immunities, resistances and vulnerabilities to that Ranger only, ending with the mark (not reachable in play while Hunter's Mark casting is refused); Hunter's Prey picks Colossus Slayer (1d8 weapon-type damage once per turn against a target already missing HP before the hit, OAs included) or Horde Breaker (one extra attack per own turn against an adjacent, not-yet-attacked creature), swappable once after each Short or Long Rest outside combat. |
 | 4 | Ability Score Improvement | Shared ASI choice. |
 | 5 | Extra Attack; Favored Enemy improvement | Shared Extra Attack; Hunter's Mark free-cast capacity rises to three. |
 | 6 | Roving | Shared +10-foot speed effect without Heavy armor. Climb and swim speeds are not modeled. |
@@ -48,7 +48,7 @@ class record distinguishes supported behavior from those gaps. Rules reference:
 
 Static source/inventory pass, not a rules audit or gameplay proof. SRD headings were read from `SRD_CC_v5.2.1.pdf` (pages are PDF page numbers) and matched by name/level to `data/core/classes/ranger.json`. Repo status is the [feature matrix](../feature_matrix.md) exposure label / record `rules_status`. Registry slice is shown only where the slice registry names this feature or its generic consumer; `unassigned` means no documented owning slice. V-IDs are the [checklist](../reviews/dnd-code-vocabulary-gap-checklist.md) rows citing this feature as an example; they are open requirements, not owning slices. **Reviewed** means an SRD clause review recorded in the [slice registry](../planning/vocabulary-slices.md); every other row is unreviewed, whatever its `rules_status` says. Rows absent from repo data are not filled from memory.
 
-SRD subclass: **Hunter** — absent from repo data.
+SRD subclass: **Hunter** — level 3 in `data/core/subclasses/hunter.json`; level 7+ absent.
 
 | Kind | Lvl | SRD feature / repo record | SRD | Repo ID | Repo status | V-IDs | Registry slice (documented limit) | Review |
 |---|---:|---|---|---|---|---|---|---|
@@ -72,8 +72,8 @@ SRD subclass: **Hunter** — absent from repo data.
 | repo-only class | 7 | Ranger Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `ranger_subclass_feature_7` | quarantined / reference-only | — | unassigned | Unreviewed |
 | repo-only class | 11 | Ranger Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `ranger_subclass_feature_11` | quarantined / reference-only | — | unassigned | Unreviewed |
 | repo-only class | 15 | Ranger Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `ranger_subclass_feature_15` | quarantined / reference-only | — | unassigned | Unreviewed |
-| subclass | 3 | Hunter’s Lore | p.61 | — | absent | — | unassigned | Unreviewed (absent) |
-| subclass | 3 | Hunter’s Prey | p.61 | — | absent | — | unassigned | Unreviewed (absent) |
+| subclass | 3 | Hunter’s Lore | p.61 | `hunter_hunters_lore` | mechanics-backed / 2024-supported | — | `CrownSubclassesChecks` (levels 3–5 only) | Unreviewed |
+| subclass | 3 | Hunter’s Prey | p.61 | `hunter_hunters_prey` | mechanics-backed / 2024-supported | — | `CrownSubclassesChecks` (levels 3–5 only) | Unreviewed |
 | subclass | 7 | Defensive Tactics | p.61 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 11 | Superior Hunter’s Prey | p.61 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 15 | Superior Hunter’s Defense | p.61 | — | absent | — | unassigned | Unreviewed (absent) |

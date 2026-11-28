@@ -57,5 +57,5 @@ static func run(check: Callable) -> void:
 	check.call(int(g.feature_uses[Batch051Checks.STANCE]) == 3, "R051 T5 a short rest refills the feat's mode pool to its upgraded 3 (got %d)" % int(g.feature_uses[Batch051Checks.STANCE]))
 	# T6 the origin picker only offers Origin feats; the level picker may offer an Origin feat (SRD p.87: no category named = any).
 	var h := Batch051Checks.fresh("r051_t6")
-	check.call(FeatRules.options(h, "origin").all(func(id): return str(DataLoader.get_feat(id).category) == "origin"), "R051 T6 the creation picker lists only Origin feats")
+	check.call(FeatRules.options(h, "origin").all(func(id): return str(DataLoader.get_feat(str(FeatRules.selection(id).feat_id)).get("category", "")) == "origin"), "R051 T6 the creation picker lists only Origin feats")
 	DataLoader.feats.erase(rep.id)

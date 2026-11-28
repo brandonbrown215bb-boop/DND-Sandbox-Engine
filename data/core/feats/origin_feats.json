@@ -15,10 +15,21 @@
     "category": "origin",
     "repeatable": true,
     "repeatable_parameter_options": ["cleric", "druid", "wizard"],
-    "effects_pending": true,
+    "spell_choices": {
+      "abilities": ["INT", "WIS", "CHA"],
+      "spell_lists_from_parameter": true,
+      "cantrips": 2,
+      "spells": 1,
+      "maximum_spell_level": 1,
+      "free_casts": 1,
+      "free_casts_per": "long_rest",
+      "slot_payment_allowed": true,
+      "replacement": "level",
+      "replacement_count": 1
+    },
     "description": "Learn two cantrips and one level 1 spell from the chosen class's spell list.",
     "source": "SRD 5.2.1 p.87 Origin Feats: Magic Initiate",
-    "source_note": "Acquisition record only. The spell choices, casting ability and free casting belong to CXM-60.",
+    "source_note": "Two cantrips, one always-prepared level 1 spell, chosen casting ability (INT/WIS/CHA), one free Long Rest cast plus slot casting, and one same-level replacement per level-up are implemented.",
     "features": []
   },
   {

@@ -1242,6 +1242,8 @@
                 "target.max_hp",
                 "target.is_alive",
                 "target.is_wounded",
+                "target.is_bloodied",
+                "target.creature_type",
                 "target.is_source_owner",
                 "source.id",
                 "source.owner_id",

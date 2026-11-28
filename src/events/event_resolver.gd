@@ -545,12 +545,12 @@ static func resolve_area_selection(effect: Dictionary) -> Dictionary:
 
 ## Apply an array of effect dictionaries to a character.
 ## Returns a summary array of applied effects (for display).
-static func apply_effects(character: Character, effects: Array, roller: Character = null, casting_ability: String = "") -> Array[Dictionary]:
+static func apply_effects(character: Character, effects: Array, roller: Character = null, casting_ability: String = "", healing_bonus: int = 0) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 
 	for effect in effects:
 		var effect_type: String = effect.get("type", "")
-		var result := _apply_single_effect(character, effect, roller, casting_ability)
+		var result := _apply_single_effect(character, effect, roller, casting_ability, healing_bonus)
 		if not result.is_empty():
 			results.append(result)
 
@@ -558,7 +558,7 @@ static func apply_effects(character: Character, effects: Array, roller: Characte
 
 
 ## Apply a single effect to a character.
-static func _apply_single_effect(character: Character, effect: Dictionary, roller: Character = null, casting_ability: String = "") -> Dictionary:
+static func _apply_single_effect(character: Character, effect: Dictionary, roller: Character = null, casting_ability: String = "", healing_bonus: int = 0) -> Dictionary:
 	var effect_type: String = effect.get("type", "")
 	if roller == null:
 		roller = character
@@ -585,6 +585,8 @@ static func _apply_single_effect(character: Character, effect: Dictionary, rolle
 			amount = SpellEffects.maximize_healing(character, amount, Dice.maximum_dice_string(heal_str, modifiers))
 			if bool(effect.get("ability_bonus_from_caster", false)) and roller != null:
 				amount += roller.ability_scores.get_ability_modifier(casting_ability if casting_ability in AbilityScores.ABILITIES else roller.get_spellcasting_ability())
+			if amount > 0 and healing_bonus > 0:
+				amount += healing_bonus
 			amount = maxi(0, amount)
 			var actual := character.heal(amount)
 			return {"type": "heal", "amount": actual, "message": "%s healed %d HP!" % [character.character_name, actual]}
@@ -595,6 +597,8 @@ static func _apply_single_effect(character: Character, effect: Dictionary, rolle
 			modifiers["level"] = character.level
 			var amount := maxi(0, Dice.parse_dice_string(heal_str, modifiers, roller))
 			amount = SpellEffects.maximize_healing(character, amount, Dice.maximum_dice_string(heal_str, modifiers))
+			if amount > 0 and healing_bonus > 0:
+				amount += healing_bonus
 			var actual := character.heal(amount)
 			return {"type": "heal", "amount": actual, "message": "%s healed %d HP!" % [character.character_name, actual]}
 

@@ -89,6 +89,7 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 		_build_repertoire(c, source, refresh)
 	if not c.get_spellcasting_feature_id().is_empty() and not bool(c.get_feature_effect("spellcasting").get("separate_repertoire", false)):
 		_build_spell_selection(c, refresh)
+	_build_feat_spell_replacements(c, refresh)
 	var pending := ClassProgression.pending_improvements(c)
 	if pending.is_empty():
 		return
@@ -132,7 +133,7 @@ func _build_level_feat_choice(c: Character, status: Label, refresh: Callable) ->
 		picker.add_item(FeatRules.label(id))
 		picker.set_item_metadata(picker.item_count - 1, id)
 	row.add_child(picker)
-	# G4: a feat with proficiency_choices (Skilled) shows one picker per pick.
+	# G4 / CXM-60: a feat with proficiency_choices or spell_choices shows pickers.
 	var picks_box := VBoxContainer.new()
 	picks_box.name = "LevelFeatProficiencies"
 	add_child(picks_box)
@@ -140,7 +141,9 @@ func _build_level_feat_choice(c: Character, status: Label, refresh: Callable) ->
 		for child in picks_box.get_children():
 			picks_box.remove_child(child)
 			child.queue_free()
-		var choice: Dictionary = DataLoader.get_feat(str(FeatRules.selection(str(picker.get_item_metadata(picker.selected))).feat_id)).get("proficiency_choices", {})
+		var sel := FeatRules.selection(str(picker.get_item_metadata(picker.selected)))
+		var feat_data := DataLoader.get_feat(str(sel.feat_id))
+		var choice: Dictionary = feat_data.get("proficiency_choices", {})
 		for index in int(choice.get("pick", 0)):
 			var selector := OptionButton.new()
 			selector.name = "LevelFeatProficiency%d" % (index + 1)
@@ -152,6 +155,37 @@ func _build_level_feat_choice(c: Character, status: Label, refresh: Callable) ->
 				selector.set_item_metadata(selector.item_count - 1, str(value))
 				if str(value) in (c.skill_proficiencies if is_skill else c.tool_proficiencies): selector.set_item_disabled(selector.item_count - 1, true)
 			picks_box.add_child(selector)
+		var spell_choice: Dictionary = feat_data.get("spell_choices", {})
+		if not spell_choice.is_empty():
+			var ability_sel := OptionButton.new()
+			ability_sel.name = "LevelFeatAbility"
+			ability_sel.add_item("Choose spellcasting ability")
+			ability_sel.set_item_metadata(0, "")
+			for ability in spell_choice.get("abilities", []):
+				ability_sel.add_item(str(ability))
+				ability_sel.set_item_metadata(ability_sel.item_count - 1, str(ability))
+			picks_box.add_child(ability_sel)
+			var c_opts := FeatRules.spell_options(str(sel.feat_id), str(sel.parameter), true, true)
+			for index in int(spell_choice.get("cantrips", 0)):
+				var selector := OptionButton.new()
+				selector.name = "LevelFeatCantrip%d" % (index + 1)
+				selector.add_item("Choose cantrip %d" % (index + 1))
+				selector.set_item_metadata(0, "")
+				for sid in c_opts:
+					selector.add_item(str(DataLoader.get_spell(sid).get("name", sid)))
+					selector.set_item_metadata(selector.item_count - 1, sid)
+				picks_box.add_child(selector)
+			var s_opts := FeatRules.spell_options(str(sel.feat_id), str(sel.parameter), false, true)
+			var max_lvl := int(spell_choice.get("maximum_spell_level", 1))
+			for index in int(spell_choice.get("spells", 0)):
+				var selector := OptionButton.new()
+				selector.name = "LevelFeatSpell%d" % (index + 1)
+				selector.add_item("Choose level-%d spell %d" % [max_lvl, index + 1])
+				selector.set_item_metadata(0, "")
+				for sid in s_opts:
+					selector.add_item(str(DataLoader.get_spell(sid).get("name", sid)))
+					selector.set_item_metadata(selector.item_count - 1, sid)
+				picks_box.add_child(selector)
 	build_picks.call()
 	picker.item_selected.connect(func(_index: int): build_picks.call())
 	var take := Button.new()
@@ -159,16 +193,34 @@ func _build_level_feat_choice(c: Character, status: Label, refresh: Callable) ->
 	take.text = "Take feat instead"
 	take.pressed.connect(func():
 		var chosen := str(picker.get_item_metadata(picker.selected))
-		var choice: Dictionary = DataLoader.get_feat(str(FeatRules.selection(chosen).feat_id)).get("proficiency_choices", {})
+		var sel := FeatRules.selection(chosen)
+		var feat_data := DataLoader.get_feat(str(sel.feat_id))
+		var choice: Dictionary = feat_data.get("proficiency_choices", {})
+		var spell_choice: Dictionary = feat_data.get("spell_choices", {})
 		var picks := {}
 		if not choice.is_empty():
-			picks = {"skills": [], "tools": []}
-			for selector in picks_box.get_children():
-				var value := str(selector.get_item_metadata(selector.selected)) if selector is OptionButton and selector.selected >= 0 else ""
+			picks["skills"] = []
+			picks["tools"] = []
+			for index in int(choice.get("pick", 0)):
+				var selector := picks_box.get_node_or_null("LevelFeatProficiency%d" % (index + 1)) as OptionButton
+				var value := str(selector.get_item_metadata(selector.selected)) if selector != null and selector.selected >= 0 else ""
 				if value.is_empty():
 					status.text = "Choose %d skills or tools for %s. Your improvement is still available." % [int(choice.pick), FeatRules.label(chosen)]
 					return
 				picks["skills" if value in choice.get("skills", []) else "tools"].append(value)
+		if not spell_choice.is_empty():
+			var ability_sel := picks_box.get_node_or_null("LevelFeatAbility") as OptionButton
+			picks["ability"] = str(ability_sel.get_item_metadata(ability_sel.selected)) if ability_sel != null and ability_sel.selected >= 0 else ""
+			var cantrips: Array = []
+			for index in int(spell_choice.get("cantrips", 0)):
+				var selector := picks_box.get_node_or_null("LevelFeatCantrip%d" % (index + 1)) as OptionButton
+				cantrips.append(str(selector.get_item_metadata(selector.selected)) if selector != null and selector.selected >= 0 else "")
+			var spells: Array = []
+			for index in int(spell_choice.get("spells", 0)):
+				var selector := picks_box.get_node_or_null("LevelFeatSpell%d" % (index + 1)) as OptionButton
+				spells.append(str(selector.get_item_metadata(selector.selected)) if selector != null and selector.selected >= 0 else "")
+			picks["cantrips"] = cantrips
+			picks["spells"] = spells
 		var result := FeatRules.choose_level_feat(c, chosen, picks)
 		if result.success:
 			refresh.call()
@@ -176,6 +228,65 @@ func _build_level_feat_choice(c: Character, status: Label, refresh: Callable) ->
 			status.text = "%s Your improvement is still available." % result.message
 	)
 	row.add_child(take)
+
+
+func _build_feat_spell_replacements(c: Character, refresh: Callable) -> void:
+	if c == null or c.feat_spell_choices.is_empty():
+		return
+	for instance in c.feat_spell_choices:
+		var inst_key := str(instance)
+		var record: Variant = c.feat_spell_choices[instance]
+		if not record is Dictionary: continue
+		var feat_id := str(record.get("feat_id", ""))
+		var parameter := str(record.get("parameter", ""))
+		var feat_label := FeatRules.label(feat_id + ("|" + parameter if not parameter.is_empty() else ""))
+		var spell_names: Array[String] = []
+		var owned_ids: Array[String] = []
+		for sid in record.get("cantrips", []) + record.get("spells", []):
+			owned_ids.append(str(sid))
+			spell_names.append(str(DataLoader.get_spell(str(sid)).get("name", sid)))
+		var summary := Label.new()
+		summary.name = "FeatSpellSummary_%s" % inst_key
+		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		summary.text = "%s (%s): %s" % [feat_label, str(record.get("ability", "")), ", ".join(spell_names)]
+		add_child(summary)
+		if not FeatRules.can_replace_spell(c, inst_key) or owned_ids.is_empty():
+			continue
+		var row := HBoxContainer.new()
+		row.name = "FeatSpellReplaceRow_%s" % inst_key
+		add_child(row)
+		var old_sel := OptionButton.new()
+		old_sel.name = "FeatSpellReplaceOld_%s" % inst_key
+		for sid in owned_ids:
+			old_sel.add_item(str(DataLoader.get_spell(sid).get("name", sid)))
+			old_sel.set_item_metadata(old_sel.item_count - 1, sid)
+		row.add_child(old_sel)
+		var new_sel := OptionButton.new()
+		new_sel.name = "FeatSpellReplaceNew_%s" % inst_key
+		row.add_child(new_sel)
+		var fill_new := func(old_idx: int) -> void:
+			new_sel.clear()
+			if old_idx < 0 or old_idx >= old_sel.item_count: return
+			var old_id := str(old_sel.get_item_metadata(old_idx))
+			var is_cantrip: bool = old_id in record.get("cantrips", [])
+			for candidate_id in FeatRules.spell_options(feat_id, parameter, is_cantrip, true):
+				if candidate_id in owned_ids: continue
+				new_sel.add_item(str(DataLoader.get_spell(candidate_id).get("name", candidate_id)))
+				new_sel.set_item_metadata(new_sel.item_count - 1, candidate_id)
+		old_sel.item_selected.connect(fill_new)
+		fill_new.call(old_sel.selected)
+		var replace_btn := Button.new()
+		replace_btn.name = "FeatSpellReplaceBtn_%s" % inst_key
+		replace_btn.text = "Replace %s spell" % feat_label
+		replace_btn.disabled = new_sel.item_count == 0
+		replace_btn.pressed.connect(func():
+			if old_sel.selected < 0 or new_sel.selected < 0: return
+			var old_id := str(old_sel.get_item_metadata(old_sel.selected))
+			var new_id := str(new_sel.get_item_metadata(new_sel.selected))
+			if FeatRules.replace_spell(c, inst_key, old_id, new_id):
+				refresh.call()
+		)
+		row.add_child(replace_btn)
 
 
 func _build_wild_shape_form_choices(c: Character, refresh: Callable) -> void:

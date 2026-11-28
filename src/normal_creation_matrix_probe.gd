@@ -219,6 +219,8 @@ func _run_class_equipment_smoke(target_class: String, expected_equipment: Array[
 	elif CLASS_SKILL_PICKS.has(target_class):
 		for index in CLASS_SKILL_PICKS[target_class].size():
 			picks.append(["%sSkill%d" % [target_class, index + 1], CLASS_SKILL_PICKS[target_class][index]])
+	if background_id == "acolyte":
+		picks.append_array([["OriginFeatAbility", "WIS"], ["OriginFeatCantrip1", "guidance"], ["OriginFeatCantrip2", "sacred_flame"], ["OriginFeatSpell1", "bless"]])
 	if not picks.is_empty():
 		for pair in picks:
 			var selector: OptionButton = creation.equip_list.get_node(pair[0])

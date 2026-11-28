@@ -304,6 +304,8 @@ if ($runIntegration) {
         class_proficiency_creation_flow = "class_proficiency_creation_reload"
         skilled_feat_creation_flow = "skilled_feat_creation_reload"
         background_creation_flow = "background_creation_reload"
+        magic_initiate_flow = "magic_initiate_reload"
+        crown_subclasses_flow = "crown_subclasses_reload"
         class_tool_items_flow = "class_tool_items_reload"
     }
     $scenarios += @($scenarioReloads.Keys)

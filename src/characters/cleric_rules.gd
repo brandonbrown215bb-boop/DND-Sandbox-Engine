@@ -212,5 +212,3 @@ static func apply_greater_intervention_cooldown(cleric: Character, spell_id: Str
 	cleric.feature_uses["cleric_divine_intervention_recovery_rests"] = rests
 	cleric.feature_uses["cleric_divine_intervention"] = 0
 	return rests
-
-

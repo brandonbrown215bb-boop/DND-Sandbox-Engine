@@ -69,8 +69,9 @@ static func _definitions(check: Callable) -> void:
 	check.call(BackgroundRules.reference_error(soldier).is_empty() and [skilled, unknown_feat, bad_parameter, bad_item].all(func(b): return not BackgroundRules.reference_error(b).is_empty()), "CXM-04 references to a pick feat, unknown feat, illegal parameter or missing item are load errors")
 	var probe := Character.new()
 	probe.level = 4
-	var offered := FeatRules.options(probe, "origin") + FeatRules.options(probe, "")
-	check.call(["alert", "magic_initiate", "savage_attacker"].all(func(id): return DataLoader.get_feat(id).get("category", "") == "origin") and not offered.any(func(id): return str(id).get_slice("|", 0) == "magic_initiate") and "alert" in offered and "savage_attacker" in offered and "skilled" in offered, "Origin feats load; working feats are offered and Magic Initiate remains pending")
+	var origin_offered := FeatRules.options(probe, "origin")
+	var level_offered := FeatRules.options(probe, "")
+	check.call(["alert", "magic_initiate", "savage_attacker"].all(func(id): return DataLoader.get_feat(id).get("category", "") == "origin") and ["magic_initiate|cleric", "magic_initiate|druid", "magic_initiate|wizard", "alert", "savage_attacker", "skilled"].all(func(id): return id in origin_offered and id in level_offered), "Origin feats load; working feats including Magic Initiate (Cleric, Druid, Wizard) are offered")
 	check.call(BackgroundRules.ability_spreads("soldier").size() == 7 and BackgroundRules.ability_spreads("soldier").all(func(s): return BackgroundRules.choices_error("soldier", picks(s, ["dice_set"])).is_empty()), "CXM-04 every listed +2/+1 and +1/+1/+1 spread is legal")
 
 static func _acquisition(check: Callable) -> void:

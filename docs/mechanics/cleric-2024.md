@@ -22,7 +22,7 @@ when assessing those dated results.
 | 2 | Channel Divinity | Two uses; three at 6, four at 18. Short Rest restores one; Long Rest restores all. The action menu and execution require a carried Holy Symbol, a conscious caster, remaining uses and a Magic action. |
 | 2 | Divine Spark | Another visible creature within 30 feet; heal or Constitution-save Radiant/Necrotic damage. A downed ally can be healed; dead/disintegrated creatures cannot. Dice scale at 7/13/18. Invalid targets and cancelled choices spend nothing. |
 | 2 | Turn Undead | Select Undead within 30 feet, then confirm. Failed Wisdom saves grant source-owned Frightened/Incapacitated for the combat condition clock. Fleeing follows the caster’s current position. Damage, expiry, caster death or incapacitation release the owned grants; another caster and ordinary conditions remain independent. |
-| 3 | Subclass | Separate registry/choice boundary; no Cleric subclass is certified by this pass. |
+| 3 | Subclass: Life Domain | Life Domain (only loaded Cleric subclass) is selected at level 3. Domain spells (Aid, Bless, Cure Wounds, Lesser Restoration; Mass Healing Word and Revivify at 5) are always prepared without using preparation capacity. Disciple of Life adds 2 + slot level to healing from a spell cast with a spent slot on the casting turn — not free casts or a Readied release on a later turn. Preserve Life (Magic action, Channel Divinity, carried Holy Symbol) splits 5 × Cleric level HP among Bloodied, non-Undead/Construct creatures within 30 feet, each capped at half its HP maximum; it can revive a 0-HP ally, and an illegal split spends nothing. |
 | 4/8/12/16 | Ability improvements | Shared saved improvement entitlements; full general feat alternatives remain outside this pass. |
 | 5 | Sear Undead | Optional prompt. One Wisdom-modifier d8 roll (minimum one die) damages selected failed-save Undead without ending turning. |
 | 7 | Blessed Strikes: Divine Strike | Optional after a weapon hit on the Cleric’s own turn; choose Radiant/Necrotic. Declining keeps it available for a later hit, including a Light follow-up. One use per own turn; off-turn attacks cannot use it. Critical hits double rider dice. |
@@ -81,7 +81,7 @@ native-helper audit is retired; the shared-runtime roadmap chooses priority.
 
 Static source/inventory pass, not a rules audit or gameplay proof. SRD headings were read from `SRD_CC_v5.2.1.pdf` (pages are PDF page numbers) and matched by name/level to `data/core/classes/cleric.json`. Repo status is the [feature matrix](../feature_matrix.md) exposure label / record `rules_status`. Registry slice is shown only where the slice registry names this feature or its generic consumer; `unassigned` means no documented owning slice. V-IDs are the [checklist](../reviews/dnd-code-vocabulary-gap-checklist.md) rows citing this feature as an example; they are open requirements, not owning slices. **Reviewed** means an SRD clause review recorded in the [slice registry](../planning/vocabulary-slices.md); every other row is unreviewed, whatever its `rules_status` says. Rows absent from repo data are not filled from memory.
 
-SRD subclass: **Life Domain** — absent from repo data.
+SRD subclass: **Life Domain** — levels 3 and 5 in `data/core/subclasses/life_domain.json`; level 6+ absent.
 
 | Kind | Lvl | SRD feature / repo record | SRD | Repo ID | Repo status | V-IDs | Registry slice (documented limit) | Review |
 |---|---:|---|---|---|---|---|---|---|
@@ -98,8 +98,8 @@ SRD subclass: **Life Domain** — absent from repo data.
 | class | 20 | Greater Divine Intervention | p.38 | `cleric_greater_divine_intervention` | mechanics-backed / unset | — | unassigned | Unreviewed |
 | repo-only class | 2 | Divine Spark | Named inside an SRD feature body (repo split); page not resolved per clause | `cleric_divine_spark` | mechanics-backed / unset | — | unassigned | Unreviewed |
 | repo-only class | 2 | Turn Undead | Named inside an SRD feature body (repo split); page not resolved per clause | `cleric_turn_undead` | mechanics-backed / unset | V-049 | unassigned | Unreviewed |
-| subclass | 3 | Life Domain Spells | p.40 | — | absent | — | unassigned | Unreviewed (absent) |
-| subclass | 3 | Disciple of Life | p.40 | — | absent | — | unassigned | Unreviewed (absent) |
-| subclass | 3 | Preserve Life | p.40 | — | absent | V-036 | unassigned | Unreviewed (absent) |
+| subclass | 3 | Life Domain Spells | p.40 | `life_domain_spells`, `life_domain_spells_5` | mechanics-backed / 2024-supported | — | `CrownSubclassesChecks` (levels 3–5 only) | Unreviewed |
+| subclass | 3 | Disciple of Life | p.40 | `life_domain_disciple_of_life` | mechanics-backed / 2024-supported | — | `CrownSubclassesChecks` (levels 3–5 only) | Unreviewed |
+| subclass | 3 | Preserve Life | p.40 | `life_domain_preserve_life` | mechanics-backed / 2024-supported | V-036 | `CrownSubclassesChecks` (levels 3–5 only) | Unreviewed |
 | subclass | 6 | Blessed Healer | p.40 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 17 | Supreme Healing | p.40 | — | absent | — | unassigned | Unreviewed (absent) |

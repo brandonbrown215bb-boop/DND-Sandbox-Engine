@@ -86,6 +86,12 @@ static func _cast(state: Dictionary, caster: Character, spell: Dictionary, targe
 	var slot := str(CombatAction.get_spell_slot_level(caster, spell))
 	if int(spell["level"]) > 0 and int(caster.spell_slots.get(slot, 0)) <= 0 and not caster.has_free_spell_cast(str(spell["id"])):
 		return LocalRoomRules.failure("No spell slot or free cast remains.")
+	if not spell.has("_source_permission_id"):
+		var room_perms := caster.get_spell_permissions(str(spell.get("id", "")))
+		if room_perms.size() == 1:
+			spell["_source_permission_id"] = str(room_perms[0].get("id", ""))
+			spell["_source_permissions"] = room_perms.duplicate(true)
+			spell["_spellcasting_ability"] = str(room_perms[0].get("ability", caster.get_spellcasting_ability()))
 	var component := caster.inventory.required_spell_component_instance(spell)
 	var previous_spell := str(caster.concentrating_on.get("spell_id", ""))
 	var previous_source := str(caster.concentrating_on.get("effect_source", caster.concentrating_on.get("%s_source_id" % previous_spell, "")))

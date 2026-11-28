@@ -980,6 +980,9 @@ func _start_combat_turn() -> void:
 			member.feature_uses.erase("stunning_strike_used")
 			member.feature_uses.erase("fighter_cleave_used")
 			member.feature_uses.erase("sneak_attack_used_this_turn")
+			for rider_eff in ClassProgression.selected_feature_effects_of_type(member, "weapon_damage_rider"):
+				if str(rider_eff.get("uses_per", "")) == "turn":
+					member.feature_uses.erase("%s_%s_used_this_turn" % [str(rider_eff.get("id", "weapon_damage_rider")), member.class_id])
 	active_combatant = tracker.get_active()
 	if active_combatant.is_empty():
 		return
@@ -1145,6 +1148,8 @@ func _start_combat_turn() -> void:
 		for effect in ClassProgression.selected_feature_effects_of_type(active_character, "weapon_damage_rider"):
 			var marker := "%s_%s_used_this_turn" % [str(effect.get("id", "weapon_damage_rider")), active_character.class_id]
 			active_character.feature_uses.erase(marker)
+		for follow_effect in ClassProgression.selected_feature_effects_of_type(active_character, "follow_up_attack"):
+			active_character.feature_uses.erase("%s_used_this_turn" % str(follow_effect.get("id", "follow_up_attack")))
 		if active_character.has_feature("barbarian_reckless_attack"):
 			active_character.feature_uses["barbarian_reckless_attack_used_this_turn"] = 0
 			active_character.remove_condition("reckless_attack")
@@ -3529,7 +3534,9 @@ func _execute_ordinary_action(action: String, parameters: Dictionary = {}) -> vo
 	if action == "ready":
 		await _choose_ready_action()
 		return
-	if action not in OrdinaryActionRules.ACTIONS or not _can_spend_action_cost("action"): return
+	# Generic action_cost_substitution: a named action may be taken at another cost.
+	var cost := str(parameters.get("cost", "action"))
+	if action not in OrdinaryActionRules.ACTIONS or not OrdinaryActionRules.cost_allowed(active_character, action, cost) or not _can_spend_action_cost(cost): return
 	if action == "search" and not ready_actions.delivering:
 		var mode := await hud._request_popup_choice("Search: choose an approach", ["insight", "hidden"], {"insight":"Read an encounter creature's intent or emotion (Insight)", "hidden":"Find hidden creatures (Perception)"})
 		if mode.is_empty() or active_character == null or not _can_spend_action_cost("action"): return
@@ -3553,13 +3560,14 @@ func _execute_ordinary_action(action: String, parameters: Dictionary = {}) -> vo
 		hud.add_log("Search: select a highlighted creature within 30 feet, or cancel Search.")
 		return
 	if action in ["utilize", "study", "influence"]:
-		var targets := StudyRules.combat_targets(self, active_character) if action == "study" else CombatUtilizeRules.targets(self, active_character)
+		var allowed_operations: Array = OrdinaryActionRules.substitute_utilize_operations(active_character, cost) if action == "utilize" and cost != "action" else []
+		var targets := StudyRules.combat_targets(self, active_character) if action == "study" else CombatUtilizeRules.targets(self, active_character, allowed_operations)
 		if action == "influence": targets = InfluenceRules.targets(self, active_character)
 		if targets.is_empty():
 			hud.add_log("No known creature has a supported gesture request here." if action == "influence" else "No visible room object is within reach.")
 			return
 		pending_action_type = "ordinary_" + action
-		pending_feature_data = {"actor":active_character, "turn":CombatAction.active_turn_serial, "room":LocalRoomCombat.room(), "targets":targets}
+		pending_feature_data = {"actor":active_character, "turn":CombatAction.active_turn_serial, "room":LocalRoomCombat.room(), "targets":targets, "cost_kind":cost, "allowed_actions":allowed_operations}
 		var highlights := {}
 		for position in targets: highlights[position] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL]
 		hex_grid.set_highlights(highlights)
@@ -3578,7 +3586,7 @@ func _execute_ordinary_action(action: String, parameters: Dictionary = {}) -> vo
 		if not error.is_empty():
 			hud.add_log(error)
 			return
-	if not _spend_action_cost("action"): return
+	if not _spend_action_cost(cost): return
 	pending_action_type = ""
 	_apply_ordinary_effect(action)
 	await ready_actions.publish(self, {"type":"action", "actor":active_character, "position":player_entities[current_player_idx].hex_position})
@@ -3618,24 +3626,27 @@ func _utilize_object_clicked(coord: Vector2i) -> void:
 	var actor: Character = request.get("actor")
 	var studying := pending_action_type == "ordinary_study"
 	var influencing := pending_action_type == "ordinary_influence"
+	var cost_kind := str(request.get("cost_kind", "action"))
+	var allowed_actions: Array = request.get("allowed_actions", [])
 	var selected: Variant = request.get("targets", {}).get(coord, [] if studying or influencing else {})
 	if selected.is_empty(): return
 	if not studying and not influencing and not CombatUtilizeRules.error(self, actor, request.room, selected, coord).is_empty(): return
 	var current := func() -> bool:
-		return is_inside_tree() and not _battle_ending and active_character == actor and CombatAction.active_turn_serial == request.turn and is_same(LocalRoomCombat.room(), request.room) and _can_spend_action_cost("action")
+		return is_inside_tree() and not _battle_ending and active_character == actor and CombatAction.active_turn_serial == request.turn and is_same(LocalRoomCombat.room(), request.room) and _can_spend_action_cost(cost_kind)
 	resolving_player_action = true
-	var pay := func(): return _spend_action_cost("action")
+	var pay := func(): return _spend_action_cost(cost_kind)
 	var result: Dictionary
 	if influencing: result = await InfluenceRules.request(self, actor, selected, coord, current, pay)
 	elif studying: result = await StudyRules.combat_request(self, actor, selected, coord, current, pay)
-	else: result = await CombatUtilizeRules.request(self, actor, selected, current, pay)
+	else: result = await CombatUtilizeRules.request(self, actor, selected, current, pay, allowed_actions)
 	resolving_player_action = false
 	if not is_inside_tree(): return
 	if pending_action_type in ["ordinary_utilize", "ordinary_study", "ordinary_influence"]:
 		pending_action_type = ""
 		pending_feature_data = {}
 	if result.has("message"): hud.add_log(result.message)
-	if result.get("status") == "resolved": await _completed_player_action(actor, result.get("noise", {}))
+	if result.get("status") == "resolved":
+		await _completed_player_action(actor, result.get("noise", {}))
 	hud.update_hud(active_character, tracker)
 	_highlight_reachable()
 
@@ -5857,6 +5868,10 @@ func _exit_tree() -> void:
 		var character: Character = entity.get("character")
 		if character != null:
 			AmmunitionRules.clear_shots(character)
+			for rider_eff in ClassProgression.selected_feature_effects_of_type(character, "weapon_damage_rider"):
+				character.feature_uses.erase("%s_%s_used_this_turn" % [str(rider_eff.get("id", "weapon_damage_rider")), character.class_id])
+			for follow_eff in ClassProgression.selected_feature_effects_of_type(character, "follow_up_attack"):
+				character.feature_uses.erase("%s_used_this_turn" % str(follow_eff.get("id", "follow_up_attack")))
 			character.condition_consequence_handler = Callable()
 			# Combat owns these positions; range-only auras cannot outlive it.
 			character.aura_source_memberships.clear()
@@ -6102,6 +6117,7 @@ func _execute_cleric_turn_undead(feature: Dictionary) -> void:
 	_check_battle_end_conditions()
 	_highlight_reachable()
 
+
 func _execute_item(item: Dictionary, substitution_units: int = 0) -> void:
 	var item_id := str(item.get("id", ""))
 	var item_data := DataLoader.get_item(item_id)
@@ -6311,6 +6327,108 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 				await _finish_fighter_attack(other, cleave_weapon, cleave, actor)
 				_mark_fighter_target_defeated(other)
 				break
+	if str(weapon.get("type", "")) == "weapon" and not bool(weapon.get("_unarmed_strike", false)) and not weapon.has("wild_shape_attack"):
+		for hb_effect in ClassProgression.selected_feature_effects_of_type(actor, "follow_up_attack"):
+			# Generic `follow_up_attack`: after a weapon attack (hit or miss), the same
+			# weapon may attack another creature near the original target.
+			var hb_id := str(hb_effect.get("id", "follow_up_attack"))
+			var hb_name := str(hb_effect.get("feature_name", "Follow-up attack"))
+			var hb_marker := "%s_used_this_turn" % hb_id
+			if bool(hb_effect.get("own_turn_only", true)) and (active_character != actor or CombatAction.active_turn_actor_id != actor.get_instance_id()):
+				continue
+			if bool(actor.feature_uses.get(hb_marker, false)):
+				continue
+			var hb_entity := _fighter_entity(actor)
+			if hb_entity.is_empty():
+				break
+			var hb_probe_weapon := weapon.duplicate(true)
+			hb_probe_weapon.erase("_ammunition_shot")
+			if not AmmunitionRules.attack_error(actor, hb_probe_weapon).is_empty():
+				continue
+			var hb_origin: Vector2i = hb_entity["hex_position"]
+			var adj_hexes := maxi(1, int(hb_effect.get("max_feet_from_original_target", 5)) / 5)
+			var hb_exclude_attacked := bool(hb_effect.get("exclude_attacked_this_turn", true))
+			var weapon_hex_range := CombatAction.weapon_range_hexes(weapon)
+			var hb_candidates: Array[Dictionary] = []
+			for other in monster_entities:
+				if other == target or str(other.get("id", "")) == str(target.get("id", "")) or not other.get("is_alive", false):
+					continue
+				if hb_exclude_attacked and action_history.attacked_this_turn(actor, other):
+					continue
+				if HexUtils.get_distance(target["hex_position"], other["hex_position"]) > adj_hexes or not Targeting.is_in_range(hb_origin, other["hex_position"], weapon_hex_range):
+					continue
+				if not CombatPerception.can_locate_target(actor, other, hb_origin, other["hex_position"], hex_grid) or not Targeting.has_line_of_effect(hb_origin, other["hex_position"], hex_grid):
+					continue
+				if _spell_zones()._antilife_shell_blocks_melee(actor, hb_origin, other["hex_position"], weapon):
+					continue
+				hb_candidates.append(other)
+			if hb_candidates.is_empty():
+				continue
+			var chosen_other: Dictionary = {}
+			if hb_candidates.size() == 1 or GameManager.test_mode:
+				var single_candidate: Dictionary = hb_candidates[0]
+				if await hud.request_reaction(_owner_label_for_character(actor), hb_id, "Make another attack with %s against %s (within %d feet of %s)?" % [str(weapon.get("name", "weapon")), str(single_candidate.get("name", "target")), int(hb_effect.get("max_feet_from_original_target", 5)), str(target.get("name", "original target"))], "Use %s?" % hb_name, "Attack", hb_name):
+					chosen_other = single_candidate
+			else:
+				var hb_ids: Array[String] = []
+				var hb_labels: Dictionary = {}
+				for cand in hb_candidates:
+					var cid := str(cand.get("id", ""))
+					hb_ids.append(cid)
+					hb_labels[cid] = "Attack %s (%d/%d HP)" % [str(cand.get("name", cid)), int(cand.get("current_hp", 0)), int(cand.get("max_hp", 0))]
+				var picked_hb_id := await hud._request_popup_choice("%s — choose a creature" % hb_name, hb_ids, hb_labels)
+				for cand in hb_candidates:
+					if str(cand.get("id", "")) == picked_hb_id:
+						chosen_other = cand
+						break
+			if chosen_other.is_empty():
+				continue
+			var hb_weapon := weapon.duplicate(true)
+			hb_weapon.erase("_ammunition_shot")
+			hb_weapon.erase("cleave_extra")
+			hb_weapon.erase("light_extra")
+			var hb_orig_target: Dictionary = target
+			var hb_turn := CombatAction.active_turn_serial
+			var hb_choice := await _route_damage_choice(actor, hb_weapon, "%s attack" % hb_name, false, func() -> String:
+				var live := _fighter_entity(actor)
+				if hb_turn != CombatAction.active_turn_serial or not actor.is_alive or CombatAction.is_incapacitated(actor) or _battle_ending or live.is_empty():
+					return "The attacker is no longer able to attack."
+				if bool(actor.feature_uses.get(hb_marker, false)):
+					return "%s was already used this turn." % hb_name
+				if not chosen_other.get("is_alive", false) or chosen_other not in monster_entities or (hb_exclude_attacked and action_history.attacked_this_turn(actor, chosen_other)):
+					return "The %s target is no longer eligible." % hb_name
+				if HexUtils.get_distance(hb_orig_target["hex_position"], chosen_other["hex_position"]) > adj_hexes or not Targeting.is_in_range(live["hex_position"], chosen_other["hex_position"], weapon_hex_range):
+					return "The %s target is no longer within range." % hb_name
+				if not Targeting.has_line_of_effect(live["hex_position"], chosen_other["hex_position"], hex_grid) or _spell_zones()._antilife_shell_blocks_melee(actor, live["hex_position"], chosen_other["hex_position"], hb_weapon):
+					return "The %s target is no longer reachable." % hb_name
+				return "")
+			if bool(hb_choice.get("held", false)):
+				break
+			var hb_ammo_err := AmmunitionRules.commit(actor, hb_weapon)
+			if not hb_ammo_err.is_empty():
+				hud.add_log(hb_ammo_err)
+				break
+			var live_hb_origin: Vector2i = _fighter_entity(actor).get("hex_position", hb_origin)
+			actor.feature_uses[hb_marker] = true
+			hb_weapon["attack_distance"] = HexUtils.get_distance(live_hb_origin, chosen_other["hex_position"])
+			var hb_effects := await _request_brutal_strike(actor, hb_weapon)
+			var hb_decisions := await _collect_attack_inspiration_decision(actor)
+			hb_decisions["combat_history"] = action_history
+			if not hb_effects.is_empty():
+				hb_decisions["barbarian_brutal_strike_effects"] = hb_effects
+			hb_decisions.merge(hb_choice.decisions, true)
+			hb_decisions["allow_whole_damage_choice"] = true
+			var hb_packet := await _conjure_minor_elementals_damage_choice(actor, chosen_other)
+			var hb_additional_damage := {"packets": [hb_packet]} if not hb_packet.is_empty() else {}
+			var hb_result := await _settle_attack_profile_hit_choice(CombatAction.resolve_weapon_attack(actor, chosen_other, hb_weapon, false, false, CombatPerception.weapon_decisions(hex_grid, actor, chosen_other, hb_decisions), hb_additional_damage))
+			await _offer_divine_smite(chosen_other, hb_weapon, hb_result, actor)
+			await _offer_weapon_damage_riders(actor, chosen_other, hb_weapon, hb_result)
+			await _offer_sneak_attack(chosen_other, hb_weapon, hb_result, actor)
+			hud.add_log("%s: %s" % [hb_name, hb_result.get("message", "Miss!")], false)
+			_publish_fighter_extra_attack(chosen_other, hb_weapon, hb_result, actor)
+			await _finish_fighter_attack(chosen_other, hb_weapon, hb_result, actor)
+			_mark_fighter_target_defeated(chosen_other)
+			break
 
 
 func _push_combat_target(target, origin: Vector2i, distance: int = 2, size_limited: bool = true) -> int:
@@ -6520,7 +6638,7 @@ func _action_cost_for_command(action_type: String, extra_data: Dictionary) -> St
 	if action_type == "toggle_find_steed_mount":
 		return "free"
 	if action_type == "activate_magic_item":
-		return "magic_action"
+		return str(extra_data.get("cost", "magic_action"))
 	if action_type in ["control_mage_hand", "dismiss_mage_hand"]:
 		return "magic_action"
 	if action_type == "dismiss_light":
@@ -7792,7 +7910,7 @@ var last_party_allocation: Dictionary = {}
 
 func _execute_party_allocation(feature: Dictionary) -> void:
 	var actor := active_character
-	var request := party_allocations.begin(actor, str(feature.id), str(feature.get("source_instance_id", "")), turn_budget, _gift_recipients())
+	var request := party_allocations.begin(actor, str(feature.id), str(feature.get("source_instance_id", "")), turn_budget, _gift_recipients(), player_entities, monster_entities)
 	if request.is_empty():
 		hud.add_log("No eligible recipient or available allocation source.")
 		return
@@ -7811,10 +7929,11 @@ func _execute_party_allocation(feature: Dictionary) -> void:
 				if rows[index].recipient_id == id: existing = index
 			if existing < 0 and rows.size() >= int(spec.max_recipients): continue
 			var allocated: int = 0 if existing < 0 else (rows[existing].dice_ids.size() if spec.mode == "captured_dice" else int(rows[existing].amount))
-			if allocated >= int(spec.per_target_cap): continue
+			var cap := int(request.caps.get(id, spec.get("per_target_cap", 0)))
+			if allocated >= cap: continue
 			ids.append(str(id))
 			for recipient in _gift_recipients():
-				if recipient.character_id == id: labels[id] = "%s (%d allocated)" % [recipient.character_name, allocated]
+				if recipient.character_id == id: labels[id] = "%s (%d/%d HP, %d allocated, up to %d)" % [recipient.character_name, recipient.current_hp, recipient.max_hp, allocated, cap]
 		if not rows.is_empty():
 			ids.append("__done")
 			labels["__done"] = "Confirm allocation (%d of %d)" % [used, int(request.total)]
@@ -7840,7 +7959,7 @@ func _execute_party_allocation(feature: Dictionary) -> void:
 				choices.append(str(die.die_id))
 				labels[die.die_id] = "d%d: %d [%s]" % [int(die.die_size), int(die.face), die.die_id]
 		else:
-			for amount in range(1, mini(int(spec.per_target_cap)-allocated, int(request.total)-used)+1):
+			for amount in range(1, mini(int(request.caps.get(answer, spec.get("per_target_cap", 0)))-allocated, int(request.total)-used)+1):
 				choices.append(str(amount))
 				labels[str(amount)] = str(amount)
 		var quantity: String = await hud._request_popup_choice("Choose a retained die" if spec.mode == "captured_dice" else "Choose amount", choices, labels)

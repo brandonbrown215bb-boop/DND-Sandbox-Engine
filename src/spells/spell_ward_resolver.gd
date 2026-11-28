@@ -3,7 +3,8 @@ class_name SpellWardResolver
 extends RefCounted
 
 static func hunters_mark(cast: SpellResolutionContext) -> Dictionary:
-	return CombatAction.resolve_hunters_mark(cast.caster, cast.target)
+	var all_monsters: Array = cast.spatial_host.monsters if cast.spatial_host != null else []
+	return CombatAction.resolve_hunters_mark(cast.caster, cast.target, all_monsters)
 
 
 static func false_life(cast: SpellResolutionContext) -> Dictionary:

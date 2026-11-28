@@ -93,3 +93,20 @@ those child kinds to `child_actions` declarations above.
 [Current production evidence](../../.artifacts/planning/vocabulary-reports/batch-028-build-validation.md)
 and [independent review](../../.artifacts/planning/vocabulary-reports/batch-028-completion-review.md)
 own validation and acceptance.
+
+## Follow-up attack after a weapon attack
+
+A feature-choice option effect can grant one extra attack after a weapon attack,
+hit or miss:
+
+```json
+{"type": "follow_up_attack", "id": "horde_breaker", "trigger": "weapon_attack", "max_feet_from_original_target": 5, "exclude_attacked_this_turn": true, "uses_per": "turn", "own_turn_only": true}
+```
+
+The same weapon attacks another living creature within
+`max_feet_from_original_target` (5–30, in 5-foot steps) of the original target
+and within the weapon's range, with line of effect and a located target.
+`exclude_attacked_this_turn` skips creatures the actor already attacked this
+turn. The prompt and log use the option's name. The use resets each turn and
+at encounter start; ammunition is committed for the extra shot. Horde Breaker
+(Hunter) is the current consumer.

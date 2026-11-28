@@ -46,6 +46,9 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 		"ordinary_action":
 			if str(command.payload.get("action", "")) not in OrdinaryActionRules.ACTIONS: return null
 			var ordinary := {"action":str(command.payload.action)}
+			var ordinary_cost := str(command.payload.get("cost", "action"))
+			if not OrdinaryActionRules.cost_allowed(character, ordinary.action, ordinary_cost): return null
+			if ordinary_cost != "action": ordinary["cost"] = ordinary_cost
 			if ordinary.action == "help_check":
 				var help_kind := str(command.payload.get("proficiency_kind", ""))
 				var name := str(command.payload.get("proficiency", ""))
@@ -59,14 +62,21 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 		"activate_magic_item":
 			var instance_id := str(command.payload.get("instance_id", ""))
 			var charges := int(command.payload.get("charges", 0))
+			var activation_cost := str(command.payload.get("cost", "magic_action"))
 			var item := character.inventory.get_instance(instance_id)
 			if str(item.get("definition_id", "")) != "wand_of_magic_missiles" or character.inventory.equipped_instance_id(Inventory.Slot.HANDS) != instance_id or charges < 1 or charges > mini(3, int(item.get("state", {}).get("charges", 0))):
 				return null
+			if not OrdinaryActionRules.cost_allowed(character, "magic_item", activation_cost, "magic_action"):
+				return null
+			command.payload.erase("use_bonus_action")
 			command.payload["instance_id"] = instance_id
 			command.payload["charges"] = charges
+			command.payload["cost"] = activation_cost
 			var wand_spell := DataLoader.get_spell("magic_missile").duplicate(true)
 			if wand_spell.is_empty():
 				return null
+			if activation_cost != "magic_action":
+				wand_spell["casting_time"] = activation_cost
 			wand_spell["_magic_item_activation"] = true
 			wand_spell["_magic_item_instance_id"] = instance_id
 			wand_spell["_magic_item_charges"] = charges

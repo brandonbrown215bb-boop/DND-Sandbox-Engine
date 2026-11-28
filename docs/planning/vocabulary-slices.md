@@ -4063,3 +4063,48 @@ restore exact states in `quantity_reload`. See
 [quantities and fuel](../mechanics/quantities-and-fuel.md). Catalog item
 promotion, Healer's Kit target stabilization, thrown/ground Oil hazards, hood
 controls and spoilage remain separate.
+
+## Magic Initiate spell choices
+
+**CXM-60 (Magic Initiate only), 2026-11-27.** `MagicInitiateChecks` and
+`magic_initiate_flow` prove the feat's data-declared `spell_choices`: ability,
+two cantrips and one level 1 spell from the parameter's list, all-or-nothing
+refusal before `Character.initialize` grants anything, the Long Rest free cast
+(not Short Rest), slot and Pact Magic payment, ritual eligibility, focus limits
+for a non-Cleric, and one same-level replacement per gained level. A neutral
+fixture feat uses the same path. `magic_initiate_reload` restores the picks and
+spent free cast; save preflight rejects tampered picks. See
+[progression choices](../mechanics/progression-choices.md). The other CXM-60
+feats, invocations, Metamagics and style/Order/Land cadence remain open.
+
+## Crown level 3–5 subclasses
+
+**Life Domain, Hunter and Thief, 2026-11-27.** The SRD level 3–5 features are
+authored only in shared vocabulary; no runtime code names a subclass, feature
+or option:
+
+| Feature | Vocabulary |
+|---|---|
+| Domain spells | `always_prepared_spells` |
+| Disciple of Life | [`spell_healing_bonus`](../mechanics/shared-spells.md#feature-owned-spell-healing-bonus) (shared formula with `selected_slot_level`) |
+| Preserve Life | [`allocation`](../mechanics/party-intervention-and-allocation.md#recipient-policy-ceiling-item-and-feature-resource-payment) with feature-resource payment, `requires_item`, HP ceiling and a shared-predicate recipient policy |
+| Hunter's Lore | [`reveal_target_traits`](../mechanics/perception.md#revealed-defensive-traits) |
+| Hunter's Prey | `feature_choice` with `replacement_boundary: "short_or_long_rest"` |
+| Colossus Slayer | `weapon_damage_rider` with `requires_target_missing_hp` and `damage_type: "weapon"` |
+| Horde Breaker | [`follow_up_attack`](../mechanics/attack-unit-substitution.md#follow-up-attack-after-a-weapon-attack) |
+| Fast Hands | [`action_cost_substitution`](../mechanics/ordinary-actions.md#taking-an-action-at-another-cost) |
+| Second-Story Work | [`speed_equals`, `ability_substitution`](../mechanics/physical-facts-space-and-movement.md#movement-modes-and-speeds) |
+
+The shared predicate facts gain `target.is_bloodied` and `target.creature_type`,
+and features can evaluate shared predicates with live positions.
+`CrownSubclassesChecks` covers each type with renamed neutral fixtures (other
+names, numbers, classes and gates) and the real subclasses;
+`crown_subclasses_flow` drives them through the live HUD: allocation menus,
+Actions menu "Utilize (Bonus Action)", the Bonus Action wand, follow-up attack
+on a miss, and fresh-process reload. Legacy saves with no subclass reload
+unchanged; tampered subclass, option and swap-token DTOs fail preflight. The
+direct cast path now spends the selected upcast slot instead of the lowest one.
+Hunter's Mark is still refused by the HUD, so Hunter's Lore is proved with a
+resolver-applied mark and isn't reachable in real play until that spell is
+finished. Features above level 5, substituting Search/Help/Ready, and magic
+items other than the Wand of Magic Missiles remain open.

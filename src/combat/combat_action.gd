@@ -50,6 +50,33 @@ static func start_bounded_owner_turn_interval(actor: Character) -> void:
 	bounded_owner_turn_rider_locks.erase(actor.character_id)
 
 
+## Generic `spell_healing_bonus`: extra healing added to a spell's restored HP.
+## `amount` is a shared formula (it may read `selected_slot_level`);
+## `requires_spell_slot` and `cast_turn_only` gate when it applies.
+static func spell_healing_bonus(caster: Character, slot_level: int, incoming_slot_spent: bool, cast_turn: bool = true) -> int:
+	if caster == null:
+		return 0
+	var effects: Array = []
+	for feature in caster.features:
+		effects.append_array(caster._feature_effects(feature))
+	effects.append_array(ClassProgression.selected_feature_effects(caster))
+	var total := 0
+	for effect in effects:
+		if not effect is Dictionary or str(effect.get("type", "")) != "spell_healing_bonus":
+			continue
+		if bool(effect.get("requires_spell_slot", false)) and (not incoming_slot_spent or slot_level < 1):
+			continue
+		if bool(effect.get("cast_turn_only", false)) and not cast_turn:
+			continue
+		var context := SpellResolutionContext.new()
+		context.caster = caster
+		context.slot_level = slot_level
+		var value := SharedStepExecutor.evaluate_formula(effect.get("amount", 0), SharedStepExecutor.SpellAdapter.new(context), null, [])
+		if bool(value.get("success", false)):
+			total += maxi(0, int(value.get("value", 0)))
+	return total
+
+
 ## Invisibility affects attacks only when the opposing creature cannot perceive
 ## the invisible creature. Occupied hexes remain legal targets in this game;
 ## an unperceived target imposes the normal attack disadvantage.
@@ -1541,23 +1568,91 @@ static func resolve_favored_foe_damage(attacker: Character, target_entity: Dicti
 	return {"success": true, "damage": actual, "dice": dice, "message": "Favored Foe deals +%d %s damage." % [actual, dice]}
 
 
-## Mark a monster for the concentration-bound Hunter's Mark spell.
-static func resolve_hunters_mark(caster: Character, target_entity: Dictionary) -> Dictionary:
+const REVEALABLE_TRAITS := ["damage_immunities", "condition_immunities", "damage_resistances", "damage_vulnerabilities"]
+
+## Generic `reveal_target_traits`: while the target is one of the observer's
+## current concentration targets for `while_concentration_target.spell_id` and
+## carries its `condition`, the observer knows the listed defensive traits.
+static func revealed_target_traits(observer: Character, target_entity) -> Dictionary:
+	if observer == null or target_entity == null:
+		return {"known": false}
+	var traits: Array[String] = []
+	var sources: Array[String] = []
+	var effects: Array[Dictionary] = []
+	for feature in observer.features:
+		for feature_effect in observer._feature_effects(feature):
+			if feature_effect is Dictionary and str(feature_effect.get("type", "")) == "reveal_target_traits":
+				var named: Dictionary = feature_effect.duplicate()
+				named["feature_name"] = str(feature.get("name", feature.get("id", "")))
+				effects.append(named)
+	for effect in effects:
+		var gate: Dictionary = effect.get("while_concentration_target", {})
+		if str(observer.concentrating_on.get("spell_id", "")) != str(gate.get("spell_id", "")):
+			continue
+		if not observer.concentrating_on.get("targets", []).any(func(t): return is_same(t, target_entity)):
+			continue
+		if not str(gate.get("condition", "")).is_empty() and not has_condition(target_entity, str(gate.get("condition", ""))):
+			continue
+		for trait_name in effect.get("traits", []):
+			if str(trait_name) not in traits: traits.append(str(trait_name))
+		if str(effect.feature_name) not in sources: sources.append(str(effect.feature_name))
+	if traits.is_empty():
+		return {"known": false}
+	var values := {}
+	for trait_name in REVEALABLE_TRAITS:
+		values[trait_name] = [] as Array[String]
+	if target_entity is Dictionary:
+		for trait_name in REVEALABLE_TRAITS:
+			for item in target_entity.get(trait_name, []):
+				var s := str(item)
+				if not s.is_empty() and s not in values[trait_name]: values[trait_name].append(s)
+	elif target_entity is Character:
+		for item in DataLoader.get_race(target_entity.race_id).get("damage_resistances", []):
+			var s := str(item)
+			if not s.is_empty() and s not in values.damage_resistances: values.damage_resistances.append(s)
+		if not target_entity.protection_from_energy_type.is_empty() and target_entity.protection_from_energy_type not in values.damage_resistances:
+			values.damage_resistances.append(target_entity.protection_from_energy_type)
+	var labels := {"damage_immunities": "Damage Immunities", "condition_immunities": "Condition Immunities", "damage_resistances": "Resistances", "damage_vulnerabilities": "Vulnerabilities"}
+	var sections: Array[String] = []
+	var result := {"known": true, "sources": sources}
+	for trait_name in REVEALABLE_TRAITS:
+		if trait_name not in traits: continue
+		result[trait_name] = values[trait_name]
+		if not values[trait_name].is_empty():
+			sections.append("%s (%s)" % [labels[trait_name], ", ".join(values[trait_name])])
+	result["summary"] = "; ".join(sections) if not sections.is_empty() else "none of the revealed traits"
+	return result
+
+
+static func resolve_hunters_mark(caster: Character, target_entity: Dictionary, all_monsters: Array = []) -> Dictionary:
 	if caster == null or target_entity.is_empty():
 		return {"success": false, "message": "Hunter's Mark needs a valid target."}
 	var target_id := str(target_entity.get("id", ""))
 	if target_id.is_empty():
 		return {"success": false, "message": "Hunter's Mark target has no stable combat identity."}
+	var previous_target_id := str(caster.feature_uses.get("hunters_mark_target_id", ""))
+	if not previous_target_id.is_empty() and previous_target_id != target_id:
+		for monster in all_monsters:
+			if monster is Dictionary and str(monster.get("id", "")) == previous_target_id:
+				var prev_conds: Dictionary = monster.get("conditions", {})
+				prev_conds.erase("hunters_mark")
+				monster["conditions"] = prev_conds
 	var conditions: Dictionary = target_entity.get("conditions", {})
 	conditions["hunters_mark"] = 10
 	target_entity["conditions"] = conditions
 	caster.feature_uses["hunters_mark_target_id"] = target_id
 	caster.concentrating_on = {
 		"spell_id": "hunters_mark",
-		"targets": [],
+		"targets": [target_entity],
 		"effects": [{"type": "hunters_mark", "dice": "1d6", "duration": 10}],
 	}
-	return {"success": true, "target_id": target_id, "message": "%s marks %s as their quarry." % [caster.character_name, target_entity.get("name", "the target")]}
+	var message := "%s marks %s as their quarry." % [caster.character_name, target_entity.get("name", "the target")]
+	var result := {"success": true, "target_id": target_id, "message": message}
+	var revealed := revealed_target_traits(caster, target_entity)
+	if bool(revealed.get("known", false)):
+		result["revealed_traits"] = revealed
+		result["message"] = "%s %s reveals %s." % [message, " and ".join(revealed.get("sources", [])), str(revealed.get("summary", ""))]
+	return result
 
 
 ## Resolve Hunter's Mark's extra damage on every weapon hit against its target.
@@ -2208,6 +2303,11 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 
 	var weapon_component_damage := maxi(0, damage_roll - additional_damage_roll)
 	var rolled_damage := damage_roll
+	var target_missing_hp_before_hit := false
+	if target_entity is Character:
+		target_missing_hp_before_hit = target_entity.current_hp < target_entity.max_hp
+	elif target_entity is Dictionary:
+		target_missing_hp_before_hit = int(target_entity.get("current_hp", 0)) < int(target_entity.get("max_hp", 0))
 	var mitigation: Array[Dictionary] = []
 	var deflected := false
 	var has_physical_additional := additional_damage_packets.any(func(entry: Dictionary) -> bool: return str(entry["packet"].get("type", "")) in ["bludgeoning", "piercing", "slashing"])
@@ -2312,6 +2412,7 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 		"activity_damage": damage_detail,
 		"damage_components": damage_components,
 		"consumed_next_hit_grant": next_hit_grant.duplicate(true),
+		"target_missing_hp_before_hit": target_missing_hp_before_hit,
 		"message": reaction_msg + bardic_message + "%sHit! (%d vs AC %d) %s" % [crit_prefix, attack_result["total"], target_ac, damage_message]
 	}
 	if captured_whole:
@@ -2363,7 +2464,7 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 	if str(weapon_data.get("type", "")) == "weapon":
 		weapon_rider_roll_serial += 1
 		result["weapon_rider_roll_id"] = weapon_rider_roll_serial
-		weapon_rider_rolls[weapon_rider_roll_serial] = {"actor": attacker, "target": target_entity, "result": result, "weapon_id": str(weapon_data.get("id", "")), "weapon": weapon_data.duplicate(true), "critical": is_crit, "parent": str(reaction_decisions.get("parent_action", {}).get("action_id", "opportunity_attack" if bool(weapon_data.get("opportunity_attack", false)) else "weapon_attack")), "causal_parent":reaction_decisions.get("parent_action", {}).duplicate(true), "used": {}}
+		weapon_rider_rolls[weapon_rider_roll_serial] = {"actor": attacker, "target": target_entity, "result": result, "weapon_id": str(weapon_data.get("id", "")), "weapon": weapon_data.duplicate(true), "critical": is_crit, "target_missing_hp_before_hit": target_missing_hp_before_hit, "parent": str(reaction_decisions.get("parent_action", {}).get("action_id", "opportunity_attack" if bool(weapon_data.get("opportunity_attack", false)) else "weapon_attack")), "causal_parent":reaction_decisions.get("parent_action", {}).duplicate(true), "used": {}}
 	FighterRules.apply_mastery(attacker, target_entity, weapon_data, result)
 	if not brutal_effects.is_empty() and target_entity is Dictionary:
 		var brutal_result := BarbarianRules.apply_brutal_strike_effects(attacker, target_entity, brutal_effects)
@@ -2820,8 +2921,15 @@ static func resolve_weapon_damage_riders(attacker: Character, target: Dictionary
 		roll["riders_settled"] = true
 		weapon_data = roll.weapon
 		critical_hit = bool(roll.critical)
+	var target_was_missing_hp := int(target.get("current_hp", 0)) < int(target.get("max_hp", 0))
+	if not roll.is_empty() and roll.has("target_missing_hp_before_hit"):
+		target_was_missing_hp = bool(roll.get("target_missing_hp_before_hit", false))
+	elif attack_receipt.has("target_missing_hp_before_hit"):
+		target_was_missing_hp = bool(attack_receipt.get("target_missing_hp_before_hit", false))
 	for effect in ClassProgression.selected_feature_effects_of_type(attacker, "weapon_damage_rider"):
 		if str(effect.get("trigger", "")) != "weapon_attack_hit":
+			continue
+		if bool(effect.get("requires_target_missing_hp", false)) and not target_was_missing_hp:
 			continue
 		if bool(effect.get("melee_only", false)) and int(weapon_data.get("range", 1)) > 1:
 			continue
@@ -2899,7 +3007,8 @@ static func resolve_weapon_damage_riders(attacker: Character, target: Dictionary
 					continue
 		var marker := "%s_%s_used_this_turn" % [str(effect.get("id", "weapon_damage_rider")), attacker.class_id]
 		var once_per_turn: bool = bool(effect.get("once_per_turn", effect.get("uses_per", "") == "turn"))
-		if use_limit.is_empty() and once_per_turn and int(attacker.feature_uses.get(marker, 0)) > 0:
+		var turn_token := maxi(1, active_turn_serial)
+		if use_limit.is_empty() and once_per_turn and int(attacker.feature_uses.get(marker, 0)) == turn_token:
 			continue
 		var dice_table: Dictionary = effect.get("dice_by_level", {})
 		var eligible_levels: Array[int] = []
@@ -2915,6 +3024,10 @@ static func resolve_weapon_damage_riders(attacker: Character, target: Dictionary
 			formula = "%dd%s" % [int(parts[0]) * 2, parts[1]]
 		var options: Array = effect.get("damage_type_options", [])
 		var default_type := str(effect.get("damage_type", "radiant"))
+		if default_type == "weapon":
+			default_type = str(attack_receipt.get("damage_type", weapon_data.get("damage_type", "bludgeoning")))
+			if default_type.is_empty() or default_type == "weapon":
+				default_type = "bludgeoning"
 		var damage_type := str(damage_type_choices.get(str(effect.get("id", "")), default_type))
 		if not options.is_empty() and damage_type not in options:
 			continue
@@ -2944,7 +3057,7 @@ static func resolve_weapon_damage_riders(attacker: Character, target: Dictionary
 		var rolled := int(rider_detail.final_total) + FighterRules.weapon_damage(attacker, weapon_data, rider_detail)
 		var actual := int(resolve_damage(target, rolled, damage_type, {}, false, false, attacker)["damage"])
 		if once_per_turn:
-			attacker.feature_uses[marker] = 1
+			attacker.feature_uses[marker] = turn_token
 		applied.append({"damage": actual, "damage_type": damage_type, "formula": formula, "feature_id": str(effect.get("feature_id", "cleric_blessed_strikes")), "source_instance_id": str(effect.get("source_instance_id", "")), "option_id": str(effect.get("id", "")), "use_limit": use_limit, "payment_waived": payment_waived, "pool_cost": use_cost if not use_limit.is_empty() else 0, "payment_source_instance_id": replacement_payment_source, "replacement_payment": replacement_payment_receipt.duplicate(true), "grant_instance_id": str(grant.get("grant_instance_id", "")), "roll_id": int(attack_receipt.get("weapon_rider_roll_id", 0))})
 	return applied
 

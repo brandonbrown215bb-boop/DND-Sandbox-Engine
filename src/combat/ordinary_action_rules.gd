@@ -5,6 +5,57 @@ extends RefCounted
 const ACTIONS := ["help_check", "ready", "dash", "disengage", "dodge", "hide", "help_attack", "stabilize", "search", "utilize", "study", "influence"]
 const LABELS := {"help_check":"Help a skill/tool check", "ready":"Ready", "dash":"Dash", "disengage":"Disengage", "dodge":"Dodge", "hide":"Hide", "help_attack":"Help an attack", "stabilize":"Help: stabilize", "search":"Search", "utilize":"Utilize a room object", "study":"Study a room source", "influence":"Influence a creature"}
 const HIDE_SOURCE := "ordinary_action:hide"
+## Actions an `action_cost_substitution` may name. `magic_item` is activating a
+## held magic item that normally takes the Magic action.
+const SUBSTITUTABLE_ACTIONS := ["dash", "disengage", "dodge", "hide", "utilize", "study", "influence", "magic_item"]
+const SUBSTITUTE_COSTS := ["bonus_action"]
+const COST_LABELS := {"action":"Action", "bonus_action":"Bonus Action", "magic_action":"Magic Action"}
+
+
+## Generic `action_cost_substitution`: owned effects that let named actions be
+## taken at another cost.
+static func substitute_costs(actor, action: String) -> Array[String]:
+	var costs: Array[String] = []
+	if not actor is Character: return costs
+	for effect in actor.get_feature_effects("action_cost_substitution"):
+		if action in effect.get("actions", []) and str(effect.get("cost", "")) not in costs:
+			costs.append(str(effect.get("cost", "")))
+	return costs
+
+
+static func cost_allowed(actor, action: String, cost: String, default_cost: String = "action") -> bool:
+	return cost == default_cost or cost in substitute_costs(actor, action)
+
+
+## Utilize operations allowed at this substituted cost; empty means all of them.
+static func substitute_utilize_operations(actor, cost: String) -> Array:
+	var operations: Array = []
+	if not actor is Character: return operations
+	for effect in actor.get_feature_effects("action_cost_substitution"):
+		if "utilize" not in effect.get("actions", []) or str(effect.get("cost", "")) != cost: continue
+		var listed: Array = effect.get("utilize_operations", [])
+		if listed.is_empty(): return []
+		for operation in listed:
+			if operation not in operations: operations.append(operation)
+	return operations
+
+
+static func substitution_error(effect: Dictionary) -> String:
+	for field in effect:
+		if field not in ["type", "cost", "actions", "utilize_operations"]: return "action_cost_substitution contains an unsupported field"
+	if str(effect.get("cost", "")) not in SUBSTITUTE_COSTS: return "action_cost_substitution cost must be bonus_action"
+	var actions: Variant = effect.get("actions", [])
+	if not actions is Array or actions.is_empty(): return "action_cost_substitution needs actions"
+	var seen: Array = []
+	for action in actions:
+		if not action is String or action not in SUBSTITUTABLE_ACTIONS or action in seen: return "action_cost_substitution actions must be distinct supported actions"
+		seen.append(action)
+	var operations: Variant = effect.get("utilize_operations", [])
+	if not operations is Array: return "action_cost_substitution utilize_operations must be a list"
+	for operation in operations:
+		if not operation is String or operation not in CombatUtilizeRules.ACTIONS: return "action_cost_substitution utilize_operations must name Utilize operations"
+	if not operations.is_empty() and "utilize" not in actions: return "action_cost_substitution utilize_operations requires utilize"
+	return ""
 
 
 static func remove_hidden(actor) -> void:

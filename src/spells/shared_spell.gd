@@ -911,6 +911,8 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 		result = {"success": true, "hit": true, "damage": 0, "effect_cast": cast.effect_cast, "message": str(cast.spell["name"]) + " resolves."}
 	result["slot_level"] = cast.slot_level
 	result["effect_cast"] = cast.effect_cast
+	result["_incoming_slot_spent"] = cast.incoming_slot_spent
+	result["_cast_turn"] = cast.spatial_host == null or cast.spatial_host.ready_release_token.is_empty()
 	return apply(cast.caster, cast.target, cast.spell, result, cast.spatial_host, cast.decisions)
 
 static func prior_avoided_spell_effects(target, step_results: Array, gate_ref: Variant = null) -> bool:
@@ -932,12 +934,22 @@ static func prior_avoided_spell_effects(target, step_results: Array, gate_ref: V
 static func apply_custom_effects(caster: Character, target, effects: Array, result: Dictionary, slot_level: int, step_results: Array = [], adapter: Object = null, spell: Dictionary = {}, host: SpellCastContext = null, decisions: Dictionary = {}) -> Dictionary:
 	if bool(result.get("suppress_avoided_spell_effects", false)): return result
 	if not result.has("attack_roll") and not result.has("save_total") and prior_avoided_spell_effects(target, step_results, result.get("_effect_gate_step", null)): return result
+	var incoming_slot_spent := bool(result.get("_incoming_slot_spent", false))
+	var cast_turn := bool(result.get("_cast_turn", true))
 	if adapter != null:
 		var context = adapter.get("cast")
 		if context != null:
 			if spell.is_empty(): spell = context.spell
 			if host == null: host = context.spatial_host
 			decisions = context.decisions
+			incoming_slot_spent = bool(context.incoming_slot_spent)
+			if host != null and not host.ready_release_token.is_empty():
+				cast_turn = false
+	elif host != null:
+		if not result.has("_incoming_slot_spent"):
+			incoming_slot_spent = host.incoming_slot_spent
+		if not host.ready_release_token.is_empty():
+			cast_turn = false
 	var effect_source := str(result.get("effect_cast", {}).get("source_id", decisions.get("damage_source_instance_id", "")))
 	# The final hit may have ended this source before its persistent grants run.
 	if SpellEffects.damage_budget_cap(spell) > 0 and not caster.spell_effects.has(effect_source): return result
@@ -1000,6 +1012,8 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 					else: target["temp_hp"] = maxi(int(target.get("temp_hp", 0)), amount)
 					messages.append("%s gains %d Temporary Hit Points." % [target_name, amount])
 				else:
+					if caster != null and amount > 0:
+						amount += CombatAction.spell_healing_bonus(caster, slot_level, incoming_slot_spent, cast_turn)
 					var healed := 0
 					if target is Character: healed = target.heal(amount)
 					elif not CombatAction.is_healing_suppressed(target):

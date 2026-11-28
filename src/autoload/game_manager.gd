@@ -90,6 +90,11 @@ func change_state(new_state: GameState, context: Dictionary = {}) -> void:
 	transition_context = context
 
 	print("[GameManager] State: %s -> %s" % [GameState.keys()[old_state], GameState.keys()[new_state]])
+	if test_mode and get_tree().current_scene != null and get_tree().current_scene.scene_file_path == "res://scenes/viewport_harness.tscn":
+		state_changed.emit(old_state, new_state)
+		if current_state in [GameState.OVERWORLD, GameState.DUNGEON]:
+			check_campaign_victory()
+		return
 	
 	# Instantiate transition overlay CanvasLayer
 	var cl := CanvasLayer.new()

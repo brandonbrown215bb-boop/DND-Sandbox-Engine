@@ -15,7 +15,7 @@ const SPELL_STEP_FIELDS := [
 	"incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"
 ]
 const DAMAGE_HISTORY_FACTS := ["target.damage_raw_since_combat_turn", "target.damage_prevented_since_combat_turn", "target.damage_absorbed_since_combat_turn", "target.damage_resolved_since_combat_turn", "target.damage_hp_loss_since_combat_turn", "target.damage_raw_since_owner_turn", "target.damage_prevented_since_owner_turn", "target.damage_absorbed_since_owner_turn", "target.damage_resolved_since_owner_turn", "target.damage_hp_loss_since_owner_turn", "target.damage_raw_within_last_minute", "target.damage_prevented_within_last_minute", "target.damage_absorbed_within_last_minute", "target.damage_resolved_within_last_minute", "target.damage_hp_loss_within_last_minute"]
-const RULE_FACTS := ["actor.id", "actor.level", "target.id", "target.current_hp", "target.max_hp", "target.is_alive", "target.is_wounded", "target.is_source_owner", "target.relationship", "target.willingness", "target.charmed_by_actor", "target.marked_by_actor", "target.actor_hex_distance_feet", "target.source_hex_distance_feet", "target.first_round", "target.first_own_turn", "target.acted_since_combat_turn", "target.acted_since_owner_turn", "target.attacked_since_combat_turn", "target.attacked_since_owner_turn", "source.id", "source.owner_id", "action.id", "action.invocation_id", "item.definition_id", "item.instance_id", "spell.definition_id", "spell.invocation_id", "source.definition_id", "source.instance_id", "resolution.window", "resolution.occurrence_id", "resolution.kind", "resolution.actor_id", "resolution.target_id", "resolution.action_id", "resolution.action_invocation_id", "resolution.spell_definition_id", "resolution.spell_invocation_id", "resolution.source_definition_id", "resolution.source_instance_id", "resolution.source_owner_id", "resolution.roll_natural", "resolution.roll_modifier", "resolution.roll_total", "resolution.target_ac", "resolution.provisional_hit", "resolution.provisional_critical", "resolution.final_hit", "resolution.critical", "resolution.damage_occurrence_id", "resolution.damage_type", "resolution.damage_raw", "resolution.damage_resolved", "resolution.damage_hp_loss"] + DAMAGE_HISTORY_FACTS
+const RULE_FACTS := ["actor.id", "actor.level", "target.id", "target.current_hp", "target.max_hp", "target.is_alive", "target.is_wounded", "target.is_bloodied", "target.creature_type", "target.is_source_owner", "target.relationship", "target.willingness", "target.charmed_by_actor", "target.marked_by_actor", "target.actor_hex_distance_feet", "target.source_hex_distance_feet", "target.first_round", "target.first_own_turn", "target.acted_since_combat_turn", "target.acted_since_owner_turn", "target.attacked_since_combat_turn", "target.attacked_since_owner_turn", "source.id", "source.owner_id", "action.id", "action.invocation_id", "item.definition_id", "item.instance_id", "spell.definition_id", "spell.invocation_id", "source.definition_id", "source.instance_id", "resolution.window", "resolution.occurrence_id", "resolution.kind", "resolution.actor_id", "resolution.target_id", "resolution.action_id", "resolution.action_invocation_id", "resolution.spell_definition_id", "resolution.spell_invocation_id", "resolution.source_definition_id", "resolution.source_instance_id", "resolution.source_owner_id", "resolution.roll_natural", "resolution.roll_modifier", "resolution.roll_total", "resolution.target_ac", "resolution.provisional_hit", "resolution.provisional_critical", "resolution.final_hit", "resolution.critical", "resolution.damage_occurrence_id", "resolution.damage_type", "resolution.damage_raw", "resolution.damage_resolved", "resolution.damage_hp_loss"] + DAMAGE_HISTORY_FACTS
 const PREDICATE_UNKNOWN := -1
 const PREDICATE_FALSE := 0
 const PREDICATE_TRUE := 1
@@ -277,7 +277,7 @@ static func _validate_predicate(predicate: Variant, step_ids: Dictionary, before
 	if value_key == "fact":
 		var fact_name := str(predicate["fact"])
 		var numeric_fact := fact_name in ["actor.level", "target.current_hp", "target.max_hp", "target.actor_hex_distance_feet", "target.source_hex_distance_feet", "resolution.roll_natural", "resolution.roll_modifier", "resolution.roll_total", "resolution.target_ac", "resolution.damage_occurrence_id", "resolution.damage_raw", "resolution.damage_resolved", "resolution.damage_hp_loss"] or fact_name in DAMAGE_HISTORY_FACTS
-		var boolean_fact := fact_name in ["target.is_alive", "target.is_wounded", "target.is_source_owner", "target.charmed_by_actor", "target.marked_by_actor", "target.first_round", "target.first_own_turn", "target.acted_since_combat_turn", "target.acted_since_owner_turn", "target.attacked_since_combat_turn", "target.attacked_since_owner_turn", "resolution.provisional_hit", "resolution.provisional_critical", "resolution.final_hit", "resolution.critical"]
+		var boolean_fact := fact_name in ["target.is_alive", "target.is_wounded", "target.is_bloodied", "target.is_source_owner", "target.charmed_by_actor", "target.marked_by_actor", "target.first_round", "target.first_own_turn", "target.acted_since_combat_turn", "target.acted_since_owner_turn", "target.attacked_since_combat_turn", "target.attacked_since_owner_turn", "resolution.provisional_hit", "resolution.provisional_critical", "resolution.final_hit", "resolution.critical"]
 		if numeric_fact and (not (compare_value is int or compare_value is float) or compare_value is bool):
 			return "Numeric facts require a numeric comparison value."
 		if boolean_fact and (comparison not in ["eq", "ne"] or not compare_value is bool):
@@ -477,6 +477,8 @@ static func _actor_fact(actor: Variant, field: String) -> Dictionary:
 			"max_hp": return _numeric_fact_value(actor.max_hp)
 			"is_alive": return _boolean_fact_value(actor.is_alive and not actor.is_dead())
 			"is_wounded": return _boolean_fact_value(actor.current_hp < actor.max_hp)
+			"is_bloodied": return _boolean_fact_value(actor.max_hp > 0 and actor.current_hp <= int(floor(float(actor.max_hp) / 2.0)))
+			"creature_type": return _identity_fact_value(actor.get_creature_type().to_lower())
 		return {"available": false}
 	if actor is Dictionary:
 		match field:
@@ -490,6 +492,14 @@ static func _actor_fact(actor: Variant, field: String) -> Dictionary:
 				var max_hp: Dictionary = _numeric_fact_value(actor.get("max_hp", null))
 				if not current_hp.get("available", false) or not max_hp.get("available", false): return {"available": false}
 				return _boolean_fact_value(float(current_hp["value"]) < float(max_hp["value"]))
+			"is_bloodied":
+				var hp_now: Dictionary = _numeric_fact_value(actor.get("current_hp", null))
+				var hp_max: Dictionary = _numeric_fact_value(actor.get("max_hp", null))
+				if not hp_now.get("available", false) or not hp_max.get("available", false): return {"available": false}
+				return _boolean_fact_value(float(hp_max["value"]) > 0.0 and float(hp_now["value"]) <= floor(float(hp_max["value"]) / 2.0))
+			"creature_type":
+				var monster_type: Variant = actor.get("creature_type", actor.get("type", null))
+				return _identity_fact_value(str(monster_type).to_lower()) if monster_type is String else {"available": false}
 	return {"available": false}
 
 
@@ -500,7 +510,7 @@ static func _item_fact(cast: SpellResolutionContext, field: String) -> Dictionar
 
 
 static func _is_string_fact(fact_name: String) -> bool:
-	return fact_name in ["actor.id", "target.id", "target.relationship", "target.willingness", "source.id", "source.owner_id", "action.id", "action.invocation_id", "item.definition_id", "item.instance_id", "spell.definition_id", "spell.invocation_id", "source.definition_id", "source.instance_id", "resolution.window", "resolution.occurrence_id", "resolution.kind", "resolution.actor_id", "resolution.target_id", "resolution.action_id", "resolution.action_invocation_id", "resolution.spell_definition_id", "resolution.spell_invocation_id", "resolution.source_definition_id", "resolution.source_instance_id", "resolution.source_owner_id", "resolution.damage_type"]
+	return fact_name in ["actor.id", "target.id", "target.creature_type", "target.relationship", "target.willingness", "source.id", "source.owner_id", "action.id", "action.invocation_id", "item.definition_id", "item.instance_id", "spell.definition_id", "spell.invocation_id", "source.definition_id", "source.instance_id", "resolution.window", "resolution.occurrence_id", "resolution.kind", "resolution.actor_id", "resolution.target_id", "resolution.action_id", "resolution.action_invocation_id", "resolution.spell_definition_id", "resolution.spell_invocation_id", "resolution.source_definition_id", "resolution.source_instance_id", "resolution.source_owner_id", "resolution.damage_type"]
 
 
 ## Each attack resolves on a child cast. Bind its canonical receipt to the
@@ -546,6 +556,8 @@ static func _read_fact(fact: String, adapter: Object, target):
 		"target.max_hp": return _actor_fact(target, "max_hp")
 		"target.is_alive": return _actor_fact(target, "is_alive")
 		"target.is_wounded": return _actor_fact(target, "is_wounded")
+		"target.is_bloodied": return _actor_fact(target, "is_bloodied")
+		"target.creature_type": return _actor_fact(target, "creature_type")
 		"target.willingness": return _actor_willingness(target)
 		"target.relationship": return _actor_relationship(cast, target)
 		"target.charmed_by_actor": return _target_has_source_condition(target, cast.caster, "charmed")
@@ -1011,6 +1023,26 @@ static func evaluate_actor_predicate(predicate: Dictionary, actor: Character) ->
 	return evaluate_predicate(predicate, SpellAdapter.new(context), null, [])
 
 
+## Shared rule predicates for feature consumers outside a spell cast. Positions
+## come from `players`/`monsters` live entries when supplied.
+static func validate_feature_predicate(predicate: Variant) -> String:
+	return _validate_predicate(predicate, {}, 0)
+
+
+static func evaluate_feature_predicate(predicate: Dictionary, actor: Character, target, players: Array = [], monsters: Array = []) -> bool:
+	if actor == null or not validate_feature_predicate(predicate).is_empty(): return false
+	var context := SpellResolutionContext.new()
+	context.caster = actor
+	context.target = target
+	if not players.is_empty() or not monsters.is_empty():
+		var host := SpellCastContext.new()
+		host.caster = actor
+		host.players.assign(players)
+		host.monsters.assign(monsters)
+		context.spatial_host = host
+	return evaluate_predicate(predicate, SpellAdapter.new(context), target, [])
+
+
 static func _actor_formula_has_cast_only_reference(value: Variant) -> bool:
 	if not value is Dictionary:
 		return false
@@ -1061,7 +1093,7 @@ static func _evaluate_predicate_state(predicate: Dictionary, adapter: Object, ta
 	if predicate.has("fact"):
 		var fact_name := str(predicate["fact"])
 		var numeric_fact := fact_name in ["actor.level", "target.current_hp", "target.max_hp", "target.actor_hex_distance_feet", "target.source_hex_distance_feet", "resolution.roll_natural", "resolution.roll_modifier", "resolution.roll_total", "resolution.target_ac", "resolution.damage_occurrence_id", "resolution.damage_raw", "resolution.damage_resolved", "resolution.damage_hp_loss"] or fact_name in DAMAGE_HISTORY_FACTS
-		var boolean_fact := fact_name in ["target.is_alive", "target.is_wounded", "target.is_source_owner", "target.charmed_by_actor", "target.marked_by_actor", "target.first_round", "target.first_own_turn", "target.acted_since_combat_turn", "target.acted_since_owner_turn", "target.attacked_since_combat_turn", "target.attacked_since_owner_turn", "resolution.provisional_hit", "resolution.provisional_critical", "resolution.final_hit", "resolution.critical"]
+		var boolean_fact := fact_name in ["target.is_alive", "target.is_wounded", "target.is_bloodied", "target.is_source_owner", "target.charmed_by_actor", "target.marked_by_actor", "target.first_round", "target.first_own_turn", "target.acted_since_combat_turn", "target.acted_since_owner_turn", "target.attacked_since_combat_turn", "target.attacked_since_owner_turn", "resolution.provisional_hit", "resolution.provisional_critical", "resolution.final_hit", "resolution.critical"]
 		if numeric_fact and (not (actual is int or actual is float) or actual is bool or not (expected is int or expected is float) or expected is bool): return PREDICATE_UNKNOWN
 		if boolean_fact and (not actual is bool or not expected is bool): return PREDICATE_UNKNOWN
 		if _is_string_fact(fact_name) and (not actual is String or not expected is String): return PREDICATE_UNKNOWN

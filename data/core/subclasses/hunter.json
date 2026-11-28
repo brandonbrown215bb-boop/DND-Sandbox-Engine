@@ -1,0 +1,87 @@
+{
+  "id": "hunter",
+  "name": "Hunter",
+  "class_id": "ranger",
+  "description": "Hunters stalk dangerous prey in the wilds and beyond, learning their quarry's weaknesses and adapting martial tactics after each rest.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "hunter_hunters_lore",
+        "name": "Hunter's Lore",
+        "description": "While a creature is marked by your Hunter's Mark, you know whether that creature has any Immunities, Resistances, or Vulnerabilities, and if the creature has any, you know what they are.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "reveal_target_traits",
+            "traits": [
+              "damage_immunities",
+              "condition_immunities",
+              "damage_resistances",
+              "damage_vulnerabilities"
+            ],
+            "while_concentration_target": {
+              "spell_id": "hunters_mark",
+              "condition": "hunters_mark"
+            }
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      },
+      {
+        "id": "hunter_hunters_prey",
+        "name": "Hunter's Prey",
+        "description": "You gain one of the following feature options of your choice: Colossus Slayer or Horde Breaker. Whenever you finish a Short or Long Rest, you can replace the chosen option with the other option.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "feature_choice",
+            "count": 1,
+            "allow_replacement": true,
+            "replacement_boundary": "short_or_long_rest",
+            "options": [
+              {
+                "id": "colossus_slayer",
+                "name": "Colossus Slayer",
+                "description": "Your tenacity can wear down even the most resilient foes. When you hit a creature with a weapon, the weapon deals an extra 1d8 damage to the target if it's missing any of its Hit Points. You can deal this extra damage only once per turn.",
+                "effects": [
+                  {
+                    "type": "weapon_damage_rider",
+                    "id": "colossus_slayer",
+                    "trigger": "weapon_attack_hit",
+                    "damage_type": "weapon",
+                    "requires_target_missing_hp": true,
+                    "uses_per": "turn",
+                    "dice_by_level": {
+                      "3": "1d8"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "horde_breaker",
+                "name": "Horde Breaker",
+                "description": "Once on each of your turns when you make an attack with a weapon, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target, that is within the weapon's range, and that you haven't attacked this turn.",
+                "effects": [
+                  {
+                    "type": "follow_up_attack",
+                    "id": "horde_breaker",
+                    "trigger": "weapon_attack",
+                    "max_feet_from_original_target": 5,
+                    "exclude_attacked_this_turn": true,
+                    "uses_per": "turn",
+                    "own_turn_only": true
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
+    ]
+  }
+}

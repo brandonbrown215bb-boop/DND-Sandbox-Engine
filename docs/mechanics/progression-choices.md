@@ -209,12 +209,20 @@ dice belong to each complete roll; separate damage riders are not rerolled.
 The use refreshes on each creature's turn, including an opportunity attack.
 The room-object strike host also offers the choice.
 
-Limits: Magic Initiate remains an acquisition record with `"effects_pending":
-true`; its rules are pending CXM-60, and `FeatRules.options` does not offer an
-effects-pending feat as a pick. Magic Initiate records its fixed
-list (`magic_initiate|cleric`) but no spells or casting ability. Book topics
-and the Holy Symbol form are not represented. A Fighter cannot swap a training
-skill onto a background skill.
+Magic Initiate (CXM-60) declares `spell_choices` on the feat: an ability
+(INT/WIS/CHA), two cantrips and one level 1 spell from the parameter's list
+(`spell_lists_from_parameter`), one free cast per Long Rest, slot payment
+allowed, and one same-level replacement per gained level. Any feat may declare
+`spell_choices` with a fixed `spell_lists`; nothing branches on the feat ID.
+Picks are validated all-or-nothing before `Character.initialize` grants
+anything and are saved in `feat_spell_choices`; save preflight refuses
+off-list, duplicate or over-level picks. Free casts use source
+`feat:<feat_id>@<instance>`, don't recover on a Short Rest, and any slot pool
+(including Pact Magic) can pay instead. A non-Cleric can't use a Holy Symbol
+as the focus for these spells.
+
+Limits: Book topics and the Holy Symbol form are not represented. A Fighter
+cannot swap a training skill onto a background skill.
 
 ## Feature choices
 
@@ -240,8 +248,7 @@ stored Origin value is `feat_id|parameter`; improvement entries use
 `feat:feat_id|parameter`. Plain existing feat IDs remain valid. Named-feature
 save checks rebuild actual class/subclass/species/feat/equipment ownership;
 an arbitrary `features` entry in a save cannot grant eligibility. Repeatable
-feats still cannot declare mode/upgrade features with colliding feature IDs;
-selection support does not supply Magic Initiate's spell mechanics.
+feats still cannot declare mode/upgrade features with colliding feature IDs.
 
 A feature declares at least two uniquely named/identified `options`, each with
 supported effect records. `count` (or `pick`) defaults to one. Supplied counts

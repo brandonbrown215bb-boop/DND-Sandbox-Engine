@@ -7,13 +7,13 @@
 > new rule execution. Existing named helpers are transitional.
 
 The class record in `data/core/classes/rogue.json` now lists the full 2024 base
-progression through level 20. No Rogue subclass records currently ship.
+progression through level 20. Thief (level 3 only) is the one Rogue subclass record.
 
 | Level | 2024 feature | Current behavior |
 |---:|---|---|
 | 1 | Expertise, Sneak Attack, Thieves' Cant, Weapon Mastery | Two shared Expertise choices, level-scaled Sneak Attack, and two saved Weapon Masteries are available. Sneak Attack requires a Finesse or Ranged weapon and either net Advantage or a conscious adjacent ally without net Disadvantage. It is available once on each creature's turn, including Light attacks and Opportunity Attacks. Languages and Thieves' Tools proficiency are not represented. |
 | 2 | Cunning Action | Shared Bonus Action path for Dash, Disengage, or Hide. |
-| 3 | Rogue Subclass, Steady Aim | Steady Aim spends a Bonus Action, requires no movement earlier that turn, reduces remaining Speed to 0, and grants Advantage on the next weapon attack. Subclass records are unavailable. |
+| 3 | Rogue Subclass, Steady Aim | Steady Aim spends a Bonus Action, requires no movement earlier that turn, reduces remaining Speed to 0, and grants Advantage on the next weapon attack. Thief is selected at level 3: Fast Hands adds Bonus Action variants of Utilize (any operation, including picking a lock) and of activating a Magic-action item (currently the Wand of Magic Missiles) to the normal menus; Second-Story Work gives Climb Speed equal to walking Speed (room walls climbable) and DEX-based jump distances. |
 | 4 | Ability Score Improvement | Shared ASI choice. |
 | 5 | Cunning Strike, Uncanny Dodge | Uncanny Dodge uses the common Reaction damage-halving path. On a Sneak Attack hit, Poison (requires a Poisoner's Kit), Trip (Large or smaller), and Withdraw can each trade one Sneak Attack die; Poison/Trip use the Rogue's Dexterity-based save DC. Poisoned targets repeat a Constitution save at the end of their turns. Withdraw offers immediate movement up to half Speed without Opportunity Attacks, including when Sneak Attack occurs off-turn. |
 | 6 | Expertise | Two more saved shared Expertise choices. |
@@ -49,7 +49,7 @@ Rules reference: [2024 Basic Rules, Rogue](https://www.dndbeyond.com/sources/dnd
 
 Static source/inventory pass, not a rules audit or gameplay proof. SRD headings were read from `SRD_CC_v5.2.1.pdf` (pages are PDF page numbers) and matched by name/level to `data/core/classes/rogue.json`. Repo status is the [feature matrix](../feature_matrix.md) exposure label / record `rules_status`. Registry slice is shown only where the slice registry names this feature or its generic consumer; `unassigned` means no documented owning slice. V-IDs are the [checklist](../reviews/dnd-code-vocabulary-gap-checklist.md) rows citing this feature as an example; they are open requirements, not owning slices. **Reviewed** means an SRD clause review recorded in the [slice registry](../planning/vocabulary-slices.md); every other row is unreviewed, whatever its `rules_status` says. Rows absent from repo data are not filled from memory.
 
-SRD subclass: **Thief** — absent from repo data.
+SRD subclass: **Thief** — level 3 in `data/core/subclasses/thief.json`; level 9+ absent.
 
 | Kind | Lvl | SRD feature / repo record | SRD | Repo ID | Repo status | V-IDs | Registry slice (documented limit) | Review |
 |---|---:|---|---|---|---|---|---|---|
@@ -75,8 +75,8 @@ SRD subclass: **Thief** — absent from repo data.
 | repo-only class | 9 | Rogue Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `rogue_subclass_feature_9` | quarantined / reference-only | — | unassigned | Unreviewed |
 | repo-only class | 13 | Rogue Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `rogue_subclass_feature_13` | quarantined / reference-only | — | unassigned | Unreviewed |
 | repo-only class | 17 | Rogue Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `rogue_subclass_feature_17` | quarantined / reference-only | — | unassigned | Unreviewed |
-| subclass | 3 | Fast Hands | p.64 | — | absent | — | unassigned | Unreviewed (absent) |
-| subclass | 3 | Second-Story Work | p.64 | — | absent | — | unassigned | Unreviewed (absent) |
+| subclass | 3 | Fast Hands | p.64 | `thief_fast_hands` | mechanics-backed / 2024-supported | — | `CrownSubclassesChecks` (levels 3–5 only) | Unreviewed |
+| subclass | 3 | Second-Story Work | p.64 | `thief_second_story_work` | mechanics-backed / 2024-supported | — | `CrownSubclassesChecks` (levels 3–5 only) | Unreviewed |
 | subclass | 9 | Supreme Sneak | p.64 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 13 | Use Magic Device | p.64 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 17 | Thief’s Reflexes | p.64 | — | absent | — | unassigned | Unreviewed (absent) |

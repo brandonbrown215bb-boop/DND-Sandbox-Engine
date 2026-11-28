@@ -75,6 +75,20 @@ surfaces/liquids. Live player-participant and monster `altitude_feet` above the
 tile's `elevation_feet` means no surface contact. Arbitrary walls/ceilings,
 unrepresented contact and three-dimensional sense geometry are not inferred.
 
+## Revealed defensive traits
+
+A passive `{"type": "reveal_target_traits", "traits": [...],
+"while_concentration_target": {"spell_id": "...", "condition": "..."}}` lets
+its owner know a creature's listed traits (`damage_immunities`,
+`condition_immunities`, `damage_resistances`, `damage_vulnerabilities`) while
+that creature is one of the owner's current concentration targets for the
+named spell and carries the optional condition. Moving the spell or ending
+concentration ends the knowledge. Another creature's concentration never
+reveals anything. `CombatAction.revealed_target_traits` answers the query;
+the marking message names the revealing feature. Hunter's Lore uses
+Hunter's Mark. A Character target reveals only its species resistances and an
+active Protection from Energy type.
+
 ## Location is separate from sight
 
 `can_locate_target` and `can_see_target` answer different questions. Ordinary

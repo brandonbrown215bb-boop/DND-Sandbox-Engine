@@ -242,6 +242,7 @@ func _start_player_creation() -> void:
 	_ability_generation_assignments.clear()
 	selected_origin_feat = ""
 	origin_feat_picks = []
+	_reset_origin_feat_spell_picks()
 	selected_background_id = ""
 	background_choices = {"abilities": {}, "tools": [], "equipment": "equipment"}
 	if _generation_assignment_row != null: _generation_assignment_row.hide()
@@ -616,6 +617,7 @@ func _select_background(id: String) -> void:
 	if id != selected_background_id:
 		var data := DataLoader.get_background(id)
 		selected_background_id = id
+		_reset_origin_feat_spell_picks()
 		var tools: Array = []
 		tools.resize(int(data.get("tool_choices", {}).get("pick", 0)))
 		tools.fill("")
@@ -755,6 +757,15 @@ func _instrument_names(ids: Array) -> Array[String]:
 ## proficiency_choices (Skilled, p.87) shows one picker per pick.
 var selected_origin_feat := ""
 var origin_feat_picks: Array = []
+var origin_feat_spell_picks := {"ability": "", "cantrips": [], "spells": []}
+
+func _reset_origin_feat_spell_picks() -> void:
+	origin_feat_spell_picks = {"ability": "", "cantrips": [], "spells": []}
+
+func _active_origin_feat_spec() -> String:
+	if not selected_background_id.is_empty():
+		return str(DataLoader.get_background(selected_background_id).get("origin_feat", ""))
+	return selected_origin_feat
 
 func _origin_feat_probe() -> Character:
 	# Reviewer: build the probe exactly as Confirm builds the character, so every
@@ -779,31 +790,53 @@ func _origin_feat_pick_dict() -> Dictionary:
 	if choice.is_empty(): return {}
 	return picks
 
+func _origin_feat_combined_picks() -> Dictionary:
+	var combined := _origin_feat_pick_dict()
+	var spec := _active_origin_feat_spec()
+	if spec.is_empty(): return combined
+	var sel := FeatRules.selection(spec)
+	if not DataLoader.get_feat(str(sel.feat_id)).get("spell_choices", {}).is_empty():
+		combined["ability"] = str(origin_feat_spell_picks.get("ability", ""))
+		combined["cantrips"] = origin_feat_spell_picks.get("cantrips", []).duplicate()
+		combined["spells"] = origin_feat_spell_picks.get("spells", []).duplicate()
+	return combined
+
 func _origin_feat_error() -> String:
-	if selected_origin_feat.is_empty(): return ""
-	var choice: Dictionary = DataLoader.get_feat(str(FeatRules.selection(selected_origin_feat).feat_id)).get("proficiency_choices", {})
-	if choice.is_empty(): return ""
-	if origin_feat_picks.size() != int(choice.pick) or origin_feat_picks.has(""): return "Choose %d skills or tools for your Origin feat." % int(choice.pick)
-	return FeatRules.proficiency_picks_error(_origin_feat_probe(), str(FeatRules.selection(selected_origin_feat).feat_id), _origin_feat_pick_dict())
+	if selected_background_id.is_empty() and not selected_origin_feat.is_empty():
+		var choice: Dictionary = DataLoader.get_feat(str(FeatRules.selection(selected_origin_feat).feat_id)).get("proficiency_choices", {})
+		if not choice.is_empty():
+			if origin_feat_picks.size() != int(choice.pick) or origin_feat_picks.has(""): return "Choose %d skills or tools for your Origin feat." % int(choice.pick)
+			var prof_err := FeatRules.proficiency_picks_error(_origin_feat_probe(), str(FeatRules.selection(selected_origin_feat).feat_id), _origin_feat_pick_dict())
+			if not prof_err.is_empty(): return prof_err
+	var spec := _active_origin_feat_spec()
+	if not spec.is_empty():
+		var sel := FeatRules.selection(spec)
+		if not DataLoader.get_feat(str(sel.feat_id)).get("spell_choices", {}).is_empty():
+			return FeatRules.spell_picks_error(str(sel.feat_id), str(sel.parameter), origin_feat_spell_picks)
+	return ""
 
 func _build_origin_feat_choice() -> void:
 	if not selected_background_id.is_empty(): # CXM-04: the background fixes the Origin feat.
 		selected_origin_feat = ""
 		origin_feat_picks = []
+		var bg_feat := str(DataLoader.get_background(selected_background_id).origin_feat)
 		var fixed := Label.new()
 		fixed.name = "BackgroundOriginFeat"
-		fixed.text = "Origin feat from your background: %s" % FeatRules.label(str(DataLoader.get_background(selected_background_id).origin_feat))
+		fixed.text = "Origin feat from your background: %s" % FeatRules.label(bg_feat)
 		equip_list.add_child(fixed)
+		_build_origin_feat_spell_choices(bg_feat)
 		return
 	var probe := _origin_feat_probe()
 	var options := FeatRules.options(probe, "origin")
 	if options.is_empty():
 		selected_origin_feat = ""
 		origin_feat_picks = []
+		_reset_origin_feat_spell_picks()
 		return
 	if selected_origin_feat not in options:
 		selected_origin_feat = ""
 		origin_feat_picks = []
+		_reset_origin_feat_spell_picks()
 	var heading := Label.new()
 	heading.text = "Choose your Origin feat"
 	equip_list.add_child(heading)
@@ -817,38 +850,120 @@ func _build_origin_feat_choice() -> void:
 		if id == selected_origin_feat: picker.select(picker.item_count - 1)
 	picker.item_selected.connect(func(index: int):
 		var chosen := str(picker.get_item_metadata(index))
-		if chosen != selected_origin_feat: origin_feat_picks = []
+		if chosen != selected_origin_feat:
+			origin_feat_picks = []
+			_reset_origin_feat_spell_picks()
 		selected_origin_feat = chosen
 		_build_equipment_ui()
 		_check_next_step_validity()
 	)
 	equip_list.add_child(picker)
 	var choice: Dictionary = DataLoader.get_feat(str(FeatRules.selection(selected_origin_feat).feat_id)).get("proficiency_choices", {}) if not selected_origin_feat.is_empty() else {}
+	if not choice.is_empty():
+		if origin_feat_picks.size() != int(choice.pick):
+			origin_feat_picks = []
+			for _i in int(choice.pick): origin_feat_picks.append("")
+		var status := Label.new()
+		status.name = "OriginFeatProficiencyStatus"
+		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status.text = _origin_feat_error()
+		equip_list.add_child(status)
+		for index in int(choice.pick):
+			var selector := OptionButton.new()
+			selector.name = "OriginFeatProficiency%d" % (index + 1)
+			selector.add_item("Choose a skill or tool")
+			selector.set_item_metadata(0, "")
+			for value in choice.get("skills", []) + choice.get("tools", []):
+				var is_skill: bool = value in choice.get("skills", [])
+				selector.add_item(str(value) if is_skill else str(DataLoader.get_item(str(value)).get("name", value)))
+				var item_index := selector.item_count - 1
+				selector.set_item_metadata(item_index, str(value))
+				if str(value) in (probe.skill_proficiencies if is_skill else probe.tool_proficiencies): selector.set_item_disabled(item_index, true)
+				if origin_feat_picks[index] == str(value): selector.select(item_index)
+			selector.item_selected.connect(func(item_index: int):
+				origin_feat_picks[index] = str(selector.get_item_metadata(item_index))
+				status.text = _origin_feat_error()
+				_check_next_step_validity()
+			)
+			equip_list.add_child(selector)
+	_build_origin_feat_spell_choices(selected_origin_feat)
+
+
+func _build_origin_feat_spell_choices(feat_spec: String) -> void:
+	if feat_spec.is_empty(): return
+	var sel := FeatRules.selection(feat_spec)
+	var feat_id := str(sel.feat_id)
+	var parameter := str(sel.parameter)
+	var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
 	if choice.is_empty(): return
-	if origin_feat_picks.size() != int(choice.pick):
-		origin_feat_picks = []
-		for _i in int(choice.pick): origin_feat_picks.append("")
+	var want_cantrips := int(choice.get("cantrips", 0))
+	var want_spells := int(choice.get("spells", 0))
+	if not origin_feat_spell_picks.get("cantrips", []) is Array or origin_feat_spell_picks.cantrips.size() != want_cantrips:
+		var resized_c: Array = []
+		resized_c.resize(want_cantrips)
+		resized_c.fill("")
+		origin_feat_spell_picks["cantrips"] = resized_c
+	if not origin_feat_spell_picks.get("spells", []) is Array or origin_feat_spell_picks.spells.size() != want_spells:
+		var resized_s: Array = []
+		resized_s.resize(want_spells)
+		resized_s.fill("")
+		origin_feat_spell_picks["spells"] = resized_s
 	var status := Label.new()
-	status.name = "OriginFeatProficiencyStatus"
+	status.name = "OriginFeatSpellStatus"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.text = _origin_feat_error()
 	equip_list.add_child(status)
-	for index in int(choice.pick):
+	var notify_change := func():
+		status.text = _origin_feat_error()
+		var cls_status := equip_list.get_node_or_null("%sChoiceStatus" % selected_class_id.capitalize()) as Label
+		if cls_status != null: cls_status.text = _creation_choice_error()
+		_check_next_step_validity()
+		_refresh_spread()
+	var ability_picker := OptionButton.new()
+	ability_picker.name = "OriginFeatAbility"
+	ability_picker.add_item("Choose spellcasting ability")
+	ability_picker.set_item_metadata(0, "")
+	for ability in choice.get("abilities", []):
+		ability_picker.add_item(str(ability))
+		var item_idx := ability_picker.item_count - 1
+		ability_picker.set_item_metadata(item_idx, str(ability))
+		if str(origin_feat_spell_picks.get("ability", "")) == str(ability): ability_picker.select(item_idx)
+	ability_picker.item_selected.connect(func(item_idx: int):
+		origin_feat_spell_picks["ability"] = str(ability_picker.get_item_metadata(item_idx))
+		notify_change.call()
+	)
+	equip_list.add_child(ability_picker)
+	var cantrip_opts := FeatRules.spell_options(feat_id, parameter, true, true)
+	for index in want_cantrips:
 		var selector := OptionButton.new()
-		selector.name = "OriginFeatProficiency%d" % (index + 1)
-		selector.add_item("Choose a skill or tool")
+		selector.name = "OriginFeatCantrip%d" % (index + 1)
+		selector.add_item("Choose cantrip %d" % (index + 1))
 		selector.set_item_metadata(0, "")
-		for value in choice.get("skills", []) + choice.get("tools", []):
-			var is_skill: bool = value in choice.get("skills", [])
-			selector.add_item(str(value) if is_skill else str(DataLoader.get_item(str(value)).get("name", value)))
-			var item_index := selector.item_count - 1
-			selector.set_item_metadata(item_index, str(value))
-			if str(value) in (probe.skill_proficiencies if is_skill else probe.tool_proficiencies): selector.set_item_disabled(item_index, true)
-			if origin_feat_picks[index] == str(value): selector.select(item_index)
-		selector.item_selected.connect(func(item_index: int):
-			origin_feat_picks[index] = str(selector.get_item_metadata(item_index))
-			status.text = _origin_feat_error()
-			_check_next_step_validity()
+		for sid in cantrip_opts:
+			selector.add_item(str(DataLoader.get_spell(sid).get("name", sid)))
+			var item_idx := selector.item_count - 1
+			selector.set_item_metadata(item_idx, sid)
+			if str(origin_feat_spell_picks.cantrips[index]) == sid: selector.select(item_idx)
+		selector.item_selected.connect(func(item_idx: int):
+			origin_feat_spell_picks.cantrips[index] = str(selector.get_item_metadata(item_idx))
+			notify_change.call()
+		)
+		equip_list.add_child(selector)
+	var spell_opts := FeatRules.spell_options(feat_id, parameter, false, true)
+	var max_lvl := int(choice.get("maximum_spell_level", 1))
+	for index in want_spells:
+		var selector := OptionButton.new()
+		selector.name = "OriginFeatSpell%d" % (index + 1)
+		selector.add_item("Choose level-%d spell %d" % [max_lvl, index + 1])
+		selector.set_item_metadata(0, "")
+		for sid in spell_opts:
+			selector.add_item(str(DataLoader.get_spell(sid).get("name", sid)))
+			var item_idx := selector.item_count - 1
+			selector.set_item_metadata(item_idx, sid)
+			if str(origin_feat_spell_picks.spells[index]) == sid: selector.select(item_idx)
+		selector.item_selected.connect(func(item_idx: int):
+			origin_feat_spell_picks.spells[index] = str(selector.get_item_metadata(item_idx))
+			notify_change.call()
 		)
 		equip_list.add_child(selector)
 
@@ -1056,6 +1171,12 @@ func _build_summary_ui() -> void:
 		var background := DataLoader.get_background(selected_background_id)
 		summary_stats_label.text += "\nBackground: %s\nOrigin feat: %s\nBackground skills: %s\nBackground tool: %s" % [background.name, FeatRules.label(str(background.origin_feat)), ", ".join(background.skills), ", ".join(_instrument_names(background.get("tool_proficiency_grants", []) + background_choices.tools))]
 		summary_equip_label.text += "%s background: %s\n" % [background.name, _background_gear_text()]
+	var active_feat_spec := _active_origin_feat_spec()
+	if not active_feat_spec.is_empty() and not DataLoader.get_feat(str(FeatRules.selection(active_feat_spec).feat_id)).get("spell_choices", {}).is_empty():
+		var spell_names: Array[String] = []
+		for sid in origin_feat_spell_picks.get("cantrips", []) + origin_feat_spell_picks.get("spells", []):
+			if not str(sid).is_empty(): spell_names.append(str(DataLoader.get_spell(str(sid)).get("name", sid)))
+		summary_stats_label.text += "\nOrigin feat spells (%s): %s" % [str(origin_feat_spell_picks.get("ability", "")), ", ".join(spell_names)]
 	if PermanentProgressionRules.enabled(selected_class_id) and not _creation_choice_error().is_empty():
 		summary_equip_label.text += _creation_choice_error()
 	if ClassProgression.uses_creation_choices(selected_class_id):
@@ -1092,14 +1213,14 @@ func _confirm_and_save_character() -> void:
 		_update_step_ui()
 		return
 	var character := Character.new()
-	character.initialize(selected_name, selected_race_id, selected_class_id, selected_stats.duplicate_scores(), _equipment_mode(), _creation_choices() if ClassProgression.uses_creation_choices(selected_class_id) else {}, selected_background_id, background_choices)
+	character.initialize(selected_name, selected_race_id, selected_class_id, selected_stats.duplicate_scores(), _equipment_mode(), _creation_choices() if ClassProgression.uses_creation_choices(selected_class_id) else {}, selected_background_id, background_choices, _origin_feat_combined_picks())
 	character.creation_choices["ability_generation"] = _ability_generation_record()
 	if character.class_id != selected_class_id:
 		return
 	
 	if selected_class_id == "cleric":
 		ClassProgression.choose_feature_option(character, "cleric_divine_order", cleric_divine_order)
-	if selected_background_id.is_empty() and not selected_origin_feat.is_empty() and not FeatRules.choose_origin(character, selected_origin_feat, _origin_feat_pick_dict()).success:
+	if selected_background_id.is_empty() and not selected_origin_feat.is_empty() and not FeatRules.choose_origin(character, selected_origin_feat, _origin_feat_combined_picks()).success:
 		current_step = CreationStep.EQUIPMENT # Refused before the character joins the party.
 		_update_step_ui()
 		return
@@ -1130,11 +1251,26 @@ func _on_randomize_pressed() -> void:
 	selected_race_id = random_race["id"]
 	selected_class_id = random_class["id"]
 	# CXM-04: a random background with random legal picks.
+	selected_origin_feat = ""
+	origin_feat_picks = []
+	_reset_origin_feat_spell_picks()
 	var random_background: Dictionary = DataLoader.get_all_backgrounds().pick_random() if not DataLoader.backgrounds.is_empty() else {}
 	selected_background_id = str(random_background.get("id", ""))
 	var random_tools: Array = random_background.get("tool_choices", {}).get("from", []).duplicate()
 	random_tools.shuffle()
 	background_choices = {"abilities": BackgroundRules.ability_spreads(selected_background_id).pick_random() if not random_background.is_empty() else {}, "tools": random_tools.slice(0, int(random_background.get("tool_choices", {}).get("pick", 0))), "equipment": ["equipment", "gold"].pick_random()}
+	var bg_feat_sel := FeatRules.selection(str(random_background.get("origin_feat", "")))
+	var bg_spell_choice: Dictionary = DataLoader.get_feat(str(bg_feat_sel.feat_id)).get("spell_choices", {})
+	if not bg_spell_choice.is_empty():
+		var c_pool := FeatRules.spell_options(str(bg_feat_sel.feat_id), str(bg_feat_sel.parameter), true, true)
+		c_pool.shuffle()
+		var s_pool := FeatRules.spell_options(str(bg_feat_sel.feat_id), str(bg_feat_sel.parameter), false, true)
+		s_pool.shuffle()
+		origin_feat_spell_picks = {
+			"ability": str(bg_spell_choice.abilities.pick_random()),
+			"cantrips": c_pool.slice(0, int(bg_spell_choice.get("cantrips", 0))),
+			"spells": s_pool.slice(0, int(bg_spell_choice.get("spells", 0))),
+		}
 	var taken_skills: Array = random_race.get("proficiencies", []) + random_background.get("skills", [])
 
 	# Randomize using a method permitted by this campaign.

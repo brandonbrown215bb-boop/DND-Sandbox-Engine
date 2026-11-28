@@ -82,8 +82,8 @@ Declare `allocation` instead of `roll_intervention` or `transfer_grant`:
 | `rolled_total` | Supported `die_size` 4/6/8/10/12/20, no formula. Opening a valid recipient chooser spends one numeric quantity/action and rolls once; the same retained total serves all recipients. | `cancel_policy: "forfeit"`; remainder is `"forfeit"` or `"require_full"`. Reveal is visibly paid; cancel/refusal never refunds or rerolls it. |
 | `captured_dice` | Existing on-acquire dice pool with its spend range. Choose exact retained die identities, including non-prefix selections. Confirming spends those dice and one action; recipients receive their original face sums. | `cancel_policy: "no_payment"`; remainder is `"retain_unselected_dice"` or `"require_full"`. Unselected dice keep their identities/faces; minimum/maximum spend limits apply. |
 
-All modes require `effect` of `heal` or `temporary_hp`, `max_recipients` 1–4 and
-`per_target_cap` 1–100. The cap measures allocated HP points for total modes,
+All modes require `effect` of `heal` or `temporary_hp`, `max_recipients` 1–12 and
+a cap: `per_target_cap` 1–100, `recipient_hp_ceiling_fraction`, or both. The cap measures allocated HP points for total modes,
 and die count per recipient for captured dice. Healing uses normal max-HP and
 recovery rules; Temporary HP uses normal keep-higher behavior. Allocations count
 the authored amount even where a recipient cannot benefit from all of it.
@@ -93,8 +93,8 @@ be allocated. Unknown fields/policies and combined effects refuse at loading.
 The Features/source command opens sequential recipient and amount/die menus.
 Self and eligible willing other Character player entities in that combat are
 offered. A recipient can receive multiple additions under its cap; confirmation
-settles its accumulated amount once. No range/visibility, downed rescue, creature
-host or half-max-HP policy is implied. Counts, caps, eligibility, unique recipients
+settles its accumulated amount once. Without a `recipients` policy no range/visibility, downed rescue, creature
+host or HP-ceiling policy is implied. Counts, caps, eligibility, unique recipients
 and unique die ownership validate for the entire selection before any HP effect.
 Fixed/dice refusal pays nothing. Rolled refusal retains the already disclosed
 original reveal payment, with no additional charge or recipient mutation.
@@ -105,6 +105,38 @@ contents/budgets, stale turns/clocks and completed/revoked answers cannot commit
 Only completed pool subsets, ordinary HP and captured gifts persist at existing
 checkpoints. Pending menus/rolls are combat-local; there is no new save namespace,
 mid-combat permission, migration or rest reroll policy.
+
+### Recipient policy, ceiling, item and feature-resource payment
+
+A fixed-total allocation can pay with an ordinary named feature resource instead
+of its own pool: declare `resource_id` and `resource_cost` (1–5) and no
+`resource_pool`. The resource is spent through the owner's feature uses on
+confirmation, after every row validates. `action_cost` may also be
+`magic_action`. Optional `allocation` fields:
+
+| Field | Meaning |
+|---|---|
+| `recipient_hp_ceiling_fraction` | Healing only. Each recipient can be raised to at most `floor(max HP × fraction)`; its cap is the HP still below that ceiling. Combines with `per_target_cap` by minimum. |
+| `requires_item` | The actor must carry this loaded item (checked at availability and again at settlement). |
+| `recipients` | `{"include_downed": bool, "when": <shared predicate>}`. Replaces the self/willing-ally rule: any live party Character in the encounter, downed ones only with `include_downed`, for whom `when` is true. `when` uses the shared rule facts with the actor as `actor` and the recipient as `target`, including live distance (`target.actor_hex_distance_feet`), `target.is_bloodied` and `target.creature_type`. Unknown facts make a recipient ineligible. |
+
+Healing a 0-HP recipient revives it through ordinary healing. The combat menu
+labels each recipient with its HP and remaining cap. Preserve Life (Life Domain)
+is authored this way:
+
+```json
+{"action_cost": "magic_action", "resource_id": "cleric_channel_divinity", "resource_cost": 1,
+ "allocation": {"mode": "fixed_total", "effect": "heal",
+  "total_formula": {"op": "multiply", "left": 5, "right": {"caster_class_level": "cleric"}},
+  "max_recipients": 12, "recipient_hp_ceiling_fraction": 0.5, "requires_item": "holy_symbol",
+  "recipients": {"include_downed": true, "when": {"all": [
+    {"fact": "target.is_bloodied", "eq": true}, {"fact": "target.actor_hex_distance_feet", "lte": 30},
+    {"fact": "target.creature_type", "ne": "undead"}, {"fact": "target.creature_type", "ne": "construct"}]}},
+  "unspent_policy": "forfeit", "cancel_policy": "no_payment"}}
+```
+
+A feature whose `resource_id` names itself loops in `get_feature_max_uses`;
+name a separate resource (for example a shared class pool).
 
 See [ADR-0029](../decisions/0029-party-roll-contributions-and-allocations.md) and
 the [independent review](../../.artifacts/planning/vocabulary-reports/batch-Q-review.md).

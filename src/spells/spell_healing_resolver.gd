@@ -41,6 +41,9 @@ static func regenerate(cast: SpellResolutionContext) -> Dictionary:
 	var healing_formula := str(cast.spell.get("effects", [{}])[0].get("value", "4d8+15"))
 	var healing_rolled := Dice.parse_dice_string(healing_formula, {}, cast.caster)
 	healing_rolled = SpellEffects.maximize_healing(cast.target, healing_rolled, Dice.maximum_dice_string(healing_formula))
+	var cast_turn := cast.spatial_host == null or cast.spatial_host.ready_release_token.is_empty()
+	if healing_rolled > 0:
+		healing_rolled += CombatAction.spell_healing_bonus(cast.caster, cast.slot_level, cast.incoming_slot_spent, cast_turn)
 	var healing_applied := 0
 	if cast.target is Character:
 		healing_applied = cast.target.heal(healing_rolled)

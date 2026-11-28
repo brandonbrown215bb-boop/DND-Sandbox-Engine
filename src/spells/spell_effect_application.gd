@@ -211,8 +211,9 @@ static func _apply_payloads(cast: SpellCastContext, p_target: Character = null, 
 					m_target["disintegrated"] = true
 					cast.hud.add_log("[color=red]%s is disintegrated into gray dust.[/color]" % m_target.get("name", "Target"))
 			"heal", "heal_self", "temporary_hp", "reduce_speed", "vision_bonus":
+				var slot_heal_bonus := CombatAction.spell_healing_bonus(cast.caster, cast.slot_level_used, cast.incoming_slot_spent, cast.ready_release_token.is_empty()) if type in ["heal", "heal_self"] else 0
 				if p_target != null:
-					for result in EventResolver.apply_effects(p_target, [effect], cast.caster, SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability())):
+					for result in EventResolver.apply_effects(p_target, [effect], cast.caster, SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability()), slot_heal_bonus):
 						cast.hud.add_log(result.get("message", ""))
 				elif not m_target.is_empty() and type == "heal":
 					var healing_formula := str(effect.get("value", "0"))
@@ -220,6 +221,8 @@ static func _apply_payloads(cast: SpellCastContext, p_target: Character = null, 
 					healing_request = SpellEffects.maximize_healing(m_target, healing_request, Dice.maximum_dice_string(healing_formula))
 					if bool(effect.get("ability_bonus_from_caster", false)):
 						healing_request += cast.caster.ability_scores.get_ability_modifier(SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability()))
+					if healing_request > 0 and slot_heal_bonus > 0:
+						healing_request += slot_heal_bonus
 					var healing := 0
 					if not CombatAction.is_healing_suppressed(m_target):
 						healing = mini(maxi(0, healing_request), maxi(0, int(m_target.get("max_hp", 0)) - int(m_target.get("current_hp", 0))))

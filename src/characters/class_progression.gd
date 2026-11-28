@@ -333,9 +333,20 @@ static func selected_feature_effects_of_type(c: Character, effect_type: String) 
 					if feature.has("resource_pool") and feature["resource_pool"] is Dictionary and feature["resource_pool"].has("id"):
 						declared_effect["resource_pool_definition_id"] = str(feature["resource_pool"]["id"])
 					matches.append(declared_effect)
+	# Selected option effects carry their option's name for generic prompts.
+	var option_names := {}
+	for feature_id in feature_choice_ids(c):
+		for option in feature_choice_effect(c, feature_id).get("options", []):
+			for option_effect in option.get("effects", []):
+				option_names[option_effect] = str(option.get("name", option.get("id", "")))
 	for effect in selected_feature_effects(c):
 		if str(effect.get("type", "")) == effect_type:
-			matches.append(effect)
+			if option_names.has(effect) and not effect.has("feature_name"):
+				var named: Dictionary = effect.duplicate(true)
+				named["feature_name"] = option_names[effect]
+				matches.append(named)
+			else:
+				matches.append(effect)
 	return matches
 
 
@@ -434,6 +445,25 @@ static func choose_feature_option(c: Character, feature_id: String, option_id: S
 	return choose_feature_options(c, feature_id, [option_id])
 
 
+const FEATURE_CHOICE_SWAP_PREFIX := "feature_choice_swap:"
+
+
+static func feature_choice_swap_key(feature_id: String) -> String:
+	return FEATURE_CHOICE_SWAP_PREFIX + feature_id
+
+
+static func on_rest(c: Character, rest_kind: String) -> void:
+	if c == null or rest_kind not in ["short_rest", "long_rest"]:
+		return
+	for feature in c.features:
+		var f_id := str(feature.get("id", ""))
+		if f_id.is_empty():
+			continue
+		for effect in c._feature_effects(feature):
+			if effect.get("type", "") == "feature_choice" and bool(effect.get("allow_replacement", false)) and str(effect.get("replacement_boundary", "anytime")) == "short_or_long_rest":
+				c.feature_uses[feature_choice_swap_key(f_id)] = 1
+
+
 static func can_replace_feature_option(c: Character, feature_id: String, old_option_id: String, new_option_id: String) -> Dictionary:
 	if c == null or not c.feature_choices.has(feature_id):
 		return {"allowed": false, "reason": "Character does not have this feature choice"}
@@ -447,6 +477,11 @@ static func can_replace_feature_option(c: Character, feature_id: String, old_opt
 		return {"allowed": false, "reason": "Feature choice definition not found"}
 	if not bool(effect.get("allow_replacement", false)):
 		return {"allowed": false, "reason": "Replacement is not permitted for this feature"}
+	if str(effect.get("replacement_boundary", "anytime")) == "short_or_long_rest":
+		if GameManager != null and GameManager.current_state == GameManager.GameState.COMBAT:
+			return {"allowed": false, "reason": "This option cannot be replaced during combat"}
+		if int(c.feature_uses.get(feature_choice_swap_key(feature_id), 0)) <= 0:
+			return {"allowed": false, "reason": "Finish a Short or Long Rest before replacing this option"}
 
 	var options_by_id: Dictionary = {}
 	for opt in effect.get("options", []):
@@ -608,12 +643,15 @@ static func replace_feature_option(c: Character, feature_id: String, old_option_
 	var check := can_replace_feature_option(c, feature_id, old_option_id, new_option_id)
 	if not bool(check.get("allowed", false)):
 		return false
+	var effect := feature_choice_effect(c, feature_id)
 	var list: Array = c.feature_choices[feature_id].duplicate()
 	var idx := list.find(old_option_id)
 	if idx < 0:
 		return false
 	list[idx] = new_option_id
 	c.feature_choices[feature_id] = list
+	if str(effect.get("replacement_boundary", "anytime")) == "short_or_long_rest":
+		c.feature_uses.erase(feature_choice_swap_key(feature_id))
 	_revoke_feature_option_grants(c, feature_id, old_option_id)
 	_apply_feature_choice_grants(c)
 	return true
@@ -1341,6 +1379,20 @@ static func saved_choices_error(dto: Dictionary) -> String:
 	# New characters never receive this entitlement.
 	if class_id == "barbarian" and level >= 10 and choices.has("barbarian_primal_knowledge_10"):
 		skill_entitlements["barbarian_primal_knowledge_10"] = {"count": 1, "options": data.get("skill_choices", {}).get("from", [])}
+	if separate_spell_sources.size() >= 0:
+		var saved_uses_variant: Variant = dto.get("feature_uses", {})
+		if saved_uses_variant is Dictionary:
+			for use_key in saved_uses_variant:
+				var key_text := str(use_key)
+				if not key_text.begins_with(FEATURE_CHOICE_SWAP_PREFIX):
+					continue
+				var target_f_id := key_text.trim_prefix(FEATURE_CHOICE_SWAP_PREFIX)
+				var swap_entitlement: Dictionary = feature_choice_entitlements.get(target_f_id, {})
+				if swap_entitlement.is_empty() or not bool(swap_entitlement.get("allow_replacement", false)) or str(swap_entitlement.get("replacement_boundary", "anytime")) != "short_or_long_rest":
+					return "Feature choice rest-replacement token is unearned"
+				var swap_val: Variant = saved_uses_variant[use_key]
+				if (not swap_val is int and not swap_val is float) or not is_finite(float(swap_val)) or float(swap_val) != floor(float(swap_val)) or int(swap_val) < 0 or int(swap_val) > 1:
+					return "Feature choice rest-replacement token is invalid"
 	for id in choices:
 		if (not entitled.has(id) and not skill_entitlements.has(id) and not boon_entitlements.has(id) and not expertise_entitlements.has(id) and not spell_entitlements.has(id) and not feature_choice_entitlements.has(id)) or not choices[id] is Array:
 			return "Feature choice references a missing or unearned improvement"

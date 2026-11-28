@@ -129,17 +129,24 @@ func _show_ordinary_actions() -> void:
 	var turn := CombatAction.active_turn_serial
 	var menu := PopupMenu.new()
 	menu.name = "OrdinaryActionsMenu"
+	# Each entry is one action at one cost; action_cost_substitution adds variants.
+	var entries: Array[Dictionary] = []
 	for action in OrdinaryActionRules.ACTIONS:
-		menu.add_item(str(OrdinaryActionRules.LABELS[action]) + " (Action)")
-		menu.set_item_disabled(menu.item_count - 1, turn_budget != null and not turn_budget.can_spend("action"))
-		if action == "help_check" and CheckHelpRules.options(owner).is_empty(): menu.set_item_disabled(menu.item_count - 1, true)
-		if action == "search": menu.set_item_tooltip(menu.item_count - 1, "Choose Perception to find hidden creatures or Insight to read an authored intent/emotion clue.")
+		for cost in ["action"] + OrdinaryActionRules.substitute_costs(owner, action):
+			menu.add_item("%s (%s)" % [str(OrdinaryActionRules.LABELS[action]), str(OrdinaryActionRules.COST_LABELS.get(cost, cost))])
+			menu.set_item_disabled(menu.item_count - 1, turn_budget != null and not turn_budget.can_spend(cost))
+			if action == "help_check" and CheckHelpRules.options(owner).is_empty(): menu.set_item_disabled(menu.item_count - 1, true)
+			if action == "search": menu.set_item_tooltip(menu.item_count - 1, "Choose Perception to find hidden creatures or Insight to read an authored intent/emotion clue.")
+			entries.append({"action":action, "cost":cost})
 	menu.id_pressed.connect(func(index: int):
 		if owner != active_character or turn != CombatAction.active_turn_serial: return
-		if OrdinaryActionRules.ACTIONS[index] == "help_check":
+		var entry: Dictionary = entries[index]
+		if entry.action == "help_check":
 			_request_check_help(owner, turn)
 		else:
-			action_selected.emit("ordinary_action", {"action":OrdinaryActionRules.ACTIONS[index]})
+			var payload := {"action":entry.action}
+			if entry.cost != "action": payload["cost"] = entry.cost
+			action_selected.emit("ordinary_action", payload)
 	)
 	menu.popup_hide.connect(menu.queue_free)
 	add_child(menu)
@@ -697,11 +704,13 @@ func _show_feature_selection() -> void:
 	var held_wand := active_character.inventory.get_instance(held_wand_id)
 	if str(held_wand.get("definition_id", "")) == "wand_of_magic_missiles":
 		var charges := int(held_wand.get("state", {}).get("charges", 0))
+		var activation_costs: Array = ["magic_action"] + OrdinaryActionRules.substitute_costs(active_character, "magic_item")
 		for charge_count in range(1, mini(3, charges) + 1):
-			var disabled := turn_budget != null and not turn_budget.can_spend("magic_action")
-			feature_list.add_item("Wand of Magic Missiles (%d charge%s, Magic Action)%s" % [charge_count, "" if charge_count == 1 else "s", " [Unavailable]" if disabled else ""])
-			feature_list.set_item_disabled(feature_list.get_item_count() - 1, disabled)
-			features_registered.append({"id": "wand_of_magic_missiles_activate", "instance_id": held_wand_id, "charges": charge_count, "type": "active"})
+			for cost in activation_costs:
+				var disabled := turn_budget != null and not turn_budget.can_spend(cost)
+				feature_list.add_item("Wand of Magic Missiles (%d charge%s, %s)%s" % [charge_count, "" if charge_count == 1 else "s", str(OrdinaryActionRules.COST_LABELS.get(cost, cost)), " [Unavailable]" if disabled else ""])
+				feature_list.set_item_disabled(feature_list.get_item_count() - 1, disabled)
+				features_registered.append({"id": "wand_of_magic_missiles_activate", "instance_id": held_wand_id, "charges": charge_count, "cost": cost, "type": "active"})
 	var berries_available := SpellEffects.goodberry_count_for_party(PartyManager.characters.values())
 	if berries_available > 0:
 		var berry_disabled := turn_budget != null and not turn_budget.can_spend("bonus_action")
@@ -1114,7 +1123,7 @@ func _on_feature_selected(index: int) -> void:
 		return
 	if str(feature.get("id", "")) == "wand_of_magic_missiles_activate":
 		if active_character == feature_owner:
-			action_selected.emit("activate_magic_item", {"instance_id": str(feature.get("instance_id", "")), "charges": int(feature.get("charges", 0))})
+			action_selected.emit("activate_magic_item", {"instance_id": str(feature.get("instance_id", "")), "charges": int(feature.get("charges", 0)), "cost": str(feature.get("cost", "magic_action"))})
 		return
 	if str(feature.get("id", "")) == "toggle_find_steed_mount":
 		if active_character == feature_owner:

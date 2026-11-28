@@ -22,13 +22,28 @@ static func error(state: CombatState, actor: Character, room: Dictionary, object
 	return ""
 
 
-static func targets(state: CombatState, actor: Character) -> Dictionary:
+static func targets(state: CombatState, actor: Character, allowed_actions: Array = []) -> Dictionary:
 	var room := LocalRoomCombat.room()
 	var result := {}
 	for object in room.get("objects", []):
 		var position := LocalRoomRules.coord(object.position)
-		if error(state, actor, room, object, position).is_empty(): result[position] = object
+		if not error(state, actor, room, object, position).is_empty():
+			continue
+		if not allowed_actions.is_empty() and options_for(object, allowed_actions).is_empty():
+			continue
+		result[position] = object
 	return result
+
+
+static func options_for(object: Dictionary, allowed_actions: Array = []) -> Array[String]:
+	var base := options(object)
+	if allowed_actions.is_empty():
+		return base
+	var filtered: Array[String] = []
+	for action in base:
+		if action in allowed_actions:
+			filtered.append(action)
+	return filtered
 
 
 static func options(object: Dictionary) -> Array[String]:
@@ -52,16 +67,16 @@ static func options(object: Dictionary) -> Array[String]:
 
 ## All choices are unpaid. Resolve synchronously after the final live guard;
 ## a failed rolled attempt still spends, a refusal (seconds == 0) does not.
-static func request(state: CombatState, actor: Character, object: Dictionary, current: Callable, pay: Callable) -> Dictionary:
+static func request(state: CombatState, actor: Character, object: Dictionary, current: Callable, pay: Callable, allowed_actions: Array = []) -> Dictionary:
 	var room := LocalRoomCombat.room()
 	var position := LocalRoomRules.coord(object.position)
-	var actions := options(object)
+	var actions := options_for(object, allowed_actions)
 	if actions.is_empty(): return {"status":"refused", "message":"This object has no supported Utilize interaction."}
 	var labels := {}
 	for action in actions: labels[action] = action.replace("_", " ").capitalize()
 	var action := await state.hud._request_popup_choice("Utilize: " + str(object.get("name", "Object")), actions, labels)
 	if action.is_empty(): return {"status":"ignored"}
-	if not current.call() or not error(state, actor, room, object, position).is_empty() or action not in options(object): return {"status":"stale"}
+	if not current.call() or not error(state, actor, room, object, position).is_empty() or action not in options_for(object, allowed_actions): return {"status":"stale"}
 	var instance_id := ""
 	if action in ["take", "put"]:
 		var records: Array = object.get("contents", []) if action == "take" else actor.inventory.backpack_instances()

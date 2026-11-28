@@ -2361,7 +2361,7 @@ static func _crown_class_metadata(check: Callable) -> void:
 	check.call(DataLoader.get_character_class("wizard")["skill_choices"]["from"] == ["Arcana", "History", "Insight", "Investigation", "Medicine", "Nature", "Religion"], "G1: Wizard skill choices match SRD 5.2.1 Core Traits")
 	check.call(DataLoader.get_character_class("rogue")["skill_choices"]["from"] == ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Persuasion", "Sleight of Hand", "Stealth"], "G1: Rogue skill choices match SRD 5.2.1 Core Traits")
 	check.call(DataLoader.get_character_class("cleric")["armor_proficiencies"] == ["light", "medium", "shields"], "G1: Cleric armor training uses the shared shields token")
-	for id in ["barbarian", "bard", "cleric"]:
+	for id in ["barbarian", "bard"]:
 		var data := DataLoader.get_character_class(id)
 		check.call(data.has("subclass_level") and int(data["subclass_level"]) == 3, "G1: %s declares its level-3 subclass choice" % id)
 		check.call(DataLoader.get_subclasses_for_class(id).is_empty(), "G1: %s still has no loaded subclass records" % id)
@@ -2380,3 +2380,7 @@ static func _crown_class_metadata(check: Callable) -> void:
 			stack.append_array(node.get_children())
 		check.call(not offers_subclass and c.to_dict() == before, "G1: level-3 %s progression panel shows no empty subclass picker" % id)
 		panel.free()
+	var crown_subclasses := {"cleric": "life_domain", "ranger": "hunter", "rogue": "thief"}
+	for id in crown_subclasses:
+		var subs := DataLoader.get_subclasses_for_class(id)
+		check.call(subs.any(func(s): return str(s.get("id", "")) == crown_subclasses[id]), "Crown subclass %s is loaded for %s" % [crown_subclasses[id], id])

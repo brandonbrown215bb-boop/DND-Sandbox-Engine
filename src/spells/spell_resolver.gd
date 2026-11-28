@@ -119,13 +119,26 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 			caster.inventory.take_instance(invocation_host.component_instance_id, "destruction")
 	# Deduct spell slot if leveled spell
 	if deduct_slot and spell_level > 0:
-		var slot_result := CombatAction.spend_spell_slot(cast.caster, cast.spell)
-		if not slot_result.get("success", false):
-			return slot_result
-		cast.slot_level = int(slot_result.get("slot_level", spell_level))
-		cast.incoming_slot_spent = not bool(slot_result.get("slot_recalled", false))
-		cast.incoming_slot_key = str(cast.slot_level)
-		cast.incoming_slot_pool_id = str(slot_result.get("slot_pool_id", "ordinary"))
+		var pay_kind := str(cast.spell.get("_spell_payment_kind", ""))
+		var pay_source := str(cast.spell.get("_spell_payment_source_id", ""))
+		var default_pool := str(cast.spell.get("_spell_slot_pool_id", SpellSlotRules.default_pool_id(cast.caster)))
+		var default_slot_lvl := CombatAction.get_spell_slot_level(cast.caster, cast.spell)
+		var use_free := (pay_kind == "free_cast" or (pay_kind.is_empty() and SpellSlotRules.remaining(cast.caster, default_pool, default_slot_lvl) <= 0 and cast.caster.has_free_spell_cast(cast.spell_definition_id))) and not bool(cast.spell.get("_force_spell_slot", false))
+		if use_free:
+			var free_source := cast.caster.free_spell_cast_feature(cast.spell_definition_id, pay_source)
+			if free_source.is_empty() or not cast.caster.spend_free_spell_cast(cast.spell_definition_id, pay_source):
+				return {"success": false, "message": "No free cast remains for %s." % cast.spell.get("name", "this spell")}
+			cast.slot_level = spell_level
+			cast.spell["_spell_payment_kind"] = "free_cast"
+			cast.spell["_spell_payment_source_id"] = str(free_source.get("feature_id", pay_source))
+		else:
+			var slot_result := CombatAction.spend_spell_slot(cast.caster, cast.spell, int(cast.spell.get("_selected_spell_slot_level", 0)))
+			if not slot_result.get("success", false):
+				return slot_result
+			cast.slot_level = int(slot_result.get("slot_level", spell_level))
+			cast.incoming_slot_spent = not bool(slot_result.get("slot_recalled", false))
+			cast.incoming_slot_key = str(cast.slot_level)
+			cast.incoming_slot_pool_id = str(slot_result.get("slot_pool_id", "ordinary"))
 	# Combat already paid its exact slot before opening reaction controls.
 	# Carry that receipt into cancellation rather than treating this as an unpaid cast.
 	if owned_host_valid and not deduct_slot and invocation_host.incoming_slot_spent:

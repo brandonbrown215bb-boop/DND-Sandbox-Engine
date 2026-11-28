@@ -103,6 +103,7 @@ static func for_spell(character: Character, spell: Dictionary) -> Array[Dictiona
 	if special_source_id in ["wizard_spell_mastery", "wizard_signature_spells"]:
 		permissions.append(_permission(special_source_id, "feature", ability, spell, {"maximum_spell_level": spell_level, "spell_lists": ["wizard"], "free_payment_allowed":true}))
 	permissions.append_array(SpellRepertoireRules.permissions(character, spell))
+	permissions.append_array(FeatRules.permissions(character, spell))
 	for source in SpellSlotRules.casting_sources(character):
 		if spell_id not in source.get("ritual_spells", []) or not bool(spell.get("ritual", false)): continue
 		if spell_level > int(source.get("maximum_spell_level", 9)) or not _components_allowed(spell, source): continue
@@ -334,6 +335,8 @@ static func spell_ids(character: Character) -> Array[String]:
 	for source in SpellRepertoireRules.sources(character):
 		for id in character.feature_choices.get(source.id, []):
 			if id not in ids: ids.append(str(id))
+	for id in FeatRules.spell_ids(character):
+		if id not in ids: ids.append(str(id))
 	for feature in character.features:
 		for effect in character._feature_effects(feature):
 			if effect.get("type", "") in ["always_prepared_spells", "spell_free_cast"]:

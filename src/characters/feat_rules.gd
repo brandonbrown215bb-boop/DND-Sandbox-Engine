@@ -62,6 +62,30 @@ static func definition_error(data: Dictionary) -> String:
 		if not skills is Array or not tools is Array or skills.size() + tools.size() < int(choice.pick): return "proficiency_choices must offer at least pick skills or tools"
 		if skills.any(func(v): return not v is String or v not in DataLoader.VALID_SKILLS) or skills.size() != DataLoader._unique_count(skills): return "proficiency_choices skills must be distinct valid skills"
 		if tools.any(func(v): return not v is String or str(v).is_empty()) or tools.size() != DataLoader._unique_count(tools): return "proficiency_choices tools must be distinct tool ids"
+	if data.has("spell_choices"):
+		var sc: Variant = data.spell_choices
+		if not sc is Dictionary or sc.is_empty(): return "spell_choices must be an object"
+		for key in sc:
+			if str(key) not in ["abilities", "spell_lists", "spell_lists_from_parameter", "cantrips", "spells", "maximum_spell_level", "free_casts", "free_casts_per", "slot_payment_allowed", "replacement", "replacement_count"]: return "spell_choices contains an unsupported key '%s'" % str(key)
+		var abilities: Variant = sc.get("abilities", [])
+		if not abilities is Array or abilities.is_empty() or abilities.size() != DataLoader._unique_count(abilities) or abilities.any(func(a): return not a is String or str(a) not in AbilityScores.ABILITIES): return "spell_choices abilities must list distinct ability scores"
+		var from_param := bool(sc.get("spell_lists_from_parameter", false))
+		if sc.has("spell_lists_from_parameter") and not sc.spell_lists_from_parameter is bool: return "spell_choices spell_lists_from_parameter must be a boolean"
+		if from_param:
+			if sc.has("spell_lists") or data.get("repeatable_parameter_options", []).is_empty(): return "spell_lists_from_parameter requires repeatable_parameter_options and no fixed spell_lists"
+		else:
+			var lists: Variant = sc.get("spell_lists", [])
+			if not lists is Array or lists.is_empty() or lists.size() != DataLoader._unique_count(lists) or lists.any(func(l): return not l is String or str(l).is_empty()): return "spell_choices spell_lists must list distinct spell list ids"
+		var cantrips_n: Variant = sc.get("cantrips", 0)
+		var spells_n: Variant = sc.get("spells", 0)
+		if not FeatureModeRules._int(cantrips_n, 0, 4) or not FeatureModeRules._int(spells_n, 0, 4) or int(cantrips_n) + int(spells_n) < 1: return "spell_choices must request 1-8 cantrips or leveled spells"
+		var max_lvl: Variant = sc.get("maximum_spell_level", 1 if int(spells_n) > 0 else 0)
+		if not FeatureModeRules._int(max_lvl, 1 if int(spells_n) > 0 else 0, 9): return "spell_choices maximum_spell_level is invalid"
+		if sc.has("free_casts") and not FeatureModeRules._int(sc.free_casts, 0, 10): return "spell_choices free_casts must be 0-10"
+		if sc.has("free_casts_per") and str(sc.free_casts_per) != "long_rest": return "spell_choices free_casts_per supports long_rest only"
+		if sc.has("slot_payment_allowed") and not sc.slot_payment_allowed is bool: return "spell_choices slot_payment_allowed must be a boolean"
+		if sc.has("replacement") and str(sc.replacement) not in ["level", "none"]: return "spell_choices replacement must be level or none"
+		if sc.has("replacement_count") and not FeatureModeRules._int(sc.replacement_count, 1, 4): return "spell_choices replacement_count must be 1-4"
 	return ""
 
 ## G4: feats with "proficiency_choices" grant chosen skills/tools per acquisition.
@@ -99,6 +123,222 @@ static func _grant_picks(c: Character, feat_id: String, instance: String, picks:
 		record.tools.append(str(tool))
 		ClassProgression.grant_tool_proficiency(c, str(tool), source_id(feat_id, instance))
 	c.feat_proficiency_choices[instance] = record
+
+## CXM-60: feat spell choices (SRD 5.2.1 p.87 Magic Initiate).
+static func spell_lists_for(feat_id: String, parameter: String) -> Array:
+	var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+	if choice.is_empty(): return []
+	if bool(choice.get("spell_lists_from_parameter", false)):
+		return [parameter] if not parameter.is_empty() else []
+	return choice.get("spell_lists", []).duplicate()
+
+static func spell_options(feat_id: String, parameter: String, cantrips: bool, supported_only: bool = true) -> Array[String]:
+	var out: Array[String] = []
+	var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+	var lists := spell_lists_for(feat_id, parameter)
+	if choice.is_empty() or lists.is_empty(): return out
+	var max_level := int(choice.get("maximum_spell_level", 1))
+	for spell in DataLoader.get_spell_list_options(lists):
+		var lvl := int(spell.get("level", -1))
+		if (cantrips and lvl != 0) or (not cantrips and (lvl < 1 or lvl > max_level)): continue
+		if supported_only and not SpellSupport.is_available(spell): continue
+		var sid := str(spell.get("id", ""))
+		if not sid.is_empty() and sid not in out: out.append(sid)
+	out.sort()
+	return out
+
+static func default_spell_picks(feat_id: String, parameter: String, scores: AbilityScores = null) -> Dictionary:
+	var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+	if choice.is_empty(): return {}
+	var abilities: Array = choice.get("abilities", [])
+	var chosen_ability := str(abilities[0]) if not abilities.is_empty() else "INT"
+	if scores != null:
+		var best_score := -999
+		for ability in abilities:
+			var sc := scores.get_permanent_score(str(ability))
+			if sc > best_score:
+				best_score = sc
+				chosen_ability = str(ability)
+	var cantrips := spell_options(feat_id, parameter, true, true).slice(0, int(choice.get("cantrips", 0)))
+	var spells := spell_options(feat_id, parameter, false, true).slice(0, int(choice.get("spells", 0)))
+	return {"ability": chosen_ability, "cantrips": cantrips, "spells": spells}
+
+static func spell_picks_error(feat_id: String, parameter: String, picks: Dictionary, supported_only: bool = true) -> String:
+	var feat := DataLoader.get_feat(feat_id)
+	var choice: Dictionary = feat.get("spell_choices", {})
+	for key in picks:
+		if str(key) not in ["skills", "tools", "ability", "cantrips", "spells", "feat_id", "parameter", "trained_level"]:
+			return "Unsupported feat choice field '%s'." % str(key)
+	if choice.is_empty():
+		var c_val: Variant = picks.get("cantrips", [])
+		var s_val: Variant = picks.get("spells", [])
+		var has_spell_keys: bool = not str(picks.get("ability", "")).is_empty() or not (c_val is Array and c_val.is_empty()) or not (s_val is Array and s_val.is_empty())
+		return "%s grants no spell choices." % feat.get("name", feat_id) if has_spell_keys else ""
+	var ability: Variant = picks.get("ability", "")
+	if not ability is String or str(ability) not in choice.get("abilities", []):
+		return "Choose a spellcasting ability (%s) for %s." % [", ".join(choice.get("abilities", [])), label(feat_id + ("|" + parameter if not parameter.is_empty() else ""))]
+	var cantrips: Variant = picks.get("cantrips", [])
+	var spells: Variant = picks.get("spells", [])
+	var want_cantrips := int(choice.get("cantrips", 0))
+	var want_spells := int(choice.get("spells", 0))
+	if not cantrips is Array or cantrips.size() != want_cantrips:
+		return "Choose %d cantrip%s for %s." % [want_cantrips, "" if want_cantrips == 1 else "s", label(feat_id + ("|" + parameter if not parameter.is_empty() else ""))]
+	if not spells is Array or spells.size() != want_spells:
+		return "Choose %d level %d spell%s for %s." % [want_spells, int(choice.get("maximum_spell_level", 1)), "" if want_spells == 1 else "s", label(feat_id + ("|" + parameter if not parameter.is_empty() else ""))]
+	var legal_cantrips := spell_options(feat_id, parameter, true, supported_only)
+	var seen_cantrips := {}
+	for cid in cantrips:
+		if not cid is String or str(cid) not in legal_cantrips or seen_cantrips.has(str(cid)):
+			return "Choose distinct available cantrips from the %s spell list." % parameter.capitalize()
+		seen_cantrips[str(cid)] = true
+	var legal_spells := spell_options(feat_id, parameter, false, supported_only)
+	var seen_spells := {}
+	for sid in spells:
+		if not sid is String or str(sid) not in legal_spells or seen_spells.has(str(sid)):
+			return "Choose distinct available spells from the %s spell list." % parameter.capitalize()
+		seen_spells[str(sid)] = true
+	return ""
+
+static func _grant_spells(c: Character, feat_id: String, parameter: String, instance: String, picks: Dictionary) -> void:
+	var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+	if choice.is_empty(): return
+	var cantrips: Array = []
+	for cid in picks.get("cantrips", []): cantrips.append(str(cid))
+	var spells: Array = []
+	for sid in picks.get("spells", []): spells.append(str(sid))
+	c.feat_spell_choices[instance] = {
+		"feat_id": feat_id,
+		"parameter": parameter,
+		"ability": str(picks.get("ability", "")),
+		"cantrips": cantrips,
+		"spells": spells,
+		"trained_level": maxi(1, c.level),
+	}
+	var free_casts := int(choice.get("free_casts", 0))
+	if free_casts > 0:
+		c.feature_uses[Character._free_spell_cast_resource_id(source_id(feat_id, instance))] = free_casts
+	c.refresh_spell_selection_from_choices()
+
+static func spell_ids(c: Character) -> Array[String]:
+	var out: Array[String] = []
+	if c == null: return out
+	for instance in c.feat_spell_choices:
+		var record: Variant = c.feat_spell_choices[instance]
+		if not record is Dictionary: continue
+		for sid in record.get("cantrips", []) + record.get("spells", []):
+			if str(sid) not in out and not DataLoader.get_spell(str(sid)).is_empty(): out.append(str(sid))
+	return out
+
+static func permissions(c: Character, spell: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if c == null or spell.is_empty(): return out
+	var sid := str(spell.get("id", ""))
+	var lvl := int(spell.get("level", -1))
+	for instance in c.feat_spell_choices:
+		var record: Variant = c.feat_spell_choices[instance]
+		if not record is Dictionary: continue
+		var feat_id := str(record.get("feat_id", ""))
+		var parameter := str(record.get("parameter", ""))
+		var ability := str(record.get("ability", "")).to_upper()
+		var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+		if choice.is_empty() or ability not in AbilityScores.ABILITIES: continue
+		var lists := spell_lists_for(feat_id, parameter)
+		var src := source_id(feat_id, str(instance))
+		var feat_label := label(feat_id + ("|" + parameter if not parameter.is_empty() else ""))
+		if lvl == 0 and sid in record.get("cantrips", []) and sid in spell_options(feat_id, parameter, true, false) and SpellPermissionRules._components_allowed(spell, choice):
+			var perm := SpellPermissionRules._permission(src, "feat", ability, spell, {"maximum_spell_level": 0, "spell_lists": lists, "slot_payment_allowed": false, "free_payment_allowed": false, "ritual_allowed": false})
+			perm["id"] = src
+			perm["label"] = feat_label
+			out.append(perm)
+		elif lvl > 0 and lvl <= int(choice.get("maximum_spell_level", 1)) and sid in record.get("spells", []) and sid in spell_options(feat_id, parameter, false, false) and SpellPermissionRules._components_allowed(spell, choice):
+			var allows_slots := bool(choice.get("slot_payment_allowed", false))
+			var perm := SpellPermissionRules._permission(src, "feat", ability, spell, {
+				"maximum_spell_level": 9 if allows_slots else int(choice.get("maximum_spell_level", 1)),
+				"spell_lists": lists,
+				"slot_payment_allowed": allows_slots,
+				"free_payment_allowed": int(choice.get("free_casts", 0)) > 0,
+				"ritual_allowed": true,
+			})
+			perm["id"] = src
+			perm["label"] = feat_label
+			out.append(perm)
+	return out
+
+static func free_cast_feature(c: Character, spell_id: String, preferred_source_id: String = "") -> Dictionary:
+	if c == null or spell_id.is_empty(): return {}
+	for instance in c.feat_spell_choices:
+		var record: Variant = c.feat_spell_choices[instance]
+		if not record is Dictionary or spell_id not in record.get("spells", []): continue
+		var feat_id := str(record.get("feat_id", ""))
+		var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+		var free_casts := int(choice.get("free_casts", 0))
+		if free_casts <= 0: continue
+		var src := source_id(feat_id, str(instance))
+		if not preferred_source_id.is_empty() and preferred_source_id != src: continue
+		var pool := Character._free_spell_cast_resource_id(src)
+		if int(c.feature_uses.get(pool, free_casts)) > 0:
+			return {"feature_id": src, "resource_id": pool, "effect": {"uses": free_casts, "uses_per": str(choice.get("free_casts_per", "long_rest"))}}
+	return {}
+
+static func restore_free_cast(c: Character, spell_id: String, preferred_source_id: String = "") -> bool:
+	if c == null or spell_id.is_empty(): return false
+	for instance in c.feat_spell_choices:
+		var record: Variant = c.feat_spell_choices[instance]
+		if not record is Dictionary or spell_id not in record.get("spells", []): continue
+		var feat_id := str(record.get("feat_id", ""))
+		var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+		var free_casts := int(choice.get("free_casts", 0))
+		if free_casts <= 0: continue
+		var src := source_id(feat_id, str(instance))
+		if not preferred_source_id.is_empty() and preferred_source_id != src: continue
+		var pool := Character._free_spell_cast_resource_id(src)
+		c.feature_uses[pool] = mini(free_casts, int(c.feature_uses.get(pool, 0)) + 1)
+		return true
+	return false
+
+static func on_long_rest(c: Character) -> void:
+	if c == null: return
+	for instance in c.feat_spell_choices:
+		var record: Variant = c.feat_spell_choices[instance]
+		if not record is Dictionary: continue
+		var feat_id := str(record.get("feat_id", ""))
+		var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+		var free_casts := int(choice.get("free_casts", 0))
+		if free_casts > 0 and str(choice.get("free_casts_per", "long_rest")) == "long_rest":
+			c.feature_uses[Character._free_spell_cast_resource_id(source_id(feat_id, str(instance)))] = free_casts
+
+static func can_replace_spell(c: Character, instance: String) -> bool:
+	if c == null or GameManager.current_state == GameManager.GameState.COMBAT or not c.feat_spell_choices.has(instance): return false
+	var record: Variant = c.feat_spell_choices[instance]
+	if not record is Dictionary: return false
+	var choice: Dictionary = DataLoader.get_feat(str(record.get("feat_id", ""))).get("spell_choices", {})
+	return str(choice.get("replacement", "none")) == "level" and int(record.get("trained_level", c.level)) < c.level
+
+static func replace_spell(c: Character, instance: String, old_spell_id: String, new_spell_id: String) -> bool:
+	if not can_replace_spell(c, instance) or old_spell_id.is_empty() or new_spell_id.is_empty() or old_spell_id == new_spell_id: return false
+	var record: Dictionary = c.feat_spell_choices[instance]
+	var feat_id := str(record.get("feat_id", ""))
+	var parameter := str(record.get("parameter", ""))
+	var cantrips: Array = record.get("cantrips", []).duplicate()
+	var spells: Array = record.get("spells", []).duplicate()
+	if old_spell_id in cantrips:
+		if new_spell_id in cantrips or new_spell_id not in spell_options(feat_id, parameter, true, true): return false
+		cantrips[cantrips.find(old_spell_id)] = new_spell_id
+	elif old_spell_id in spells:
+		var old_lvl := int(DataLoader.get_spell(old_spell_id).get("level", -1))
+		var new_lvl := int(DataLoader.get_spell(new_spell_id).get("level", -2))
+		if new_spell_id in spells or old_lvl != new_lvl or new_spell_id not in spell_options(feat_id, parameter, false, true): return false
+		spells[spells.find(old_spell_id)] = new_spell_id
+	else:
+		return false
+	record["cantrips"] = cantrips
+	record["spells"] = spells
+	record["trained_level"] = c.level
+	c.feat_spell_choices[instance] = record
+	if SpellPermissionRules.for_spell(c, DataLoader.get_spell(old_spell_id)).is_empty():
+		c.known_spells.erase(old_spell_id)
+	c.refresh_spell_selection_from_choices()
+	return true
 
 ## Skills and tools a feat instance owns (used to keep them when other sources go).
 static func owns_skill(c: Character, skill: String) -> bool:
@@ -180,9 +420,11 @@ static func choose_origin(c: Character, feat_id: String, picks: Dictionary = {})
 	var picked := selection(feat_id)
 	var error := eligibility_error(c, picked.feat_id, "origin", picked.parameter)
 	if error.is_empty(): error = proficiency_picks_error(c, picked.feat_id, picks)
+	if error.is_empty(): error = spell_picks_error(picked.feat_id, picked.parameter, picks)
 	if not error.is_empty(): return {"success": false, "message": error}
 	c.origin_feat = feat_id
 	_grant_picks(c, picked.feat_id, ORIGIN_INSTANCE, picks)
+	_grant_spells(c, picked.feat_id, picked.parameter, ORIGIN_INSTANCE, picks)
 	OwnedFeatureSources.sync(c)
 	return {"success": true, "message": "%s gained." % label(feat_id)}
 
@@ -195,12 +437,14 @@ static func choose_level_feat(c: Character, feat_id: String, picks: Dictionary =
 	var parameter := str(picked.parameter)
 	var error := eligibility_error(c, chosen_id, "", parameter)
 	if error.is_empty(): error = proficiency_picks_error(c, chosen_id, picks)
+	if error.is_empty(): error = spell_picks_error(chosen_id, parameter, picks)
 	if not error.is_empty(): return {"success": false, "message": error}
 	c.feature_choices[pending[0]] = [PREFIX + chosen_id + ("|" + parameter if not parameter.is_empty() else "")]
 	_grant_picks(c, chosen_id, pending[0], picks)
+	_grant_spells(c, chosen_id, parameter, pending[0], picks)
 	if c.class_id == "fighter": c.fighter_training["asi_spent"] = int(c.fighter_training.get("asi_spent", 0)) + 1
 	OwnedFeatureSources.sync(c)
-	return {"success": true, "message": "%s gained." % DataLoader.get_feat(chosen_id).get("name", chosen_id)}
+	return {"success": true, "message": "%s gained." % label(feat_id)}
 
 static func _chosen_parameter(c: Character, feat_id: String, parameter: String) -> bool:
 	if not c.origin_feat.is_empty() and selection(c.origin_feat) == {"feat_id": feat_id, "parameter": parameter}: return true
@@ -256,7 +500,57 @@ static func saved_error(dto: Dictionary) -> String:
 		if (not bool(feat.get("repeatable", false)) and seen.has(feat_id)) or (not parameters.is_empty() and seen.has(identity)): return "Feat '%s' is taken more than once" % feat_id
 		seen[feat_id] = true
 		seen[identity] = true
-	return saved_proficiency_error(dto)
+	var prof_error := saved_proficiency_error(dto)
+	return prof_error if not prof_error.is_empty() else saved_spell_error(dto)
+
+static func saved_spell_error(dto: Dictionary) -> String:
+	var records: Variant = dto.get("feat_spell_choices", {})
+	if not records is Dictionary: return "Feat spell choices are not an object"
+	var instances := {}
+	var origin := str(dto.get("origin_feat", "")) if dto.get("origin_feat", "") is String else ""
+	if not origin.is_empty(): instances[ORIGIN_INSTANCE] = selection(origin)
+	var choices: Variant = dto.get("feature_choices", {})
+	if choices is Dictionary:
+		for key in choices:
+			var value: Variant = choices[key]
+			if value is Array and value.size() == 1 and value[0] is String and str(value[0]).begins_with(PREFIX):
+				instances[str(key)] = selection(str(value[0]).trim_prefix(PREFIX))
+	var known: Variant = dto.get("known_spells", [])
+	var uses: Variant = dto.get("feature_uses", {})
+	if not known is Array or not uses is Dictionary: return "Feat spell lists or uses are invalid"
+	var level := int(dto.get("level", 1))
+	var owned_free_pools := {}
+	for instance in instances:
+		var spec: Dictionary = instances[instance]
+		var feat_id := str(spec.get("feat_id", ""))
+		var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+		if not choice.is_empty() and not records.has(instance): return "Feat '%s' spell choices are missing" % feat_id
+	for instance in records:
+		var record: Variant = records[instance]
+		if not instance is String or not instances.has(instance) or not record is Dictionary: return "Feat spell choice is stale"
+		var spec: Dictionary = instances[instance]
+		var feat_id := str(spec.get("feat_id", ""))
+		var parameter := str(spec.get("parameter", ""))
+		var choice: Dictionary = DataLoader.get_feat(feat_id).get("spell_choices", {})
+		if choice.is_empty() or record.size() != 6: return "Feat spell choice does not match its feat"
+		for key in record:
+			if str(key) not in ["feat_id", "parameter", "ability", "cantrips", "spells", "trained_level"]: return "Feat spell choice contains an invalid field"
+		if str(record.get("feat_id", "")) != feat_id or str(record.get("parameter", "")) != parameter: return "Feat spell choice identity mismatches owned feat"
+		var trained: Variant = record.get("trained_level", null)
+		if not FeatureModeRules._int(trained, 1, maxi(1, level)): return "Feat spell choice trained_level is invalid"
+		var pick_err := spell_picks_error(feat_id, parameter, record, false)
+		if not pick_err.is_empty(): return pick_err
+		for sid in record.get("cantrips", []) + record.get("spells", []):
+			if str(sid) not in known: return "Feat chosen spell '%s' is missing from known_spells" % str(sid)
+		var free_casts := int(choice.get("free_casts", 0))
+		if free_casts > 0:
+			var pool := Character._free_spell_cast_resource_id(source_id(feat_id, instance))
+			owned_free_pools[pool] = free_casts
+			if uses.has(pool) and not FeatureModeRules._int(uses[pool], 0, free_casts): return "Feat free cast count is invalid"
+	for pool_key in uses:
+		if str(pool_key).begins_with("free_spell_cast:feat:") and not owned_free_pools.has(str(pool_key)):
+			return "Feat free cast pool is stale"
+	return ""
 
 ## G4 save check: every proficiency-choice feat instance has exactly its picks,
 ## each pick is held, no two instances pick the same thing, and every feat tool

@@ -397,6 +397,8 @@ The current fact vocabulary is deliberately small:
 | `actor.id`, `actor.level` | Caster identity and character level |
 | `target.id`, `target.current_hp`, `target.max_hp` | Current step recipient |
 | `target.is_alive`, `target.is_wounded` | Recipient's living and HP state |
+| `target.is_bloodied` | Whether current HP is at or below half the HP maximum (rounded down) |
+| `target.creature_type` | Lower-case creature type (`humanoid`, `undead`, ...); unavailable when not represented |
 | `target.is_source_owner` | Whether the recipient is the current source's owner/caster |
 | `target.relationship` | Current `ally`/`enemy` relation to the caster from captured participant control lists; unavailable when not represented |
 | `target.willingness` | Explicit `willing`/`unwilling` character preference; unknown stays unavailable |
@@ -1737,3 +1739,17 @@ a known Invisible location; Hidden locations require observer-specific discovery
 Sight-required points/areas validate the space, not each concealed occupant.
 Failed-save `required_sense` rechecks from the recipient to the actual caster
 participant; an effect or delivery origin does not supply that sight.
+
+## Feature-owned spell healing bonus
+
+A passive feature effect adds healing to spells its owner casts:
+
+```json
+{"type": "spell_healing_bonus", "amount": {"op": "add", "left": 2, "right": {"selected_slot_level": true}}, "requires_spell_slot": true, "cast_turn_only": true}
+```
+
+`amount` is a shared formula; `selected_slot_level` reads the slot actually
+spent. `requires_spell_slot` skips free casts and casts without a spent slot;
+`cast_turn_only` skips a Readied spell released on a later turn. The bonus
+applies once per healed creature in ordinary, shared and Regenerate healing.
+Disciple of Life (Life Domain) uses 2 + slot level.
