@@ -74,6 +74,7 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 		_build_epic_boon_choice(c, feature_id, refresh)
 	if c.class_id == "wizard":
 		_build_wizard_spellbook(c, refresh)
+		_build_school_spellbook(c, refresh)
 		_build_wizard_mastery_choices(c, refresh)
 		_build_wizard_signature_choices(c, refresh)
 		_build_wizard_spell_copy(c, refresh)
@@ -677,6 +678,54 @@ func _build_wizard_spellbook(c: Character, refresh: Callable) -> void:
 			refresh.call()
 		else:
 			status.text = "Choose distinct Wizard spells no higher than your current spell level."
+	)
+	add_child(learn)
+
+
+## spellbook_school_grant picks (Abjuration/Divination/Evocation Savant).
+func _build_school_spellbook(c: Character, refresh: Callable) -> void:
+	var owed := ClassProgression.school_spellbook_pending(c)
+	if owed.is_empty() or int(owed.pending) <= 0:
+		return
+	var eligible := ClassProgression.school_spellbook_options(c)
+	var school := str(owed.school).capitalize()
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.text = "%d free %s spell%s for your spellbook (first picks up to level %d)." % [int(owed.pending), school, "s" if int(owed.pending) != 1 else "", int(owed.initial_max_level)]
+	if eligible.is_empty():
+		note.text += " No eligible %s spells are available yet." % school
+	add_child(note)
+	var selectors: Array[OptionButton] = []
+	for index in mini(int(owed.pending), eligible.size()):
+		var row := HBoxContainer.new()
+		add_child(row)
+		var label := Label.new()
+		label.text = "Free %s spell %d" % [school, index + 1]
+		label.custom_minimum_size.x = 150
+		row.add_child(label)
+		var selector := OptionButton.new()
+		selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for id in eligible:
+			var spell := DataLoader.get_spell(id)
+			selector.add_item("%s (level %d)" % [str(spell.get("name", id)), int(spell.get("level", 0))])
+			selector.set_item_metadata(selector.item_count - 1, id)
+		selector.select(index)
+		row.add_child(selector)
+		selectors.append(selector)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(status)
+	var learn := Button.new()
+	learn.text = "Record free %s spell%s" % [school, "s" if selectors.size() != 1 else ""]
+	learn.disabled = selectors.is_empty()
+	learn.pressed.connect(func():
+		var choices: Array[String] = []
+		for selector in selectors:
+			choices.append(str(selector.get_item_metadata(selector.selected)))
+		if ClassProgression.choose_school_spellbook(c, choices):
+			refresh.call()
+		else:
+			status.text = "Choose distinct %s spells; only spells from your newest slot levels may go above level %d." % [school, int(owed.initial_max_level)]
 	)
 	add_child(learn)
 

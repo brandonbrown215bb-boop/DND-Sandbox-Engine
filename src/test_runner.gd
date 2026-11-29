@@ -169,6 +169,7 @@ func _ready() -> void:
 	_run_group("classes", func(): SkilledFeatChecks.run(_assert)) # G4
 	_run_group("classes", func(): MagicInitiateChecks.run(_assert)) # CXM-60
 	_run_group("classes", func(): CrownSubclassesChecks.run(_assert)) # Crown Lv3-5 Subclasses
+	_run_group("classes", func(): SubclassBatch2Checks.run(_assert)) # Berserker, Draconic, Evoker
 	_run_group("classes", func(): BackgroundChecks.run(_assert)) # CXM-04
 	_run_group("classes", func(): ClassSkillSelectionChecks.run(_assert)) # PR C
 	_run_group("cleric", func(): ClericChecks.run(_assert))

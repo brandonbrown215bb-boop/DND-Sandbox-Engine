@@ -1165,7 +1165,7 @@ static func _audit_defect_repairs(check: Callable) -> void:
 static func _roll_token_rules(check: Callable) -> void:
 	var diviner := _character("wizard", 3)
 	check.call(ClassProgression.choose_subclass(diviner, "diviner"), "Wizard at level 3 can choose Diviner subclass")
-	check.call(diviner.has_feature("diviner_portent") and not diviner.has_feature("diviner_divination_savant") and not diviner.has_feature("diviner_expert_divination") and not diviner.has_feature("diviner_the_third_eye"), "Diviner grants supported Portent feature and withholds unsupported 2024-partial features")
+	check.call(diviner.has_feature("diviner_portent") and diviner.has_feature("diviner_divination_savant") and not diviner.has_feature("diviner_expert_divination") and not diviner.has_feature("diviner_the_third_eye"), "Diviner grants Portent and Divination Savant and withholds unsupported 2024-partial features")
 	var portent_tokens := RollTokenRules.available_tokens(diviner, "diviner_portent")
 	check.call(portent_tokens.size() == 2, "Diviner Portent generates 2 roll tokens at level 3")
 	for token in portent_tokens:
@@ -1268,7 +1268,7 @@ static func _ward_rules(check: Callable) -> void:
 	while abjurer.level < 3:
 		abjurer.level_up()
 	check.call(ClassProgression.choose_subclass(abjurer, "abjurer"), "Wizard at level 3 can choose Abjurer subclass")
-	check.call(abjurer.has_feature("abjurer_arcane_ward") and not abjurer.has_feature("abjurer_abjuration_savant") and not abjurer.has_feature("abjurer_spell_breaker") and not abjurer.has_feature("abjurer_spell_resistance"), "Abjurer grants Arcane Ward at level 3 and withholds unsupported Savant/Spell Breaker/Spell Resistance features")
+	check.call(abjurer.has_feature("abjurer_arcane_ward") and abjurer.has_feature("abjurer_abjuration_savant") and not abjurer.has_feature("abjurer_spell_breaker") and not abjurer.has_feature("abjurer_spell_resistance"), "Abjurer grants Arcane Ward and Abjuration Savant at level 3 and withholds unsupported Spell Breaker/Spell Resistance features")
 	var initial_state := WardRules.pool_state(abjurer, "abjurer_arcane_ward")
 	check.call(not bool(initial_state.get("active", true)) and not bool(initial_state.get("created_since_long_rest", true)) and int(initial_state.get("current_hp", -1)) == 0 and int(initial_state.get("max_hp", 0)) == 9, "Arcane Ward initializes lazily (inactive, 0/9 HP at level 3 with INT +3) before any Abjuration slot is expended")
 
@@ -2356,7 +2356,7 @@ static func _crown_class_metadata(check: Callable) -> void:
 	check.call(DataLoader.get_character_class("wizard")["skill_choices"]["from"] == ["Arcana", "History", "Insight", "Investigation", "Medicine", "Nature", "Religion"], "G1: Wizard skill choices match SRD 5.2.1 Core Traits")
 	check.call(DataLoader.get_character_class("rogue")["skill_choices"]["from"] == ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Persuasion", "Sleight of Hand", "Stealth"], "G1: Rogue skill choices match SRD 5.2.1 Core Traits")
 	check.call(DataLoader.get_character_class("cleric")["armor_proficiencies"] == ["light", "medium", "shields"], "G1: Cleric armor training uses the shared shields token")
-	for id in ["barbarian", "bard"]:
+	for id in ["bard"]: # Barbarian gained Berserker in subclass batch 2.
 		var data := DataLoader.get_character_class(id)
 		check.call(data.has("subclass_level") and int(data["subclass_level"]) == 3, "G1: %s declares its level-3 subclass choice" % id)
 		check.call(DataLoader.get_subclasses_for_class(id).is_empty(), "G1: %s still has no loaded subclass records" % id)

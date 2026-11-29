@@ -320,6 +320,7 @@ if ($runIntegration) {
     $scenarios += "conversion_batch_007_flow"
     $scenarios += "conversion_batch_008_flow"
     $scenarios += "conversion_batch_009_flow"
+    $scenarios += "subclass_batch2_flow"
     $scenarios = @($scenarios | Select-Object -Unique)
     if ($Scenario.Count -gt 0) {
         # Selecting a reload explicitly still prepares its own checkpoint.

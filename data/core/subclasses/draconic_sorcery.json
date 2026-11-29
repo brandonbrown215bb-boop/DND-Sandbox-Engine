@@ -1,0 +1,69 @@
+{
+  "id": "draconic_sorcery",
+  "name": "Draconic Sorcery",
+  "class_id": "sorcerer",
+  "description": "Your innate magic comes from the gift of a dragon.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "draconic_sorcery_draconic_resilience",
+        "name": "Draconic Resilience",
+        "description": "Your Hit Point maximum increases by 3, and it increases by 1 whenever you gain another Sorcerer level. While you aren't wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "unarmored_defense",
+            "ability": "CHA",
+            "allows_shield": true
+          },
+          {
+            "type": "max_hp_per_level",
+            "amount": 1
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      },
+      {
+        "id": "draconic_sorcery_draconic_spells_3",
+        "name": "Draconic Spells (Level 3)",
+        "description": "You always have Alter Self, Chromatic Orb, Command, and Dragon's Breath prepared.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "always_prepared_spells",
+            "spells": [
+              "alter_self",
+              "chromatic_orb",
+              "command",
+              "dragons_breath"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
+    ],
+    "5": [
+      {
+        "id": "draconic_sorcery_draconic_spells_5",
+        "name": "Draconic Spells (Level 5)",
+        "description": "You always have Fear and Fly prepared.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "always_prepared_spells",
+            "spells": [
+              "fear",
+              "fly"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
+    ]
+  }
+}

@@ -131,6 +131,7 @@ var _encounter_context: Dictionary
 
 
 func _ready() -> void:
+	SpellCastSelection.choosing = 0 # A cast prompt abandoned by a freed combat must not leave a stale count.
 	_encounter_context = GameManager.transition_context
 	DamageWitnessRules.bind(self)
 	hud.turn_budget = turn_budget

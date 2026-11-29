@@ -3088,6 +3088,10 @@ static func resolve_weapon_damage_riders(attacker: Character, target: Dictionary
 			continue
 		if bool(effect.get("first_round_only", false)) and active_combat_round != 1:
 			continue
+		if effect.get("requires_attacker_conditions", []).any(func(c): return not attacker.has_condition(str(c))):
+			continue
+		if effect.has("attack_ability") and str(weapon_data.get("ability", "STR")) != str(effect["attack_ability"]):
+			continue
 		if bool(effect.get("optional", false)) and not damage_type_choices.has(str(effect.get("id", ""))):
 			continue
 		var use_limit := str(effect.get("use_limit", ""))

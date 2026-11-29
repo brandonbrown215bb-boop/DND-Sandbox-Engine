@@ -1,0 +1,40 @@
+{
+  "id": "berserker",
+  "name": "Path of the Berserker",
+  "class_id": "barbarian",
+  "description": "Barbarians who walk the Path of the Berserker direct their Rage primarily toward violence.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "berserker_frenzy",
+        "name": "Frenzy",
+        "description": "If you use Reckless Attack while your Rage is active, you deal extra damage to the first target you hit on your turn with a Strength-based attack. To determine the extra damage, roll a number of d6s equal to your Rage Damage bonus, and add them together. The damage has the same type as the weapon or Unarmed Strike used for the attack.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "weapon_damage_rider",
+            "id": "frenzy",
+            "trigger": "weapon_attack_hit",
+            "damage_type": "weapon",
+            "requires_attacker_conditions": [
+              "raging",
+              "reckless_attack"
+            ],
+            "attack_ability": "STR",
+            "own_turn_only": true,
+            "uses_per": "turn",
+            "dice_by_level": {
+              "3": "2d6",
+              "9": "3d6",
+              "16": "4d6"
+            }
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
+    ]
+  }
+}

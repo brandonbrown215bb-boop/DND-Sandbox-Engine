@@ -1,5 +1,11 @@
 # Draconic Sorcery preparation — Sorcerer levels 3–5 (G6)
 
+> **Delivered 2026-11-29** in `data/core/subclasses/draconic_sorcery.json` (see the
+> [subclass batch 2 boundary](../vocabulary-slices.md#subclass-batch-2-berserker-draconic-sorcery-and-evoker)).
+> Both missing consumers below are closed: the per-level max HP is the new
+> `max_hp_per_level` effect, and the AC gaps were already fixed by the CXM-07
+> base-AC work. The text below is the original preparation record.
+
 Preparation only (assignment G6 in [crown-parallel-work.md](../crown-parallel-work.md)).
 Base: `origin/main` `bd54fa5`, 2026-11-01. This source map is **not acceptance**,
 adds no runtime content, and the [candidate record](draconic-sorcery.candidate.json)

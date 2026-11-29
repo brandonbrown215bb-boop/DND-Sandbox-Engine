@@ -10,10 +10,17 @@
         "name": "Abjuration Savant",
         "description": "Choose two Wizard spells from the Abjuration school, each of level 2 or lower, and add them to your spellbook for free. Whenever you gain access to a new level of spell slots in this class, you can add one Wizard spell from the Abjuration school to your spellbook for free.",
         "type": "passive",
-        "effects": [],
-        "enabled": false,
+        "effects": [
+          {
+            "type": "spellbook_school_grant",
+            "school": "abjuration",
+            "initial_count": 2,
+            "initial_max_level": 2,
+            "per_new_slot_level": 1
+          }
+        ],
         "rules_source": "dnd-2024-srd-5.2.1",
-        "rules_status": "2024-partial"
+        "rules_status": "2024-supported"
       },
       {
         "id": "abjurer_arcane_ward",

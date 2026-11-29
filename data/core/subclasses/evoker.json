@@ -1,0 +1,48 @@
+{
+  "id": "evoker",
+  "name": "Evoker",
+  "class_id": "wizard",
+  "description": "Your studies focus on magic that creates powerful elemental effects.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "evoker_evocation_savant",
+        "name": "Evocation Savant",
+        "description": "Choose two Wizard spells from the Evocation school, each of which must be no higher than level 2, and add them to your spellbook for free. In addition, whenever you gain access to a new level of spell slots in this class, you can add one Wizard spell from the Evocation school to your spellbook for free. The chosen spell must be of a level for which you have spell slots.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "spellbook_school_grant",
+            "school": "evocation",
+            "initial_count": 2,
+            "initial_max_level": 2,
+            "per_new_slot_level": 1
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      },
+      {
+        "id": "evoker_potent_cantrip",
+        "name": "Potent Cantrip",
+        "description": "When you cast a cantrip at a creature and you miss with the attack roll or the target succeeds on a saving throw against the cantrip, the target takes half the cantrip's damage (if any) but suffers no additional effect from the cantrip.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "avoided_spell_damage",
+            "spell_level": 0,
+            "outcomes": [
+              "miss",
+              "success"
+            ],
+            "scale": 0.5
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
+    ]
+  }
+}

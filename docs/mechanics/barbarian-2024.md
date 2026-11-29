@@ -33,7 +33,8 @@ printed pages 27–30. The checkpoint owns current test results.
 | 18 | Indomitable Might | Existing production checks cover Strength check/save floors. |
 | 19 | Epic Boon | Two supported shared choices and persistence. The complete eligible feat/boon set is not implemented. |
 | 20 | Primal Champion | Shared permanent increase is checked through JSON reload without replaying the grant. |
-| 3, 6, 10, 14 | Berserker subclass | No Berserker registry record exists. This is outside the present base-class pass and must not be implied by Barbarian selection. |
+| 3 | Berserker: Frenzy | Path of the Berserker is the only loaded Barbarian subclass, so level 3 picks it automatically. Frenzy is a `weapon_damage_rider`: while Raging and under Reckless Attack, the first Strength-based weapon hit on your own turn adds d6s equal to the Rage Damage bonus (2d6, 3d6 at 9, 4d6 at 16) of the weapon's type. Unarmed Strikes don't get it yet. See [subclass batch 2](../planning/vocabulary-slices.md#subclass-batch-2-berserker-draconic-sorcery-and-evoker). |
+| 6, 10, 14 | Berserker later features | Mindless Rage, Retaliation and Intimidating Presence are not loaded. |
 
 ## Accepted fixes and checks
 
@@ -73,7 +74,7 @@ manual/rendered acceptance is claimed by that batch.
 
 Static source/inventory pass, not a rules audit or gameplay proof. SRD headings were read from `SRD_CC_v5.2.1.pdf` (pages are PDF page numbers) and matched by name/level to `data/core/classes/barbarian.json`. Repo status is the [feature matrix](../feature_matrix.md) exposure label / record `rules_status`. Registry slice is shown only where the slice registry names this feature or its generic consumer; `unassigned` means no documented owning slice. V-IDs are the [checklist](../reviews/dnd-code-vocabulary-gap-checklist.md) rows citing this feature as an example; they are open requirements, not owning slices. **Reviewed** means an SRD clause review recorded in the [slice registry](../planning/vocabulary-slices.md); every other row is unreviewed, whatever its `rules_status` says. Rows absent from repo data are not filled from memory.
 
-SRD subclass: **Path of the Berserker** — absent from repo data.
+SRD subclass: **Path of the Berserker** — level 3 (Frenzy) loaded; later features absent.
 
 | Kind | Lvl | SRD feature / repo record | SRD | Repo ID | Repo status | V-IDs | Registry slice (documented limit) | Review |
 |---|---:|---|---|---|---|---|---|---|
@@ -98,7 +99,7 @@ SRD subclass: **Path of the Berserker** — absent from repo data.
 | class | 19 | Epic Boon | p.30 | `barbarian_epic_boon` | mechanics-backed / 2024-supported | — | S-049/S-050/S-084/S-085/S-103/S-104 (fixture-only Origin/ASI feat acquisition; feat content, prerequisites, ability benefits, Fighting Style grants, level-19 feat path open) | Unreviewed |
 | class | 20 | Primal Champion | p.30 | `barbarian_primal_champion` | mechanics-backed / 2024-supported | — | unassigned | Unreviewed |
 | repo-only class | 3 | Primal Path | Placeholder for subclass level; SRD subclass body not in repo | `barbarian_primal_path` | quarantined / unset | — | unassigned | Unreviewed |
-| subclass | 3 | Frenzy | p.30 | — | absent | — | unassigned | Unreviewed (absent) |
+| subclass | 3 | Frenzy | p.30 | `berserker_frenzy` | mechanics-backed / 2024-supported | — | [subclass batch 2](../planning/vocabulary-slices.md#subclass-batch-2-berserker-draconic-sorcery-and-evoker) (no Unarmed Strike) | Reviewed |
 | subclass | 6 | Mindless Rage | p.30 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 10 | Retaliation | p.30 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 14 | Intimidating Presence | p.30 | — | absent | — | unassigned | Unreviewed (absent) |

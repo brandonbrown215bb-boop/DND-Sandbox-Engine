@@ -105,12 +105,19 @@ spell slot table.
   different current capabilities. Full ritual catalog, target/component rules
   and time interruption are not certified by this audit.
 - Subclass features are listed at levels 3, 6, 10, and 14. Diviner ships Portent
-  (level 3) and Greater Portent (level 14) while Divination Savant (level 3),
-  Expert Divination (level 6), and The Third Eye (level 10) remain `2024-partial`
-  (`enabled: false`). Abjurer ships Arcane Ward (level 3) and Projected Ward
-  (level 6) while Abjuration Savant (level 3), Spell Breaker (level 10), and
-  Spell Resistance (level 14) remain `2024-partial` (`enabled: false`). Other
-  Wizard subclasses remain unimplemented or in progress.
+  (level 3), Divination Savant (level 3) and Greater Portent (level 14) while
+  Expert Divination (level 6) and The Third Eye (level 10) remain `2024-partial`
+  (`enabled: false`). Abjurer ships Arcane Ward and Abjuration Savant (level 3)
+  and Projected Ward (level 6) while Spell Breaker (level 10) and Spell
+  Resistance (level 14) remain `2024-partial` (`enabled: false`). Evoker ships
+  Evocation Savant and Potent Cantrip (level 3); its level 6+ features are absent.
+- The three Savant features share `spellbook_school_grant`: two free spells of
+  that school (level 2 or lower) at level 3, then one more whenever the Wizard
+  gains a new spell slot level, recorded on Class Training separately from
+  ordinary spellbook picks (saved as `school_spellbook_grants`). Potent Cantrip is
+  the existing `avoided_spell_damage` effect: a missed cantrip attack or a
+  successful save against a cantrip still deals half damage and no other effect.
+  See [subclass batch 2](../planning/vocabulary-slices.md#subclass-batch-2-berserker-draconic-sorcery-and-evoker).
 - Starting equipment remains a minimal supported subset.
 
 The shared spell and feature contracts are described in
@@ -123,7 +130,7 @@ preserved as reference data and omitted from player feature state.
 
 Static source/inventory pass, not a rules audit or gameplay proof. SRD headings were read from `SRD_CC_v5.2.1.pdf` (pages are PDF page numbers) and matched by name/level to `data/core/classes/wizard.json`. Repo status is the [feature matrix](../feature_matrix.md) exposure label / record `rules_status`. Registry slice is shown only where the slice registry names this feature or its generic consumer; `unassigned` means no documented owning slice. V-IDs are the [checklist](../reviews/dnd-code-vocabulary-gap-checklist.md) rows citing this feature as an example; they are open requirements, not owning slices. **Reviewed** means an SRD clause review recorded in the [slice registry](../planning/vocabulary-slices.md); every other row is unreviewed, whatever its `rules_status` says. Rows absent from repo data are not filled from memory.
 
-SRD subclass: **Evoker** — absent from repo data.
+SRD subclass: **Evoker** — level 3 features loaded; level 6+ absent.
 
 | Kind | Lvl | SRD feature / repo record | SRD | Repo ID | Repo status | V-IDs | Registry slice (documented limit) | Review |
 |---|---:|---|---|---|---|---|---|---|
@@ -140,8 +147,8 @@ SRD subclass: **Evoker** — absent from repo data.
 | repo-only class | 6 | Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `wizard_subclass_feature_6` | quarantined / 2024-partial | — | unassigned | Unreviewed |
 | repo-only class | 10 | Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `wizard_subclass_feature_10` | quarantined / 2024-partial | — | unassigned | Unreviewed |
 | repo-only class | 14 | Subclass Feature | Placeholder for subclass level; SRD subclass body not in repo | `wizard_subclass_feature_14` | quarantined / 2024-partial | — | unassigned | Unreviewed |
-| subclass | 3 | Evocation Savant | p.82 | — | absent | — | unassigned | Unreviewed (absent) |
-| subclass | 3 | Potent Cantrip | p.82 | — | absent | V-015 | unassigned | Unreviewed (absent) |
+| subclass | 3 | Evocation Savant | p.82 | `evoker_evocation_savant` | mechanics-backed / 2024-supported | — | [subclass batch 2](../planning/vocabulary-slices.md#subclass-batch-2-berserker-draconic-sorcery-and-evoker) | Reviewed |
+| subclass | 3 | Potent Cantrip | p.82 | `evoker_potent_cantrip` | mechanics-backed / 2024-supported | V-015 | [subclass batch 2](../planning/vocabulary-slices.md#subclass-batch-2-berserker-draconic-sorcery-and-evoker) | Reviewed |
 | subclass | 6 | Sculpt Spells | p.82 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 10 | Empowered Evocation | p.82 | — | absent | — | unassigned | Unreviewed (absent) |
 | subclass | 14 | Overchannel | p.82 | — | absent | V-016 | unassigned | Unreviewed (absent) |

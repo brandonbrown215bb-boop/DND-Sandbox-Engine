@@ -1047,6 +1047,7 @@ func _feature_content_error(feature: Dictionary) -> String:
 	supported.append_array(["darkvision", "truesight", "tremorsense"])
 	supported.append("check_floor")
 	supported.append("avoided_spell_damage")
+	supported.append_array(["max_hp_per_level", "spellbook_school_grant"])
 	supported.append_array(["warlock_invocations", "warlock_mystic_arcanum", "concentration_save_advantage", "dark_ones_blessing", "dark_ones_own_luck", "fiendish_resilience", "hurl_through_hell", "roll_token_pool", "roll_token_pool_upgrade", "damage_ward_pool", "damage_ward_projection", "rest_slot_recovery", "failed_save_numeric_bonus", "failed_save_outcome_override", "roll_outcome_override", "weapon_attack_numeric_bonus", "attack_total_adjustment", "defending_ac_adjustment", "ability_check_numeric_bonus", "ability_check_mandatory_reroll", "ability_check_roll_mode", "ability_check_roll_mode_policy", "recipient_damage_map", "incoming_spell_negation", "spell_healing_bonus", "reveal_target_traits", "action_cost_substitution", "speed_equals", "ability_substitution"])
 	var effects: Array = feature.get("effects", []).duplicate()
 	effects.append_array(feature.get("passive_effects", []))
@@ -1059,6 +1060,13 @@ func _feature_content_error(feature: Dictionary) -> String:
 		if effect is Dictionary and effect.get("type", "") == "avoided_spell_damage":
 			if feature.get("type", "") != "passive" or effect.size() != 4 or not FeatureModeRules._int(effect.get("spell_level", null), 0, 0) or effect.get("outcomes", []) != ["miss", "success"] or not (effect.get("scale") is int or effect.get("scale") is float) or float(effect.get("scale", -1)) != 0.5:
 				return "avoided_spell_damage requires a passive cantrip miss/success half-damage rule"
+		if effect is Dictionary and effect.get("type", "") == "max_hp_per_level":
+			if feature.get("type", "") != "passive" or effect.size() != 2 or not FeatureModeRules._int(effect.get("amount", null), 1, 5):
+				return "max_hp_per_level requires a passive feature and an amount from 1 to 5"
+		if effect is Dictionary and effect.get("type", "") == "spellbook_school_grant":
+			var school := str(effect.get("school", ""))
+			if feature.get("type", "") != "passive" or not school in ["abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"] or not FeatureModeRules._int(effect.get("initial_count", null), 1, 4) or not FeatureModeRules._int(effect.get("initial_max_level", null), 1, 9) or not FeatureModeRules._int(effect.get("per_new_slot_level", null), 0, 2) or effect.keys().any(func(k): return str(k) not in ["type", "school", "initial_count", "initial_max_level", "per_new_slot_level"]):
+				return "spellbook_school_grant requires a passive feature, a spell school and bounded counts"
 		if effect is Dictionary and effect.get("type") == "hit_options":
 			if feature.get("type") != "passive": return "Hit options require a passive feature."
 			var hit_error := CombatHitOptions.content_error(effect)
@@ -2124,7 +2132,7 @@ func _weapon_damage_rider_error(effect: Dictionary) -> String:
 	var dice_table: Variant = effect.get("dice_by_level", {})
 	var valid_damage_types := ["radiant", "necrotic", "fire", "cold", "lightning", "thunder", "acid", "poison", "psychic", "force"]
 	var damage_type_options: Variant = effect.get("damage_type_options", [])
-	var damage_type_valid: bool = str(effect.get("damage_type", "")) in valid_damage_types or (damage_type_options is Array and not damage_type_options.is_empty() and damage_type_options.all(func(value): return str(value) in valid_damage_types))
+	var damage_type_valid: bool = str(effect.get("damage_type", "")) in valid_damage_types or (str(effect.get("damage_type", "")) == "weapon" and (not damage_type_options is Array or damage_type_options.is_empty())) or (damage_type_options is Array and not damage_type_options.is_empty() and damage_type_options.all(func(value): return str(value) in valid_damage_types))
 	var once_per_turn: Variant = effect.get("once_per_turn", effect.get("uses_per", "") == "turn")
 	if effect.get("trigger", "") != "weapon_attack_hit" or not damage_type_valid or not dice_table is Dictionary or dice_table.is_empty() or not once_per_turn is bool:
 		return "Weapon damage riders require a weapon-hit trigger, damage type, and dice table"
@@ -2137,6 +2145,12 @@ func _weapon_damage_rider_error(effect: Dictionary) -> String:
 	for flag in ["own_turn_only", "first_round_only"]:
 		if effect.has(flag) and (not effect[flag] is bool or (flag == "first_round_only" and not effect.has("use_limit"))):
 			return "Scoped rider eligibility requires a boolean and bounded use_limit"
+	if effect.has("requires_attacker_conditions"):
+		var required: Variant = effect["requires_attacker_conditions"]
+		if not required is Array or required.is_empty() or required.size() > 4 or not required.all(func(c): return c is String and str(c).is_valid_identifier()):
+			return "Rider requires_attacker_conditions must list one to four condition IDs"
+	if effect.has("attack_ability") and str(effect["attack_ability"]) not in VALID_ABILITIES:
+		return "Rider attack_ability must be an ability"
 	if effect.has("payment_waiver"):
 		var waiver: Variant = effect["payment_waiver"]
 		if not effect.has("use_limit") or not waiver is Dictionary or waiver.size() != 2 or waiver.get("parent", "") not in ["weapon_attack", "opportunity_attack"] or not waiver.get("requires_active_source", null) is bool or waiver.get("requires_active_source", null) != true:

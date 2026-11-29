@@ -4119,3 +4119,36 @@ level 5 remain open. Search/Help/Ready substitution
 and data-driven held-item `activation` (any item, not only the Wand) are now
 covered by `CrownSubclassesChecks`; see
 [ordinary actions](../mechanics/ordinary-actions.md#taking-an-action-at-another-cost).
+
+## Subclass batch 2: Berserker, Draconic Sorcery and Evoker
+
+**2026-11-29.** The SRD level 3–5 features are data in
+`data/core/subclasses/` with no subclass, feature or option ID in runtime code.
+Barbarian and Sorcerer now have one loaded subclass each, so level 3 picks it
+automatically; an old save that crosses level 3 late also gets the subclass's
+earlier features. Wizards still choose on Class Training.
+
+| Feature | Vocabulary |
+|---|---|
+| Frenzy | `weapon_damage_rider` with new `requires_attacker_conditions` (`raging`, `reckless_attack`) and `attack_ability: "STR"`, plus `own_turn_only` and `uses_per: "turn"`; dice follow the Rage Damage table |
+| Draconic Resilience | new `max_hp_per_level` (grant = amount × level, then amount per later level; saved in `max_hp`) and `unarmored_defense` with `ability: "CHA"` |
+| Draconic Spells | `always_prepared_spells` at 3 and 5 |
+| Evocation Savant | new `spellbook_school_grant` (also enables Abjuration and Divination Savant) |
+| Potent Cantrip | existing `avoided_spell_damage` |
+
+`spellbook_school_grant` owes `initial_count` spells of the school at or below
+`initial_max_level`, plus `per_new_slot_level` for each slot level gained after
+the feature's level. Picks go in the spellbook without spending ordinary picks
+and are saved in `school_spellbook_grants`; only the later picks may exceed the
+initial cap. `weapon_damage_rider` at class-feature level now accepts
+`damage_type: "weapon"`, matching the option-level rule Colossus Slayer used.
+
+Checks: `SubclassBatch2Checks` (logic, with a renamed neutral Frenzy fixture and
+refusals for each new field) and `subclass_batch2_flow` (real feature picker
+Rage, real Reckless prompt and Frenzy hit; Draconic Spells in the real spell
+menu and AC; Evoker chosen and its free spells recorded on the real Class
+Training screen; a missed menu Fire Bolt still dealing half damage).
+
+Limits: Frenzy doesn't apply to Unarmed Strikes, since weapon riders only run
+for weapons. The first two Savant picks may be deferred past level 4 but are
+still capped at level 2. Level 6+ features of all three subclasses are absent.

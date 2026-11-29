@@ -46,12 +46,16 @@ or hypothetical scale problems. Say what's broken and what we'll notice.
 
 ## Checks and finishing
 
-- Use the supported Windows Godot runner for gameplay and save checks. Python
+- Done means the logic suite passes and the owner playtests it. Run
+  `.un_tests.ps1 -Suite logic` (it includes the parse and boot gates); Python
   validates structure and inventory, not a second implementation of the rules.
   See [testing](docs/testing.md) and [development](docs/operations/development.md).
-- Run checks relevant to the changed behavior. Add regression tests for actual
-  failures or likely breakage; don't chase counts or repeat green runs without
-  new evidence. Documentation-only work needs link and consistency checks.
+- Integration scenes are retired from routine work (2026-11-29): don't write new
+  ones, don't run or repair the existing ones as part of a batch. They stay on
+  disk for one-off debugging only. Finish with a short list of what to try in-game.
+- Add logic checks for actual failures or likely breakage; don't chase counts or
+  repeat green runs without new evidence. Documentation-only work needs link and
+  consistency checks.
 - Update the technical reference whose behavior changed. Slice status and its
   verified boundary belong in the slice registry; broad requirements belong in
   the vocabulary checklist. Don't duplicate receipts across guides.

@@ -1,5 +1,17 @@
 # Testing
 
+**Current policy (2026-11-29).** Work is checked by the logic suite and by the
+owner playtesting it:
+
+- Run `.un_tests.ps1 -Suite logic`. It starts with the project bootstrap,
+  parse and boot gates, then the logic groups (`-LogicGroup` narrows them).
+- Integration scenes (`-Suite integration`) are no longer written, run or
+  repaired as part of normal work. They stay registered so one can still be
+  run by hand to chase a specific bug; expect some to be stale.
+- Each change ends with a short list of what to try in-game.
+
+The scene descriptions below are kept as a reference for those scenes.
+
 `crown_event_routing_flow` uses the real Crown scenes and transitions for town
 arrivals and services, merchant stock and prices, Fairy Court decline, rumor
 fog, cancel/flee/defeat and exact bounty victory, the normal overworld save/load,

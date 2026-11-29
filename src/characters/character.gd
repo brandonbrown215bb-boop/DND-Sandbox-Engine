@@ -467,6 +467,8 @@ var spell_choices_pending: bool = false
 var spell_repertoire_state: Dictionary = {}
 ## Wizard spellbook knowledge is independent from currently prepared spells.
 var wizard_spellbook: Array[String] = []
+## Spells recorded free through spellbook_school_grant features, by school.
+var school_spellbook_grants: Dictionary = {}
 var wizard_spellbook_pending: int = 0
 var cleric_spells_trained: bool = false
 var cleric_preparation_free_change: bool = false
@@ -1411,7 +1413,7 @@ func level_up() -> void:
 	# HP increase: roll hit die (or average) + CON modifier
 	var hp_roll := Dice.roll(hit_die_sides, self)
 	var con_mod := AbilityScores.get_modifier(ability_scores.get_permanent_score("CON"))
-	var hp_gain := maxi(hp_roll + con_mod, 1)
+	var hp_gain := maxi(hp_roll + con_mod, 1) + _max_hp_per_level_amount()
 	max_hp += hp_gain
 	if is_alive and not is_dead(): current_hp = max_hp  # Living characters retain the existing level-up heal.
 
@@ -1471,6 +1473,9 @@ func _unlock_features_for_level(lvl: int, acquiring: bool = true) -> void:
 		var available := DataLoader.get_subclasses_for_class(class_id)
 		if available.size() == 1:
 			subclass_id = str(available[0]["id"])
+			# An auto-picked subclass also owes the features of earlier levels (an old save crossing in late).
+			for earlier in range(1, lvl):
+				_unlock_features_for_level(earlier, acquiring)
 	var gained: Array[Dictionary] = []
 	for source in [class_data, DataLoader.get_subclass(subclass_id)]:
 		for feature in source.get("features_by_level", {}).get(str(lvl), []):
@@ -1519,6 +1524,22 @@ func _apply_passive_feature(feature: Dictionary, acquiring: bool = true) -> void
 			"ability_score_increase":
 				if acquiring:
 					ClassProgression.apply_fixed_score_increase(self, effect)
+			"max_hp_per_level":
+				# Saved max_hp keeps the grant; level_up adds each later level.
+				if acquiring:
+					var granted := int(effect.get("amount", 1)) * level
+					max_hp += granted
+					if is_alive and not is_dead(): current_hp += granted
+
+
+## Per-level max HP from held max_hp_per_level features.
+func _max_hp_per_level_amount() -> int:
+	var total := 0
+	for feature in features:
+		if str(feature.get("type", "")) != "passive": continue
+		for effect in _feature_effects(feature):
+			if str(effect.get("type", "")) == "max_hp_per_level": total += int(effect.get("amount", 1))
+	return total
 
 
 static func saved_class_levels_error(data: Dictionary) -> String:
@@ -1616,6 +1637,7 @@ func _initialize_spell_access() -> void:
 		var defaults: Array = effect.get("default_cantrips", []).duplicate()
 		if class_id == "wizard":
 			wizard_spellbook.clear()
+			school_spellbook_grants.clear()
 			wizard_spellbook_pending = 6
 		else:
 			defaults.append_array(effect.get("default_prepared_spells", []))
@@ -3013,6 +3035,7 @@ func to_dict() -> Dictionary:
 		"spell_choices_pending": spell_choices_pending,
 		"spell_repertoire_state": spell_repertoire_state.duplicate(true),
 		"wizard_spellbook": wizard_spellbook.duplicate(),
+		"school_spellbook_grants": school_spellbook_grants.duplicate(true),
 		"wizard_spellbook_pending": wizard_spellbook_pending,
 		"cleric_spells_trained": cleric_spells_trained,
 		"cleric_preparation_free_change": cleric_preparation_free_change,
@@ -3221,6 +3244,15 @@ func from_dict(data: Dictionary) -> void:
 		if spell_id not in wizard_spellbook:
 			wizard_spellbook.append(spell_id)
 	wizard_spellbook_pending = maxi(0, int(data.get("wizard_spellbook_pending", 0)))
+	school_spellbook_grants = {}
+	var saved_grants: Variant = data.get("school_spellbook_grants", {})
+	if saved_grants is Dictionary:
+		for school in saved_grants:
+			if not saved_grants[school] is Array: continue
+			var granted: Array = []
+			for val in saved_grants[school]:
+				if str(val) in wizard_spellbook and str(val) not in granted: granted.append(str(val))
+			school_spellbook_grants[str(school)] = granted
 	cleric_spells_trained = bool(data.get("cleric_spells_trained", false))
 	cleric_preparation_free_change = bool(data.get("cleric_preparation_free_change", false))
 	cleric_cantrip_replacement_available = bool(data.get("cleric_cantrip_replacement_available", false))

@@ -785,6 +785,71 @@ static func choose_wizard_spellbook(c: Character, spell_ids: Array[String]) -> b
 	return true
 
 
+## spellbook_school_grant: free school spellbook picks owed now.
+## {} when the character has none; otherwise school, pending, initial cap and
+## how many of the pending picks may go above that cap.
+static func school_spellbook_pending(c: Character) -> Dictionary:
+	if c == null: return {}
+	for feature in c.features:
+		for effect in c._feature_effects(feature):
+			if str(effect.get("type", "")) != "spellbook_school_grant": continue
+			var school := str(effect.school)
+			var granted: Array = c.school_spellbook_grants.get(school, [])
+			var initial := int(effect.initial_count)
+			var cap := int(effect.initial_max_level)
+			var extra := int(effect.per_new_slot_level) * maxi(0, c.get_max_spell_slot_level() - _slot_level_at(c, _feature_level(c, str(feature.get("id", "")))))
+			var above_cap_used := granted.filter(func(id): return int(DataLoader.get_spell(str(id)).get("level", 0)) > cap).size()
+			return {"school": school, "pending": maxi(0, initial + extra - granted.size()), "initial_max_level": cap, "above_cap_allowed": maxi(0, extra - above_cap_used)}
+	return {}
+
+
+static func school_spellbook_options(c: Character) -> Array[String]:
+	var options: Array[String] = []
+	var owed := school_spellbook_pending(c)
+	if owed.is_empty(): return options
+	for spell in DataLoader.get_castable_spell_list_options(c.get_spell_list_ids()):
+		var id := str(spell.get("id", ""))
+		var spell_level := int(spell.get("level", -1))
+		if str(spell.get("school", "")).to_lower() == str(owed.school) and spell_level > 0 and spell_level <= c.get_max_spell_slot_level() and id not in c.wizard_spellbook:
+			options.append(id)
+	return options
+
+
+static func choose_school_spellbook(c: Character, spell_ids: Array[String]) -> bool:
+	var owed := school_spellbook_pending(c)
+	if owed.is_empty() or spell_ids.is_empty() or spell_ids.size() > int(owed.pending): return false
+	var allowed := school_spellbook_options(c)
+	var seen: Array[String] = []
+	var above_cap := 0
+	for id in spell_ids:
+		if id not in allowed or id in seen: return false
+		if int(DataLoader.get_spell(id).get("level", 0)) > int(owed.initial_max_level): above_cap += 1
+		seen.append(id)
+	if above_cap > int(owed.above_cap_allowed): return false
+	var granted: Array = c.school_spellbook_grants.get(str(owed.school), []).duplicate()
+	granted.append_array(seen)
+	c.school_spellbook_grants[str(owed.school)] = granted
+	c.wizard_spellbook.append_array(seen)
+	c.refresh_spell_selection_from_choices()
+	return true
+
+
+static func _feature_level(c: Character, feature_id: String) -> int:
+	for source in [DataLoader.get_character_class(c.class_id), DataLoader.get_subclass(c.subclass_id)]:
+		var by_level: Dictionary = source.get("features_by_level", {})
+		for key in by_level:
+			for feature in by_level[key]:
+				if feature is Dictionary and str(feature.get("id", "")) == feature_id: return int(key)
+	return 1
+
+
+static func _slot_level_at(c: Character, lvl: int) -> int:
+	var slots: Array = DataLoader.get_character_class(c.class_id).get("spell_slots_by_character_level", {}).get(str(lvl), [])
+	for index in range(slots.size() - 1, -1, -1):
+		if int(slots[index]) > 0: return index + 1
+	return 0
+
+
 static func wizard_spellbook_feature_options(c: Character, spell_level: int, require_action: bool = true) -> Array[String]:
 	var options: Array[String] = []
 	if c == null or c.class_id != "wizard" or spell_level not in [1, 2, 3]:
@@ -1133,6 +1198,7 @@ static func choose_subclass(c: Character, id: String) -> bool:
 	c.subclass_id = id
 	for gained_level in range(1, c.level + 1):
 		c._unlock_features_for_level(gained_level)
+	c._append_always_prepared_spells()
 	return true
 
 static func restore_resource_from_spell_slot(c: Character, resource_id: String, slot_level: int, amount: int = 1) -> Dictionary:

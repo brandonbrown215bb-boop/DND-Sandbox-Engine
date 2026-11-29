@@ -13,7 +13,19 @@ static func choose_quickened(cast: SpellCastContext, candidate_spell: Dictionary
 	return {}
 
 
+## How many cast choices (slot, metamagic and similar prompts) are still open,
+## so scenes can answer them before clicking a target like a player would.
+static var choosing := 0
+
+
 static func choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
+	choosing += 1
+	var accepted: bool = await _choose(cast, spell_info)
+	choosing = maxi(0, choosing - 1)
+	return accepted
+
+
+static func _choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 	if str(spell_info.get("id", "")) == "find_familiar":
 		cast.hud.add_log("Find Familiar takes an hour. Cast it while exploring a room; combat does not support that casting time.")
 		return false

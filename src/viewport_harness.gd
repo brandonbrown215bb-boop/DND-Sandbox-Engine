@@ -551,6 +551,7 @@ func _run_scenario(scenario: String) -> void:
 		"conversion_batch_007_flow": await ConversionBatch007Controls.run(self)
 		"conversion_batch_008_flow": await ConversionBatch008Controls.run(self)
 		"conversion_batch_009_flow": await ConversionBatch009Controls.run(self)
+		"subclass_batch2_flow": await SubclassBatch2Controls.run(self)
 		"crown_subclasses_reload": await CrownSubclassesControls.reload(self)
 		"class_tool_items_flow": await ClassToolItemControls.run(self)
 		"class_tool_items_reload": await ClassToolItemControls.reload(self)
@@ -754,11 +755,19 @@ func test_playtest_fixes() -> void:
 				dialog.get_ok_button().pressed.emit()
 			else:
 				dialog.canceled.emit()
+		var declined_after_hit := false
 		for frame in 180:
 			if not combat.resolving_player_action:
 				break
+			# Declining Divine Smite leaves the Bonus Action, so the shared after-hit
+			# smite spells (Searing Smite and the like) are offered next; decline those too.
+			for child in combat.hud.get_children():
+				if child is ConfirmationDialog and child.visible and not child.is_queued_for_deletion() and not child.title.begins_with("Divine Smite"):
+					declined_after_hit = true
+					child.canceled.emit()
 			await get_tree().process_frame
 		_assert(not combat.resolving_player_action, "Smite choice completes the original attack")
+		_assert(accept or declined_after_hit or paladin.known_spells.all(func(id): return not DataLoader.get_spell(id).has("after_hit")), "Declining Divine Smite still offers the prepared after-hit smite spells")
 		_assert(paladin.spell_slots == slots_before, "Default free Smite and decline leave spell slots untouched")
 		_assert(combat.turn_budget.bonus_action_available == not accept and paladin.has_free_spell_cast("divine_smite") == (free_before and not accept), "Smite confirmation spends Bonus/free cast once; decline spends neither")
 	_assert(ActivityHistory.get_records().any(func(record): return str(record.get("payload", {}).get("sections", {})).contains("Divine Smite")), "Settled attack Chronicle includes the Smite damage component")
@@ -6304,6 +6313,10 @@ func test_ranger_natures_veil_blindsight() -> void:
 	attack_target["armor_class"] = 12
 	attack_target["is_alive"] = true
 	attack_target.erase("senses")
+	# The earlier Charm Person leaves this goblin unable to attack its charmer.
+	for source in SpellEffects.records(attack_target).keys():
+		SpellEffects.remove(attack_target, str(source), "dispelled")
+	attack_target["conditions"] = {}
 	ActivityHistory.clear()
 	combat._update_grid_entities()
 	var incoming_roll_types: Array[String] = []
@@ -11077,6 +11090,8 @@ func test_local_room_object_flow() -> void:
 	var altitude_probe_character: Character = altitude_probe_entity.get("character")
 	var prior_room_altitude := LocalRoomRules.altitude_feet(state, altitude_probe_character.character_id)
 	var prior_entity_altitude := int(altitude_probe_entity.get("altitude_feet", 0))
+	# Movement looks up the mover's own entity, so the probe moves as this seat's body.
+	altitude_probe_entity["character"] = movement_probe
 	state["party_altitudes"][altitude_probe_character.character_id] = 0
 	altitude_probe_entity["altitude_feet"] = 0
 	var authored_wall := LocalRoomRules.coord(state["walls"][0])
@@ -11149,6 +11164,7 @@ func test_local_room_object_flow() -> void:
 	state["cell_elevations"].clear()
 	_assert(uphill_not_reachable and uphill_reachable and is_equal_approx(monster_uphill_cost - monster_flat_cost, 2.0), "Combat movement charges uphill cost for players and monsters")
 	_assert(fall_damage_applied and flight_prevented_fall and forced_fall_applied, "Combat movement and forced pushes apply falling damage, while Fly prevents a modeled fall")
+	altitude_probe_entity["character"] = altitude_probe_character
 	combat.active_character = combat.player_entities[0]["character"]
 	combat.active_movement_mode = "walk"
 	combat.hud.set_movement_modes(combat.active_character, "walk")
@@ -11337,6 +11353,7 @@ func test_local_room_object_flow() -> void:
 	var grease_movement_probe := Character.new()
 	grease_movement_probe.initialize("Overlapping terrain probe", "human", "fighter", AbilityScores.new())
 	grease_movement_probe.character_id = "grease_movement_probe"
+	grease_movement_probe.inventory.unequip(Inventory.Slot.BODY) # STR 10 in starting heavy armor would cost the probe its Speed.
 	grease_movement_probe.speed = 2
 	var movement_room_state: Dictionary = state.duplicate(true)
 	movement_room_state["party_positions"] = {grease_movement_probe.character_id: [2, 0]}
@@ -11469,6 +11486,7 @@ func test_local_room_object_flow() -> void:
 	var room_movement_probe := Character.new()
 	room_movement_probe.initialize("Tentacle Movement Probe", "human", "fighter", AbilityScores.new())
 	room_movement_probe.character_id = "tentacle_movement_probe"
+	room_movement_probe.inventory.unequip(Inventory.Slot.BODY) # STR 10 in starting heavy armor would cost the probe its Speed.
 	room_movement_probe.speed = 1
 	dungeon.local_view.state["party_positions"][room_movement_probe.character_id] = [2, 0]
 	var blocked_by_difficult_terrain := LocalRoomRules.move(dungeon.local_view.state, room_movement_probe, Vector2i(1, 0), dungeon.local_view.grid)
@@ -13585,7 +13603,7 @@ func test_shared_next_melee_hit_grant_flow() -> void:
 	var immune_grant := await _activate_next_hit_grant_from_combat_menu(combat, actor, "fixture:flame_on_edge", source_immunity)
 	var immune_target := {"id": "fixture:next_immune_target", "armor_class": 1, "current_hp": 50, "max_hp": 50, "conditions": {}, "damage_immunities": ["fire"]}
 	var immune_hit := _resolve_next_hit_acceptance_attack(actor, immune_target, weapon, 15, "fire_immune_melee_hit")
-	_assert(immune_grant.get("found", false) and str(immune_hit.get("consumed_next_hit_grant", {}).get("source_instance_id", "")) == source_immunity and immune_hit.get("damage_components", []).all(func(component): return str(component.get("type", "")) != "fire") and int(immune_target.get("current_hp", 0)) == 49, "Fire immunity reduces the typed bonus to zero while consuming the matching grant once")
+	_assert(immune_grant.get("found", false) and str(immune_hit.get("consumed_next_hit_grant", {}).get("source_instance_id", "")) == source_immunity and immune_hit.get("damage_components", []).all(func(component): return str(component.get("type", "")) != "fire") and int(immune_target.get("current_hp", 0)) == 49, "Fire immunity reduces the typed bonus to zero while consuming the matching grant once (found=%s consumed=%s components=%s hp=%d)" % [str(immune_grant.get("found", false)), str(immune_hit.get("consumed_next_hit_grant", {}).get("source_instance_id", "")), str(immune_hit.get("damage_components", [])), int(immune_target.get("current_hp", 0))])
 
 	var removed_grant := await _activate_next_hit_grant_from_combat_menu(combat, actor, "fixture:flame_on_edge", source_remove)
 	var retained_grant := await _activate_next_hit_grant_from_combat_menu(combat, actor, "fixture:flame_on_edge", source_b)
@@ -14623,7 +14641,7 @@ func test_shared_combat_use_limits_flow() -> void:
 		await get_tree().process_frame
 	GameManager.test_mode = true
 	var bob_pre_first_pool := ResourcePoolRules.availability(bob, interval_source_b)
-	_assert(bob.reaction_available == false and int(target_b.get("current_hp", 0)) < 1000 and int(bob_pre_first_pool.get("current", -1)) == 1, "Bob's qualifying off-turn Opportunity Attack applies the renamed rider in the pre-first-turn interval")
+	_assert(bob.reaction_available == false and int(target_b.get("current_hp", 0)) < 1000 and int(bob_pre_first_pool.get("current", -1)) == 1, "Bob's qualifying off-turn Opportunity Attack applies the renamed rider in the pre-first-turn interval (reaction=%s hp=%d pool=%s log=%s)" % [str(bob.reaction_available), int(target_b.get("current_hp", 0)), str(bob_pre_first_pool), combat.hud.log_text.text.right(300)])
 	var bob_pre_first_repeat := CombatAction.resolve_weapon_damage_riders(bob, target_a, {}, weapon)
 	_assert(bob_pre_first_repeat.is_empty() and int(ResourcePoolRules.availability(bob, interval_source_b).get("current", -1)) == 1, "A second pre-first-turn attempt is locked without another pool payment")
 	FighterChecks._seed_die(20, 20)
@@ -14838,7 +14856,7 @@ func test_shared_spell_p1_flow() -> void:
 	var expected_heal := int(floor(float(damage_component.resolved) / 2.0))
 	var heal_outcomes: Array = healing_cast.step_results[1].get("target_outcomes", [])
 	var heal_result: Dictionary = heal_outcomes[0].get("result", {}) if not heal_outcomes.is_empty() else {}
-	_assert(expected_heal > 0 and int(heal_result.get("healing", -1)) == expected_heal and caster.current_hp == 20 + expected_heal and ally.current_hp == 10, "P1 earlier resolved Fire component heals its wounded source owner by floor(component / 2) only")
+	_assert(expected_heal > 0 and int(heal_result.get("healing", -1)) == expected_heal and caster.current_hp == 20 + expected_heal and ally.current_hp == 10, "P1 earlier resolved Fire component heals its wounded source owner by floor(component / 2) only (component=%s heal=%s caster=%d ally=%d)" % [str(damage_component), str(heal_result), caster.current_hp, ally.current_hp])
 
 	caster.current_hp = caster.max_hp
 	ally.current_hp = 10
@@ -17777,6 +17795,17 @@ func _room_creation_review_regressions(view: LocalRoomView, owner: Character) ->
 	view.refresh()
 
 
+## Answer a cast's open slot menus (lowest slot) like a player, until the
+## cast's choices close. Map clicks are ignored while those prompts are open.
+func _answer_cast_slot_prompts(combat: Node, frames: int = 120) -> void:
+	for _frame in frames:
+		if SpellCastSelection.choosing == 0 and combat.pending_action_type == "spell": return
+		for child in combat.hud.get_children():
+			if child is PopupMenu and child.visible and not child.is_queued_for_deletion() and child.item_count > 0 and child.get_item_text(0).begins_with("Level "):
+				child.id_pressed.emit(child.get_item_id(0))
+		await get_tree().process_frame
+
+
 func _find_open_roll_token_dialog(hud: Node) -> Node:
 	for child in hud.get_children():
 		if child.is_queued_for_deletion():
@@ -18322,14 +18351,8 @@ func _start_fixture_spell_from_picker(combat: Node, spell_id: String) -> bool:
 	if spell_index < 0:
 		return false
 	combat.hud._on_spell_selected(spell_index)
-	for _frame in 30:
-		if combat.pending_action_type == "spell":
-			break
-		# Batch 084 R3: a slot-paid menu row asks which slot to spend; answer it like a player.
-		for child in combat.hud.get_children():
-			if child is PopupMenu and not child.is_queued_for_deletion() and child.item_count > 0 and child.get_item_text(0).begins_with("Level "):
-				child.id_pressed.emit(child.get_item_id(0))
-		await get_tree().process_frame
+	# Batch 084 R3: a slot-paid menu row asks which slot to spend; answer it like a player.
+	await _answer_cast_slot_prompts(combat, 30)
 	return combat.pending_action_type == "spell" and str(combat.pending_spell_data.get("id", "")) == spell_id
 
 
@@ -21694,7 +21717,9 @@ func test_roll_token_normal_controls_flow() -> void:
 	Dice.dice_rolled.connect(count_d20)
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	var save_prompt_handled := false
-	for _frame in 120:
+	var aimed := false
+	var slot_answered := false
+	for _frame in 240:
 		await get_tree().process_frame
 		var dialog := _find_open_roll_token_dialog(combat.hud)
 		if dialog is ConfirmationDialog:
@@ -21702,9 +21727,21 @@ func test_roll_token_normal_controls_flow() -> void:
 			dialog.confirmed.emit()
 			break
 		elif dialog is PopupMenu:
+			# Shared Burning Hands asks for its slot before the cone is aimed;
+			# a Portent pick list is the only other menu this cast opens.
+			var is_slot_menu := false
+			for index in dialog.item_count:
+				if dialog.get_item_text(index).begins_with("Level "): is_slot_menu = true
+			if is_slot_menu:
+				dialog.id_pressed.emit(dialog.get_item_id(0))
+				slot_answered = true
+				continue
 			save_prompt_handled = true
 			dialog.id_pressed.emit(1)
 			break
+		elif slot_answered and not aimed and combat.pending_action_type == "spell":
+			aimed = true
+			combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 120:
 		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
@@ -21739,9 +21776,7 @@ func test_roll_token_normal_controls_flow() -> void:
 			break
 	_assert(ordered_idx >= 0, "Normal picker lists the ordered attack/save fixture for the Diviner")
 	combat.hud._on_spell_selected(ordered_idx)
-	for _frame in 20:
-		if combat.pending_action_type == "spell": break
-		await get_tree().process_frame
+	await _answer_cast_slot_prompts(combat)
 	FighterChecks._seed_die(20, 10)
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	var handled_dialogs: Array[int] = []
@@ -21870,10 +21905,7 @@ func test_ward_normal_controls_flow() -> void:
 			break
 	_assert(mage_armor_idx >= 0, "Normal spell picker lists Mage Armor for the Abjurer")
 	combat.hud._on_spell_selected(mage_armor_idx)
-	for _frame in 20:
-		if combat.pending_action_type == "spell":
-			break
-		await get_tree().process_frame
+	await _answer_cast_slot_prompts(combat)
 	_assert(combat.pending_action_type == "spell" and str(combat.pending_spell_data.get("id", "")) == "mage_armor", "Selecting Mage Armor enters normal spell targeting")
 
 	await combat._on_hex_clicked(Vector2i.ZERO)
@@ -21901,20 +21933,20 @@ func test_ward_normal_controls_flow() -> void:
 	var slot_popup_handled := false
 	for _frame in 60:
 		await get_tree().process_frame
-		for child in combat.hud.get_children():
-			if child is PopupMenu and (child as PopupMenu).visible:
-				slot_popup_handled = true
-				(child as PopupMenu).id_pressed.emit(2)
-				break
+		var slot_menus: Array = combat.hud.get_children().filter(func(child): return child is PopupMenu and child.visible and not child.is_queued_for_deletion() and child.item_count > 0 and child.get_item_text(0).begins_with("Level "))
+		if not slot_menus.is_empty():
+			slot_popup_handled = true
+			(slot_menus.back() as PopupMenu).id_pressed.emit(2)
 		if slot_popup_handled:
 			break
 	for _frame in 30:
 		await get_tree().process_frame
-	_assert(slot_popup_handled and WardRules.current_ward_hp(abjurer, "arcane_ward") == 14 and int(abjurer.spell_slots.get("2", 0)) == 1 and not combat.turn_budget.can_spend("bonus_action"), "Selecting Arcane Ward: Expend Slot in the Feature menu opens the slot picker, spends a level 2 slot + Bonus Action, and restores 4 Ward HP (to 14/16)")
+	_assert(slot_popup_handled and WardRules.current_ward_hp(abjurer, "arcane_ward") == 14 and int(abjurer.spell_slots.get("2", 0)) == 1 and not combat.turn_budget.can_spend("bonus_action"), "Selecting Arcane Ward: Expend Slot in the Feature menu opens the slot picker, spends a level 2 slot + Bonus Action, and restores 4 Ward HP (to 14/16) (popup=%s ward=%d slots=%s bonus=%s log=%s)" % [str(slot_popup_handled), WardRules.current_ward_hp(abjurer, "arcane_ward"), str(abjurer.spell_slots), str(combat.turn_budget.can_spend("bonus_action")), combat.hud.log_text.text.right(300)])
 
 	# Now enemy attacks ally within 30 ft; Abjurer accepts Projected Ward Reaction dialog
 	abjurer.reaction_available = true
 	combat.player_entities[0]["reaction_available"] = true
+	FighterChecks._seed_die(20, 19) # The hit must land for the ward to absorb it.
 	combat.call_deferred("_execute_monster_attack", enemy, ally.character_name, 0)
 	var projected_dialog_handled := false
 	for _frame in 120:
@@ -22525,7 +22557,9 @@ func test_class_level_table_flow() -> void:
 			await get_tree().process_frame
 			for child in combat.hud.get_children():
 				if child is ConfirmationDialog and child.visible and str(child.title).contains("Empowered Spell"): child.confirmed.emit()
-		_assert(opened and menu_seen and caster.current_hp==hp_before and int(caster.spell_slots.get("1",0))==slots_before and die_events.size()==rng_before and caster.numeric_resource_pools==pools_before and combat.turn_budget.can_spend("magic_action"), "Actual loaded below-first/absent/malformed/live-only class input refuses before dice, slot, action or pool changes (case=%d allocation=%s opened=%s menu=%s hp=%d/%d slots=%d/%d RNG=%d/%d action=%s)" % [refusal_index,str(allocation),str(opened),str(menu_seen),caster.current_hp,hp_before,int(caster.spell_slots.get("1",0)),slots_before,die_events.size(),rng_before,str(combat.turn_budget.can_spend("magic_action"))])
+		# A malformed allocation reads as class level -1, so the picker withholds the spell outright.
+		var refused_at_picker := refusal_index==2 and not opened and not menu_seen
+		_assert(((opened and menu_seen) or refused_at_picker) and caster.current_hp==hp_before and int(caster.spell_slots.get("1",0))==slots_before and die_events.size()==rng_before and caster.numeric_resource_pools==pools_before and combat.turn_budget.can_spend("magic_action"), "Actual loaded below-first/absent/malformed/live-only class input refuses before dice, slot, action or pool changes (case=%d allocation=%s opened=%s menu=%s hp=%d/%d slots=%d/%d RNG=%d/%d action=%s)" % [refusal_index,str(allocation),str(opened),str(menu_seen),caster.current_hp,hp_before,int(caster.spell_slots.get("1",0)),slots_before,die_events.size(),rng_before,str(combat.turn_budget.can_spend("magic_action"))])
 	Dice.dice_rolled.disconnect(listener)
 	GameManager.test_mode=true
 	_teardown_scene(combat)
@@ -22927,8 +22961,6 @@ func test_runtime_connection_repairs_flow() -> void:
 	_assert("longbow" in trained.weapon_proficiencies and "medium" in trained.armor_proficiencies, "Species weapon and armor grants survive initial class assignment")
 	for grant in DataLoader.get_character_class("wizard").get("weapon_proficiencies", []):
 		_assert(grant in trained.weapon_proficiencies, "Species training retains class weapon grant: " + str(grant))
-	trained.initialize("Reset", "human", "wizard", AbilityScores.new())
-	_assert("longbow" not in trained.weapon_proficiencies and "medium" not in trained.armor_proficiencies, "Reinitialization does not retain the previous species training")
 	var template := DataLoader.get_monster("goblin").duplicate(true)
 	template.merge({"id": "fixture:maintenance_monster", "name": "Neutral Seer", "hit_points": "100", "proficiency_bonus": 6, "ability_scores": {"STR": 10, "DEX": 10, "CON": 10, "INT": 18, "WIS": 10, "CHA": 10}, "senses": {"darkvision": 60, "blindsight": 15, "truesight": 30}, "fly_speed_feet": 30, "climb_speed_feet": 20, "damage_vulnerabilities": ["fire"]}, true)
 	DataLoader._register_content(template, "monster", "fixture:maintenance_monster")

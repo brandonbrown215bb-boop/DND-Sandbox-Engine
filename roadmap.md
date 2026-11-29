@@ -32,6 +32,14 @@ per-hit rider and move-on-drop. See the
 That covers Hunter's Mark, Colossus Slayer and Horde Breaker under CXM-19; Hex,
 Guiding Bolt, Divine Favor and Sneak Attack still use native riders.
 
+**Berserker, Draconic Sorcery and Evoker have their level 3–5 features
+(2026-11-29)**, all as data. Frenzy reuses `weapon_damage_rider`; Draconic
+Resilience adds `max_hp_per_level`; Evocation Savant adds
+`spellbook_school_grant`, which also turns on the Abjurer and Diviner Savants;
+Potent Cantrip uses the existing `avoided_spell_damage`. See the
+[batch 2 boundary](docs/planning/vocabulary-slices.md#subclass-batch-2-berserker-draconic-sorcery-and-evoker).
+Bard, Druid and Paladin still have no subclass.
+
 Class starting kits and alternatives now use generic creation controls across
 all twelve classes, including Fighter A/B/C and expanded packs. Wizard's
 alternative is **55 GP plus a Spellbook**, under the recorded house ruling;
