@@ -2,8 +2,7 @@
 
 **Preparation only. Not loaded, not playable, not accepted.** This folder pins
 the four Crown backgrounds to SRD 5.2.1 and maps each clause to the current
-acquisition contract. It is the G5 item in
-[Crown parallel work](../crown-parallel-work.md) and is linked from the
+acquisition contract. The backgrounds have since shipped (partial, CXM-04). It is linked from the
 [Crown content scope](../crown-content-scope.md#species-backgrounds-and-feats).
 Status stays in the [slice registry](../vocabulary-slices.md) under S-231; this
 folder is not a second ledger.

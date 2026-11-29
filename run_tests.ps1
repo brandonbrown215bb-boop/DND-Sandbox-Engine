@@ -437,7 +437,18 @@ if ($runIntegration) {
     }
 }
 Write-Host ""
-Write-Host ">> Test logs retained at: $logDirectory"
-if ($failed) { Write-Host ">> OVERALL: FAILED"; exit 1 }
+if ($failed) {
+    Write-Host ">> Test logs retained at: $logDirectory"
+    Write-Host ">> OVERALL: FAILED"
+    exit 1
+}
+# Passing runs used to pile up thousands of folders (~3 MB each). Drop our own
+# run folder on success; keep it if the caller chose the directory or asked.
+if ($env:TEST_LOG_DIR -or $env:KEEP_TEST_LOGS) {
+    Write-Host ">> Test logs retained at: $logDirectory"
+} else {
+    Remove-Item -LiteralPath $logDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host ">> Passing run logs removed (set KEEP_TEST_LOGS=1 to keep them)."
+}
 Write-Host ">> OVERALL: REQUESTED TESTS PASSED"
 exit 0

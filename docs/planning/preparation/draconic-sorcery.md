@@ -6,7 +6,7 @@
 > `max_hp_per_level` effect, and the AC gaps were already fixed by the CXM-07
 > base-AC work. The text below is the original preparation record.
 
-Preparation only (assignment G6 in [crown-parallel-work.md](../crown-parallel-work.md)).
+Originally preparation only (assignment G6).
 Base: `origin/main` `bd54fa5`, 2026-11-01. This source map is **not acceptance**,
 adds no runtime content, and the [candidate record](draconic-sorcery.candidate.json)
 sits outside `data/core`/`data/mods`, so DataLoader never reads it. It contains no

@@ -73,8 +73,9 @@ Material blockers carried forward:
 - **Monster loot metadata does not prove payment.** No generic post-combat
   monster-loot settlement was established by the previous trace. Dungeon-clear,
   generated-room, event and bounty rewards have separate owners.
-- Quest Board's `choice.reward` has no consumer in `EventDialog`. A victory-bound
-  100-GP bounty is authored intent, not an established payout. `claim_reward`
+- Since delivered (CXM-67): the Quest Board bounty pays 100 GP once on victory;
+  see the [bounty boundary](../../vocabulary-slices.md#crown-table-routing-and-bounty-settlement).
+  The original finding was that `choice.reward` had no consumer in `EventDialog`. `claim_reward`
   exists, but its current external call sites are harness checks. Actual dungeon
   clear uses `cleared_dungeons` and its own native payout, not that reward ledger.
   Attempted `add_item` plus a cleared/claimed flag does not prove delivery when
@@ -121,7 +122,7 @@ branch plan, unchanged retained payloads and hashes, all spell/character rule
 pointers, procedure links and acquisition reuse. Python checks authoring
 structure and inventory only. No Godot run or gameplay/save test belongs to this
 writing pass. Slice status and accepted boundaries are unchanged. The next work
-is cross-set engine mapping, using the [Crown roadmap](../../crown-roadmap.md)
+is cross-set engine mapping, using the [Crown roadmap](../../../../roadmap.md)
 and [slice registry](../../vocabulary-slices.md).
 
 This work includes material from the System Reference Document 5.2.1

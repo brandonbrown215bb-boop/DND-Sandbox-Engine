@@ -221,7 +221,7 @@
   "recovered_current_contract_fragments": {
     "preparation": {
       "status": "candidate-not-loaded",
-      "assignment": "G6 (docs/planning/crown-parallel-work.md)",
+      "assignment": "G6 (roadmap.md)",
       "source": "SRD 5.2.1, Sorcerer Subclass: Draconic Sorcery, PDF pp.69-70",
       "scope": "Sorcerer levels 3-5 only. Level 6+ features (Elemental Affinity, Dragon Wings, Dragon Companion) and Draconic Spells rows 7 and 9 are deliberately omitted.",
       "loading": "This file lives outside data/core and data/mods and is never read by DataLoader. It is not acceptance, not an enabled placeholder, and must not be copied into data/core/subclasses until every entry in missing_consumers has an accepted generic owner.",

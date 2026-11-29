@@ -27,9 +27,6 @@ or hypothetical scale problems. Say what's broken and what we'll notice.
 - Work solo by default. For shared combat rules or persistence changes, use one
   focused independent reviewer with a concrete question and reproducible checks.
   If reviewer tooling is unavailable, continue solo and state that limitation.
-- Quest Board is optional for actual concurrent work. Solo work, planning and
-  routine reviews need no card. When coordinating there, inspect current claims,
-  respect occupied scope, and leave the next action for work you hand off.
 - Runtime work owns game source, loaded data and runtime contracts. The editor
   pipeline owns `tools/content_editor/`; exchange candidate exports and pinned
   examples rather than editing each other's files. See [content pipeline](docs/content_pipeline.md).
@@ -61,7 +58,7 @@ or hypothetical scale problems. Say what's broken and what we'll notice.
   the vocabulary checklist. Don't duplicate receipts across guides.
 - Finish with a short conversation result or existing PR description: what works,
   material limits, and relevant checks. No PR, separate build/acceptance report,
-  owner-decision record, or quest card is required for ordinary work. Raw logs
+  or owner-decision record is required for ordinary work. Raw logs
   belong in ignored artifacts. Only durable design decisions need an ADR.
 
 ## Beckett

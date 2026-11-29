@@ -4,7 +4,7 @@ The mapping pass was planning only. Later implementation boundaries are recorded
 in each Runtime status entry and the slice registry; the original Source check
 notes describe the pre-implementation findings.
 
-Prerequisites mean only the selected needed behavior, not completion of a whole referenced assignment or parent slice. Neutral loaded production fixtures can provide it without production catalogs. Numeric order picks ready work; independent ready work may proceed. CATALOG/JOURNEY are convergence checks, not gates on narrow promotion.
+Prerequisites mean only the selected needed behavior, not completion of a whole referenced assignment or parent slice. Neutral loaded production fixtures can provide it without production catalogs. The [roadmap](../../../roadmap.md) owns the order; this file is the spec for each item. CATALOG/JOURNEY are convergence checks, not gates on narrow promotion.
 
 Each assignment's exhaustive consumers are the exact units selected by its capability ID in [requirements.json](requirements.json). Use `python docs/planning/crown-engine-mapping/build_mapping.py --capability AMMO` (substitute the ID) to print their file/pointers. The examples below explain the concrete behavior; the ledger retains every additional consumer/qualifier.
 
@@ -22,7 +22,7 @@ Deliver: Candidate translation and missing consumer proof. Bestow Curse support-
 
 Acceptance: Reuse unchanged focused proofs. New/renamed loaded data must traverse ordinary controls, refuse before unintended RNG/payment and settle once. No blanket repeat of accepted parent slices.
 
-Evidence: [shared_spell.gd](../../../src/spells/shared_spell.gd), [shared_step_executor.gd](../../../src/combat/shared_step_executor.gd), [shared-spells.md](../../../docs/mechanics/shared-spells.md), [crown-spell-conversion-queue.csv](../../../docs/planning/crown-spell-conversion-queue.csv).
+Evidence: [shared_spell.gd](../../../src/spells/shared_spell.gd), [shared_step_executor.gd](../../../src/combat/shared_step_executor.gd), [shared-spells.md](../../../docs/mechanics/shared-spells.md), [spell-status.md](../../../docs/mechanics/spell-status.md).
 
 ## CXM-01 — Exact ammunition spending and recovery (AMMO)
 
@@ -90,7 +90,7 @@ Deliver: Production background type/loader/creation step, listed +2/+1 or+1/+1/+
 
 Runtime status: **Partial CXM-04 delivery (2026-11-09)** in the [slice registry](../vocabulary-slices.md#background-acquisition-at-creation): backgrounds are a loaded content type with a creation step; the four SRD backgrounds grant their ability increase, skills, tool, kit or 50 GP and fixed Origin feat once, and a background character takes no legacy species ability bonuses. Alert and Savage Attacker are implemented under CXM-05 and CXM-06; Magic Initiate's spell and ability choice still waits for CXM-60.
 
-Source check (2026-11-09): No background host exists (src/ui/character_creation/character_creation.gd:628: no background step yet). The four SRD backgrounds are written only as candidates in preparation/crown-characters/backgrounds. Their origin feats (Alert, Magic Initiate, Savage Attacker) are not loaded. Moved forward because every new character needs it.
+Source check (2026-11-09, now resolved): the background step, the four SRD backgrounds and their origin feats (Alert, Magic Initiate, Savage Attacker) have since shipped; see the runtime status above.
 
 Acceptance: Normal four-seat creation each ability split/alternative/Back/Random/reset/stale confirm. Soldier set matches; fixed Initiate list with legal ability/spells. No revisited/reloaded double grants; both DTO source validation and legacy species boundary.
 
@@ -110,7 +110,7 @@ Reuse: Settled initiative/order, encounter identity, conditions and feat ownersh
 
 Deliver: Alert exact value swap immediately after owner rolls, willing same-combat ally, neither Incapacitated. Generic exchange not established; record narrow registry requirement at implementation, not a fabricated accepted S-ID.
 
-Source check (2026-11-09): Alert is not loaded; it is Criminal's origin feat, so it moves forward with BACKGROUND.
+Source check (2026-11-09, now resolved): Alert is loaded with its initiative rules.
 
 Acceptance: Real initiative window accept swaps exact values/order once. Decline/nonconsent/incapacity/wrong combat/stale/late/double choice does nothing. Late/group actors cannot reopen old window. Pending choice remains transient.
 

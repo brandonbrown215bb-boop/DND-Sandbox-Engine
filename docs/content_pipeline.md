@@ -105,7 +105,7 @@ Runtime work owns `src/`, `scenes/`, game configuration/runners, loaded data,
 the central manifest and runtime schemas/contracts. The editor pipeline owns
 `tools/content_editor/`, including its app, tests, draft workspaces and candidate
 exports. Each side reads the other's files and reports required changes rather
-than editing overlapping scope. Concurrent work may use Quest Board for claims.
+than editing overlapping scope.
 
 The runtime side supplies a pinned example, supported syntax/units/hosts and
 production validation command. The editor side supplies an unchanged candidate
@@ -164,7 +164,7 @@ do not make ignored reports the only home of new content work.
 | Corrections to the proposed Foundry converter | `.artifacts/planning/foundry-2024-architect-review-response-2026-10-17.md`, with the sibling original report, observations and reproduction script. | Use the corrected source interpretations and omitted-rule findings. `scripts/audit_foundry_2024_converter.js` is a prototype: its advertised validation/readiness tiers were not production Godot validation, and its translations omitted or guessed behavior. Do not bulk-promote its output as completed candidates. |
 | Prior actor/form, time/effect and world-interaction investigation | `.artifacts/planning/foundry-deep-review-2026-10-17/actors-inventory.md`, `time-effects.md`, `world-procedures.md`. | Reuse distinctions already investigated, such as form selection versus retained stats and area membership versus actual movement. These are dated observations about another implementation; current mechanics contracts own our syntax and supported behavior. |
 | Historical per-record requirements and gaps | [Human adjudications](reviews/dnd-data-runtime-adjudications.json), [frozen inventory](reviews/dnd-data-runtime-inventory.json), [source ownership](reviews/dnd-runtime-source-ownership.json). | The 3,929 adjudications retain requirements, evidence and gaps across source records, not 3,929 accepted rules. Use them to locate prior findings, then reconcile selected records and current owners. Follow the [hash/re-review boundary](#historical-audit-inputs); do not refresh hashes merely to revive stale support claims. |
-| Subclass/background candidate reuse | [Crown authoring reconciliation](planning/crown-roadmap.md#authoring-reconciliation--2026-11-08). | It distinguishes the nine older subclass drafts, newer Draconic preparation and four existing background candidates from missing authored behavior. Do not regenerate those starting records or mistake disabled/truncated drafts for complete rules. |
+| Subclass/background candidate reuse | [Character candidates](planning/preparation/crown-characters/README.md). | It distinguishes the nine older subclass drafts, Draconic Sorcery (shipped 2026-11-29) and four existing background candidates from missing authored behavior. Do not regenerate those starting records or mistake disabled/truncated drafts for complete rules. |
 
 The 2026-10-11 audit found abbreviated/guessed importer output: class features
 above level 5 could be dropped, descriptions truncated, activation/recovery

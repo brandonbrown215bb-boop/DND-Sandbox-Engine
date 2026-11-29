@@ -33,7 +33,7 @@ c("BASE", "Reuse shared execution and accepted proofs", "S-021/S-022/S-033/S-034
   "Candidate translation and missing consumer proof. Bestow Curse support-10 packet/paid-slot repair exists locally despite older held prose; direct/delayed/aftermath/class-feature/monster/repeated-step limits remain. A valid fragment never certifies the whole candidate.", "",
   "All spells/features/items/actors; Acid Splash, Cure Wounds, Hold Person, True Strike, Ice Knife, Chromatic Orb, Shatter are concrete reusable paths.",
   "Reuse unchanged focused proofs. New/renamed loaded data must traverse ordinary controls, refuse before unintended RNG/payment and settle once. No blanket repeat of accepted parent slices.",
-  "shared_spell.gd;shared_step_executor.gd;docs/mechanics/shared-spells.md;docs/planning/crown-spell-conversion-queue.csv", "content_wiring;gameplay_proof")
+  "shared_spell.gd;shared_step_executor.gd;docs/mechanics/shared-spells.md", "content_wiring;gameplay_proof")
 c("AMMO", "Exact ammunition spending and recovery", "S-249; S-049/S-196/S-064 reuse",
   "Exact inventory copies/quantities, attack budgets and campaign clock; accepted S-250 range/Heavy. Native Loading already caps ordinary Attack swings.",
   "No established exact debit/recovery host. Bind ammunition kind and weapon to each committed shot, hand/loading eligibility, spent encounter batch and once-only recovery. Purchase lots differ from pieces; general liquids/fuel are not prerequisites.", "",

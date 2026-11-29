@@ -1,15 +1,14 @@
 # Crown content scope
 
 This is the finite content checklist for the
-[Crown rules-engine roadmap](crown-roadmap.md), pinned on 2026-10-29. It records
+[roadmap](../../roadmap.md), pinned on 2026-10-29. It records
 what must be covered and the investigated starting inventory, not a new rules
 authority or an acceptance ledger. Slice status belongs in
 [vocabulary-slices.md](vocabulary-slices.md); actual spell delivery belongs in
 the [spell register](../mechanics/spell-status.md).
 
-The [2026-11-01 review and work split](crown-parallel-work.md) refreshes the
-production inventory and identifies changed claims in this dated baseline,
-including delivered Open Hand Technique and the existing multiclass entry gate.
+The "current" column is a dated 2026-10-29 baseline; the
+[roadmap](../../roadmap.md) and slice registry say what has shipped since.
 The scope below remains unchanged.
 
 ## Source and inventory evidence
@@ -110,9 +109,9 @@ review in AGENTS.md.
 
 | Content set | Required records / choices | Current boundary |
 |---|---|---|
-| Species | Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling; legal lineage/ancestry/legacy, size, language, skill and spellcasting choices; character-level 3/5 grants | Goliath/Orc absent; existing nine include legacy Half-Elf/Half-Orc. S-232 and source-backed data still needed. Do not delete legacy saves or their records. |
-| Backgrounds | Acolyte, Criminal, Sage, Soldier; legal ability increases, Origin feat, two skills, tool and equipment/GP choices | No production content type/creation step. S-231 plus four real definitions. Source-pinned, non-loaded candidates: [background preparation](crown-backgrounds/README.md). |
-| Origin feats | Alert, Magic Initiate (all legal parameters), Savage Attacker, Skilled | No production feat definitions. S-233 prerequisite/parameter controls are already accepted; effects and actual grants remain work. |
+| Species | Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling; legal lineage/ancestry/legacy, size, language, skill and spellcasting choices; character-level 3/5 grants | Goliath/Orc still absent; the loaded nine include legacy Half-Elf/Half-Orc. S-232 and source-backed data still needed. Do not delete legacy saves or their records. |
+| Backgrounds | Acolyte, Criminal, Sage, Soldier; legal ability increases, Origin feat, two skills, tool and equipment/GP choices | Shipped (partial, CXM-04): loaded content type and creation step with all four backgrounds; see the [background boundary](vocabulary-slices.md#background-acquisition-at-creation). |
+| Origin feats | Alert, Magic Initiate (all legal parameters), Savage Attacker, Skilled | All four are loaded. Alert, Savage Attacker and Magic Initiate (CXM-60) have their rules; Skilled is loaded. |
 | General feats | Ability Score Improvement, Grappler | No production definitions. Include correct ability benefits and Grappler's actual grapple/attack/movement consumers; S-236/S-239 and existing acquisition/attack owners. |
 | Fighting Style feats | Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting | Existing class-native/choice implementations are reuse points; actual source-owned feat grants and exact eligible attacks/equipment still need conversion/proof. |
 

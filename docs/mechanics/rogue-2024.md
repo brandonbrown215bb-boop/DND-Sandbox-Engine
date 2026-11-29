@@ -38,8 +38,8 @@ handled for combat monsters. Stroke of Luck routes saving-throw failures
 through an owner decision as well as event checks and attacks. The Godot logic
 suite verifies the spell-save and death-save outcomes; owner-facing prompt
 integration and the concentration-save prompt still need an in-engine scenario.
-Thieves' Cant/tool
-tracking and subclass records remain unavailable. Weapon proficiency data is
+Thieves' Cant is not
+modeled, and only Thief level 3 ships. Weapon proficiency data is
 also broader than the 2024 Rogue's exact weapon list.
 Rules reference: [2024 Basic Rules, Rogue](https://www.dndbeyond.com/sources/dnd/br-2024/character-classes).
 

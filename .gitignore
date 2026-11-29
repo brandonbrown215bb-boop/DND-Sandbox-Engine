@@ -76,5 +76,3 @@ dogfood-output/gate1-*/
 # Embedded external repo (codegraph tooling) — not part of the game
 codegraph_setup/
 
-# Personal Quest Board view; shared quest cards remain tracked.
-.questboard/BOARD.local.md

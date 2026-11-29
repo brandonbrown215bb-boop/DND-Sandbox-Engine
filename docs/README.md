@@ -19,7 +19,7 @@ what runs; inventories, descriptions and planned syntax don't establish support.
 | Current code ownership and migration boundaries | [Architecture](architecture/README.md) |
 | Executable JSON syntax and supported hosts | [Mechanics](mechanics/README.md), [modding guide](modding_guide.md) |
 | Loading, source preparation and editor handoffs | [Content pipeline](content_pipeline.md) |
-| Recovered local sources, prior reviews and Crown candidate drafts | [Source locations and limits](content_pipeline.md#recovered-local-inputs--2026-11-08), [Crown reconciliation](planning/crown-roadmap.md#authoring-reconciliation--2026-11-08) |
+| Recovered local sources, prior reviews and Crown candidate drafts | [Source locations and limits](content_pipeline.md#recovered-local-inputs--2026-11-08) |
 | Revised class source extracts | [2024 source view](../reference/2024/README.md) |
 | Durable design decisions | [ADRs](decisions/README.md) |
 | Commands and proportionate checks | [Development](operations/development.md), [testing](testing.md), [runner](operations/validation.md) |
@@ -36,7 +36,6 @@ Update the reference whose behavior changed. Keep slice status in the registry,
 code ownership in architecture, authoring limits in mechanics, and durable
 reasons in ADRs. Summarize relevant checks in the conversation or an existing PR;
 raw logs belong in ignored artifacts. Separate acceptance documents aren't needed.
-Quest Board is optional coordination for concurrent work, not a task requirement.
 Committed process history is available in Git rather than a second archive tree.
 
 Historical audit judgments and their frozen source bindings remain under

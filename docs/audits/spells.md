@@ -1,5 +1,11 @@
 # Spell inventory and rules-vocabulary audit (Batch 088)
 
+> **Shipped since this audit (2026-11-29):** 136 of the 183 Crown spells now cast
+> (see [spell status](../mechanics/spell-status.md)), including Hunter's Mark as shared
+> data. Slices this audit lists as planned that have shipped: S-197 measured portions
+> (CXM-09), S-214/S-215 event tables (CXM-66), S-216 once-only rewards (CXM-02/67) and
+> S-272 damage-dealt budgets. The [slice registry](../planning/vocabulary-slices.md) has the current limits.
+
 **Status: INVENTORY AND CLAUSE DECOMPOSITION COMPLETE (362 of 362 unique loaded spell IDs, 100%): 339 decomposed against SRD 5.2.1, 23 out-of-milestone IDs identified only, 0 unreviewed. This is an audit, not certification: no spell is certified, no data was corrected, and spell_status.json was not regenerated. See Final reconciliation.**
 
 ## Evidence boundary

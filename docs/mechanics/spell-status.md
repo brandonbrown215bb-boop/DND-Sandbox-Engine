@@ -93,7 +93,7 @@ The Recorded slices column counts only `recorded_slice` status. Without recorded
 
 The [roadmap](../../roadmap.md) chooses work; the [slice registry](../planning/vocabulary-slices.md) owns engine prerequisites and verified boundaries. Historical wave groupings aren't a delivery sequence. Engine slices can use production-path fixtures; catalog conversion is separate.
 
-Use the [spell extension guide](../../src/spells/README.md) for code ownership and cast ordering. Authoring contracts retain support limits; report relevant checks in the conversation or existing PR. Focused verification does not mean the full suite is green. Quest Board is optional for concurrent coordination.
+Use the [spell extension guide](../../src/spells/README.md) for code ownership and cast ordering. Authoring contracts retain support limits; report relevant checks in the conversation or existing PR. Focused verification does not mean the full suite is green.
 
 No wholesale combat extraction, new service, or universal effect language is required. Do not let a safe-refusal check advance a spell into the recorded-playable count.
 

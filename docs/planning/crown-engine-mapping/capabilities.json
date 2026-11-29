@@ -18,7 +18,7 @@
         "src/spells/shared_spell.gd",
         "src/combat/shared_step_executor.gd",
         "docs/mechanics/shared-spells.md",
-        "docs/planning/crown-spell-conversion-queue.csv"
+        "roadmap.md"
       ],
       "work_kinds": [
         "content_wiring",

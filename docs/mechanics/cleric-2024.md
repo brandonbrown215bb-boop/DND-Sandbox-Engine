@@ -64,8 +64,8 @@ missing options remain visibly pending on the sheet. Thaumaturgy, Mending and
 Spare the Dying are still unavailable, so high-level Clerics cannot fill every
 cantrip capacity yet. No new spells were needed to wire these class actions.
 Wish’s other outcomes, Reaction duplication, custom reality changes and stress
-rules are not implemented. Full feat/boon alternatives and Life Domain remain
-separate work. These accepted base-action paths do not claim whole-class SRD
+rules are not implemented. Full feat/boon alternatives and Life Domain level 6+
+features remain separate work. These accepted base-action paths do not claim whole-class SRD
 certification or full integration/manual acceptance.
 
 ## Remaining scope

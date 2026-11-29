@@ -4,7 +4,7 @@ This registry owns slice IDs, requirements, prerequisites, completion status and
 verified boundaries. The [vocabulary checklist](../reviews/dnd-code-vocabulary-gap-checklist.md)
 owns broader V-series requirements and source gaps. The [roadmap](../../roadmap.md)
 chooses work; completing a bounded slice doesn't close its broader parent or
-certify converted catalog content. The [Crown roadmap](crown-roadmap.md) selects
+certify converted catalog content. The [Crown roadmap](../../roadmap.md) selects
 the level-1–5 campaign work from this registry; its
 [content scope](crown-content-scope.md) identifies the required consumers.
 The [main roadmap](../../roadmap.md#outside-crown) retains work outside that band.
@@ -102,6 +102,9 @@ catalog content as part of every slice.
 
 ## Current and next queue
 
+The order of work lives in the [roadmap](../../roadmap.md). The notes below are
+historical context for shipped boundaries, not a queue.
+
 The [Crown cross-set mapping](crown-engine-mapping/README.md) now reconciles all
 six written sets with these verified boundaries and current contracts. Its
 [bounded queue](crown-engine-mapping/assignments.md) starts with **CXM-01/S-249**
@@ -113,7 +116,7 @@ In-band Pact of the Chain brings only its required S-147 attack-command subset
 into Crown; higher-level consumers remain outside. Source/policy holds are
 [explicit](crown-engine-mapping/unresolved.md), not invented runtime defaults.
 
-The [Crown roadmap](crown-roadmap.md) selects current work by its level-1–5
+The [Crown roadmap](../../roadmap.md) selects current work by its level-1–5
 content and actual missing consumers. The retained completion plan below covers
 missing behavior in merged Batches 034–046; reuse its assignments and actual
 prerequisites where Crown needs them. These are continuations of existing slice
@@ -153,7 +156,7 @@ Ten selected integrations passed; after the final rest-capacity fix, full logic
 and the affected 049/050 save flows passed again. A focused independent reviewer
 accepted the ownership, recovery and rest fixes. Raw logs and isolated probes
 remain under ignored `.artifacts/reviews/`; the existing
-[build note](../reviews/batch-050-build.md#rooks-final-review-corrections)
+build note
 records the verified repairs.
 
 | Assignment | Review boundary and remaining work |
@@ -170,7 +173,7 @@ dropped mid-combat still miss dawn until returned to a room or inventory.
 Identical copies retain separate pools even when their benefits must not stack.
 Suppression must explicitly list `features` to mute item modes/upgrades; no SRD
 spell conversion is claimed. The owner chose partial weight-only containers;
-volume work remains Q-20261021-004820-65fc. These choices require no new sign-off.
+volume work remains open. These choices require no new sign-off.
 
 <a id="pr20-24-validation"></a>
 
@@ -196,9 +199,9 @@ capacity, injured actor identity and recharged uses survive a real SaveManager
 checkpoint, reversion and re-equipping. Projected copies remain unequipped for
 `recharge_while` policy. This adds no slice or broader item-projection controls.
 
-These are continuations: the verified slice count remains **138**. No playable
-feat catalog is included. Creation currently offers a free Origin choice because
-backgrounds are absent. Feat ability increases, class/feature prerequisites,
+These are continuations: the verified slice count remains **138**. (Since then the
+four backgrounds ship with their fixed Origin feats, and Alert, Magic Initiate,
+Savage Attacker and Skilled are loaded.) Feat ability increases, class/feature prerequisites,
 Fighting Style grants and the level-19 alternative feat path remain open. Mode
 activation originally had no action cost in these fixtures; PRs #25–37 add
 generic authored costs as recorded below. Existing reselect/switch semantics
@@ -387,7 +390,7 @@ isolated profile. Selecting a reload prepares its flow first. The Linux triage's
 nine isolated-reload failures were missing-input failures, not evidence of lost
 saves. Windows results and merge repairs are recorded in the final PR description.
 
-The [dated triage](../reviews/scenario-triage-2026-10-25.md) is a baseline
+The dated triage is a baseline
 inventory, not a current all-green claim. Its remaining work is:
 
 - R1 and representative R2/R3 fixture repairs are delivered in #57; see the
@@ -1216,9 +1219,7 @@ before expanding it. Unfinished umbrella requirements do not hold unrelated work
 hostage. Dependencies below describe actual prerequisites, not a new table-order
 gate. Shared-file work stays sequential.
 
-Copy-paste prompts and common finishing instructions live in
-[ordinary-action-chat-prompts.md](ordinary-action-chat-prompts.md).
-Status and verified boundaries belong here, not in the prompt file.
+Status and verified boundaries belong here.
 
 | Package | State | Finite finish line | Depends on |
 |---|---|---|---|
@@ -1555,19 +1556,19 @@ content. Fixture numbers do not establish SRD rule correctness.
 
 | Slices | Accepted evidence | Implemented boundary and remaining limit |
 |---|---|---|
-| <a id="vs-113"></a><a id="vs-114"></a>S-093 / S-119 | [VS-113/114: Batch 034 review](../reviews/batch-034-acceptance.md) | No-roll Death Saves and source-declared zero-HP damage aftermath. Threshold death without damage, already-zero targets and native Disintegrate conversion remain outside this host. |
-| <a id="vs-115"></a><a id="vs-116"></a>S-130 / S-126 | [VS-115/116: Batch 035 review](../reviews/batch-035-acceptance.md) | Character-owned maximum-HP deltas, periodic/rest boundaries and monster riders; scoped weapon profiles and spell save DCs. Dictionary creatures, spell attack/range changes and a damage-type picker remain outside this host. |
-| <a id="vs-117"></a><a id="vs-118"></a>S-086 / S-060 | [VS-117/118: Batch 036 review](../reviews/batch-036-acceptance.md) | Shared-spell source-end damage/condition follow-ups and exact-copy last-charge payment through the item-charge cast path. Other source kinds, located areas and fully enforced degraded-property retention remain open. |
-| <a id="vs-119"></a><a id="vs-120"></a>S-103 / S-084 | [VS-119/120: Batch 037 review](../reviews/batch-037-acceptance.md) | Rest/activation mode grants and data-only parameter upgrades, with class/subclass saved ownership. Species, feat and item feature acquisition/reconstruction remains open. |
-| <a id="vs-121"></a><a id="vs-122"></a>S-104 / S-085 | [VS-121/122: Batch 038 review](../reviews/batch-038-acceptance.md) | Declared hit/turn-start switch windows, mode additions/removals and exclusive upgrades. This is the mode-choice host, not general Extra Attack, AC or mastery replacement. |
-| <a id="vs-123"></a><a id="vs-124"></a>S-154 / S-131 | [VS-123/124: Batch 039 review](../reviews/batch-039-acceptance.md) | Source-linked bounded actor templates and declared death when a Character's source-owned maximum HP reaches zero. Generic dictionary-creature persistence and broader creation clauses remain open. |
-| <a id="vs-126"></a><a id="vs-125"></a>S-120 / S-163 | [VS-126/125: Batch 040 review](../reviews/batch-040-acceptance.md) | A declared successor actor tied to final death, plus reversible self projections retaining selected statistics and resources. Successor hazards/objects and native Wild Shape conversion remain open. |
-| <a id="vs-127"></a><a id="vs-128"></a>S-161 / S-164 | [VS-127/128: Batch 041 review](../reviews/batch-041-acceptance.md) | Exact-copy/owned-actor bonds and merged/worn policies; the S-164 ground continuation above replaces backpack set-aside with actual persistent-room/combat drops. |
-| <a id="vs-129"></a><a id="vs-130"></a>S-162 / S-165 | [VS-129/130: Batch 042 review](../reviews/batch-042-acceptance.md) | Declared linked-copy loss/replacement and one exact item copy projected into a combat actor. Identity, state and allowed checkpoints persist; fuller zero-HP overflow/reset policies belong to S-166. |
-| <a id="vs-131"></a><a id="vs-132"></a>S-196 / S-202 | [VS-131/132: Batch 043 review](../reviews/batch-043-acceptance.md) | Exact non-nested compartment contents and declared curse removal/lingering policies. These do not establish arbitrary container nesting or every curse's source rules. |
-| <a id="vs-133"></a><a id="vs-134"></a>S-210 / S-203 | [VS-133/134: Batch 044 review](../reviews/batch-044-acceptance.md) | Declared attached parts/required sets and listed magical-property suppression/destruction. Broader equipment properties need their own supported consumers. |
-| <a id="vs-135"></a><a id="vs-136"></a>S-064 / S-168 | [VS-135/136: Batch 045 review](../reviews/batch-045-acceptance.md) | Carried-item active-time budgets and source-owned restraint tethers to a Character caster. Active storage refuses; [VS-147](#character-tether-groups) extends this to group recipients and independent object anchors. |
-| <a id="vs-137"></a><a id="vs-138"></a>S-066 / S-169 | [VS-137/138: Batch 046 review](../reviews/batch-046-acceptance.md) | One qualified item job per participant, daily progress and immediate loss/rest interruption; declared tether rescue checks/damage. Helpers are party members without a spatial co-location check; [VS-147](#character-tether-groups) covers exact object and Character relations. |
+| <a id="vs-113"></a><a id="vs-114"></a>S-093 / S-119 | VS-113/114: Batch 034 review | No-roll Death Saves and source-declared zero-HP damage aftermath. Threshold death without damage, already-zero targets and native Disintegrate conversion remain outside this host. |
+| <a id="vs-115"></a><a id="vs-116"></a>S-130 / S-126 | VS-115/116: Batch 035 review | Character-owned maximum-HP deltas, periodic/rest boundaries and monster riders; scoped weapon profiles and spell save DCs. Dictionary creatures, spell attack/range changes and a damage-type picker remain outside this host. |
+| <a id="vs-117"></a><a id="vs-118"></a>S-086 / S-060 | VS-117/118: Batch 036 review | Shared-spell source-end damage/condition follow-ups and exact-copy last-charge payment through the item-charge cast path. Other source kinds, located areas and fully enforced degraded-property retention remain open. |
+| <a id="vs-119"></a><a id="vs-120"></a>S-103 / S-084 | VS-119/120: Batch 037 review | Rest/activation mode grants and data-only parameter upgrades, with class/subclass saved ownership. Species, feat and item feature acquisition/reconstruction remains open. |
+| <a id="vs-121"></a><a id="vs-122"></a>S-104 / S-085 | VS-121/122: Batch 038 review | Declared hit/turn-start switch windows, mode additions/removals and exclusive upgrades. This is the mode-choice host, not general Extra Attack, AC or mastery replacement. |
+| <a id="vs-123"></a><a id="vs-124"></a>S-154 / S-131 | VS-123/124: Batch 039 review | Source-linked bounded actor templates and declared death when a Character's source-owned maximum HP reaches zero. Generic dictionary-creature persistence and broader creation clauses remain open. |
+| <a id="vs-126"></a><a id="vs-125"></a>S-120 / S-163 | VS-126/125: Batch 040 review | A declared successor actor tied to final death, plus reversible self projections retaining selected statistics and resources. Successor hazards/objects and native Wild Shape conversion remain open. |
+| <a id="vs-127"></a><a id="vs-128"></a>S-161 / S-164 | VS-127/128: Batch 041 review | Exact-copy/owned-actor bonds and merged/worn policies; the S-164 ground continuation above replaces backpack set-aside with actual persistent-room/combat drops. |
+| <a id="vs-129"></a><a id="vs-130"></a>S-162 / S-165 | VS-129/130: Batch 042 review | Declared linked-copy loss/replacement and one exact item copy projected into a combat actor. Identity, state and allowed checkpoints persist; fuller zero-HP overflow/reset policies belong to S-166. |
+| <a id="vs-131"></a><a id="vs-132"></a>S-196 / S-202 | VS-131/132: Batch 043 review | Exact non-nested compartment contents and declared curse removal/lingering policies. These do not establish arbitrary container nesting or every curse's source rules. |
+| <a id="vs-133"></a><a id="vs-134"></a>S-210 / S-203 | VS-133/134: Batch 044 review | Declared attached parts/required sets and listed magical-property suppression/destruction. Broader equipment properties need their own supported consumers. |
+| <a id="vs-135"></a><a id="vs-136"></a>S-064 / S-168 | VS-135/136: Batch 045 review | Carried-item active-time budgets and source-owned restraint tethers to a Character caster. Active storage refuses; [VS-147](#character-tether-groups) extends this to group recipients and independent object anchors. |
+| <a id="vs-137"></a><a id="vs-138"></a>S-066 / S-169 | VS-137/138: Batch 046 review | One qualified item job per participant, daily progress and immediate loss/rest interruption; declared tether rescue checks/damage. Helpers are party members without a spatial co-location check; [VS-147](#character-tether-groups) covers exact object and Character relations. |
 
 The [mode/form/item state contract](../mechanics/source-benefit-carriers.md#modes-forms-and-exact-item-state)
 records the repaired ownership and interruption rules. New fixtures should use
@@ -2087,7 +2088,7 @@ Acquisition and advancement clauses (feat/ASI/Fighting Style/subclass/skill/mast
 - Source/ADR-0023:
   - Heroic Inspiration "armed" threshold vs SRD p.8 reroll-after-rolling
   - Champion critical range "weapons only" vs SRD "weapons and Unarmed Strikes"
-  - Berserker absent
+  - Berserker absent at the time (levels 3-5 shipped 2026-11-29)
 - **New, genuinely unaccounted (integrator assigned S-240/S-241, V-102/V-103):**
 
 | Proposed slice | State | Capability | Build and acceptance finish line | After |
@@ -2108,7 +2109,7 @@ claimed by this combat slice. Evoker class conversion is separate.
 
 The provisional labels FEAT-B2-CRIT and FEAT-B2-MOVE became **S-240** (P3) and **S-241** (P7), parents V-102/V-103, after #62 (S-227–S-230), #63 (S-231–S-234) and #64 (S-235–S-239). The registry is now **245 defined, 151 verified, 94 not yet accepted**. S-241 is not a duplicate of #64's movement slice: S-239 covers fallback climb/swim, crawl, stand-up and jump costs within the ordinary movement budget, and S-236's Shove is a 5-ft push from an Unarmed Strike. S-241 owns feature-granted moves outside the normal budget with OA suppression, plus the 15-ft Forceful Blow push with size eligibility. They share the S-179 movement host and S-236's forced-displacement path; reuse those hosts rather than duplicating them.
 
-**Next queue.** (1) Monk + Open Hand, (2) Rogue (Thief absent), (3) Warlock `eldritch_master` refusal plus the Fiend clauses, (4) remaining classes, (5) the 17 SRD feat bodies (needs source-backed data; acquisition with Subclass Stager).
+The order of further work lives in the [roadmap](../../roadmap.md).
 
 ## Updating the denominator
 
@@ -2117,8 +2118,7 @@ change its state; do not add a second slice for that same row. A real scope spli
 gets new IDs and an explicitly superseded parent row excluded from the total.
 A merge records its replacement IDs; don't silently delete remaining work.
 Record discovered additions/splits and refresh the phase/count/coverage tables.
-Keep live quest/session details on the Quest Board and orchestration queue,
-rather than turning this baseline into an execution diary.
+Keep session details out of this baseline; it is not an execution diary.
 
 Planning reconciliation checked all 103 V-IDs, all 276 unique S-IDs, every named
 slice prerequisite, and absence of prerequisite cycles. This is document

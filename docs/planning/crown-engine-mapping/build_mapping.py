@@ -263,7 +263,6 @@ def build():
         assert all(capabilities[g]["order"] < cap["order"] for g in cap["prerequisites"]), cap["id"]
         assert all(g in capabilities for g in cap.get("conditional_prerequisites", {}))
     pin(ROOT / "docs/planning/vocabulary-slices.md")
-    pin(ROOT / "docs/planning/crown-spell-conversion-queue.csv")
     # Every operation, complete authored rule and explicit blocker needs a unit
     # at that pointer or an ancestor. Donor seeds are pinned comparison inputs,
     # never interpreted as a second grant list.

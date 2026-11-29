@@ -3,13 +3,13 @@
 **Mapping/planning only, 2026-11-08.** All six written sets are mapped against
 the current checkout and the [slice registry](../vocabulary-slices.md).
 Nothing here implements, installs, loads, enables or gameplay-accepts content.
-The [Crown roadmap](../crown-roadmap.md) still owns scope; the registry still
+The [Crown roadmap](../../../roadmap.md) still owns scope; the registry still
 owns slice acceptance. No slice counts/statuses change.
 
 The mapping selected **CXM-01: exact ammunition spending and recovery** first in
 [the ordered assignments](assignments.md#cxm-01--exact-ammunition-spending-and-recovery-ammo).
-A subsequent implementation now supplies its [verified S-249 runtime boundary](../vocabulary-slices.md#exact-ammunition-spending-and-recovery)
-using exact copies, budgets and clock. Remaining assignments stay queued. The
+CXM-01–09, CXM-66/67 and parts of CXM-19/60 have since shipped; the
+[roadmap](../../../roadmap.md) tracks what is done and what is next. The
 mapping pass authorized planning only; it did not implement or enable content.
 General liquids/fuel, backgrounds, multiclassing and whole S-237 were not gates.
 
@@ -127,9 +127,9 @@ defect, and no old gameplay receipt was enlarged to cover these candidates.
 ## Settlement and compatibility boundaries
 
 **Monster loot metadata does not prove payment.** No generic settlement is
-established. **Quest Board bounty metadata has no established payment consumer.**
-The current `claim_reward` external callers are harness checks; its existence is
-not actual bounty delivery.
+established. The Quest Board bounty now pays (CXM-67): victory pays exactly 100 GP once to
+the character who accepted it; see the
+[bounty boundary](../vocabulary-slices.md#crown-table-routing-and-bounty-settlement).
 
 Dungeon-clear payout (`cleared_dungeons`), generated-room loot/clear, event branch
 effects, pending child-encounter bounty, and proposed monster loot are separate

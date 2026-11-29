@@ -3,8 +3,7 @@
 Follow the owner's request and [roadmap](../../roadmap.md), then the selected
 slice and relevant contract. Work solo by default. Use one focused independent
 review for shared combat rules or persistence; missing reviewer tooling means
-continuing solo and stating that limitation. Quest Board is optional for actual
-concurrent work; routine work and reviews need no card.
+continuing solo and stating that limitation.
 
 Runtime and editor work exchange pinned examples, exports and diagnostics using
 the [ownership boundary](../content_pipeline.md#runtime-and-editor-handoff).

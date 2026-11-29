@@ -26,7 +26,7 @@ TEXT_KEYS = {"description", "entries", "entry", "mechanical_summary", "mechanica
 # child units: adding a display field must not silently erase review scope.
 SUPPLEMENTAL_TEXT_KEYS = {"additionalEntries"}
 SOURCE_ROOTS = ("data/core", "data/mods", "data/fixtures", "5etools raw", "_staging")
-ROOT_REFERENCES = ("items.json", "races.json", "skills.json", "loot.json")
+ROOT_REFERENCES = ()  # old root 5eTools dumps removed 2026-11-29
 
 
 def digest(value: bytes) -> str:

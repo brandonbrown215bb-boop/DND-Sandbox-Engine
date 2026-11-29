@@ -97,9 +97,9 @@ known choices, entitlement, level, permanent ability prerequisites and duplicate
 policy before replacing the session. Legacy saves may omit `origin_feat`.
 
 The creation Equipment step offers an Origin picker when qualifying content is
-loaded; the sheet offers Take feat instead for a pending improvement. This is a
-free Origin choice pending backgrounds, not background-rule certification. No
-playable feat catalog ships: fixture feats prove the paths. Feat ability gains,
+loaded; the sheet offers Take feat instead for a pending improvement. Backgrounds now
+grant their fixed Origin feat. Loaded feats are Alert, Magic Initiate, Savage
+Attacker and Skilled; General and Fighting Style feats are not loaded yet. Feat ability gains,
 class/feature prerequisites, Fighting Style grants and the level-19 alternative
 feat path remain unfinished. Stage SRD candidates separately until their complete
 rules and grant routes work; do not load empty feat shells into the game.

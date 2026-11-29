@@ -36,7 +36,7 @@ this base-class pass.
 | 20 | Foe Slayer | Shared spell-damage die override raises Hunter's Mark from 1d6 to 1d10. |
 
 The class remains partial overall because its spell list is curated, several
-language and Fighting Style options are absent, and subclass records do not
+language and Fighting Style options are absent, and only Hunter levels 3-5
 ship. Blindsight currently models perception against invisibility in combat;
 the game has no line-of-sight or hidden-location system. Feature status in the
 class record distinguishes supported behavior from those gaps. Rules reference:

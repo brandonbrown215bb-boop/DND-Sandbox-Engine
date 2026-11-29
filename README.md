@@ -9,8 +9,7 @@ neither the engine vocabulary nor the content catalog is complete.
 
 Agents read [AGENTS.md](AGENTS.md), then the owner's request, [roadmap](roadmap.md)
 and selected slice/technical reference. [Architecture](docs/architecture/README.md)
-locates current code. Quest Board is optional for concurrent coordination; solo
-work and routine reviews need no card. Completed process history lives in Git.
+locates current code. Completed process history lives in Git.
 
 For rule-source preparation, start with the selected class in
 [the 2024 reference view](reference/2024/README.md). Those files contain only

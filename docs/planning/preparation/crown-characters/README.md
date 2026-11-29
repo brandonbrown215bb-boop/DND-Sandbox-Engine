@@ -106,9 +106,9 @@ stay explicit dependencies rather than invented creature/item definitions.
   Clothes, Arrows and Quiver, and explicit Holy Symbol form handling. Class
   candidates also retain missing complete packs and the Wizard's actual
   Quarterstaff/Arcane Focus combination. No unrelated item is substituted.
-- Draconic Resilience retains the newer HP/AC preparation and its explicit
-  host findings. Source-owned max HP, base-AC selection and refresh still need
-  reconciliation with the current contracts before promotion.
+- Draconic Sorcery levels 3-5 shipped on 2026-11-29 (`max_hp_per_level` and
+  the CXM-07 base-AC work); see the
+  [batch 2 boundary](../../vocabulary-slices.md#subclass-batch-2-berserker-draconic-sorcery-and-evoker).
 
 JSON, finite inventory, source/reference and link checks establish the written
 set only. No engine fixes, gameplay tests, pack installation, production enabling

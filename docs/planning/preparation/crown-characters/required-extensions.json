@@ -2041,7 +2041,7 @@
     {
       "id": "initiative",
       "slices": "unassigned generic initiative exchange; S-233 acquisition reuse",
-      "reference": "docs/planning/crown-roadmap.md#wider-recovery-review--2026-11-08",
+      "reference": "roadmap.md",
       "required_boundary": "Alert: after-roll willing-ally initiative swap in same combat, neither Incapacitated; immediate exact values and order, no arbitrary late exchange.",
       "members": [
         {

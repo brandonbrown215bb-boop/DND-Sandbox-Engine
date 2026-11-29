@@ -60,8 +60,8 @@ Counts do not certify every feature row.
 
 ## Remaining scope
 
-Complete alternative feat/boon catalogs, Berserker and individual supply
-simulation remain outside this pass. Rows without separate live acceptance
+Complete alternative feat/boon catalogs, Berserker level 6+ features and
+individual supply simulation remain outside this pass. Rows without separate live acceptance
 retain that verification limit. This audit does not schedule the next class.
 
 The configured review contracts were unavailable; the original implementation
@@ -151,4 +151,4 @@ Loaded: 1 `executor`, 15 `effects`, 6 `native` (`barbarian_rules`). Refused by D
 | Epic Boon (19, effects) | Feat choice | ACQ | grant logged by Subclass Stager; boon bodies are SRC-01 feats |
 | Primal Champion (20, effects) | Str and Con +4, max 25 | ES | S-048 (VS-69) |
 
-Barbarian totals: 22/22 loaded records decomposed (100% of loaded; 0 of the Berserker records, which are absent). New gap: S-241. Native-only behaviors still needing shared hosts (HC): resistance self-grant, check-ability swap, forgo-Advantage option, per-hit typed damage choice, OA prohibition.
+Barbarian totals: 22/22 loaded records decomposed (100% of loaded; Berserker Frenzy is now loaded and its level 6+ records are absent). New gap: S-241. Native-only behaviors still needing shared hosts (HC): resistance self-grant, check-ability swap, forgo-Advantage option, per-hit typed damage choice, OA prohibition.

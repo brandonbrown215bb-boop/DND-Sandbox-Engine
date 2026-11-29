@@ -1,5 +1,12 @@
 # Items & Equipment audit (priority 2) — batches 1–2
 
+> **Shipped since this audit (2026-11-29):** S-249 ammunition spending/recovery
+> (CXM-01), S-250 range bands/Heavy, S-252 don/doff, S-251 worn-armor penalties and
+> base AC (CXM-07), S-266 carrying capacity (CXM-08), S-197 measured portions and fuel
+> (CXM-09), and S-214/S-215 weighted event tables (CXM-66). Rows below that call these
+> "planned" or "missing" are the original findings; the [slice registry](../planning/vocabulary-slices.md) has the
+> current limits.
+
 Status: **partial**. Batch 2 (below, after batch 1) adds the 46 refused consumables effect by effect, every SRD adventuring-gear entry, and a code/data trace of how the magic-item shells are exposed. Batch 1 is an inventory reconciliation for every SRD item, plus a clause-level breakdown of *ordinary weapons and armor* and of the *general* magic-item rules. Individual magic-item entries are **not** broken down clause by clause yet (see Coverage). This is a docs/audit file only. It changes no runtime code, content or availability.
 
 ## Provenance

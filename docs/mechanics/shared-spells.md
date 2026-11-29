@@ -50,8 +50,8 @@ Existing saved condition/source records need no conversion.
 
 ## Crown conversion support through SC-07
 
-The [conversion queue](../planning/crown-spell-conversion-queue.md#resume-here--grokbot-usage-cutoff-2026-11-04)
-owns per-spell readiness and the unfinished consumers. Reusable definitions and
+[Spell status](spell-status.md) has per-spell readiness; the
+[roadmap](../../roadmap.md) lists the unfinished consumers. Reusable definitions and
 their production-control fixtures are paired in `data/core/spells/crown_sc_*.json`
 and `src/spells/crown_sc_*_flow.gd`. Supported additions include source-owned
 condition expiry, `weapon_attack` steps, split `projectiles`, `delayed_damage`,
@@ -76,8 +76,9 @@ Calm Emotions currently stores one cast-wide `attitude_scope_ids` selection,
 including living nonparty creatures. It does not offer a different scope for
 each affected recipient. Saved scopes require the corresponding authored
 attitude marker and unique nonempty string IDs; pre-scope legacy records remain
-readable. Bestow Curse's extra-damage/duration extensions in #105–106 are held
-outside this accepted runtime pending the repairs recorded in the queue.
+readable. Bestow Curse ships as partial shared data (SC-07 support 10): its extra
+damage is a typed packet inside the hit/spell occurrence and its saves check
+the paid slot.
 
 ## Ordinary authoring example
 

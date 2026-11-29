@@ -146,7 +146,7 @@ No Godot run, gameplay test, engine fix, install, production enabling, save chan
 or promotion is part of this writing pass. World/event/object candidate authoring
 and later cross-set engine mapping remain. Slice acceptance and runtime claims
 are unchanged. See the [Crown scope](../../crown-content-scope.md) and
-[roadmap](../../crown-roadmap.md).
+[roadmap](../../../../roadmap.md).
 
 This work includes material from the System Reference Document 5.2.1
 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at

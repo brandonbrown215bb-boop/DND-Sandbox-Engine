@@ -1,5 +1,11 @@
 # Progression/Acquisition audit: creation and advancement (SRD 5.2.1)
 
+> **Shipped since this audit (2026-11-29):** S-233 feat prerequisite kinds, S-242
+> ability-generation methods, S-231 backgrounds at creation (partial, CXM-04), class
+> Hit Dice and rest recovery, Origin feats (Alert, Magic Initiate, Savage Attacker,
+> Skilled) and subclasses for nine classes at levels 3-5. Multiclassing is still not
+> in production. The [slice registry](../planning/vocabulary-slices.md) has the current limits.
+
 Planning-only audit. It covers **acquisition and advancement**: species,
 backgrounds, feats, subclass choice, multiclass requirements, proficiency
 grants, and spell access/replacement. It asks how each is chosen, gated, granted,
