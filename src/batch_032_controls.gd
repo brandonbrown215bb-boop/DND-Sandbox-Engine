@@ -66,7 +66,7 @@ static func run(h: Node) -> void:
 	var wr: Dictionary = weapon.get("damage_components", [{}])[0].get("receipt", {})
 	print("B032 WEAPON ", JSON.stringify(wr))
 	h._assert(weapon.get("hit", false) and a.current_hp == 57 and wr.raw == 7 and wr.prevented == 7 and wr.absorbed == 7 and wr.resolved == 0 and wr.hp_loss == 0, "032 actual incoming weapon heals immune target from incoming seven without losing HP")
-	h._assert(wr.replacement_receipts[0].reacting_source_instance_id == source and wr.replacement_receipts[0].original_cause_actor_id == str(enemy.id), "032 weapon replacement captures exact reacting source and real monster cause")
+	h._assert(not wr.get("replacement_receipts", []).is_empty() and wr.replacement_receipts[0].reacting_source_instance_id == source and wr.replacement_receipts[0].original_cause_actor_id == str(enemy.id), "032 weapon replacement captures exact reacting source and real monster cause")
 	attack["damage_type"] = "cold"
 	enemy["attacks"] = [attack]
 	Batch031Controls._seed_hit()

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "haste",
+    "name": "Haste",
+    "description": "Choose a willing creature that you can see within range. Until the spell ends, the target's Speed is doubled, it gains a +2 bonus to Armor Class, it has Advantage on Dexterity saving throws, and it gains an additional action on each of its turns. That action can be used to take only the Attack (one attack only), Dash, Disengage, Hide, or Utilize action. When the spell ends, the target is Incapacitated and has a Speed of 0 until the end of its next turn, as a wave of lethargy washes over it.",
+    "level": 3,
+    "school": "transmutation",
+    "casting_time": "action",
+    "range": 6,
+    "target": "single_ally",
+    "attack_type": "none",
+    "requires_target_sight": true,
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a shaving of licorice root",
+    "duration": "Concentration, up to 1 minute",
+    "duration_seconds": 60,
+    "concentration": true,
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "hasted",
+        "action_cost_substitution": {
+          "actions": [
+            "dash",
+            "disengage",
+            "hide",
+            "utilize"
+          ],
+          "cost": "hasted_action"
+        },
+        "on_end_conditions": [
+          "incapacitated",
+          "speed_zero"
+        ]
+      }
+    ],
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial"
+  },
+  {
+    "id": "slow",
+    "name": "Slow",
+    "description": "You alter time around up to six creatures of your choice in a 40-foot Cube within range. Each target must succeed on a Wisdom saving throw or be affected by this spell for the duration. An affected target's Speed is halved, it takes a -2 penalty to AC and Dexterity saving throws, and it can't take Reactions. On its turns, it can take either an action or a Bonus Action, not both, and it can make only one attack if it takes the Attack action. If it casts a spell with a Somatic component, there is a 25 percent chance the spell fails as a result of the target making the spell's gestures too slowly. An affected target repeats the save at the end of each of its turns, ending the spell on itself on a success.",
+    "level": 3,
+    "school": "transmutation",
+    "casting_time": "action",
+    "range": 24,
+    "target": "area",
+    "attack_type": "none",
+    "area_creature_choice": true,
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a drop of molasses",
+    "duration": "Concentration, up to 1 minute",
+    "duration_seconds": 60,
+    "concentration": true,
+    "save": "WIS",
+    "repeat_save": "WIS",
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "square",
+        "size_feet": 40
+      },
+      {
+        "type": "grant_condition",
+        "condition": "slowed",
+        "on_failed_save": true
+      }
+    ],
+    "classes": [
+      "bard",
+      "sorcerer",
+      "wizard"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial"
+  }
+]

@@ -2,11 +2,6 @@
 class_name SpellWardResolver
 extends RefCounted
 
-static func hunters_mark(cast: SpellResolutionContext) -> Dictionary:
-	var all_monsters: Array = cast.spatial_host.monsters if cast.spatial_host != null else []
-	return CombatAction.resolve_hunters_mark(cast.caster, cast.target, all_monsters)
-
-
 static func false_life(cast: SpellResolutionContext) -> Dictionary:
 	if str(cast.spell.get("id", "")) == "false_life" and WarlockRules.has_invocation(cast.caster, "fiendish_vigor"):
 		cast.caster.temp_hp = maxi(cast.caster.temp_hp, 12)

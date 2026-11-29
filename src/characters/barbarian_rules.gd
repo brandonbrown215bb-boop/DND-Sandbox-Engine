@@ -162,6 +162,7 @@ static func roll_monster_save_result(target: Dictionary, ability: String, source
 	var exhaustion := int(target.get("exhaustion_level", target.get("conditions", {}).get("exhaustion", 0)))
 	bonus += CoverRules.save_bonus(ability, decisions)
 	bonus -= exhaustion * 2
+	bonus += CombatAction.marker_save_bonus(target, ability)
 	if CombatAction.save_auto_fails(target, ability):
 		return {
 			"natural": 1,

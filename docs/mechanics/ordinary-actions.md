@@ -191,15 +191,34 @@ A passive feature effect lets named actions be taken at another cost:
 ```
 
 `cost` is `bonus_action`. `actions` are distinct names from `dash`,
-`disengage`, `dodge`, `hide`, `utilize`, `study`, `influence` and `magic_item`
-(activating a held magic item that normally takes the Magic action; currently
-the Wand of Magic Missiles). Optional `utilize_operations` limits which Utilize
-operations the substituted cost allows; omitted means all of them. The Actions
-menu and the held-wand entries add a variant at each owned cost; commands
-request `"cost"`, and `CombatCommand` refuses a cost the actor doesn't own.
-CombatState pays the requested cost through the same guards as the ordinary
-action. Fast Hands (Thief) is `["utilize", "magic_item"]` at a Bonus Action.
-Search, Help and Ready aren't substitutable yet.
+`disengage`, `dodge`, `hide`, `utilize`, `study`, `influence`, `search`,
+`help`, `ready` and `magic_item` (activating a held magic item, see below).
+`help` covers every Help form: check help, attack help and stabilize. Optional
+`utilize_operations` limits which Utilize operations the substituted cost
+allows; omitted means all of them. The Actions menu and the held-item entries
+add a variant at each owned cost; commands request `"cost"`, and
+`CombatCommand` refuses a cost the actor doesn't own. CombatState pays the
+requested cost through the same guards as the ordinary action, including the
+Search Insight/Perception choice and the Help target click. Ready at another
+cost holds any non-spell response; readying a spell still needs the real
+Action. Fast Hands (Thief) is `["utilize", "magic_item"]` at a Bonus Action.
+
+### Held magic item activation
+
+An item definition's `activation` block makes the held (HANDS) copy castable
+from the Features menu:
+
+```json
+"activation": {"action_cost": "magic_action", "spell_id": "magic_missile", "minimum_charges": 1, "maximum_charges": 3}
+```
+
+Each charge count from the minimum to `min(maximum_charges, charges left)` is
+offered; the spell is cast at its own level plus one per charge above the
+minimum, with no slot or material components. Charges are spent from that exact
+copy, and whatever happens on the last charge is the item's own
+[`last_charge_aftermath`](last-charge-property-loss.md) (the Wand declares
+`destroy` on a d20 roll of 1). Only held items and spell-casting activations are
+covered; worn or bonded `activation` blocks with no `spell_id` are ignored here.
 
 ## Utilize room objects
 

@@ -159,4 +159,7 @@ static func _resource_context(caster: Character, spell: Dictionary, hud: CombatH
 	cast.hud = hud
 	cast.turn_budget = budget
 	cast.highlight_reachable = func(): pass
+	# Real casts always carry the caster's party entry; revalidation reads it.
+	cast.players.assign([{"character": caster, "hex_position": Vector2i.ZERO}])
+	cast.player_index = 0
 	return cast

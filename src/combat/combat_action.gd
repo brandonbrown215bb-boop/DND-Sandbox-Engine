@@ -154,7 +154,59 @@ const MARKER_RULES := {
 	"cursed_attack_source": {"attack_disadvantage_vs_source": true},
 	"cursed_dodge": {"turn_start_save_or_dodge": true},
 	"cursed_necrotic": {"source_damage_rider": true},
+	# Hex-style markers: Disadvantage on that ability's checks only (not saves).
+	"hexed_str": {"check_disadvantage_str": true},
+	"hexed_dex": {"check_disadvantage_dex": true},
+	"hexed_con": {"check_disadvantage_con": true},
+	"hexed_int": {"check_disadvantage_int": true},
+	"hexed_wis": {"check_disadvantage_wis": true},
+	"hexed_cha": {"check_disadvantage_cha": true},
+	# Stinking Cloud-style: the creature can't take an action or a Bonus Action.
+	"nauseated": {"no_action_or_bonus": true},
+	# Haste/Slow-style time markers; numeric parts live in MARKER_NUMBERS.
+	"hasted": {"dex_save_advantage": true, "extra_limited_action": true},
+	"slowed": {"no_reactions": true, "action_or_bonus": true, "single_attack": true, "somatic_failure": true},
+	# Batch 009 markers. Size-change markers keep the names PhysicalFactsRules
+	# already reads for size; weapon_damage_d4_* adjusts weapon attack damage.
+	"enlarge": {"check_save_advantage_str": true, "weapon_damage_d4_bonus": true},
+	"reduce": {"check_save_disadvantage_str": true, "weapon_damage_d4_penalty": true},
+	# Fear-style: on its turn the holder Dashes away from the source's caster.
+	"fleeing": {"flees_source": true},
+	# Gaseous Form-style: misty body.
+	"gaseous": {"resist_physical": true, "suppress_prone": true, "save_advantage_str": true, "save_advantage_dex": true, "save_advantage_con": true, "no_attacks_or_spells": true, "gaseous_movement": true},
+	# Blink-style: on the Ethereal Plane; creatures elsewhere can't see, locate or target it.
+	"ethereal": {"untargetable": true},
+	"blinking": {},
+	# Feather Fall-style: the next landing deals no falling damage and ends the source.
+	"feather_falling": {"no_fall_damage": true},
 }
+
+## Numeric marker consequences: AC, a save bonus per ability and a Speed multiplier.
+const MARKER_NUMBERS := {
+	"hasted": {"ac": 2, "speed_multiplier": 2.0},
+	"slowed": {"ac": -2, "save": {"DEX": -2}, "speed_multiplier": 0.5},
+}
+
+static func marker_ac_bonus(entity) -> int:
+	var total := 0
+	for marker in MARKER_NUMBERS:
+		if has_condition(entity, marker): total += int(MARKER_NUMBERS[marker].get("ac", 0))
+	return total
+
+static func marker_save_bonus(entity, ability: String) -> int:
+	var total := 0
+	for marker in MARKER_NUMBERS:
+		if has_condition(entity, marker): total += int(MARKER_NUMBERS[marker].get("save", {}).get(ability.to_upper(), 0))
+	return total
+
+static func marker_speed(entity, speed: int) -> int:
+	var multiplier := 1.0
+	for marker in MARKER_NUMBERS:
+		if has_condition(entity, marker): multiplier *= float(MARKER_NUMBERS[marker].get("speed_multiplier", 1.0))
+	return int(floor(speed * multiplier))
+
+static func has_marker(entity, consequence: String) -> bool:
+	return entity != null and not conditions_with_consequence(entity, consequence).is_empty()
 
 ## Data for markers carrying source_damage_rider / turn_start_save_or_dodge.
 const MARKER_RIDERS := {"cursed_necrotic": {"dice": "1d8", "damage_type": "necrotic", "label": "Curse"}}
@@ -179,14 +231,18 @@ static func attack_disadvantage_against(attacker, target) -> bool:
 
 ## Disadvantage on ability checks of this ability from check_save_disadvantage markers.
 static func check_has_marker_disadvantage(entity, ability: String) -> bool:
+	return save_has_marker_disadvantage(entity, ability) or (not ability.is_empty() and not conditions_with_consequence(entity, "check_disadvantage_" + ability.to_lower()).is_empty())
+
+## Disadvantage on saving throws of this ability from check_save_disadvantage markers.
+static func save_has_marker_disadvantage(entity, ability: String) -> bool:
 	return not ability.is_empty() and not conditions_with_consequence(entity, "check_save_disadvantage_" + ability.to_lower()).is_empty()
 
 ## Rider packets for an attack-roll hit or spell damage occurrence, rolled once.
 ## A critical hit doubles the rider dice. Callers settle them in the same damage
 ## occurrence after the primary damage, and only when it already dealt damage.
-static func marker_rider_packets(target, source_character: Character, critical: bool = false) -> Array[Dictionary]:
+static func marker_rider_packets(target, source_character: Character, critical: bool = false, attack_roll_hit: bool = false) -> Array[Dictionary]:
 	var packets: Array[Dictionary] = []
-	for rider in marker_damage_riders(target, source_character):
+	for rider in marker_damage_riders(target, source_character, attack_roll_hit):
 		var formula := str(rider.dice)
 		var detail := Dice.parse_dice_details(formula, {}, source_character)
 		if critical:
@@ -196,7 +252,7 @@ static func marker_rider_packets(target, source_character: Character, critical: 
 				var labeled: Dictionary = term.duplicate(true)
 				labeled["label"] = "Critical %s" % str(labeled.get("label", "damage die"))
 				detail["dice_terms"].append(labeled)
-		packets.append({"details": detail, "formula": formula, "type": str(rider.damage_type), "label": str(rider.label), "component_id": "marker_rider:%s" % str(rider.condition), "marker_condition": str(rider.condition), "requires_prior_damage": true, "unscaled": true})
+		packets.append({"details": detail, "formula": formula, "type": str(rider.damage_type), "label": str(rider.label), "component_id": "marker_rider:%s" % str(rider.condition), "marker_condition": str(rider.condition), "requires_prior_damage": bool(rider.get("requires_prior_damage", true)), "unscaled": true})
 	return packets
 
 ## Direct spell damage outside SpellDamageRolls (zone ticks): the primary packet
@@ -221,10 +277,55 @@ static func resolve_spell_damage_occurrence(target, amount: int, damage_type: St
 	return receipt
 
 ## Rider damage owed when source deals damage to a marked target: [{dice, damage_type, label, condition}].
-static func marker_damage_riders(target, source_character: Character) -> Array[Dictionary]:
+## True when the target's condition is "yours": a spell source record from this
+## actor grants it. A condition no spell record grants (an ordinary one) counts
+## for anyone.
+static func condition_owned_by(target, condition: String, actor: Character) -> bool:
+	var granting: Array = SpellEffects.records(target).values().filter(func(r): return r is Dictionary and condition in r.get("conditions", []))
+	if granting.is_empty(): return true
+	var owner_id := SpellEffects.caster_id(actor)
+	return granting.any(func(r): return str(r.get("caster_id", "")) == owner_id)
+
+
+## True when the actor's own spell source on this target grants Advantage on
+## checks of this skill made to find it (SharedSpell check_advantage_to_find).
+static func has_find_advantage(actor: Character, target, skill: String) -> bool:
+	if actor == null or target == null: return false
+	var owner_id := SpellEffects.caster_id(actor)
+	for record in SpellEffects.records(target).values():
+		if record is Dictionary and str(record.get("caster_id", "")) == owner_id and skill in record.get("find_advantage_skills", []) and record.get("conditions", []).any(func(c): return has_condition(target, str(c))):
+			return true
+	return false
+
+
+## True when this observer's own spell source on the target says the caster
+## always knows its location (SharedSpell caster_knows_location): the target
+## can't be Hidden from that observer and Invisible gives it no benefit against it.
+static func knows_location_by_source(observer, target) -> bool:
+	if not observer is Character or target == null: return false
+	var owner_id := SpellEffects.caster_id(observer)
+	for record in SpellEffects.records(target).values():
+		if record is Dictionary and bool(record.get("caster_knows_location", false)) and str(record.get("caster_id", "")) == owner_id and record.get("conditions", []).any(func(c): return has_condition(target, str(c))):
+			return true
+	return false
+
+
+static func marker_damage_riders(target, source_character: Character, attack_roll_hit: bool = false) -> Array[Dictionary]:
 	var riders: Array[Dictionary] = []
 	if target == null or source_character == null: return riders
 	var source_id := SpellEffects.caster_id(source_character)
+	# Data riders (SharedSpell source_damage_rider) ride on the granting source record.
+	for record in SpellEffects.records(target).values():
+		if not record is Dictionary or not record.has("damage_rider") or str(record.get("caster_id", "")) != source_id: continue
+		var data: Dictionary = record["damage_rider"]
+		var held: Array = record.get("conditions", []).filter(func(c): return has_condition(target, str(c)))
+		if held.is_empty(): continue
+		var on_hit := str(data.get("trigger", "")) == "attack_roll_hit"
+		if on_hit and not attack_roll_hit: continue
+		var dice := str(data.get("dice", ""))
+		for effect in source_character.get_feature_effects("spell_damage_dice_override"):
+			if str(effect.get("spell_id", "")) == str(record.get("spell_id", "")): dice = str(effect.get("dice", dice))
+		riders.append({"dice": dice, "damage_type": str(data.get("damage_type", "")), "label": str(data.get("label", record.get("spell_id", ""))), "condition": str(held[0]), "requires_prior_damage": not on_hit})
 	for condition in conditions_with_consequence(target, "source_damage_rider"):
 		for record in SpellEffects.records(target).values():
 			if record is Dictionary and condition in record.get("conditions", []) and str(record.get("caster_id", "")) == source_id and MARKER_RIDERS.has(condition):
@@ -310,7 +411,24 @@ static func dodge_active(entity) -> bool:
 
 
 static func save_has_advantage(entity, ability: String) -> bool:
-	return ability.to_upper() == "DEX" and dodge_active(entity)
+	if save_has_marker_advantage(entity, ability): return true
+	return ability.to_upper() == "DEX" and (dodge_active(entity) or has_marker(entity, "dex_save_advantage"))
+
+
+## Batch 009: Advantage from markers on saves (save_advantage_<abl>) and on
+## checks and saves (check_save_advantage_<abl>).
+static func save_has_marker_advantage(entity, ability: String) -> bool:
+	var a := ability.to_lower()
+	return not a.is_empty() and (has_marker(entity, "save_advantage_" + a) or has_marker(entity, "check_save_advantage_" + a))
+
+
+static func check_has_marker_advantage(entity, ability: String) -> bool:
+	return not ability.is_empty() and has_marker(entity, "check_save_advantage_" + ability.to_lower())
+
+
+## Batch 009: Bludgeoning/Piercing/Slashing Resistance from a marker.
+static func marker_resists(entity, damage_type: String) -> bool:
+	return damage_type in ["bludgeoning", "piercing", "slashing"] and has_marker(entity, "resist_physical")
 
 
 static func save_has_disadvantage(entity, ability: String) -> bool:
@@ -320,7 +438,7 @@ static func save_has_disadvantage(entity, ability: String) -> bool:
 		return true
 	if upper == "STR" and not conditions_with_consequence(entity, "str_d20_disadvantage").is_empty():
 		return true
-	if check_has_marker_disadvantage(entity, upper):
+	if save_has_marker_disadvantage(entity, upper):
 		return true
 	return false
 
@@ -616,7 +734,45 @@ static func resolve_hold_monster_repeat_save(target, save_dc: int, source: Strin
 			target.get("condition_sources", {}).erase("paralyzed")
 	return {"success": true, "saved": saved, "total": total, "save_dc": save_dc}
 
-static func resolve_condition_spell_repeat_save(target, source: String) -> Dictionary:
+## Batch 008: decoys on a spell-effect record (Mirror Image's duplicates). When
+## an attack roll hits the holder, roll a d6 per remaining decoy; any 3+ means a
+## decoy is hit instead and destroyed. An attacker that is Blinded or has
+## Blindsight/Truesight in range is unaffected. The source ends with its last decoy.
+## Checks may queue exact d6 faces in test_decoy_rolls.
+static var test_decoy_rolls: Array = []
+
+static func resolve_decoy_hit(target_entity, attacker, distance_feet: int) -> Dictionary:
+	if target_entity == null: return {}
+	for source in SpellEffects.records(target_entity).keys():
+		var record: Dictionary = SpellEffects.records(target_entity).get(source, {})
+		var remaining := int(record.get("decoys", 0))
+		if remaining <= 0: continue
+		if attacker != null and (has_condition(attacker, "blinded") or CombatPerception._has_blindsight(attacker, distance_feet) or CombatPerception._has_truesight(attacker, distance_feet)):
+			return {"diverted": false, "unaffected": true, "remaining": remaining}
+		var faces: Array = []
+		for _i in remaining:
+			faces.append(int(test_decoy_rolls.pop_front()) if not test_decoy_rolls.is_empty() else Dice.roll(6))
+		if not faces.any(func(f): return int(f) >= 3):
+			return {"diverted": false, "faces": faces, "remaining": remaining}
+		remaining -= 1
+		record["decoys"] = remaining
+		var spell_name := str(DataLoader.get_spell(str(record.get("spell_id", ""))).get("name", "A decoy"))
+		var holder: String = target_entity.character_name if target_entity is Character else str(target_entity.get("name", "the target"))
+		var message := "The attack strikes one of %s's %s duplicates instead (%d left)." % [holder, spell_name, remaining]
+		if remaining <= 0:
+			SpellEffects.remove(target_entity, str(source), "decoys_destroyed")
+			message += " %s ends." % spell_name
+		return {"diverted": true, "faces": faces, "remaining": remaining, "source_id": str(source), "message": message}
+	return {}
+
+## Batch 008: damage-triggered repeat saves made by the latest damage (for checks and logs).
+static var last_damage_repeat_saves: Array[Dictionary] = []
+
+static func is_alive_entity(entity) -> bool:
+	if entity is Character: return entity.is_alive and entity.current_hp > 0
+	return entity is Dictionary and bool(entity.get("is_alive", true)) and int(entity.get("current_hp", 1)) > 0
+
+static func resolve_condition_spell_repeat_save(target, source: String, advantage: bool = false) -> Dictionary:
 	var record: Dictionary = SpellEffects.records(target).get(source, {})
 	var spell_id := str(record.get("spell_id", ""))
 	var shared_spell := DataLoader.get_spell(spell_id)
@@ -625,7 +781,7 @@ static func resolve_condition_spell_repeat_save(target, source: String) -> Dicti
 			return {"success": false}
 		var shared_dc := int(record["save_dc"]) + int(record.get("repeat_save_dc_adjustment", 0))
 		var shared_ability := str(shared_spell["repeat_save"])
-		var shared_total: int = int(target.saving_throw_test_to_dc(shared_ability, shared_dc).get("total", 0)) if target is Character else BarbarianRules.roll_monster_save(target, shared_ability)
+		var shared_total: int = int(target.saving_throw_test_to_dc(shared_ability, shared_dc, advantage).get("total", 0)) if target is Character else BarbarianRules.roll_monster_save(target, shared_ability, null, advantage)
 		var shared_saved := shared_total >= shared_dc
 		var progress := SpellEffects.record_shared_repeat_save(target, source, shared_saved, shared_total, shared_dc)
 		return {"success": true, "saved": shared_saved, "total": shared_total, "save_dc": shared_dc, "spell_id": spell_id, "source_id": source, "caster_id": str(record.get("caster_id", "")), "recipient_id": str(record.get("recipient_id", SpellEffects.caster_id(target) if target is Character else target.get("id", ""))), "purpose_id": str(record.get("repeat_save_purpose", "repeat_save")), "save_context": record.get("repeat_save_context", {}).duplicate(true), "attempt": int(progress.get("attempt", 0)), "stage_index": int(progress.get("stage_index", -1)), "stage_successes": int(progress.get("stage_successes", 0)), "dc_adjustment": int(progress.get("dc_adjustment", 0)), "ended": bool(progress.get("ended", false))}
@@ -878,6 +1034,7 @@ static func consume_guiding_bolt_advantage(target) -> bool:
 
 
 static func blocks_opportunity_attack(target) -> bool:
+	if has_marker(target, "no_reactions"): return true
 	if has_condition(target, "opportunity_attack_blocked"): return true
 	if target is Character:
 		return target.has_condition("shocking_grasp")
@@ -1018,6 +1175,7 @@ static func tick_condition_sources(target) -> void:
 
 
 static func is_immune_to_damage(target, damage_type: String) -> bool:
+	if SharedZones.immune_inside(target, damage_type): return true
 	if target == null or damage_type.is_empty():
 		return false
 	if damage_type == "poison" and has_condition(target, "petrified"):
@@ -1081,7 +1239,7 @@ static func resolve_damage(target, amount: int, damage_type: String, reaction_de
 		if (target.class_id == "created_creature" and damage_type == "bludgeoning" and str(target.feature_uses.get("created_form_id", "")) == "skeleton") or (char_vulns is Array and damage_type in char_vulns):
 			resolved *= 2
 	elif target is Dictionary:
-		if not bypass_resistance and not bypass_layers.has("resistance") and (has_condition(target, "petrified") or damage_type in target.get("damage_resistances", []) or str(target.get("protection_from_energy_type", "")) == damage_type or (damage_type == "poison" and target.get("conditions", {}).has("protection_from_poison")) or (damage_type == "necrotic" and not target.get("aura_of_life_sources", []).is_empty())):
+		if not bypass_resistance and not bypass_layers.has("resistance") and (has_condition(target, "petrified") or marker_resists(target, damage_type) or damage_type in target.get("damage_resistances", []) or str(target.get("protection_from_energy_type", "")) == damage_type or (damage_type == "poison" and target.get("conditions", {}).has("protection_from_poison")) or (damage_type == "necrotic" and not target.get("aura_of_life_sources", []).is_empty())):
 			resolved = int(floor(float(resolved) / 2.0))
 		if damage_type in target.get("damage_vulnerabilities", []):
 			resolved *= 2
@@ -1298,6 +1456,20 @@ static func _end_damage_broken_spell_effects(target, party_damage: bool = true, 
 		if bool(record.get("end_on_any_damage", false)) or (party_damage and bool(record.get("end_on_target_damage", false))):
 			SpellEffects.remove(target, str(source), "damage", cause)
 	end_markers_with(target, "ends_on_damage")
+	# Batch 008: a source whose spell declares repeat_save_on_damage repeats its
+	# save each time the holder takes damage (Hideous Laughter, with Advantage).
+	last_damage_repeat_saves.clear()
+	if not is_alive_entity(target):
+		for source in SpellEffects.records(target).keys():
+			if bool(DataLoader.get_spell(str(SpellEffects.records(target)[source].get("spell_id", ""))).get("end_at_zero_hp", false)):
+				SpellEffects.remove(target, str(source), "zero_hp")
+	if is_alive_entity(target):
+		for source in SpellEffects.records(target).keys():
+			var damaged_record: Dictionary = SpellEffects.records(target).get(source, {})
+			var rule: Variant = DataLoader.get_spell(str(damaged_record.get("spell_id", ""))).get("repeat_save_on_damage", null)
+			if rule is Dictionary:
+				var damage_save := resolve_condition_spell_repeat_save(target, str(source), bool(rule.get("advantage", false)))
+				if bool(damage_save.get("success", false)): last_damage_repeat_saves.append(damage_save)
 	DamageWitnessRules.on_damage(target)
 	if not party_damage or not target is Dictionary:
 		return
@@ -1624,54 +1796,6 @@ static func revealed_target_traits(observer: Character, target_entity) -> Dictio
 	return result
 
 
-static func resolve_hunters_mark(caster: Character, target_entity: Dictionary, all_monsters: Array = []) -> Dictionary:
-	if caster == null or target_entity.is_empty():
-		return {"success": false, "message": "Hunter's Mark needs a valid target."}
-	var target_id := str(target_entity.get("id", ""))
-	if target_id.is_empty():
-		return {"success": false, "message": "Hunter's Mark target has no stable combat identity."}
-	var previous_target_id := str(caster.feature_uses.get("hunters_mark_target_id", ""))
-	if not previous_target_id.is_empty() and previous_target_id != target_id:
-		for monster in all_monsters:
-			if monster is Dictionary and str(monster.get("id", "")) == previous_target_id:
-				var prev_conds: Dictionary = monster.get("conditions", {})
-				prev_conds.erase("hunters_mark")
-				monster["conditions"] = prev_conds
-	var conditions: Dictionary = target_entity.get("conditions", {})
-	conditions["hunters_mark"] = 10
-	target_entity["conditions"] = conditions
-	caster.feature_uses["hunters_mark_target_id"] = target_id
-	caster.concentrating_on = {
-		"spell_id": "hunters_mark",
-		"targets": [target_entity],
-		"effects": [{"type": "hunters_mark", "dice": "1d6", "duration": 10}],
-	}
-	var message := "%s marks %s as their quarry." % [caster.character_name, target_entity.get("name", "the target")]
-	var result := {"success": true, "target_id": target_id, "message": message}
-	var revealed := revealed_target_traits(caster, target_entity)
-	if bool(revealed.get("known", false)):
-		result["revealed_traits"] = revealed
-		result["message"] = "%s %s reveals %s." % [message, " and ".join(revealed.get("sources", [])), str(revealed.get("summary", ""))]
-	return result
-
-
-## Resolve Hunter's Mark's extra damage on every weapon hit against its target.
-static func resolve_hunters_mark_damage(attacker: Character, target_entity: Dictionary) -> Dictionary:
-	if attacker == null or target_entity.is_empty():
-		return {"success": false, "damage": 0, "message": "No Hunter's Mark damage applies."}
-	var target_id := str(target_entity.get("id", ""))
-	if str(attacker.feature_uses.get("hunters_mark_target_id", "")) != target_id or not target_entity.get("conditions", {}).has("hunters_mark"):
-		return {"success": false, "damage": 0, "message": "Target is not marked by Hunter's Mark."}
-	var dice := "1d6"
-	for feature in attacker.features:
-		for effect in attacker._feature_effects(feature):
-			if effect.get("type", "") == "spell_damage_dice_override" and str(effect.get("spell_id", "")) == "hunters_mark":
-				dice = str(effect.get("dice", dice))
-	var rolled := Dice.parse_dice_string(dice)
-	var actual := int(resolve_damage(target_entity, rolled, "force", {}, false, false, attacker)["damage"])
-	return {"success": true, "damage": actual, "dice": dice, "damage_type": "force", "message": "Hunter's Mark deals +%d %s force damage." % [actual, dice]}
-
-
 ## Resolve a basic weapon attack.
 ## Returns a result dictionary describing the hit, miss, crit, damage, and logs.
 static func shillelagh_damage_die(character_level: int) -> String:
@@ -1826,7 +1950,7 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 		var target_conditions: Dictionary = target_entity.get("conditions", {})
 		for feature in attacker.features:
 			for effect in attacker._feature_effects(feature):
-				if effect.get("type", "") == "attack_advantage_against_condition" and target_conditions.has(str(effect.get("condition", ""))):
+				if effect.get("type", "") == "attack_advantage_against_condition" and target_conditions.has(str(effect.get("condition", ""))) and condition_owned_by(target_entity, str(effect.get("condition", "")), attacker):
 					advantage = true
 	if target_entity is Character and target_entity.has_feature("rogue_elusive") and not is_incapacitated(target_entity):
 		# Elusive cancels Advantage sources against the Rogue unless incapacitated.
@@ -1925,6 +2049,8 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 
 
 static func _settle_weapon_attack_context(context: Dictionary) -> Dictionary:
+	if has_marker(context["attacker"], "no_attacks_or_spells"):
+		return {"hit": false, "refused": true, "attack_roll": 0, "target_ac": 0, "message": "%s can't attack in this form." % context["attacker"].character_name}
 	var attacker: Character = context["attacker"]
 	var target_entity = context["target"]
 	var weapon_data: Dictionary = context["weapon_data"]
@@ -2015,6 +2141,16 @@ static func _settle_weapon_attack_context(context: Dictionary) -> Dictionary:
 		attack_result = adjusted.get("attack_result", attack_result)
 		target_ac = int(adjusted.get("target_ac", target_ac))
 		is_hit = is_crit or (not bool(attack_result.get("is_miss", false)) and int(attack_result.get("total", 0)) >= target_ac)
+	# Batch 008: decoys (Mirror Image) can take a hit meant for their holder.
+	if is_hit:
+		var decoy := resolve_decoy_hit(target_entity, reaction_decisions.get("weapon_visibility", {}).get("observer", attacker), int(weapon_data.get("attack_distance", weapon_data.get("range", 1))) * 5)
+		attack_result["decoy"] = decoy
+		if bool(decoy.get("diverted", false)):
+			is_hit = false
+			is_crit = false
+			attack_result["is_crit"] = false
+			reaction_msg += "[color=cyan]%s[/color] " % str(decoy.get("message", ""))
+
 	var token_replaced := bool(attack_result.get("roll_token_replaced", false))
 	var adjustment_cost_paid := false
 	var selected_payment_receipt: Dictionary = {}
@@ -2040,6 +2176,7 @@ static func _settle_weapon_attack_context(context: Dictionary) -> Dictionary:
 			"activity_damage": {},
 			"can_divine_smite": false,
 			"divine_smite_eligible": false,
+			"decoy": attack_result.get("decoy", {}),
 			"message": reaction_msg + "Miss! Attack roll %d vs AC %d" % [attack_result["total"], target_ac]
 		}
 		if token_replaced:
@@ -2231,8 +2368,8 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 	if str(weapon_data.get("type", "")) == "weapon" and SpellEffects.has_spell(attacker, "divine_favor"):
 		packet_inputs.append({"formula": "1d4", "type": "radiant", "label": "Divine Favor"})
 	# Marker riders (a curse's extra damage) are hit packets: doubled on a crit, settled last.
-	for rider in marker_damage_riders(target_entity, attacker):
-		packet_inputs.append({"formula": str(rider.dice), "type": str(rider.damage_type), "label": str(rider.label), "marker_condition": str(rider.condition), "requires_prior_damage": true})
+	for rider in marker_damage_riders(target_entity, attacker, true):
+		packet_inputs.append({"formula": str(rider.dice), "type": str(rider.damage_type), "label": str(rider.label), "marker_condition": str(rider.condition), "requires_prior_damage": bool(rider.get("requires_prior_damage", true))})
 	var additional_damage_roll := 0
 	for packet_value in packet_inputs:
 		var packet: Dictionary = packet_value
@@ -2282,6 +2419,17 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 	if item_damage > 0:
 		damage_roll += item_damage
 		damage_detail["modifiers"].append({"label": "Weapon bonus", "value": item_damage})
+	# Batch 009: enlarged weapons deal an extra 1d4 (doubled on a crit); reduced ones 1d4 less, never below 1.
+	var size_dice := 2 if bool(attack_result.get("is_crit", false)) else 1
+	if has_marker(attacker, "weapon_damage_d4_bonus"):
+		var size_bonus := 0
+		for _d in size_dice: size_bonus += Dice.roll(4, attacker)
+		damage_roll += size_bonus
+		damage_detail["modifiers"].append({"label": "Enlarged", "value": size_bonus})
+	elif has_marker(attacker, "weapon_damage_d4_penalty"):
+		var size_penalty := mini(Dice.roll(4, attacker), maxi(0, damage_roll - 1))
+		damage_roll -= size_penalty
+		damage_detail["modifiers"].append({"label": "Reduced", "value": -size_penalty})
 	var brutal_damage := 0
 	var brutal_dice := ""
 	if not brutal_effects.is_empty():
@@ -2749,6 +2897,9 @@ static func validate_spell_target(caster: Character, target_entity, spell_data: 
 	var trigger_paid := bool(spell_data.get("_reaction_trigger_paid", false)) and not DataLoader.get_spell(str(spell_data.get("id", ""))).has("_reaction_trigger_paid")
 	if str(spell_data.get("casting_time", "action")) == "reaction" and not trigger_paid:
 		return {"success": false, "message": "%s resolves only through its reaction boundary." % spell_data.get("name", "This spell")}
+	# Batch 008: an after_hit spell is cast only from the post-hit offer, which marks its paid copy.
+	if spell_data.has("after_hit") and not (bool(spell_data.get("_after_hit_paid", false)) and not DataLoader.get_spell(str(spell_data.get("id", ""))).has("_after_hit_paid")):
+		return {"success": false, "message": "%s is cast right after you hit a creature." % spell_data.get("name", "This spell")}
 	var recovery_spell_id := str(spell_data.get("id", ""))
 	if target_entity is Character and target_entity.is_dead() and recovery_spell_id not in ["revivify", "gentle_repose"]:
 		return {"success": false, "message": "A dead party member requires revival magic before ordinary creature spells can affect it."}
@@ -3058,7 +3209,7 @@ static func resolve_weapon_damage_riders(attacker: Character, target: Dictionary
 		var actual := int(resolve_damage(target, rolled, damage_type, {}, false, false, attacker)["damage"])
 		if once_per_turn:
 			attacker.feature_uses[marker] = turn_token
-		applied.append({"damage": actual, "damage_type": damage_type, "formula": formula, "feature_id": str(effect.get("feature_id", "cleric_blessed_strikes")), "source_instance_id": str(effect.get("source_instance_id", "")), "option_id": str(effect.get("id", "")), "use_limit": use_limit, "payment_waived": payment_waived, "pool_cost": use_cost if not use_limit.is_empty() else 0, "payment_source_instance_id": replacement_payment_source, "replacement_payment": replacement_payment_receipt.duplicate(true), "grant_instance_id": str(grant.get("grant_instance_id", "")), "roll_id": int(attack_receipt.get("weapon_rider_roll_id", 0))})
+		applied.append({"damage": actual, "damage_type": damage_type, "formula": formula, "name": str(effect.get("name", str(effect.get("id", "Damage rider")).capitalize())), "feature_id": str(effect.get("feature_id", "cleric_blessed_strikes")), "source_instance_id": str(effect.get("source_instance_id", "")), "option_id": str(effect.get("id", "")), "use_limit": use_limit, "payment_waived": payment_waived, "pool_cost": use_cost if not use_limit.is_empty() else 0, "payment_source_instance_id": replacement_payment_source, "replacement_payment": replacement_payment_receipt.duplicate(true), "grant_instance_id": str(grant.get("grant_instance_id", "")), "roll_id": int(attack_receipt.get("weapon_rider_roll_id", 0))})
 	return applied
 
 

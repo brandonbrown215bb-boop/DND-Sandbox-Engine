@@ -20,9 +20,17 @@ ability spread, skills, tools, equipment or 50 GP, and fixed Origin feat once.
 Legacy characters keep their existing species ability bonuses; background
 characters do not stack those bonuses. See the
 [background boundary](docs/planning/vocabulary-slices.md#background-acquisition-at-creation).
-Savage Attacker and Alert now have their combat rules. Magic Initiate remains
-pending, including its spells and casting ability. Alert
-now supplies initiative proficiency and the willing exchange before combat.
+Savage Attacker and Alert now have their combat rules. Magic Initiate's spell
+choices, casting ability and free cast are delivered (CXM-60, Magic Initiate
+only; see the [boundary](docs/planning/vocabulary-slices.md#magic-initiate-spell-choices)).
+Alert now supplies initiative proficiency and the willing exchange before combat.
+
+**Life Domain, Hunter and Thief have their level 3–5 features (2026-11-27)** in
+shared vocabulary, and **Hunter's Mark is a shared SC-20 spell** with its
+per-hit rider and move-on-drop. See the
+[subclass boundary](docs/planning/vocabulary-slices.md#crown-level-35-subclasses).
+That covers Hunter's Mark, Colossus Slayer and Horde Breaker under CXM-19; Hex,
+Guiding Bolt, Divine Favor and Sneak Attack still use native riders.
 
 Class starting kits and alternatives now use generic creation controls across
 all twelve classes, including Fighter A/B/C and expanded packs. Wizard's

@@ -52,6 +52,12 @@ static func get_size(target) -> String:
 		if obj.has("size") and not str(obj["size"]).is_empty():
 			var s := str(obj["size"]).to_lower().strip_edges()
 			if s in VALID_SIZES:
+				# Batch 009: a creature under Enlarge/Reduce changes one size category.
+				var shift := 1 if CombatAction.has_condition(target, "enlarge") else (-1 if CombatAction.has_condition(target, "reduce") else 0)
+				if shift != 0:
+					var rank := clampi(int(SIZE_RANKS.get(s, 3)) + shift, 1, 6)
+					for sz in SIZE_RANKS:
+						if int(SIZE_RANKS[sz]) == rank: return sz
 				return s
 		if obj.has("definition_id"):
 			var item := DataLoader.get_item(str(obj["definition_id"]))
@@ -622,7 +628,7 @@ static func has_hover(actor) -> bool:
 	if actor == null:
 		return false
 	if actor is Character:
-		return actor.has_feature("hover") or actor.has_condition("hover") or SpellEffects.has_spell(actor, "levitate")
+		return actor.has_feature("hover") or actor.has_condition("hover") or SpellEffects.has_spell(actor, "levitate") or CombatAction.has_marker(actor, "gaseous_movement")
 	if actor is Dictionary:
 		return bool(actor.get("hover", false))
 	return false

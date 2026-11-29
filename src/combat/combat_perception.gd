@@ -51,6 +51,7 @@ static func condition_dim_light_radius_hexes(entity: Dictionary) -> int:
 static func can_see_target(observer, target, observer_position: Vector2i, target_position: Vector2i, grid: HexGrid) -> bool:
 	if observer == null or grid == null:
 		return false
+	if on_other_plane(observer, target): return false
 	if observer is Character and observer.familiar_senses != null:
 		var familiar: Character = observer.familiar_senses
 		var bond: Dictionary = FamiliarRules.state(observer)
@@ -111,7 +112,7 @@ static func _can_see(observer, target, origin: Vector2i, destination: Vector2i, 
 		if not _has_truesight(observer, feet) and not _sees_magical_darkness(observer, feet, str(source), darkness_sources[source]):
 			return false
 	var sees_invisible := CombatAction.can_perceive_invisible(observer, feet)
-	if target != null and CombatAction.is_invisible(target, not ignore_hidden) and not sees_invisible:
+	if target != null and CombatAction.is_invisible(target, not ignore_hidden) and not sees_invisible and not CombatAction.knows_location_by_source(observer, target):
 		return false
 	return _target_is_illuminated(observer, destination, grid, feet)
 
@@ -126,12 +127,20 @@ static func reveal_location(observer, target, position: Vector2i, grid: HexGrid)
 	grid.observer_locations[owner][subject] = {"position": position, "revision": _concealment_revision(target)}
 
 
+## Batch 009: a creature on the Ethereal Plane (an `untargetable` marker) can
+## only be perceived by creatures there too.
+static func on_other_plane(observer, target) -> bool:
+	if target == null or observer == null or is_same(observer, target): return false
+	return CombatAction.has_marker(target, "untargetable") != CombatAction.has_marker(observer, "untargetable")
+
+
 static func can_locate_target(observer, target, origin: Vector2i, destination: Vector2i, grid: HexGrid) -> bool:
 	if observer == null or target == null or grid == null: return false
+	if on_other_plane(observer, target): return false
 	if can_see_target(observer, target, origin, destination, grid) or has_required_sense(observer, target, origin, destination, grid, "tremorsense"):
 		reveal_location(observer, target, destination, grid)
 		return true
-	if not _has_condition(target, "hidden"):
+	if not _has_condition(target, "hidden") or CombatAction.knows_location_by_source(observer, target):
 		# Encounter occupants have known locations until they Hide. Invisible is
 		# not Hidden; hearing/guess-square controls are a separate host.
 		return true

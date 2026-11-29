@@ -6,10 +6,12 @@ const ACTIONS := ["help_check", "ready", "dash", "disengage", "dodge", "hide", "
 const LABELS := {"help_check":"Help a skill/tool check", "ready":"Ready", "dash":"Dash", "disengage":"Disengage", "dodge":"Dodge", "hide":"Hide", "help_attack":"Help an attack", "stabilize":"Help: stabilize", "search":"Search", "utilize":"Utilize a room object", "study":"Study a room source", "influence":"Influence a creature"}
 const HIDE_SOURCE := "ordinary_action:hide"
 ## Actions an `action_cost_substitution` may name. `magic_item` is activating a
-## held magic item that normally takes the Magic action.
-const SUBSTITUTABLE_ACTIONS := ["dash", "disengage", "dodge", "hide", "utilize", "study", "influence", "magic_item"]
+## held magic item that normally takes the Magic action. `help` covers every Help
+## form (check, attack, stabilize).
+const SUBSTITUTABLE_ACTIONS := ["dash", "disengage", "dodge", "hide", "utilize", "study", "influence", "magic_item", "search", "help", "ready"]
+const HELP_FORMS := ["help_check", "help_attack", "stabilize"]
 const SUBSTITUTE_COSTS := ["bonus_action"]
-const COST_LABELS := {"action":"Action", "bonus_action":"Bonus Action", "magic_action":"Magic Action"}
+const COST_LABELS := {"action":"Action", "bonus_action":"Bonus Action", "magic_action":"Magic Action", "hasted_action":"Haste action"}
 
 
 ## Generic `action_cost_substitution`: owned effects that let named actions be
@@ -17,9 +19,15 @@ const COST_LABELS := {"action":"Action", "bonus_action":"Bonus Action", "magic_a
 static func substitute_costs(actor, action: String) -> Array[String]:
 	var costs: Array[String] = []
 	if not actor is Character: return costs
+	var key := "help" if action in HELP_FORMS else action
 	for effect in actor.get_feature_effects("action_cost_substitution"):
-		if action in effect.get("actions", []) and str(effect.get("cost", "")) not in costs:
+		if key in effect.get("actions", []) and str(effect.get("cost", "")) not in costs:
 			costs.append(str(effect.get("cost", "")))
+	# A live spell source the actor holds can grant the same substitution (Expeditious Retreat).
+	for record in SpellEffects.records(actor).values():
+		var granted: Variant = record.get("action_cost_substitution") if record is Dictionary else null
+		if granted is Dictionary and key in granted.get("actions", []) and str(granted.get("cost", "")) not in costs and record.get("conditions", []).any(func(c): return CombatAction.has_condition(actor, str(c))):
+			costs.append(str(granted.get("cost", "")))
 	return costs
 
 
@@ -110,7 +118,13 @@ static func search(actor: Character, origin: Vector2i, enemies: Array, grid: Hex
 		# Reuse the represented 60-foot hearing boundary; no sound propagation
 		# around corners or through walls is inferred. Deafened auto-fails.
 		if dc <= 0 or not _alive(target) or not CombatAction.has_condition(target, "hidden") or not CombatNoiseRules.can_hear(actor, origin, position, grid, CombatNoiseRules.VERBAL_SOUND, target, LocalRoomCombat.room()): continue
-		if not bool(check.get("auto_failed", false)) and int(check.get("total", -99)) >= dc:
+		var total := int(check.get("total", -99))
+		# A mark like Hunter's Mark gives its caster Advantage to find that creature:
+		# roll the second d20 for this creature only and keep the higher total.
+		if not bool(check.get("auto_failed", false)) and total < dc and CombatAction.has_find_advantage(actor, target, "Perception"):
+			var second := EventResolver.resolve_skill_check(actor, {"ability":"WIS", "skill":"Perception", "sense":"hearing", "dc":0}, {}, context)
+			total = maxi(total, int(second.get("total", -99)))
+		if not bool(check.get("auto_failed", false)) and total >= dc:
 			remove_hidden(target)
 			CombatPerception.reveal_location(actor, target, position, grid)
 			found += 1

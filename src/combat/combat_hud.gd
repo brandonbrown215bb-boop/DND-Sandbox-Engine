@@ -107,7 +107,7 @@ func request_reaction(owner_label: String, reaction_id: String, detail: String, 
 	return bool(decision["accepted"])
 
 
-func _request_check_help(owner: Character, turn: int) -> void:
+func _request_check_help(owner: Character, turn: int, cost: String = "action") -> void:
 	var options: Array[String] = []
 	var labels := {}
 	var owned := CheckHelpRules.options(owner)
@@ -120,7 +120,9 @@ func _request_check_help(owner: Character, turn: int) -> void:
 	var mode_labels := {"physical":"Physical help", "verbal":"Verbal help"}
 	var mode := await _request_popup_choice("Help: choose assistance method", modes, mode_labels)
 	if mode.is_empty() or active_character != owner or turn != CombatAction.active_turn_serial: return
-	action_selected.emit("ordinary_action", {"action":"help_check", "proficiency_kind":choice.kind, "proficiency":choice.name, "help_mode":mode})
+	var payload := {"action":"help_check", "proficiency_kind":choice.kind, "proficiency":choice.name, "help_mode":mode}
+	if cost != "action": payload["cost"] = cost
+	action_selected.emit("ordinary_action", payload)
 
 
 func _show_ordinary_actions() -> void:
@@ -142,7 +144,7 @@ func _show_ordinary_actions() -> void:
 		if owner != active_character or turn != CombatAction.active_turn_serial: return
 		var entry: Dictionary = entries[index]
 		if entry.action == "help_check":
-			_request_check_help(owner, turn)
+			_request_check_help(owner, turn, entry.cost)
 		else:
 			var payload := {"action":entry.action}
 			if entry.cost != "action": payload["cost"] = entry.cost
@@ -616,6 +618,8 @@ func _show_spell_selection() -> void:
 		var disabled_reason := ""
 		if str(spell_data.get("trigger", "")) == "after_melee_weapon_or_unarmed_hit":
 			disabled_reason = "Cast after a melee hit"
+		elif spell_data.has("after_hit"):
+			disabled_reason = "Cast after a melee hit" if str(spell_data.after_hit.get("attack", "")) == "melee_or_unarmed" else "Cast after a weapon hit"
 		elif str(spell_data.get("casting_time", "action")) == "reaction":
 			disabled_reason = "Reaction only"
 		var slot_key := str(CombatAction.get_spell_slot_level(active_character, spell_data))
@@ -700,17 +704,41 @@ func _show_feature_selection() -> void:
 	set_mode(Mode.FEATURE)
 	feature_list.clear()
 	features_registered.clear()
-	var held_wand_id := active_character.inventory.equipped_instance_id(Inventory.Slot.HANDS)
-	var held_wand := active_character.inventory.get_instance(held_wand_id)
-	if str(held_wand.get("definition_id", "")) == "wand_of_magic_missiles":
-		var charges := int(held_wand.get("state", {}).get("charges", 0))
-		var activation_costs: Array = ["magic_action"] + OrdinaryActionRules.substitute_costs(active_character, "magic_item")
-		for charge_count in range(1, mini(3, charges) + 1):
+	var held_item_id := active_character.inventory.equipped_instance_id(Inventory.Slot.HANDS)
+	var activation := active_character.inventory.held_activation(held_item_id)
+	if not activation.is_empty():
+		var base_cost := str(activation.action_cost)
+		var activation_costs: Array = [base_cost]
+		for substitute in OrdinaryActionRules.substitute_costs(active_character, "magic_item"):
+			if substitute not in activation_costs: activation_costs.append(substitute)
+		for charge_count in range(int(activation.minimum_charges), mini(int(activation.maximum_charges), int(activation.charges)) + 1):
 			for cost in activation_costs:
 				var disabled := turn_budget != null and not turn_budget.can_spend(cost)
-				feature_list.add_item("Wand of Magic Missiles (%d charge%s, %s)%s" % [charge_count, "" if charge_count == 1 else "s", str(OrdinaryActionRules.COST_LABELS.get(cost, cost)), " [Unavailable]" if disabled else ""])
+				feature_list.add_item("%s (%d charge%s, %s)%s" % [str(activation.name), charge_count, "" if charge_count == 1 else "s", str(OrdinaryActionRules.COST_LABELS.get(cost, cost)), " [Unavailable]" if disabled else ""])
 				feature_list.set_item_disabled(feature_list.get_item_count() - 1, disabled)
-				features_registered.append({"id": "wand_of_magic_missiles_activate", "instance_id": held_wand_id, "charges": charge_count, "cost": cost, "type": "active"})
+				features_registered.append({"id": "magic_item_activate", "instance_id": held_item_id, "charges": charge_count, "cost": cost, "type": "active"})
+	if SpellRetargetRules.open(active_character):
+		var retarget_cost := SpellRetargetRules.action_cost(active_character)
+		var retarget_name := str(SpellRetargetRules.spell_for(active_character).get("name", "spell"))
+		var retarget_disabled := turn_budget != null and not turn_budget.can_spend(retarget_cost)
+		feature_list.add_item("Move %s (%s)%s" % [retarget_name, str(OrdinaryActionRules.COST_LABELS.get(retarget_cost, retarget_cost)), " [Unavailable]" if retarget_disabled else ""])
+		feature_list.set_item_disabled(feature_list.get_item_count() - 1, retarget_disabled)
+		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "Its target dropped to 0 Hit Points. Choose a new creature you can see within range.")
+		features_registered.append({"id": "spell_retarget", "name": "Move " + retarget_name, "type": "active", "action_cost": retarget_cost})
+	var movable_zone := SharedZones.movable_for(SharedZones.host(), active_character)
+	if not movable_zone.is_empty():
+		var zone_cost := SharedZones.move_cost(movable_zone)
+		var zone_disabled := turn_budget != null and not turn_budget.can_spend(zone_cost)
+		feature_list.add_item("%s (%s)%s" % [SharedZones.move_label(movable_zone), str(OrdinaryActionRules.COST_LABELS.get(zone_cost, zone_cost)), " [Unavailable]" if zone_disabled else ""])
+		feature_list.set_item_disabled(feature_list.get_item_count() - 1, zone_disabled)
+		features_registered.append({"id": "shared_zone_move", "name": SharedZones.move_label(movable_zone), "type": "active", "action_cost": zone_cost})
+	for granted in SpellGrantedActions.available(active_character):
+		var granted_cost := str(granted.cost)
+		var granted_disabled := turn_budget != null and not turn_budget.can_spend(granted_cost)
+		feature_list.add_item("%s (%s)%s" % [SpellGrantedActions.label(granted), str(OrdinaryActionRules.COST_LABELS.get(granted_cost, granted_cost)), " [Unavailable]" if granted_disabled else ""])
+		feature_list.set_item_disabled(feature_list.get_item_count() - 1, granted_disabled)
+		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "Granted by %s: no new slot." % str(granted.spell.get("name", "a spell")))
+		features_registered.append({"id": "spell_granted_action", "granted_key": str(granted.key), "name": SpellGrantedActions.label(granted), "type": "active", "action_cost": granted_cost})
 	var berries_available := SpellEffects.goodberry_count_for_party(PartyManager.characters.values())
 	if berries_available > 0:
 		var berry_disabled := turn_budget != null and not turn_budget.can_spend("bonus_action")
@@ -1121,7 +1149,7 @@ func _on_feature_selected(index: int) -> void:
 		if active_character == feature_owner:
 			action_selected.emit("dismiss_timed_numeric_modifier", {"source_instance_id": str(feature.get("source_instance_id", "")), "grant_instance_id": str(feature.get("grant_instance_id", ""))})
 		return
-	if str(feature.get("id", "")) == "wand_of_magic_missiles_activate":
+	if str(feature.get("id", "")) == "magic_item_activate":
 		if active_character == feature_owner:
 			action_selected.emit("activate_magic_item", {"instance_id": str(feature.get("instance_id", "")), "charges": int(feature.get("charges", 0)), "cost": str(feature.get("cost", "magic_action"))})
 		return
@@ -1136,6 +1164,18 @@ func _on_feature_selected(index: int) -> void:
 	if str(feature.get("id", "")) == "dancing_lights_move":
 		if active_character == feature_owner:
 			action_selected.emit("move_dancing_lights", {})
+		return
+	if str(feature.get("id", "")) == "spell_retarget":
+		if active_character == feature_owner:
+			action_selected.emit("retarget_spell", {})
+		return
+	if str(feature.get("id", "")) == "shared_zone_move":
+		if active_character == feature_owner:
+			action_selected.emit("move_shared_zone", {})
+		return
+	if str(feature.get("id", "")) == "spell_granted_action":
+		if active_character == feature_owner:
+			action_selected.emit("use_granted_spell", {"granted_key": str(feature.get("granted_key", ""))})
 		return
 	if str(feature.get("id", "")) == "moonbeam_move":
 		if active_character == feature_owner:
@@ -2621,6 +2661,7 @@ func request_roll_token_replacement(roller_name: String, test_label: String, opt
 	dialog.popup_centered(Vector2i(460, 210))
 	var timeout := get_tree().create_timer(15.0)
 	while not decision["done"] and timeout.time_left > 0.0:
+		if not is_inside_tree(): break # the scene closed while the prompt was open
 		await get_tree().process_frame
 	var selected_idx := int(decision["selected_index"])
 	# Release the exclusive modal before an ordered cast opens its next choice.

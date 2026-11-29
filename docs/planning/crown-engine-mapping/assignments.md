@@ -344,6 +344,8 @@ Deliver: Weapon-only versus caster attack predicates, next-attack consumption, b
 
 Source check (2026-11-09): Native riders: Hunter's Mark (src/combat/combat_action.gd:1534), also hardcoded as target.marked_by_actor in src/combat/shared_step_executor.gd:552; Guiding Bolt, Divine Favor, Sneak Attack. Replace them. Only retargeting is new.
 
+Runtime (2026-11-28): partial. Hunter's Mark is shared data with a source damage rider and zero-HP retarget; the native Hunter's Mark rider is removed. Colossus Slayer and Horde Breaker are delivered in the [subclass boundary](../vocabulary-slices.md#crown-level-35-subclasses). Remaining: Hex, Guiding Bolt, Divine Favor and Sneak Attack still use native riders, and `target.marked_by_actor` (src/combat/shared_step_executor.gd:564) still names the `hunters_mark` condition, so it can't serve Hex.
+
 Acceptance: Real eligible/unrelated/off-turn/critical attacks and spells; first-hit/next-attack/miss consumption follows source. Retarget legal later-turn Bonus only after marked target0. Multi-step/projectile hits neither drop nor multiply riders; source ending leaves siblings.
 
 Evidence: [captured-grants.md](../../../docs/mechanics/captured-grants.md), [source-end-rules.md](../../../docs/mechanics/source-end-rules.md), [combat_action.gd](../../../src/combat/combat_action.gd).
@@ -1017,6 +1019,8 @@ Consumers: All79 character candidates; ten feats/22 invocations/10 Metamagics, s
 Reuse: Generation/feat prerequisites/repeat-parameter controls, G2 all-class choices and real repeatable Skilled/source grants accepted.
 
 Deliver: Source ten feats/feature/invocation/Metamagic choices, dependency-safe replacement/cadence, ASI/Grappler ability ownership; Origin fixed list versus Lessons different-feat limit. Do not redo chooser/Skilled.
+
+Runtime (2026-11-27): Magic Initiate only. Its spell choices, casting ability, Long Rest free cast and level-up replacement are delivered; see the [Magic Initiate boundary](../vocabulary-slices.md#magic-initiate-spell-choices). The other feats, invocations, Metamagics and style/Order/Land cadence remain.
 
 Acceptance: Actual creation/training legal/illegal/class-total prerequisites/repeated parameters/dependency removal. Level4 ASI/CON HP once, Magic Initiate level replace, Fighter style and Land rest cadence. Back/reset/stale confirm and both DTOs keep independent sources.
 

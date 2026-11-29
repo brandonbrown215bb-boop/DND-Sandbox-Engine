@@ -195,6 +195,17 @@ static func choose_orders_and_types(cast: SpellCastContext) -> bool:
 	var condition_options: Array = SharedSpell.condition_choices(cast.spell) if SharedSpell.uses(cast.spell) else cast.spell.get("condition_options", [])
 	if SharedSpell.uses(cast.spell) and not SharedSpell.per_target_condition_choices(cast.spell).is_empty():
 		condition_options = [] # Asked per creature after choosing the area, before payment.
+	if not condition_options.is_empty() and SharedSpell.uses(cast.spell) and SharedSpell.condition_choice_removes(cast.spell):
+		# Ending a condition: offer only the listed conditions the target actually has.
+		var holder = SpellCastTargeting._creature_entity_at(cast, cast.target_coord)
+		condition_options = condition_options.filter(func(c): return holder != null and CombatAction.has_condition(holder, str(c)))
+		if condition_options.is_empty():
+			cast.hud.add_log("%s has none of the conditions %s can end." % [SpellCastTargeting._creature_name(holder) if holder != null else "The target", str(cast.spell.get("name", "the spell"))])
+			cast.highlight_reachable.call()
+			return false
+		if condition_options.size() == 1:
+			cast.spell["_chosen_condition"] = condition_options[0]
+			condition_options = []
 	if not condition_options.is_empty():
 		var selected_condition := await cast.hud.request_damage_type_choice(condition_options, str(cast.spell.get("name", "Spell")))
 		if selected_condition not in condition_options:

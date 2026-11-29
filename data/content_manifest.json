@@ -3496,6 +3496,230 @@
       "replaces": [
         "res://data/core/spells/imported_spells.json#101"
       ]
+    },
+    {
+      "type": "spell",
+      "id": "hunters_mark",
+      "winner": "res://data/core/spells/crown_sc_20.json#1",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#100"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "mind_spike",
+      "winner": "res://data/core/spells/conversion_batch_003.json#1",
+      "replaces": [
+        "res://data/core/spells/srd_additional_spells.json#101"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "lesser_restoration",
+      "winner": "res://data/core/spells/conversion_batch_003.json#2",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#109"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "dispel_magic",
+      "winner": "res://data/core/spells/conversion_batch_004.json#1",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#56"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "vampiric_touch",
+      "winner": "res://data/core/spells/conversion_batch_004.json#2",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#189"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "hex",
+      "winner": "res://data/core/spells/conversion_batch_005.json#1",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#97"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "expeditious_retreat",
+      "winner": "res://data/core/spells/conversion_batch_005.json#2",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#67"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "dragons_breath",
+      "winner": "res://data/core/spells/conversion_batch_005.json#3",
+      "replaces": [
+        "res://data/core/spells/srd_additional_spells.json#52"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "call_lightning",
+      "winner": "res://data/core/spells/conversion_batch_005.json#4",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#26"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "flame_blade",
+      "winner": "res://data/core/spells/conversion_batch_005.json#5",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#78"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "silence",
+      "winner": "res://data/core/spells/conversion_batch_006.json#1",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#165"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "web",
+      "winner": "res://data/core/spells/conversion_batch_006.json#2",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#194"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "stinking_cloud",
+      "winner": "res://data/core/spells/conversion_batch_006.json#3",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#178"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "flaming_sphere",
+      "winner": "res://data/core/spells/conversion_batch_006.json#4",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#79"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "gust_of_wind",
+      "winner": "res://data/core/spells/conversion_batch_006.json#5",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#90"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "haste",
+      "winner": "res://data/core/spells/conversion_batch_007.json#1",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#92"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "slow",
+      "winner": "res://data/core/spells/conversion_batch_007.json#2",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#169"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "tashas_hideous_laughter",
+      "winner": "res://data/core/spells/conversion_batch_008.json#1",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#180"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "hellish_rebuke",
+      "winner": "res://data/core/spells/conversion_batch_008.json#2",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#95"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "searing_smite",
+      "winner": "res://data/core/spells/conversion_batch_008.json#3",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#157"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "shining_smite",
+      "winner": "res://data/core/spells/conversion_batch_008.json#4",
+      "replaces": [
+        "res://data/core/spells/srd_additional_spells.json#129"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "ensnaring_strike",
+      "winner": "res://data/core/spells/conversion_batch_008.json#5",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#64"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "mirror_image",
+      "winner": "res://data/core/spells/conversion_batch_008.json#6",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#130"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "feather_fall",
+      "winner": "res://data/core/spells/conversion_batch_009.json#1",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#71"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "enlarge/reduce",
+      "winner": "res://data/core/spells/conversion_batch_009.json#2",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#63"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "fear",
+      "winner": "res://data/core/spells/conversion_batch_009.json#3",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#70"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "blink",
+      "winner": "res://data/core/spells/conversion_batch_009.json#4",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#22"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "gaseous_form",
+      "winner": "res://data/core/spells/conversion_batch_009.json#5",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#83"
+      ]
     }
   ]
 }

@@ -248,8 +248,13 @@ static func payment_choices(character: Character, spell_id: String) -> Array[Dic
 static func reaction_key(character: Character, spell_id: String) -> String:
 	return "spell_payment:%s:%s" % [SpellEffects.caster_id(character), spell_id]
 
-static func spend_reaction(character: Character, spell_id: String, decisions: Dictionary) -> Dictionary:
-	if character.untrained_worn_armor() or not character.reaction_available or CombatAction.is_incapacitated(character): return {}
+## Batch 008: pay a non-Reaction cast chosen through payment_choices (a
+## post-hit Bonus Action spell); the caller spends that action itself.
+static func spend_cast(character: Character, spell_id: String, choice: Dictionary) -> Dictionary:
+	return spend_reaction(character, spell_id, {reaction_key(character, spell_id): choice}, false)
+
+static func spend_reaction(character: Character, spell_id: String, decisions: Dictionary, consume_reaction: bool = true) -> Dictionary:
+	if character.untrained_worn_armor() or (consume_reaction and not character.reaction_available) or CombatAction.is_incapacitated(character): return {}
 	var supplied: Variant = decisions.get(reaction_key(character, spell_id), {})
 	if not supplied is Dictionary: return {}
 	var selection: Dictionary = supplied
@@ -288,6 +293,7 @@ static func spend_reaction(character: Character, spell_id: String, decisions: Di
 			if not character.inventory.spend_instance_charges(str(permission.source_id), int(permission.charge_cost)): return {}
 		_: return {}
 	result["payment"] = CastInterruptionRules.payment_receipt(character, selection, result if str(selection.get("_spell_payment_kind", "")) == "slot" else {}, permission)
+	if not consume_reaction: return result
 	result["reaction_spent"] = true
 	character.reaction_available = false
 	return result

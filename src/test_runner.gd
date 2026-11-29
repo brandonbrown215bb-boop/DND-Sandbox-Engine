@@ -147,6 +147,14 @@ func _ready() -> void:
 	_run_group("spells", _test_conjure_woodland_beings_spell)
 	_run_group("spells", _test_spirit_guardians_spell)
 	_run_group("spells", _test_aura_of_life_spell)
+	_run_group("spells", func(): HuntersMarkChecks.run(_assert)) # SC-20
+	_run_group("spells", func(): ConversionBatch003Checks.run(_assert)) # Mind Spike, Lesser Restoration
+	_run_group("spells", func(): ConversionBatch004Checks.run(_assert)) # Dispel Magic, Vampiric Touch
+	_run_group("spells", func(): ConversionBatch005Checks.run(_assert)) # granted actions
+	_run_group("spells", func(): ConversionBatch006Checks.run(_assert)) # shared zones
+	_run_group("spells", func(): ConversionBatch007Checks.run(_assert)) # Haste, Slow
+	_run_group("spells", func(): ConversionBatch008Checks.run(_assert)) # Hideous Laughter, Hellish Rebuke, smites, Mirror Image
+	_run_group("spells", func(): ConversionBatch009Checks.run(_assert)) # Feather Fall, Enlarge/Reduce, Fear, Blink, Gaseous Form
 	_run_group("spells", _test_moonbeam_spell)
 	_run_group("spells", _test_plant_growth_spell)
 	_run_group("spells", _test_barkskin_spell)
@@ -653,7 +661,7 @@ func _test_data_loader() -> void:
 	_assert(not bless.get("effects", []).is_empty(), "curated bless effects survive imported collision")
 	_assert(not shield.get("effects", []).is_empty(), "curated shield effects survive imported collision")
 	_assert(hunters_mark.get("casting_time", "") == "bonus_action" and hunters_mark.get("concentration", false), "Hunter's Mark is a curated concentration bonus-action spell")
-	_assert(hunters_mark.get("effects", [])[0].get("type", "") == "hunters_mark", "Hunter's Mark has a production mark effect")
+	_assert(hunters_mark.get("effects", [])[0].get("type", "") == "grant_condition" and hunters_mark.get("effects", [])[0].get("condition", "") == "hunters_mark" and SharedSpell.uses(hunters_mark), "Hunter's Mark has a production shared mark effect")
 	for crown_monster_id in ["goblin", "goblin_chief", "skeleton", "zombie", "wolf", "bandit", "giant_spider", "ooze", "wight", "lich_king"]:
 		var crown_monster: Dictionary = DataLoader.get_monster(crown_monster_id)
 		_assert(not crown_monster.is_empty() and not crown_monster.get("attacks", []).is_empty() and not str(crown_monster.get("ai_behavior", "")).is_empty(), "Crown monster %s has validated combat actions and AI metadata" % crown_monster_id)
@@ -955,7 +963,12 @@ func _test_data_loader() -> void:
 		{"STR": 16, "DEX": 10, "CON": 14, "INT": 8, "WIS": 10, "CHA": 16})
 	blessed_paladin.level_up()
 	var chose_blessed := ClassProgression.choose_feature_option(blessed_paladin, "paladin_fighting_style", "blessed_warrior")
-	var blessed_cantrips: Array[String] = ["guidance", "sacred_flame", "bless", "cure_wounds", "command"]
+	# Keep the level-1 prepared picks (only one may change on level-up) and fill the new slot.
+	var blessed_cantrips: Array[String] = ["guidance", "sacred_flame"]
+	for prior in blessed_paladin.feature_choices.get(blessed_paladin.get_spellcasting_feature_id(), []):
+		if int(DataLoader.get_spell(str(prior)).get("level", 0)) > 0 and str(prior) not in blessed_cantrips: blessed_cantrips.append(str(prior))
+	for extra in ["bless", "cure_wounds", "command"]:
+		if blessed_cantrips.size() < 2 + blessed_paladin.get_spellcasting_capacity("prepared_spells") and extra not in blessed_cantrips: blessed_cantrips.append(extra)
 	var blessed_spells_chosen := ClassProgression.choose_spell_selection(blessed_paladin, blessed_cantrips)
 	var restored_blessed_paladin := Character.new()
 	restored_blessed_paladin.from_dict(blessed_paladin.to_dict())
@@ -1349,25 +1362,10 @@ func _test_combat_action() -> void:
 	mark_target["id"] = "hunters_mark_target"
 	mark_target["current_hp"] = 100
 	mark_target["max_hp"] = 100
-	var hunters_mark_spell: Dictionary = DataLoader.get_spell("hunters_mark")
-	ranger_for_test.spell_slots["1"] = 1
-	var hunters_mark_blocked_cast := CombatAction.resolve_spell(ranger_for_test, mark_target, hunters_mark_spell, true, {}, [], 1, 90)
-	_assert(not SpellSupport.is_available(hunters_mark_spell) and hunters_mark_blocked_cast.get("unavailable", false) and ranger_for_test.spell_slots["1"] == 1 and not mark_target.get("conditions", {}).has("hunters_mark"), "Hunter's Mark refuses unsupported clauses before consuming its slot or marking a target")
-	var hunters_mark_result := CombatAction.resolve_hunters_mark(ranger_for_test, mark_target)
-	_assert(hunters_mark_result.get("success", false) and mark_target.get("conditions", {}).has("hunters_mark"), "The shared Hunter's Mark condition helper tracks the selected target")
-	_assert(hunters_mark_spell.get("rules_source", "") == "SRD 5.2.1" and hunters_mark_spell.get("duration_seconds", 0) == 3600 and hunters_mark_spell.get("upcast", {}).get("concentration_seconds_by_slot_level", {}).get("5+", 0) == 86400, "Hunter's Mark records 2024 force damage, duration, and upcast metadata")
-	var mark_damage := CombatAction.resolve_hunters_mark_damage(ranger_for_test, mark_target)
-	_assert(mark_damage.get("success", false) and mark_damage.get("damage", 0) >= 1 and mark_damage.get("dice", "") == "1d6" and mark_damage.get("damage_type", "") == "force" and mark_target.get("current_hp", 100) < 100, "Hunter's Mark adds 1d6 force damage to a weapon-hit follow-up")
+	# SC-20: the cast itself, its rider and Foe Slayer are covered by HuntersMarkChecks.
 	for _level in range(15):
 		ranger_for_test.level_up()
 	_assert(ranger_for_test.has_feature("ranger_foe_slayer"), "Ranger gains Foe Slayer at level 20")
-	var epic_mark_target := _monster_inst("goblin")
-	epic_mark_target["id"] = "epic_hunters_mark_target"
-	epic_mark_target["current_hp"] = 100
-	epic_mark_target["max_hp"] = 100
-	CombatAction.resolve_hunters_mark(ranger_for_test, epic_mark_target)
-	var epic_mark_damage := CombatAction.resolve_hunters_mark_damage(ranger_for_test, epic_mark_target)
-	_assert(epic_mark_damage.get("dice", "") == "1d10", "Foe Slayer increases Hunter's Mark damage to 1d10")
 	var cleric_spellcasting: Character = _fresh_char("Cleric Spellcasting", "human", "cleric",
 		{"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 16, "CHA": 10})
 	_assert(ClassProgression.pending_feature_choices(cleric_spellcasting) == ["cleric_divine_order"] and not ClassProgression.choose_feature_option(cleric_spellcasting, "cleric_divine_order", "invalid"), "Cleric Divine Order creates one saved choice and rejects unknown options")

@@ -1,0 +1,269 @@
+[
+  {
+    "id": "hex",
+    "name": "Hex",
+    "description": "You place a curse on a creature that you can see within range. Until the spell ends, you deal an extra 1d6 Necrotic damage to the target whenever you hit it with an attack roll. Also, choose one ability when you cast the spell. The target has Disadvantage on ability checks made with the chosen ability. If the target drops to 0 Hit Points before this spell ends, you can take a Bonus Action on a later turn to curse a new creature. Using a Higher-Level Spell Slot: your Concentration can last longer with a spell slot of level 2 (up to 4 hours), 3-4 (up to 8 hours), or 5+ (24 hours).",
+    "level": 1,
+    "school": "enchantment",
+    "casting_time": "bonus_action",
+    "range": 18,
+    "target": "single",
+    "attack_type": "none",
+    "requires_target_sight": true,
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "the petrified eye of a newt",
+    "duration": "Concentration, up to 1 hour",
+    "duration_seconds": 3600,
+    "concentration": true,
+    "duration_by_slot": [
+      {
+        "min_slot": 2,
+        "duration_seconds": 14400,
+        "concentration": true
+      },
+      {
+        "min_slot": 3,
+        "duration_seconds": 28800,
+        "concentration": true
+      },
+      {
+        "min_slot": 5,
+        "duration_seconds": 86400,
+        "concentration": true
+      }
+    ],
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition_options": [
+          "hexed_str",
+          "hexed_dex",
+          "hexed_con",
+          "hexed_int",
+          "hexed_wis",
+          "hexed_cha"
+        ],
+        "source_damage_rider": {
+          "dice": "1d6",
+          "damage_type": "necrotic",
+          "label": "Hex",
+          "trigger": "attack_roll_hit"
+        }
+      }
+    ],
+    "retarget": {
+      "when": "target_at_zero_hp",
+      "action_cost": "bonus_action"
+    },
+    "classes": [
+      "warlock"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
+  },
+  {
+    "id": "expeditious_retreat",
+    "name": "Expeditious Retreat",
+    "description": "You take the Dash action, and until the spell ends, you can take that action again as a Bonus Action.",
+    "level": 1,
+    "school": "transmutation",
+    "casting_time": "bonus_action",
+    "range": 0,
+    "target": "self",
+    "attack_type": "none",
+    "components": [
+      "V",
+      "S"
+    ],
+    "duration": "Concentration, up to 10 minutes",
+    "duration_seconds": 600,
+    "concentration": true,
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "fleet_footed",
+        "action_cost_substitution": {
+          "actions": [
+            "dash"
+          ],
+          "cost": "bonus_action"
+        }
+      },
+      {
+        "type": "ordinary_action",
+        "action": "dash"
+      }
+    ],
+    "classes": [
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
+  },
+  {
+    "id": "dragons_breath",
+    "name": "Dragon's Breath",
+    "description": "You touch one willing creature, and choose Acid, Cold, Fire, Lightning, or Poison. Until the spell ends, the target can take a Magic action to exhale a 15-foot Cone. Each creature in that area makes a Dexterity saving throw, taking 3d6 damage of the chosen type on a failed save or half as much damage on a successful one. Using a Higher-Level Spell Slot: the damage increases by 1d6 for each spell slot level above 2.",
+    "level": 2,
+    "school": "transmutation",
+    "casting_time": "bonus_action",
+    "range": 1,
+    "target": "single_ally",
+    "attack_type": "none",
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a hot pepper",
+    "duration": "Concentration, up to 1 minute",
+    "duration_seconds": 60,
+    "concentration": true,
+    "damage_type_options": [
+      "acid",
+      "cold",
+      "fire",
+      "lightning",
+      "poison"
+    ],
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "breath_weapon"
+      }
+    ],
+    "granted_action": {
+      "holder": "recipient",
+      "action_cost": "magic_action",
+      "same_turn": true,
+      "label": "Exhale (Dragon's Breath)",
+      "spell": {
+        "target": "cone",
+        "cone_size": 3,
+        "range": 0,
+        "save": "DEX",
+        "half_on_save": true,
+        "damage": "3d6",
+        "damage_type": "fire",
+        "upcast": {
+          "starting_level": 2,
+          "damage_per_level": "1d6"
+        },
+        "effects": [
+          {
+            "type": "area_selection",
+            "shape": "cone",
+            "size": 3
+          }
+        ]
+      }
+    },
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
+  },
+  {
+    "id": "call_lightning",
+    "name": "Call Lightning",
+    "description": "A storm cloud appears above you. When you cast the spell, choose a point you can see under the cloud. A lightning bolt shoots from the cloud to that point. Each creature within 5 feet of that point makes a Dexterity saving throw, taking 3d10 Lightning damage on a failed save or half as much damage on a successful one. Until the spell ends, you can take a Magic action to call down lightning in that way again, targeting the same point or a different one. Using a Higher-Level Spell Slot: the damage increases by 1d10 for each spell slot level above 3.",
+    "level": 3,
+    "school": "conjuration",
+    "casting_time": "action",
+    "range": 24,
+    "target": "area",
+    "area_radius": 1,
+    "attack_type": "none",
+    "components": [
+      "V",
+      "S"
+    ],
+    "duration": "Concentration, up to 10 minutes",
+    "duration_seconds": 600,
+    "concentration": true,
+    "save": "DEX",
+    "half_on_save": true,
+    "damage": "3d10",
+    "damage_type": "lightning",
+    "upcast": {
+      "starting_level": 3,
+      "damage_per_level": "1d10"
+    },
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 1
+      }
+    ],
+    "granted_action": {
+      "holder": "caster",
+      "action_cost": "magic_action",
+      "same_turn": true,
+      "label": "Call Lightning bolt"
+    },
+    "classes": [
+      "druid"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial"
+  },
+  {
+    "id": "flame_blade",
+    "name": "Flame Blade",
+    "description": "You evoke a fiery blade in your free hand. As a Magic action, you can make a melee spell attack with the fiery blade. On a hit, the target takes Fire damage equal to 3d6 plus your spellcasting ability modifier. Using a Higher-Level Spell Slot: the damage increases by 1d6 for each spell slot level above 2.",
+    "level": 2,
+    "school": "evocation",
+    "casting_time": "bonus_action",
+    "range": 0,
+    "target": "self",
+    "attack_type": "none",
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a sumac leaf",
+    "duration": "Concentration, up to 10 minutes",
+    "duration_seconds": 600,
+    "concentration": true,
+    "effects": [],
+    "granted_action": {
+      "holder": "caster",
+      "action_cost": "magic_action",
+      "same_turn": true,
+      "label": "Flame Blade attack",
+      "spell": {
+        "target": "single",
+        "range": 1,
+        "attack_type": "melee_spell",
+        "damage": "3d6",
+        "damage_type": "fire",
+        "damage_ability_bonus": true,
+        "upcast": {
+          "starting_level": 2,
+          "damage_per_level": "1d6"
+        }
+      }
+    },
+    "classes": [
+      "druid",
+      "sorcerer"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial"
+  }
+]

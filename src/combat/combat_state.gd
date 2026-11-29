@@ -69,6 +69,8 @@ var pending_words_primary_selected := false
 var pending_command_target_coords: Array[Vector2i] = []
 var pending_command_target_ids: Array[String] = []
 var pending_feature_data: Dictionary = {}
+## Cost the pending ordinary Help pays (action_cost_substitution); "action" by default.
+var ordinary_cost := "action"
 var fighter_move_choices: Dictionary = {}
 var fighter_move_waiting := false
 var fighter_move_straight := false
@@ -101,6 +103,12 @@ var _battle_ending := false
 var familiar_initiative: Dictionary = {}
 # Transient adapters retain the existing Character spell lifetime owner for NPCs.
 var monster_spellcasters: Dictionary = {}
+var last_turn_start_source_damage: Array[Dictionary] = []
+var last_after_hit_cast: Dictionary = {}
+var last_turn_end_rolls: Array[Dictionary] = []
+## Checks may queue exact faces for Blink-style end-of-turn rolls.
+var test_turn_end_rolls: Array = []
+var last_fall_feather: Array[Dictionary] = []
 var _monster_concentration_damage: Dictionary = {}
 var _monster_concentration_flushing := false
 
@@ -1030,6 +1038,13 @@ func _start_combat_turn() -> void:
 			_expire_conjure_fey_frightened(active_character)
 			await _advance_cloudkill_zones_for_caster(active_character)
 			await _resolve_spell_zone_start_turn(active_character, player_entities[current_player_idx].get("hex_position", Vector2i.ZERO))
+			if CombatAction.has_condition(active_character, "ethereal"): _return_from_ethereal(active_character, player_entities[current_player_idx])
+			if _has_turn_start_source_damage(active_character): await _apply_turn_start_source_damage(active_character)
+			# A zone condition such as nauseated takes this turn's Action and Bonus Action.
+			if not CombatAction.conditions_with_consequence(active_character, "no_action_or_bonus").is_empty():
+				turn_budget.action_available = false
+				turn_budget.bonus_action_available = false
+				hud.add_log("%s can't take an Action or a Bonus Action this turn." % active_character.character_name)
 		_tick_dancing_lights_duration(active_character)
 		_tick_light_spell_duration(active_character)
 		_tick_mage_hand_duration(active_character)
@@ -1172,11 +1187,17 @@ func _start_combat_turn() -> void:
 		# Monster Turn
 		var monster: Dictionary = active_combatant["entity"]
 		OrdinaryActionRules.start_turn(monster, player_entities)
-		monster["reaction_available"] = true
+		monster["reaction_available"] = not CombatAction.has_marker(monster, "no_reactions")
 		CombatAction.clear_shocking_grasp(monster)
 		if monster_spellcasters.has(str(monster.id)):
 			_tick_spell_effect_boundary(_make_monster_spellcaster(monster), "start")
 		await _resolve_spell_zone_start_turn(monster, monster.get("hex_position", Vector2i.ZERO))
+		var source_ticks: Array[Dictionary] = []
+		if _has_turn_start_source_damage(monster): source_ticks = await _apply_turn_start_source_damage(monster)
+		if not source_ticks.is_empty() and not bool(monster.get("is_alive", true)):
+			_check_battle_end_conditions()
+			if not _battle_ending: _end_active_turn()
+			return
 		_apply_regenerate_turn_start(monster)
 		_apply_turn_start_marker_save(monster)
 		
@@ -1220,6 +1241,105 @@ func _start_combat_turn() -> void:
 			_run_monster_ai()
 
 
+## Batch 008: the spell-effect record's caster (a party member or a monster
+## spellcaster projection), or null when it has left the fight.
+func _spell_record_caster(record: Dictionary) -> Character:
+	var caster_id := str(record.get("caster_id", ""))
+	for entity in player_entities:
+		var candidate: Character = entity.get("character")
+		if candidate != null and SpellEffects.caster_id(candidate) == caster_id: return candidate
+	for candidate in monster_spellcasters.values():
+		if candidate != null and SpellEffects.caster_id(candidate) == caster_id: return candidate
+	return null
+
+
+## Batch 008: source-owned damage at the start of the holder's turn while it
+## holds the source's condition (Searing Smite's flames, Ensnaring Strike's
+## vines), then an optional save that ends the source on a success.
+func _has_turn_start_source_damage(entity) -> bool:
+	return SpellEffects.records(entity).values().any(func(r): return r is Dictionary and r.get("turn_start_damage") is Dictionary)
+
+
+func _apply_turn_start_source_damage(entity) -> Array[Dictionary]:
+	var receipts: Array[Dictionary] = []
+	var label: String = entity.character_name if entity is Character else str(entity.get("name", "The creature"))
+	for source in SpellEffects.records(entity).keys():
+		var record: Dictionary = SpellEffects.records(entity).get(source, {})
+		if not record.get("turn_start_damage") is Dictionary: continue
+		if not record.get("conditions", []).any(func(c): return CombatAction.has_condition(entity, str(c))): continue
+		if not CombatAction.is_alive_entity(entity): break
+		var tick: Dictionary = record.turn_start_damage
+		var spell := DataLoader.get_spell(str(record.get("spell_id", "")))
+		var caster := _spell_record_caster(record)
+		var levels_above := maxi(0, int(record.get("tick_slot_level", spell.get("level", 1))) - int(spell.get("level", 1)))
+		var formula := str(tick.damage)
+		if tick.has("per_level"):
+			for _i in levels_above: formula += "+" + str(tick.per_level)
+		var amount := int(Dice.parse_dice_details(formula, {}, caster).get("final_total", 0))
+		var damage := CombatAction.resolve_spell_damage_occurrence(entity, amount, str(tick.damage_type), caster)
+		var dealt := int(damage.get("resolved", 0))
+		var receipt := {"source_id": str(source), "spell_id": str(record.get("spell_id", "")), "formula": formula, "damage": dealt, "damage_type": str(tick.damage_type)}
+		hud.add_log("[color=red]%s takes %d %s damage from %s.[/color]" % [label, dealt, str(tick.damage_type).capitalize(), str(spell.get("name", "a spell"))])
+		if entity is Character:
+			if dealt > 0 and entity.is_alive: await _check_concentration_save(entity, dealt)
+			if not entity.is_alive: _end_concentration(entity)
+		elif int(entity.get("current_hp", 0)) <= 0 and bool(entity.get("is_alive", true)):
+			entity["is_alive"] = false
+			tracker.remove_combatant(str(entity.get("id", "")))
+			_trigger_enemy_defeat_features(entity, caster)
+		if tick.has("then_save") and CombatAction.is_alive_entity(entity) and SpellEffects.records(entity).has(source):
+			var ability := str(tick.then_save)
+			var dc := int(record.get("save_dc", 10))
+			var adv := CombatAction.save_has_advantage(entity, ability)
+			var dis := CombatAction.save_has_disadvantage(entity, ability)
+			var total: int = int(entity.saving_throw_test_to_dc(ability, dc, adv, dis).get("total", 0)) if entity is Character else BarbarianRules.roll_monster_save(entity, ability, null, adv, dis)
+			receipt["save_total"] = total
+			receipt["saved"] = total >= dc
+			if total >= dc:
+				SpellEffects.remove(entity, str(source), "turn_start_save_succeeded", {"ability": ability, "total": total, "dc": dc})
+				hud.add_log("%s succeeds on a %s save (%d vs DC %d); %s ends." % [label, ability, total, dc, str(spell.get("name", "the spell"))])
+			else:
+				hud.add_log("%s fails a %s save (%d vs DC %d); %s continues." % [label, ability, total, dc, str(spell.get("name", "the spell"))])
+		receipts.append(receipt)
+	if not receipts.is_empty():
+		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
+		_update_grid_entities()
+	last_turn_start_source_damage = receipts
+	return receipts
+
+
+## Batch 008: a restraint whose spell-effect record declares an escape_check
+## (Ensnaring Strike): the check uses the record's save DC and ends the source.
+func _record_escape_source(entity) -> String:
+	var sources: Dictionary = (entity.condition_sources if entity is Character else entity.get("condition_sources", {})).get("restrained", {})
+	for source_value in sources.keys():
+		var record: Dictionary = SpellEffects.records(entity).get(str(source_value), {})
+		if record.get("escape_check") is Dictionary: return str(source_value)
+	return ""
+
+
+func _escape_record_restraint(entity, source_id: String) -> Dictionary:
+	var record: Dictionary = SpellEffects.records(entity).get(source_id, {})
+	var rule: Dictionary = record.get("escape_check", {"ability": "STR", "skill": "Athletics"})
+	var dc := int(record.get("save_dc", 10))
+	var check: Dictionary
+	if entity is Character:
+		check = EventResolver.resolve_skill_check(entity, {"ability": str(rule.ability), "skill": str(rule.skill), "dc": dc, "use_primal_knowledge": false}, {}, _ability_check_context(entity))
+	else:
+		check = EventResolver.resolve_monster_ability_check(entity, str(rule.ability), str(rule.skill), dc, 0, {}, _ability_check_context(entity))
+	var total := int(check.get("total", 0))
+	var label: String = entity.character_name if entity is Character else str(entity.get("name", "The creature"))
+	var spell_name := str(DataLoader.get_spell(str(record.get("spell_id", ""))).get("name", "the restraint"))
+	if total >= dc:
+		SpellEffects.remove(entity, source_id, "escaped", {"total": total, "dc": dc})
+		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
+		hud.add_log("[color=green]%s uses its Action to break free of %s (%d vs DC %d).[/color]" % [label, spell_name, total, dc])
+	else:
+		hud.add_log("[color=orange]%s uses its Action to escape %s, but fails (%d vs DC %d).[/color]" % [label, spell_name, total, dc])
+	_update_grid_entities()
+	return {"escaped": total >= dc, "total": total, "dc": dc}
+
+
 ## Turn-start marker saves (e.g. a curse): a failed save forces the Dodge action this turn.
 func _apply_turn_start_marker_save(entity) -> Dictionary:
 	if entity is Dictionary: entity.erase("forced_dodge_turn")
@@ -1246,6 +1366,21 @@ func _get_current_owner_index() -> int:
 	if current_player_idx < 0 or current_player_idx >= player_entities.size():
 		return -1
 	return int(player_entities[current_player_idx].get("owner_player_index", -1))
+
+
+## SC-20 retarget: live creatures the caster can see within the spell's range, by hex.
+func _retarget_choices(caster: Character) -> Dictionary:
+	var choices := {}
+	var caster_entity := ready_actions.owner_entity(self, caster)
+	if caster_entity.is_empty(): return choices
+	var origin: Vector2i = caster_entity.hex_position
+	for entry in _all_live_combat_entities():
+		var subject = entry.get("character", entry)
+		var position: Vector2i = entry.get("hex_position", Vector2i.ZERO)
+		var seen := CombatPerception.can_see_target(caster, subject, origin, position, hex_grid)
+		if SpellRetargetRules.target_error(caster, subject, seen, HexUtils.get_distance(origin, position) * 5).is_empty():
+			choices[position] = subject
+	return choices
 
 
 func _all_live_combat_entities() -> Array:
@@ -1438,6 +1573,17 @@ func _run_monster_ai() -> void:
 		await get_tree().create_timer(1.0).timeout
 		_end_active_turn()
 		return
+	if bool(monster.get("drop_held_items_pending", false)):
+		monster.erase("drop_held_items_pending")
+		_drop_monster_held_items(monster)
+	if CombatAction.has_marker(monster, "flees_source") and not CombatAction.is_incapacitated(monster):
+		var flee_from := _flee_source_caster_id(monster)
+		if not flee_from.is_empty():
+			await _resolve_monster_command(monster, {"action": "flee", "caster_id": flee_from})
+			_update_grid_entities()
+			await get_tree().create_timer(1.0).timeout
+			_end_active_turn()
+			return
 	if monster_conditions.has("incapacitated") and monster.has("turn_undead_origin"):
 		await _move_turned_undead_away(monster)
 		_update_grid_entities()
@@ -1445,6 +1591,12 @@ func _run_monster_ai() -> void:
 		_end_active_turn()
 		return
 	if not CombatAction.is_incapacitated(monster) and (_try_monster_escape_tether(monster) or _try_monster_rescue_tether(monster) or _try_monster_escape_restrained_zone(monster)):
+		_update_grid_entities()
+		await get_tree().create_timer(1.0).timeout
+		_end_active_turn()
+		return
+	if not CombatAction.conditions_with_consequence(monster, "no_action_or_bonus").is_empty():
+		hud.add_log("%s can't take an Action or a Bonus Action and ends its turn." % str(monster.get("name", "The creature")))
 		_update_grid_entities()
 		await get_tree().create_timer(1.0).timeout
 		_end_active_turn()
@@ -1542,6 +1694,82 @@ func _move_turned_undead_away(monster: Dictionary) -> void:
 		hud.add_log("%s flees from Turn Undead." % monster.get("name", "Undead"))
 
 
+func _drop_monster_held_items(monster: Dictionary) -> int:
+	var origin: Vector2i = monster.get("hex_position", Vector2i.ZERO)
+	var held: Array = monster.get("held_items", []).duplicate()
+	for item_index in held.size():
+		var definition_id := str(held[item_index])
+		var record := InventoryCopies.make_world_record("monster:%s:drop:%d:%d" % [str(monster.get("id", "monster")), tracker.current_round, item_index], definition_id)
+		var dropped_object := CombatObjectRules.make_dropped_item(record, origin, str(monster.get("id", "")))
+		if not dropped_object.is_empty():
+			dropped_combat_items.append(dropped_object)
+	monster["held_items"] = []
+	_update_grid_entities()
+	return held.size()
+
+
+## Batch 009: the caster a `flees_source` marker flees from, as a command caster id.
+func _flee_source_caster_id(entity) -> String:
+	for record in SpellEffects.records(entity).values():
+		if not record is Dictionary or not record.get("conditions", []).any(func(c): return CombatAction.condition_rule(str(c), "flees_source")): continue
+		var caster := _spell_record_caster(record)
+		if caster != null: return caster.character_id if not caster.character_id.is_empty() else str(caster.get_instance_id())
+	return ""
+
+
+## Batch 009: Blink-style end-of-turn rolls. A roll at or above `min` grants the
+## record's condition (e.g. ethereal) under the same source until the holder's next turn.
+func _apply_turn_end_rolls(entity) -> Array[Dictionary]:
+	var receipts: Array[Dictionary] = []
+	var label: String = entity.character_name if entity is Character else str(entity.get("name", "The creature"))
+	for source in SpellEffects.records(entity).keys():
+		var record: Dictionary = SpellEffects.records(entity).get(source, {})
+		var roll: Variant = record.get("turn_end_roll", null)
+		if not roll is Dictionary or CombatAction.has_condition(entity, str(roll.condition)): continue
+		var face := int(test_turn_end_rolls.pop_front()) if not test_turn_end_rolls.is_empty() else Dice.roll(int(roll.die), entity if entity is Character else null)
+		var hit := face >= int(roll.min)
+		var spell_name := str(DataLoader.get_spell(str(record.get("spell_id", ""))).get("name", "the spell"))
+		if hit:
+			SpellEffects.grant(entity, record, str(roll.condition))
+			hud.add_log("[color=cyan]%s rolls %d for %s and vanishes to the Ethereal Plane until its next turn.[/color]" % [label, face, spell_name] if str(roll.condition) == "ethereal" else "%s rolls %d for %s." % [label, face, spell_name])
+		else:
+			hud.add_log("%s rolls %d for %s and stays put." % [label, face, spell_name])
+		receipts.append({"source_id": str(source), "face": face, "granted": hit})
+	last_turn_end_rolls = receipts
+	if not receipts.is_empty(): _update_grid_entities()
+	return receipts
+
+
+## Batch 009: back from the Ethereal Plane at the start of the holder's turn,
+## into its space or the nearest unoccupied one.
+func _return_from_ethereal(entity, entry: Dictionary) -> void:
+	for source in SpellEffects.records(entity).keys():
+		var record: Dictionary = SpellEffects.records(entity).get(source, {})
+		if "ethereal" in record.get("conditions", []):
+			CombatAction.remove_condition_source(entity, str(source), ["ethereal"])
+			record.get("conditions", []).erase("ethereal")
+	if CombatAction.has_condition(entity, "ethereal"): return
+	var here: Vector2i = entry.get("hex_position", Vector2i.ZERO)
+	var occupied_by_other := func(hex: Vector2i) -> bool:
+		for p in player_entities:
+			if p != entry and p.get("hex_position") == hex and p.get("character") != null and p.character.is_alive: return true
+		for m in monster_entities:
+			if m.get("hex_position") == hex and bool(m.get("is_alive", false)): return true
+		return false
+	if occupied_by_other.call(here):
+		for radius in range(1, 6):
+			var found := false
+			for cell in HexUtils.get_hexes_in_range(here, radius).filter(func(c): return HexUtils.get_distance(c, here) == radius):
+				if hex_grid.has_tile(cell) and hex_grid.is_hex_passable(cell) and not occupied_by_other.call(cell):
+					entry["hex_position"] = cell
+					found = true
+					break
+			if found: break
+	var label: String = entity.character_name if entity is Character else str(entity.get("name", "The creature"))
+	hud.add_log("%s returns from the Ethereal Plane." % label)
+	_update_grid_entities()
+
+
 func _resolve_monster_command(monster: Dictionary, command: Dictionary) -> void:
 	if monster.get("conditions", {}).has("resilient_sphere"):
 		hud.add_log("%s cannot move through the Resilient Sphere." % monster.get("name", "The creature"))
@@ -1560,15 +1788,7 @@ func _resolve_monster_command(monster: Dictionary, command: Dictionary) -> void:
 		hud.add_log("%s grovels and ends its turn Prone." % name)
 		return
 	if action == "drop":
-		var held: Array = monster.get("held_items", []).duplicate()
-		for item_index in held.size():
-			var definition_id := str(held[item_index])
-			var record := InventoryCopies.make_world_record("monster:%s:drop:%d:%d" % [str(monster.get("id", "monster")), tracker.current_round, item_index], definition_id)
-			var dropped_object := CombatObjectRules.make_dropped_item(record, origin, str(monster.get("id", "")))
-			if not dropped_object.is_empty():
-				dropped_combat_items.append(dropped_object)
-		monster["held_items"] = []
-		_update_grid_entities()
+		_drop_monster_held_items(monster)
 		hud.add_log("%s drops what it is holding and ends its turn." % name)
 		return
 	if action == "halt":
@@ -1706,17 +1926,23 @@ func _try_escape_tether(character: Character) -> bool:
 
 
 func _try_monster_escape_restrained_zone(monster: Dictionary) -> bool:
+	var record_source := _record_escape_source(monster)
+	if not record_source.is_empty():
+		_escape_record_restraint(monster, record_source)
+		return true
 	var sources: Dictionary = monster.get("condition_sources", {}).get("restrained", {})
 	for source_value in sources.keys():
 		var source_id := str(source_value)
-		if not (source_id.begins_with("entangle:") or source_id.begins_with("black_tentacles:")):
+		var shared_escape := SharedZones.escape_zone(_spell_zones(), source_id)
+		if not (source_id.begins_with("entangle:") or source_id.begins_with("black_tentacles:")) and shared_escape.is_empty():
 			continue
 		var zone: Dictionary = active_spell_zones.get(source_id, {})
 		if zone.is_empty():
 			CombatAction.remove_condition_source(monster, source_id, ["restrained"])
 			continue
 		var dc := int(zone.get("save_dc", 10))
-		var escape_check := EventResolver.resolve_monster_ability_check(monster, "STR", "Athletics", dc, 0, {}, _ability_check_context(monster))
+		var escape_rule: Dictionary = SharedZones.rule(DataLoader.get_spell(str(zone.get("spell_id", "")))).get("escape_check", {"ability": "STR", "skill": "Athletics"})
+		var escape_check := EventResolver.resolve_monster_ability_check(monster, str(escape_rule.get("ability", "STR")), str(escape_rule.get("skill", "Athletics")), dc, 0, {}, _ability_check_context(monster))
 		var total := int(escape_check.get("total", 0))
 		if total >= dc:
 			CombatAction.remove_condition_source(monster, source_id, ["restrained"])
@@ -1927,6 +2153,9 @@ func _execute_monster_spell(monster: Dictionary, target_player_name: String, spe
 	var intent := AICommand.new("cast_spell", {"target_id":target_player_name, "spell_id":spell_id})
 	var cast_turn := CombatAction.active_turn_serial
 	if not intent.is_valid(monster, player_entities, hex_grid, _all_live_combat_entities()): return
+	if SharedZones.verbal_blocked(monster, DataLoader.get_spell(spell_id)):
+		hud.add_log("%s can't cast %s here: no sound can be made." % [str(monster.get("name", "The creature")), str(DataLoader.get_spell(spell_id).get("name", spell_id))])
+		return
 	var target_char: Character = null
 	var target_pos := Vector2i.ZERO
 	for p in player_entities:
@@ -2021,6 +2250,8 @@ func _execute_monster_spell(monster: Dictionary, target_player_name: String, spe
 			_flash_hex(target_pos, Color(0.7, 0.2, 1.0, 0.6))
 		if resolved_damage > 0:
 			await _check_concentration_save(target_char, resolved_damage)
+		if resolved_damage > 0 and target_char.is_alive and SpellPermissionRules.spell_ids(target_char).any(func(id): return DataLoader.get_spell(id).has("reaction_trigger")):
+			await _fire_reaction_trigger(target_char, "on_damaged_by_creature", monster, target_pos, monster.get("hex_position", Vector2i.ZERO))
 	if not target_char.is_alive:
 		hud.add_log("[color=red]%s was knocked out by %s's spell![/color]" % [target_char.character_name, monster.get("name", "Monster")])
 	SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
@@ -3025,6 +3256,34 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 			hud.add_log("Choose a space to move the linked lights up to 60 feet. They stay linked and within 120 feet.")
 			_highlight_dancing_lights_movement()
 			return
+		"retarget_spell":
+			var retarget_cost := SpellRetargetRules.action_cost(active_character)
+			if not SpellRetargetRules.open(active_character) or not _can_spend_action_cost(retarget_cost):
+				return
+			var choices := _retarget_choices(active_character)
+			if choices.is_empty():
+				hud.add_log("[color=orange]No creature you can see is within range of %s.[/color]" % str(SpellRetargetRules.spell_for(active_character).get("name", "the spell")))
+				return
+			pending_action_type = "spell_retarget"
+			var retarget_highlights := {}
+			for position in choices: retarget_highlights[position] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL]
+			hex_grid.set_highlights(retarget_highlights)
+			hud.add_log("Choose a highlighted creature to move %s to." % str(SpellRetargetRules.spell_for(active_character).get("name", "the spell")))
+			return
+		"move_shared_zone":
+			var movable := SharedZones.movable_for(_spell_zones(), active_character)
+			if movable.is_empty() or not _can_spend_action_cost(SharedZones.move_cost(movable)):
+				return
+			pending_action_type = "shared_zone_move"
+			hud.add_log("Choose where to %s." % SharedZones.move_label(movable).to_lower())
+			return
+		"use_granted_spell":
+			var granted := SpellGrantedActions.find(active_character, str(extra_data.get("granted_key", "")))
+			if granted.is_empty() or not _can_spend_action_cost(str(granted.cost)):
+				return
+			if await SpellCastSelection.choose(_spell_cast_context(), SpellGrantedActions.entry_payload(granted)):
+				_highlight_spell_targets()
+			return
 		"move_moonbeam":
 			if not turn_budget.can_spend("magic_action"):
 				return
@@ -3442,7 +3701,7 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 ## Cancel any in-progress targeting (attack/spell) and return to movement.
 ## Bound to the HUD Cancel button and the Esc key so the player is never
 ## trapped in targeting mode with no way back to movement.
-func _choose_ready_action() -> void:
+func _choose_ready_action(cost: String = "action") -> void:
 	var actor := active_character
 	var turn := CombatAction.active_turn_serial
 	var triggers: Array[String] = ["movement", "attack", "cast", "action", "sound"]
@@ -3486,7 +3745,7 @@ func _choose_ready_action() -> void:
 		if action == "help_check" and CheckHelpRules.options(actor).is_empty(): continue
 		responses.append(action)
 		labels[action] = OrdinaryActionRules.LABELS[action]
-	if not SpellPermissionRules.spell_ids(actor).is_empty(): responses.append("spell")
+	if cost == "action" and not SpellPermissionRules.spell_ids(actor).is_empty(): responses.append("spell")
 	var response_kind := await hud._request_popup_choice("Ready: choose a response", responses, labels)
 	if response_kind.is_empty() or active_character != actor or turn != CombatAction.active_turn_serial: return
 	var response := {"kind":response_kind} if response_kind in ["attack", "move", "spell"] else {"kind":"ordinary", "action":response_kind}
@@ -3518,7 +3777,7 @@ func _choose_ready_action() -> void:
 		if command == null: return
 		response["spell"] = command.payload.spell
 	if active_character != actor or turn != CombatAction.active_turn_serial: return
-	var result := await ready_actions.begin(self, actor, trigger, response)
+	var result := await ready_actions.begin(self, actor, trigger, response, cost)
 	if not result.success: hud.add_log(str(result.message))
 
 
@@ -3531,19 +3790,20 @@ func _release_readied_spell(record: Dictionary) -> Dictionary:
 
 
 func _execute_ordinary_action(action: String, parameters: Dictionary = {}) -> void:
-	if action == "ready":
-		await _choose_ready_action()
-		return
 	# Generic action_cost_substitution: a named action may be taken at another cost.
 	var cost := str(parameters.get("cost", "action"))
 	if action not in OrdinaryActionRules.ACTIONS or not OrdinaryActionRules.cost_allowed(active_character, action, cost) or not _can_spend_action_cost(cost): return
+	ordinary_cost = cost
+	if action == "ready":
+		await _choose_ready_action(cost)
+		return
 	if action == "search" and not ready_actions.delivering:
 		var mode := await hud._request_popup_choice("Search: choose an approach", ["insight", "hidden"], {"insight":"Read an encounter creature's intent or emotion (Insight)", "hidden":"Find hidden creatures (Perception)"})
-		if mode.is_empty() or active_character == null or not _can_spend_action_cost("action"): return
+		if mode.is_empty() or active_character == null or not _can_spend_action_cost(cost): return
 		if mode == "hidden":
 			var hidden_result := OrdinaryActionRules.search(active_character, player_entities[current_player_idx].hex_position, monster_entities, hex_grid, _ability_check_context(active_character))
 			hud.add_log("Search: Perception %d; found %d hidden creature(s)." % [int(hidden_result.check.total), int(hidden_result.found)])
-			_spend_action_cost("action")
+			_spend_action_cost(cost)
 			await _completed_player_action()
 			hud.update_hud(active_character, tracker)
 			return
@@ -3553,7 +3813,7 @@ func _execute_ordinary_action(action: String, parameters: Dictionary = {}) -> vo
 			hud.add_log("No visible live encounter creature has an available authored Insight clue.")
 			return
 		pending_action_type = "ordinary_insight_search"
-		pending_feature_data = {"actor":active_character, "turn":CombatAction.active_turn_serial, "room":LocalRoomCombat.room(), "targets":targets}
+		pending_feature_data = {"actor":active_character, "turn":CombatAction.active_turn_serial, "room":LocalRoomCombat.room(), "targets":targets, "cost_kind":cost}
 		var highlights := {}
 		for position in targets: highlights[position] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL]
 		hex_grid.set_highlights(highlights)
@@ -3657,10 +3917,10 @@ func _insight_search_clicked(coord: Vector2i) -> void:
 	var selected: Array = request.get("targets", {}).get(coord, [])
 	if selected.is_empty(): return
 	var current := func() -> bool:
-		return is_inside_tree() and not _battle_ending and active_character == actor and CombatAction.active_turn_serial == request.turn and is_same(LocalRoomCombat.room(), request.room) and _can_spend_action_cost("action")
+		return is_inside_tree() and not _battle_ending and active_character == actor and CombatAction.active_turn_serial == request.turn and is_same(LocalRoomCombat.room(), request.room) and _can_spend_action_cost(str(request.get("cost_kind", "action")))
 	resolving_player_action = true
 	var pay := func() -> bool:
-		return _spend_action_cost("action")
+		return _spend_action_cost(str(request.get("cost_kind", "action")))
 	var result: Dictionary = await InsightSearchRules.request(self, actor, selected, coord, current, pay)
 	resolving_player_action = false
 	if not is_inside_tree(): return
@@ -3839,7 +4099,7 @@ func _offer_weapon_damage_riders(actor: Character, target: Dictionary, weapon: D
 		result["damage"] = int(result.get("damage", 0)) + int(rider.get("damage", 0))
 		if not result.has("weapon_riders"): result["weapon_riders"] = []
 		result["weapon_riders"].append(rider.duplicate(true))
-		hud.add_log("%s deals %d extra %s damage." % [str(rider.get("feature_id", "Damage rider")), int(rider.get("damage", 0)), str(rider.get("damage_type", "radiant"))], false)
+		hud.add_log("%s deals %d extra %s damage." % [str(rider.get("name", rider.get("feature_id", "Damage rider"))), int(rider.get("damage", 0)), str(rider.get("damage_type", "radiant"))], false)
 
 
 ## Batch 077: keep a pick for the rest of this Attack action only when its rule
@@ -4263,6 +4523,42 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		_update_grid_entities()
 		_highlight_reachable()
 		return
+	if pending_action_type == "shared_zone_move":
+		var movable := SharedZones.movable_for(_spell_zones(), active_character)
+		var move_cost := SharedZones.move_cost(movable) if not movable.is_empty() else ""
+		if movable.is_empty() or not _can_spend_action_cost(move_cost):
+			return
+		var caster_hex: Vector2i = ready_actions.owner_entity(self, active_character).get("hex_position", Vector2i.ZERO)
+		var moved := await SharedZones.move(_spell_zones(), movable, coord, caster_hex)
+		if moved.is_empty():
+			hud.add_log("[color=orange]That space is out of reach for the zone.[/color]")
+			return
+		hud.add_log(moved)
+		_spend_action_cost(move_cost)
+		pending_action_type = ""
+		_check_battle_end_conditions()
+		await _completed_player_action()
+		hud.update_hud(active_character, tracker)
+		_update_grid_entities()
+		_highlight_reachable()
+		return
+	if pending_action_type == "spell_retarget":
+		var retarget_cost := SpellRetargetRules.action_cost(active_character)
+		var retarget_target = _retarget_choices(active_character).get(coord, null)
+		if retarget_target == null or not SpellRetargetRules.open(active_character) or not _can_spend_action_cost(retarget_cost):
+			return
+		var known: Array = []
+		for entry in player_entities + monster_entities: known.append(entry.get("character", entry))
+		var moved := SpellRetargetRules.move(active_character, retarget_target, known)
+		hud.add_log(str(moved.get("message", "")))
+		if not bool(moved.get("success", false)): return
+		_spend_action_cost(retarget_cost)
+		pending_action_type = ""
+		await _completed_player_action()
+		hud.update_hud(active_character, tracker)
+		_update_grid_entities()
+		_highlight_reachable()
+		return
 	if pending_action_type == "moonbeam_move":
 		var source_id := _moonbeam_zone_source_for_caster(active_character)
 		var zone: Dictionary = active_spell_zones.get(source_id, {})
@@ -4503,7 +4799,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		_highlight_reachable()
 		return
 	if pending_action_type == "ordinary_help_check":
-		if not _can_spend_action_cost("action"): return
+		if not _can_spend_action_cost(ordinary_cost): return
 		var kind := str(pending_feature_data.get("proficiency_kind", ""))
 		var proficiency := str(pending_feature_data.get("proficiency", ""))
 		var verbal: bool = str(pending_feature_data.get("help_mode", "physical")) == "verbal"
@@ -4514,7 +4810,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			if verbal:
 				if not CommunicationRules.eligibility_error(active_character, recipient, player_pos, coord, hex_grid, LocalRoomCombat.room()).is_empty(): return
 			elif HexUtils.get_distance(player_pos, coord) > 1 or not Targeting.has_line_of_effect(player_pos, coord, hex_grid): return
-			if not _spend_action_cost("action"): return
+			if not _spend_action_cost(ordinary_cost): return
 			if verbal: CheckHelpRules.grant_verbal(active_character, recipient, kind, proficiency, player_pos, coord, hex_grid, LocalRoomCombat.room())
 			else: CheckHelpRules.grant(active_character, recipient, kind, proficiency)
 			pending_action_type = ""
@@ -4527,11 +4823,11 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			return
 		return
 	if pending_action_type == "ordinary_stabilize":
-		if not _can_spend_action_cost("action") or not Targeting.is_in_range(player_pos, coord, 1) or not Targeting.has_line_of_effect(player_pos, coord, hex_grid): return
+		if not _can_spend_action_cost(ordinary_cost) or not Targeting.is_in_range(player_pos, coord, 1) or not Targeting.has_line_of_effect(player_pos, coord, hex_grid): return
 		for player in player_entities:
 			var target: Character = player.get("character")
 			if target == null or target == active_character or not target.is_downed() or target.is_stable or player.get("hex_position") != coord: continue
-			_spend_action_cost("action")
+			_spend_action_cost(ordinary_cost)
 			pending_action_type = ""
 			var check := EventResolver.resolve_skill_check(active_character, {"ability":"WIS", "skill":"Medicine", "dc":10}, {}, _ability_check_context(active_character))
 			if check.success: target.stabilize()
@@ -4544,16 +4840,17 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			return
 		return
 	if pending_action_type in ["familiar_help", "ordinary_help_attack"]:
+		var help_cost := ordinary_cost if pending_action_type == "ordinary_help_attack" else "action"
 		var help_target: Dictionary = {}
 		for monster in monster_entities:
 			if monster.get("is_alive", false) and monster.get("hex_position", Vector2i.ZERO) == coord:
 				help_target = monster
 				break
-		if help_target.is_empty() or not Targeting.is_in_range(player_pos, coord, 1) or not _can_spend_action_cost("action") or not CombatPerception.can_locate_target(active_character, help_target, player_pos, coord, hex_grid) or not Targeting.has_line_of_effect(player_pos, coord, hex_grid):
+		if help_target.is_empty() or not Targeting.is_in_range(player_pos, coord, 1) or not _can_spend_action_cost(help_cost) or not CombatPerception.can_locate_target(active_character, help_target, player_pos, coord, hex_grid) or not Targeting.has_line_of_effect(player_pos, coord, hex_grid):
 			return
 		help_target["familiar_helped_by"] = CombatAction.actor_id(active_character)
 		pending_action_type = ""
-		_spend_action_cost("action")
+		_spend_action_cost(help_cost)
 		hud.add_log("%s helps against %s. The next ally attack against it has Advantage." % [active_character.character_name, str(help_target.get("name", "the target"))])
 		await ready_actions.publish(self, {"type":"action", "actor":active_character, "position":player_pos})
 		if not is_inside_tree() or _battle_ending: return
@@ -4707,7 +5004,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 				return
 		elif remaining_attack_swings <= 0:
 			_spend_action_cost("action")
-			remaining_attack_swings = 1 if "loading" in weapon.get("properties", []) else 1 + RuleUpgradeRules.extra_attacks(active_character)
+			remaining_attack_swings = 1 if "loading" in weapon.get("properties", []) or CombatAction.has_marker(active_character, "single_attack") else 1 + RuleUpgradeRules.extra_attacks(active_character)
 			attack_action_total = remaining_attack_swings
 			attack_action_damage_choice = {}
 			carried_damage_type = ""
@@ -5329,6 +5626,7 @@ func _spell_cast_context(target_coord: Vector2i = Vector2i.ZERO, additional_targ
 	cast.offer_weapon_damage_riders = _offer_weapon_damage_riders
 	cast.publish_true_strike_activity = _publish_true_strike_activity
 	cast.spend_action_cost = _spend_action_cost.bind(cast.invocation_id)
+	cast.apply_ordinary_effect = _apply_ordinary_effect
 	cast.trigger_enemy_defeat_features = _trigger_enemy_defeat_features
 	cast.finish_targeting = _finish_spell_targeting
 	cast.begin_targeting = _begin_spell_targeting
@@ -5564,6 +5862,7 @@ func _end_active_turn() -> void:
 		if _check_battle_end_conditions():
 			return
 		_resolve_condition_spell_repeat_saves(active_character)
+		_apply_turn_end_rolls(active_character)
 		await _resolve_spell_zone_end_turn(active_character, player_entities[current_player_idx].get("hex_position", Vector2i.ZERO))
 		_tick_spell_effect_boundary(active_character, "end")
 		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
@@ -6651,6 +6950,11 @@ func _action_cost_for_command(action_type: String, extra_data: Dictionary) -> St
 		return "bonus_action"
 	if action_type == "move_moonbeam":
 		return "magic_action"
+	if action_type == "move_shared_zone":
+		var movable := SharedZones.movable_for(_spell_zones(), active_character)
+		return SharedZones.move_cost(movable) if not movable.is_empty() else "bonus_action"
+	if action_type == "use_granted_spell":
+		return str(SpellGrantedActions.find(active_character, str(extra_data.get("granted_key", ""))).get("cost", "magic_action"))
 	if action_type == "move_conjure_fey":
 		return "bonus_action"
 	if action_type == "use_feature":
@@ -6746,6 +7050,99 @@ func _has_attack_substitutions() -> bool:
 
 
 func _offer_divine_smite(target, weapon: Dictionary, result: Dictionary, actor: Character = null) -> void:
+	await _offer_divine_smite_spell(target, weapon, result, actor)
+	# Only suspend when a post-hit spell is actually on offer.
+	if not after_hit_spell_offers(active_character if actor == null else actor, target, weapon, result).is_empty():
+		await _offer_after_hit_spells(target, weapon, result, actor)
+
+
+## Batch 008: shared spells with `after_hit` (Searing/Shining Smite, Ensnaring
+## Strike) are offered as a Bonus Action right after the active character hits.
+## The hit's target receives the payload; a critical hit doubles its damage dice.
+## Declining, cancelling payment or a stale turn spends nothing.
+func after_hit_spell_offers(actor: Character, target, weapon: Dictionary, result: Dictionary) -> Array[String]:
+	var ids: Array[String] = []
+	if actor == null or not bool(result.get("hit", false)) or not CombatAction.is_alive_entity(target): return ids
+	var properties: Array = weapon.get("properties", [])
+	var unarmed := str(weapon.get("id", "")) == "unarmed_strike"
+	var is_weapon := str(weapon.get("type", "")) == "weapon"
+	var melee := unarmed or (is_weapon and "ranged" not in properties and "ammunition" not in properties)
+	if actor.untrained_worn_armor() or actor.has_condition("raging") or CombatAction.is_incapacitated(actor): return ids
+	for spell_id in SpellPermissionRules.spell_ids(actor):
+		var spell := DataLoader.get_spell(spell_id)
+		if not SharedSpell.uses(spell) or not spell.has("after_hit") or not SpellSupport.is_available(spell): continue
+		var kind := str(spell.after_hit.get("attack", ""))
+		if (kind == "melee_or_unarmed" and not melee) or (kind == "weapon" and not is_weapon): continue
+		if not DruidRules.can_cast_spell(actor, spell) or SpellPermissionRules.payment_choices(actor, spell_id).is_empty(): continue
+		ids.append(spell_id)
+	return ids
+
+
+static func _doubled_dice(formula: String) -> String:
+	var pattern := RegEx.new()
+	pattern.compile("(\\d+)d(\\d+)")
+	var out := formula
+	for m in pattern.search_all(formula):
+		out = out.replace(m.get_string(), "%dd%s" % [int(m.get_string(1)) * 2, m.get_string(2)])
+	return out
+
+
+func _offer_after_hit_spells(target, weapon: Dictionary, result: Dictionary, actor: Character = null) -> void:
+	if actor == null: actor = active_character
+	if actor != active_character or _battle_ending or result.has("after_hit_spell") or not turn_budget.can_spend("bonus_action"): return
+	var offers := after_hit_spell_offers(actor, target, weapon, result)
+	if offers.is_empty(): return
+	var turn := CombatAction.active_turn_serial
+	var target_name: String = target.character_name if target is Character else str(target.get("name", "the target"))
+	var label := _owner_label_for_character(actor)
+	for spell_id in offers:
+		var spell := DataLoader.get_spell(spell_id)
+		var accepted := await hud.request_reaction(label, spell_id, "You hit %s. Cast %s as a Bonus Action?" % [target_name, str(spell.get("name", spell_id))], "Cast %s?" % str(spell.get("name", spell_id)), "Cast", "%s — %s" % [str(spell.get("name", spell_id)), label])
+		if not accepted: continue
+		var choice: Dictionary = await hud.request_spell_payment(actor, spell_id)
+		if choice.is_empty(): continue
+		if turn != CombatAction.active_turn_serial or actor != active_character or _battle_ending or not turn_budget.can_spend("bonus_action") or not CombatAction.is_alive_entity(target) or spell_id not in after_hit_spell_offers(actor, target, weapon, result): return
+		var paid := SpellPermissionRules.spend_cast(actor, spell_id, choice)
+		if paid.is_empty(): continue
+		_spend_action_cost("bonus_action")
+		result["after_hit_spell"] = spell_id
+		var cast_spell: Dictionary = paid.spell
+		cast_spell["_after_hit_paid"] = true
+		var slot_level := maxi(int(paid.get("slot_level", 0)), int(spell.get("level", 1)))
+		if bool(result.get("crit", false)):
+			if cast_spell.has("damage"): cast_spell["damage"] = _doubled_dice(str(cast_spell.damage))
+			if cast_spell.get("upcast", {}).has("damage_per_level"): cast_spell.upcast["damage_per_level"] = _doubled_dice(str(cast_spell.upcast.damage_per_level))
+		var origin: Vector2i = player_entities[current_player_idx]["hex_position"]
+		var reactions := await _collect_counterspell_decisions(actor, cast_spell, origin, actor)
+		if SpellEffects.manages(cast_spell):
+			cast_spell["_effect_cast"] = SpellEffects.begin_cast(actor, cast_spell)
+			cast_spell["_effect_cast"]["cast_level"] = slot_level
+		if bool(cast_spell.get("concentration", false)):
+			_end_concentration(actor)
+			actor.concentrating_on = {"spell_id": spell_id, "effects": cast_spell.get("effects", []), "targets": []}
+			if cast_spell.has("_effect_cast"):
+				actor.concentrating_on["effect_source"] = cast_spell["_effect_cast"]["source_id"]
+				actor.concentrating_on["save_dc"] = cast_spell["_effect_cast"]["save_dc"]
+		var cast := CombatAction.resolve_spell(actor, target, cast_spell, false, reactions.get("decisions", {}), reactions.get("observers", []), slot_level, 0)
+		var source_id := str(cast_spell.get("_effect_cast", {}).get("source_id", ""))
+		if bool(cast_spell.get("concentration", false)):
+			if bool(cast.get("success", false)) and SpellEffects.records(target).has(source_id): actor.concentrating_on["targets"].append(target)
+			else: _end_concentration(actor)
+		var added := int(cast.get("damage", 0))
+		if added > 0:
+			result["damage"] = int(result.get("damage", 0)) + added
+			result.get_or_add("damage_components", []).append({"label": str(spell.get("name", spell_id)), "value": added, "type": str(spell.get("damage_type", "")), "formula": str(cast_spell.get("damage", ""))})
+			ClericRules.clear_turning_after_damage(target)
+		result["message"] = str(result.get("message", "")) + " " + str(cast.get("message", ""))
+		last_after_hit_cast = cast
+		hud.add_log("[color=cyan]%s casts %s on %s.[/color] %s" % [actor.character_name, str(spell.get("name", spell_id)), target_name, str(cast.get("message", ""))])
+		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
+		hud.update_hud(actor, tracker)
+		_update_grid_entities()
+		return
+
+
+func _offer_divine_smite_spell(target, weapon: Dictionary, result: Dictionary, actor: Character = null) -> void:
 	await _settle_monster_concentration()
 	if actor == null:
 		actor = active_character
@@ -7233,6 +7630,16 @@ func _player_step_movement_cost(from_hex: Vector2i, to_hex: Vector2i, character:
 	return cost
 
 
+## Batch 009: only offer fall reactions when some party member has one.
+func _anyone_reacts_to_falls() -> bool:
+	for entry in player_entities:
+		var c: Character = entry.get("character")
+		if c == null or not c.is_alive or not c.reaction_available: continue
+		for id in SpellPermissionRules.spell_ids(c):
+			if str(DataLoader.get_spell(id).get("reaction_trigger", {}).get("event", "")) == "on_creature_falls": return true
+	return false
+
+
 func _apply_room_fall_damage(target, from_hex: Vector2i, to_hex: Vector2i, movement_mode: String = "") -> bool:
 	var room := LocalRoomCombat.room()
 	if room.is_empty():
@@ -7242,6 +7649,18 @@ func _apply_room_fall_damage(target, from_hex: Vector2i, to_hex: Vector2i, movem
 		return false
 	var can_fly := (movement_mode == "fly" if not movement_mode.is_empty() else active_movement_mode == "fly") if target is Character and (target == active_character or not movement_mode.is_empty()) else int(target.get("fly_speed_feet", 0)) > 0 if target is Dictionary else false
 	if can_fly:
+		return false
+	if _anyone_reacts_to_falls():
+		var faller_hex := to_hex
+		for reactor_entry in player_entities:
+			var reactor: Character = reactor_entry.get("character")
+			if reactor == null or not reactor.is_alive or CombatAction.has_condition(target, "feather_falling"): continue
+			await _fire_reaction_trigger(reactor, "on_creature_falls", target, reactor_entry.get("hex_position", Vector2i.ZERO), faller_hex)
+	if CombatAction.has_condition(target, "feather_falling"):
+		last_fall_feather.append({"target": target, "drop_feet": -height_change})
+		for source in SpellEffects.records(target).keys():
+			if "feather_falling" in SpellEffects.records(target)[source].get("conditions", []): SpellEffects.remove(target, str(source), "landed")
+		hud.add_log("%s drifts down %d feet and lands unharmed." % [target.character_name if target is Character else str(target.get("name", "The creature")), -height_change])
 		return false
 	var dice_count := LocalRoomRules.fall_dice_for_drop(-height_change)
 	var damage := 0
@@ -7539,15 +7958,25 @@ func _resolve_spell_zone_start_turn(target, coord: Vector2i) -> Array[Dictionary
 func _try_escape_restrained_zone(character: Character) -> bool:
 	if character == null or not _can_spend_action_cost("action"):
 		return false
+	var record_source := _record_escape_source(character)
+	if not record_source.is_empty():
+		_spend_action_cost("action")
+		_escape_record_restraint(character, record_source)
+		await _completed_player_action(character)
+		hud.update_hud(active_character, tracker)
+		_highlight_reachable()
+		return true
 	for source_id_value in character.condition_sources.get("restrained", {}).keys():
 		var source_id := str(source_id_value)
-		if not (source_id.begins_with("entangle:") or source_id.begins_with("black_tentacles:")):
+		var shared_escape := SharedZones.escape_zone(_spell_zones(), source_id)
+		if not (source_id.begins_with("entangle:") or source_id.begins_with("black_tentacles:")) and shared_escape.is_empty():
 			continue
 		var zone: Dictionary = active_spell_zones.get(source_id, {})
 		if zone.is_empty():
 			CombatAction.remove_condition_source(character, source_id, ["restrained"])
 			continue
-		var result := EventResolver.resolve_skill_check(character, {"ability": "STR", "skill": "Athletics", "dc": int(zone.get("save_dc", 10)), "use_primal_knowledge": false}, {}, _ability_check_context(character))
+		var escape_rule: Dictionary = SharedZones.rule(DataLoader.get_spell(str(zone.get("spell_id", "")))).get("escape_check", {"ability": "STR", "skill": "Athletics"})
+		var result := EventResolver.resolve_skill_check(character, {"ability": str(escape_rule.get("ability", "STR")), "skill": str(escape_rule.get("skill", "Athletics")), "dc": int(zone.get("save_dc", 10)), "use_primal_knowledge": false}, {}, _ability_check_context(character))
 		_spend_action_cost("action")
 		if bool(result.get("success", false)):
 			CombatAction.remove_condition_source(character, source_id, ["restrained"])

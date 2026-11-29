@@ -955,7 +955,7 @@ static func _shared_rules_regressions(check: Callable) -> void:
 	var attacker := _character("wizard", 1)
 	for immune in [false, true]:
 		var expected := 0 if immune else 4
-		for path in ["weapon", "save_spell", "attack_spell", "darts", "rays", "cleric", "mark", "rider", "beast"]:
+		for path in ["weapon", "save_spell", "attack_spell", "darts", "rays", "cleric", "rider", "beast"]:
 			var target := _damage_target()
 			target["damage_immunities" if immune else "damage_resistances"] = ["force"]
 			FighterChecks._seed_die(20, 10)
@@ -976,11 +976,6 @@ static func _shared_rules_regressions(check: Callable) -> void:
 					spell["ray_count"] = 1
 					result = CombatAction.resolve_spell(attacker, target, spell)
 				"cleric": result = {"damage": ClericRules._apply_damage(target, 8, "force")}
-				"mark":
-					CombatAction.resolve_hunters_mark(attacker, target)
-					# A declared die override keeps this mitigation check deterministic.
-					attacker.features.append({"id": "fixture:mark_die", "effects": [{"type": "spell_damage_dice_override", "spell_id": "hunters_mark", "dice": "8"}]})
-					result = CombatAction.resolve_hunters_mark_damage(attacker, target)
 				"rider":
 					var rider_owner := _character("paladin", 1)
 					rider_owner.features.append({"id": "fixture:rider", "effects": [{"type": "weapon_damage_rider", "trigger": "weapon_attack_hit", "damage_type": "force", "dice_by_level": {"1": "8"}, "once_per_turn": false}]})

@@ -40,6 +40,13 @@ moving containers/legal release (VS-150), projected vessel contents/movement
 (VS-153/VS-154) and [declared spatial trigger scopes](#spatial-trigger-scopes) (S-184);
 remaining limits are recorded below.
 
+**Count is stale (noted 2026-11-28).** These totals stop at S-184, and the phase
+table below sums to 160 rather than the 163 above. The later bounded CXM
+deliveries (S-249 ammunition, S-216/S-214/S-215/S-217 rewards and events,
+S-231 backgrounds, S-251 armor, S-266 carrying, S-197 quantities, Magic
+Initiate and the level 3–5 subclasses) are recorded in their own sections but
+not counted. Use those sections, not this count, to decide what is done.
+
 SRD 5.2.1 governs the staged core-12 target. Artificer, Mystic and later
 supplements remain outside it. Missing rule bodies stay in source follow-up;
 new source-backed requirements can change the denominator. Content translation
@@ -4011,7 +4018,8 @@ without is unchanged. Syntax, save checks and limits live in
 
 Checked by the `classes` logic group and the `background_creation_flow`
 scenario with its fresh-process reload. Savage Attacker is covered by CXM-06;
-Magic Initiate's spells and casting ability (CXM-60) remain pending. Alert is
+Magic Initiate's spells and casting ability are covered by the
+[Magic Initiate boundary](#magic-initiate-spell-choices). Alert is
 covered separately by the initial initiative exchange boundary below.
 
 
@@ -4104,7 +4112,10 @@ Actions menu "Utilize (Bonus Action)", the Bonus Action wand, follow-up attack
 on a miss, and fresh-process reload. Legacy saves with no subclass reload
 unchanged; tampered subclass, option and swap-token DTOs fail preflight. The
 direct cast path now spends the selected upcast slot instead of the lowest one.
-Hunter's Mark is still refused by the HUD, so Hunter's Lore is proved with a
-resolver-applied mark and isn't reachable in real play until that spell is
-finished. Features above level 5, substituting Search/Help/Ready, and magic
-items other than the Wand of Magic Missiles remain open.
+Hunter's Mark is now a shared SC-20 definition (see
+[shared spells](../mechanics/shared-spells.md#source-damage-riders-find-advantage-and-retarget)),
+so Hunter's Lore is proved through the real HUD cast and move. Features above
+level 5 remain open. Search/Help/Ready substitution
+and data-driven held-item `activation` (any item, not only the Wand) are now
+covered by `CrownSubclassesChecks`; see
+[ordinary actions](../mechanics/ordinary-actions.md#taking-an-action-at-another-cost).

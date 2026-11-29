@@ -10,6 +10,8 @@ var has_acted_this_turn: bool = false
 var action_available: bool = true
 var bonus_action_available: bool = true
 var surge_actions: int = 0
+## Haste-style extra action, usable only for its declared ordinary actions.
+var hasted_actions: int = 0
 var budget_actor: Character
 
 
@@ -19,14 +21,17 @@ func reset(active_character: Character = null, player_entities: Array = []) -> v
 	action_available = true
 	bonus_action_available = true
 	surge_actions = 0
+	hasted_actions = 0
 	budget_actor = active_character
 	CombatAction.advance_combat_turn(active_character)
 	if active_character == null:
 		return
-	active_character.reaction_available = true
+	var can_react := not CombatAction.has_marker(active_character, "no_reactions")
+	active_character.reaction_available = can_react
+	if CombatAction.has_marker(active_character, "extra_limited_action"): hasted_actions = 1
 	for player_entity in player_entities:
 		if player_entity.get("character") == active_character:
-			player_entity["reaction_available"] = true
+			player_entity["reaction_available"] = can_react
 			break
 
 
@@ -52,7 +57,7 @@ func can_use_turn_feature(character: Character, pool_id: String) -> bool:
 
 
 func can_spend(cost_type: String) -> bool:
-	if budget_actor != null and CombatAction.is_incapacitated(budget_actor) and cost_type in ["action", "magic_action", "bonus_action"]:
+	if budget_actor != null and CombatAction.is_incapacitated(budget_actor) and cost_type in ["action", "magic_action", "bonus_action", "hasted_action"]:
 		return false
 	match cost_type:
 		"action":
@@ -61,6 +66,8 @@ func can_spend(cost_type: String) -> bool:
 			return action_available
 		"bonus_action":
 			return bonus_action_available
+		"hasted_action":
+			return hasted_actions > 0
 		"free":
 			return true
 	return false
@@ -81,6 +88,13 @@ func spend(cost_type: String) -> bool:
 			has_acted_this_turn = true
 		"bonus_action":
 			bonus_action_available = false
+		"hasted_action":
+			hasted_actions -= 1
+	# Slow-style: an action or a Bonus Action on its turn, not both.
+	if budget_actor != null and cost_type in ["action", "magic_action", "bonus_action"] and CombatAction.has_marker(budget_actor, "action_or_bonus"):
+		action_available = false
+		bonus_action_available = false
+		surge_actions = 0
 	return true
 
 

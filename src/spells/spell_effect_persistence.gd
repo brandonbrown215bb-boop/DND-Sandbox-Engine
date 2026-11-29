@@ -67,6 +67,10 @@ static func saved_state_error(dto: Dictionary) -> String:
 			return "invalid saved spell effect duration"
 		var slot_duration_error := _slot_duration_error(record, DataLoader.get_spell(spell_id))
 		if not slot_duration_error.is_empty(): return slot_duration_error
+		if record.has("cast_level"):
+			var cast_level: Variant = record["cast_level"]
+			if not (cast_level is int or cast_level is float) or float(cast_level) != floor(float(cast_level)) or int(cast_level) < 0 or int(cast_level) > 9:
+				return "invalid saved spell cast level"
 		var saved_phase := str(record.get("expiry_phase", ""))
 		var recipient_phase := saved_phase in ["recipient_start", "recipient_end"] and not str(record.get("recipient_id", "")).is_empty()
 		if (saved_phase not in ["start", "end"] and not recipient_phase) or not record.get("conditions", null) is Array:
@@ -144,7 +148,7 @@ static func saved_state_error(dto: Dictionary) -> String:
 		var identify_kind := str(identify_target.get("kind", "")) if identify_target is Dictionary else ""
 		var valid_identify_target := identify_target is Dictionary and ((identify_kind == "item" and not str(identify_target.get("item_id", "")).is_empty()) or (identify_kind == "creature" and not str(identify_target.get("target_id", "")).is_empty()))
 		var valid_identify_record: bool = str(record.get("spell_id", "")) == "identify" and valid_identify_target and record["conditions"].is_empty() and bool(record.get("concentration", false))
-		var valid_area_marker_record: bool = str(record.get("spell_id", "")) in SpellEffects.PERSISTED_AREA_MARKER_SPELLS and record["conditions"].is_empty() and bool(record.get("concentration", false))
+		var valid_area_marker_record: bool = (str(record.get("spell_id", "")) in SpellEffects.PERSISTED_AREA_MARKER_SPELLS or DataLoader.get_spell(str(record.get("spell_id", ""))).has("retarget")) and record["conditions"].is_empty() and bool(record.get("concentration", false))
 		var link_value: Variant = record.get("damage_link", null)
 		var valid_damage_link: bool = link_value is Dictionary and str(record.get("recipient_id", "")) == str(dto.get("character_id", "")) and str(record.get("recipient_id", "")) != str(record.get("caster_id", "")) and DamageLinkRules.link_error(link_value).is_empty() and _definition_has_damage_link(DataLoader.get_spell(spell_id), link_value)
 		if record.has("damage_link") and not valid_damage_link: return "invalid saved damage link"

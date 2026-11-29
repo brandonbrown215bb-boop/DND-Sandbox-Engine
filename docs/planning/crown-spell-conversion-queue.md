@@ -378,6 +378,8 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (2):** `slow`, `tashas_hideous_laughter`.
 
+**Status:** Slow delivered in conversion batch 007 ([shared spells](../mechanics/shared-spells.md#time-markers-haste-and-slow)). Hideous Laughter delivered in conversion batch 008 (`repeat_save_on_damage`, `remains_after_end`; see [shared spells](../mechanics/shared-spells.md#combat-one-offs-post-hit-casts-damage-saves-ticks-and-decoys)).
+
 **Deliver:** Deliver restricted Action/Bonus Action and attack budgets, Reaction denial, somatic-cast failure settlement, stand-up refusal and damage-triggered saves with their declared Advantage. Reuse captured consequences rather than rerolling the original event.
 
 **Reuse/extend:** S-031, S-068, S-091, S-142, S-146, S-160, S-235/S-239; budget, roll and condition owners.
@@ -389,6 +391,8 @@ already merged, use the corresponding current `main` tip as base.
 ### SC-09 — Condition and curse removal
 
 **Owns (2):** `lesser_restoration`, `remove_curse`.
+
+**Status:** Lesser Restoration delivered as shared data in conversion batch 003 (`remove_condition.condition_options`; see [shared spells](../mechanics/shared-spells.md#caster-known-location-and-choose-one-condition-removal)). Remove Curse remains.
 
 **Deliver:** Deliver touch/Bonus Action selection of exactly one eligible condition for Lesser Restoration and the actual curse/item interactions for Remove Curse. Preserve independent sources and explicitly guarded removal policies.
 
@@ -450,6 +454,8 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (3):** `longstrider`, `enlarge/reduce`, `pass_without_trace`.
 
+**Status:** Enlarge/Reduce delivered for creatures in conversion batch 009 ([shared spells](../mechanics/shared-spells.md#combat-one-offs-part-2-size-fear-planes-mist-and-falling)); objects and dropped-gear reversion remain. Longstrider and Pass without Trace remain.
+
 **Deliver:** Extend self-only speed carriers to exact other/multiple recipients and their lifetimes; implement real size/gear changes with safe dropped/thrown reversion; deliver selected aura Stealth bonuses and represented no-tracks state.
 
 **Reuse/extend:** S-032, S-080, S-091, S-126/S-127, S-140/S-141, S-163/S-164, S-179, S-190/S-191, S-219.
@@ -486,6 +492,8 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (5):** `command`, `dissonant_whispers`, `fear`, `expeditious_retreat`, `haste`.
 
+**Status:** Expeditious Retreat (batch 005), Haste (batch 007, [shared spells](../mechanics/shared-spells.md#time-markers-haste-and-slow)) and Fear for monster targets (batch 009, [shared spells](../mechanics/shared-spells.md#combat-one-offs-part-2-size-fear-planes-mist-and-falling)) delivered. Command and Dissonant Whispers remain.
+
 **Deliver:** Finish Reaction/safest-route movement and Opportunity Attack policies, compelled commands/drop/Dash, Bonus Action Dash and Haste's extra restricted Action plus end lethargy. Preserve separate real budgets.
 
 **Reuse/extend:** S-086, S-146/S-148, S-160, S-179/S-183, S-190, S-237/S-239/S-241, S-269.
@@ -497,6 +505,8 @@ already merged, use the corresponding current `main` tip as base.
 ### SC-18 — Forms, phasing and stone
 
 **Owns (4):** `alter_self`, `gaseous_form`, `meld_into_stone`, `blink`.
+
+**Status:** Gaseous Form and Blink delivered in conversion batch 009 ([shared spells](../mechanics/shared-spells.md#combat-one-offs-part-2-size-fear-planes-mist-and-falling)), with the limits recorded there. Alter Self and Meld into Stone remain.
 
 **Deliver:** Deliver every in-band form choice, real space/plane restrictions, phasing/stone access, Ethereal observer rules and legal return/destruction/zero-HP endings. Bring forward only Crown-required fall/return hooks.
 
@@ -522,6 +532,13 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (2):** `hunters_mark`, `hex`.
 
+**Status:** Hunter's Mark delivered as shared data with `source_damage_rider`,
+`check_advantage_to_find` and spell-level `retarget`
+([shared spells](../mechanics/shared-spells.md#source-damage-riders-find-advantage-and-retarget));
+`HuntersMarkChecks`, `crown_subclasses_flow`. Hex delivered in conversion batch
+005 with the same rider and retarget plus check-only `hexed_<ability>` markers
+([shared spells](../mechanics/shared-spells.md#other-batch-005-fields)).
+
 **Deliver:** Deliver exact per-hit benefit, source-selected skill/ability effects, zero-HP retarget Bonus Action and source-owned free-use/slot/duration policies. Ranger and Warlock features must use these same definitions.
 
 **Reuse/extend:** S-031/S-041/S-043, S-076/S-077, S-094, S-134/S-135, S-140/S-141, S-148, S-194.
@@ -533,6 +550,8 @@ already merged, use the corresponding current `main` tip as base.
 ### SC-21 — Granted spell actions and repeat attacks
 
 **Owns (4):** `dragons_breath`, `flame_blade`, `spiritual_weapon`, `vampiric_touch`.
+
+**Status:** Vampiric Touch (batch 004), Dragon's Breath and Flame Blade (batch 005) delivered as shared data with `granted_action` (see [shared spells](../mechanics/shared-spells.md#granted-actions)). Spiritual Weapon remains (created objects).
 
 **Deliver:** Deliver exact recipient child actions, damage-type choices, created attack/light origins, free-hand/re-evoke rules, movable weapon controls and half-settled-damage healing. Grant an action policy, not a general extra Action.
 
@@ -546,6 +565,8 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (2):** `call_lightning`, `heat_metal`.
 
+**Status:** Call Lightning delivered in conversion batch 005 (`granted_action` without its own payload; see [shared spells](../mechanics/shared-spells.md#granted-actions)). Heat Metal remains (needs held/worn metal object facts).
+
 **Deliver:** Deliver created storm-area/repeat lightning selection and authored weather/space prerequisites; exact manufactured metal contact, repeat damage, drop/save and worn-armor consequences for Heat Metal.
 
 **Reuse/extend:** S-032, S-098/S-099, S-140/S-141, S-148, S-184, S-190/S-196/S-219.
@@ -558,6 +579,8 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (4):** `counterspell`, `shield`, `hellish_rebuke`, `feather_fall`.
 
+**Status:** Hellish Rebuke delivered in conversion batch 008: shared data on the existing `on_damaged_by_creature` trigger, fired after monster weapon attacks and monster spells. Zone/indirect damage doesn't offer it. Feather Fall delivered in conversion batch 009 for one creature in local-room fights. Counterspell and Shield remain native.
+
 **Deliver:** Complete qualifying cast/hit/creature-damage/fall windows on all Crown player/monster/area routes. Preserve perception/range, captured roll/consequence, Counterspell settlement and real Reaction eligibility.
 
 **Reuse/extend:** S-041/S-042, S-109/S-114, S-134/S-135, S-142, S-160, S-181; existing cancellation and reaction-trigger owners.
@@ -569,6 +592,8 @@ already merged, use the corresponding current `main` tip as base.
 ### SC-24 — Post-hit Bonus Action spells
 
 **Owns (4):** `divine_smite`, `ensnaring_strike`, `searing_smite`, `shining_smite`.
+
+**Status:** Searing Smite, Shining Smite and Ensnaring Strike delivered in conversion batch 008 with `after_hit`, `turn_start_damage`, `escape_check` and `save_advantage_sizes` ([shared spells](../mechanics/shared-spells.md#combat-one-offs-post-hit-casts-damage-saves-ticks-and-decoys)). Divine Smite stays on its native path.
 
 **Deliver:** Expose legal post-hit casts and authored payment, retain the captured hit, then apply damage/conditions/ticks/light from the exact source. Preserve free-cast grants and prevent selecting incompatible weapon or hit types.
 
@@ -606,6 +631,8 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (4):** `fog_cloud`, `sleet_storm`, `silence`, `stinking_cloud`.
 
+**Status:** Silence and Stinking Cloud delivered as shared zones in conversion batch 006 ([shared spells](../mechanics/shared-spells.md#shared-zones-stage-1)). Fog Cloud and Sleet Storm remain native.
+
 **Deliver:** Deliver obscuration/sound/component restrictions, Thunder immunity, slippery terrain and concentration/check procedures, turn-start poisoning and Action/Bonus Action denial, plus source-declared dispersal.
 
 **Reuse/extend:** S-068/S-075/S-087, S-160, S-179, S-184, S-190/S-191, S-218/S-237 sound.
@@ -617,6 +644,8 @@ already merged, use the corresponding current `main` tip as base.
 ### SC-28 — Interactive moving hazards
 
 **Owns (3):** `flaming_sphere`, `gust_of_wind`, `web`.
+
+**Status:** All three delivered as shared zones in conversion batch 006 ([shared spells](../mechanics/shared-spells.md#shared-zones-stage-1)), with the limits recorded there.
 
 **Deliver:** Deliver sphere ram/movement/light/ignition, re-aimable directional wind and its terrain/dispersal effects, and anchored Web with exact burning sections. Use authored geometry/material/anchoring facts where the world must supply them.
 
@@ -690,6 +719,8 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (5):** `darkvision`, `invisibility`, `see_invisibility`, `mind_spike`, `nondetection`.
 
+**Status:** Mind Spike delivered as shared data in conversion batch 003 (per-caster `caster_knows_location`; see [shared spells](../mechanics/shared-spells.md#caster-known-location-and-choose-one-condition-removal)). The other four remain.
+
 **Deliver:** Provide generic declared sense ranges, per-observer Invisible/known-location benefits, sight into represented Ethereal space, exact tracking and detection exclusions. Remove dependencies on spell-ID perception checks.
 
 **Reuse/extend:** S-178, S-190/S-191, S-194/S-195, S-140/S-141; reuse known-location and source-end owners.
@@ -762,6 +793,8 @@ already merged, use the corresponding current `main` tip as base.
 
 **Owns (4):** `disguise_self`, `mirror_image`, `illusory_script`, `nystuls_magic_aura`.
 
+**Status:** Mirror Image delivered in conversion batch 008 (`decoys` on weapon attack rolls; spell attack rolls aren't diverted yet). The other three remain.
+
 **Deliver:** Deliver appearance constraints and tactile/Study discovery, actual Mirror Image attack diversion/destruction, authorized-reader script and target/detection aura overrides with recast/permanence rules.
 
 **Reuse/extend:** S-014/S-070, S-091/S-098/S-099, S-187-S-191, S-195/S-218/S-219.
@@ -773,6 +806,8 @@ already merged, use the corresponding current `main` tip as base.
 ### SC-41 — Locks, Knock and Dispel Magic
 
 **Owns (3):** `arcane_lock`, `knock`, `dispel_magic`.
+
+**Status:** Dispel Magic delivered for creatures as shared data in conversion batch 004 (`end_spells`; see [shared spells](../mechanics/shared-spells.md#ending-spells)). Objects, area zones and untracked native effects remain; Arcane Lock and Knock remain.
 
 **Deliver:** Connect existing room magical locks to shared object selection, authorized users/passwords, one chosen mundane obstruction and ten-minute suppression. Finish target-origin Knock sound and level/check-qualified exact-source dispelling across all relevant owners.
 

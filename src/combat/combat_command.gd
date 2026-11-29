@@ -4,7 +4,7 @@
 class_name CombatCommand
 extends RefCounted
 
-const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
+const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "retarget_spell", "use_granted_spell", "move_shared_zone", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
 
 var action_type: String
 var payload: Dictionary
@@ -62,25 +62,27 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 		"activate_magic_item":
 			var instance_id := str(command.payload.get("instance_id", ""))
 			var charges := int(command.payload.get("charges", 0))
-			var activation_cost := str(command.payload.get("cost", "magic_action"))
-			var item := character.inventory.get_instance(instance_id)
-			if str(item.get("definition_id", "")) != "wand_of_magic_missiles" or character.inventory.equipped_instance_id(Inventory.Slot.HANDS) != instance_id or charges < 1 or charges > mini(3, int(item.get("state", {}).get("charges", 0))):
+			var activation := character.inventory.held_activation(instance_id)
+			if activation.is_empty(): return null
+			var base_cost := str(activation.action_cost)
+			var activation_cost := str(command.payload.get("cost", base_cost))
+			if charges < int(activation.minimum_charges) or charges > mini(int(activation.maximum_charges), int(activation.charges)):
 				return null
-			if not OrdinaryActionRules.cost_allowed(character, "magic_item", activation_cost, "magic_action"):
+			if not OrdinaryActionRules.cost_allowed(character, "magic_item", activation_cost, base_cost):
 				return null
 			command.payload.erase("use_bonus_action")
 			command.payload["instance_id"] = instance_id
 			command.payload["charges"] = charges
 			command.payload["cost"] = activation_cost
-			var wand_spell := DataLoader.get_spell("magic_missile").duplicate(true)
+			var wand_spell := DataLoader.get_spell(str(activation.spell_id)).duplicate(true)
 			if wand_spell.is_empty():
 				return null
-			if activation_cost != "magic_action":
+			if activation_cost != base_cost or base_cost != "magic_action":
 				wand_spell["casting_time"] = activation_cost
 			wand_spell["_magic_item_activation"] = true
 			wand_spell["_magic_item_instance_id"] = instance_id
 			wand_spell["_magic_item_charges"] = charges
-			wand_spell["_selected_spell_slot_level"] = charges
+			wand_spell["_selected_spell_slot_level"] = Inventory.activation_slot_level(activation, charges)
 			wand_spell["_ignore_material_components"] = true
 			wand_spell["_skip_counterspell"] = true
 			command.payload["spell"] = wand_spell
@@ -225,6 +227,15 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 			command.payload["slot_level"] = creation_level
 		"move_dancing_lights":
 			if str(character.concentrating_on.get("spell_id", "")) != "dancing_lights":
+				return null
+		"retarget_spell":
+			if not SpellRetargetRules.open(character):
+				return null
+		"move_shared_zone":
+			if SharedZones.movable_for(SharedZones.host(), character).is_empty():
+				return null
+		"use_granted_spell":
+			if SpellGrantedActions.find(character, str(command.payload.get("granted_key", ""))).is_empty():
 				return null
 		"move_moonbeam":
 			if str(character.concentrating_on.get("spell_id", "")) != "moonbeam":

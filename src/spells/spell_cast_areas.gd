@@ -19,7 +19,12 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 		cast.successful = true
 	if str(cast.spell.get("id", "")) == "black_tentacles" and not cast.interrupted:
 		cast.successful = true
+	# A shared zone is a valid cast even when no creature starts in it.
+	if SharedSpell.uses(cast.spell) and cast.spell.get("zone") is Dictionary and not cast.interrupted:
+		cast.successful = true
 	SpellEffects.reconcile(SpellEncounterLifecycle._casters(cast), cast.areas._spell_effect_targets())
+	if SharedSpell.uses(cast.spell) and cast.spell.get("zone") is Dictionary and cast.successful:
+		SharedZones.create(cast)
 	if str(cast.spell.get("id", "")) == "grease" and cast.successful:
 		SpellZoneTerrain._create_grease_zone(cast.areas, cast.caster, cast.target_coord)
 	if str(cast.spell.get("id", "")) == "spike_growth" and cast.successful:

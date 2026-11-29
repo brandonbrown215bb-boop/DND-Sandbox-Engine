@@ -160,6 +160,7 @@ func bind_encounter(grid: HexGrid, combat_hud: CombatHUD, initiative: Initiative
 	tracker = initiative
 	player_entities = players
 	monster_entities = monsters
+	SharedZones.bind(self)
 
 func _current_spell_trigger_turn() -> String:
 	return "%d:%s" % [tracker.current_round, str(tracker.get_active().get("id", ""))]
@@ -533,6 +534,7 @@ func _position_for_spell_target(target) -> Vector2i:
 func _remove_spell_zone(source_id: String) -> void:
 	var zone: Dictionary = active_spell_zones.get(source_id, {})
 	zone["_trigger_ended"] = true
+	if bool(zone.get("shared_zone", false)): SharedZones.on_removed(self, zone)
 	if str(zone.get("spell_id", "")) == "black_tentacles":
 		for target in zone.get("restrained_targets", []):
 			CombatAction.remove_condition_source(target, source_id, ["restrained"])
@@ -764,6 +766,12 @@ func _resolve_spell_zone_entries(target, from_hex: Vector2i, to_hex: Vector2i) -
 			results.append(await SpellZoneConjurations._resolve_conjure_elemental_save(self, target, zone))
 	if target is Character and _conjure_animals_zone_source_for_caster(target) != "":
 		_refresh_conjure_animals_strength_advantage(target)
+	# Shared zones: entry triggers, then conditions that follow being inside.
+	var entered := false
+	for zone in active_spell_zones.values():
+		if bool(zone.get("shared_zone", false)) and to_hex in zone.get("coords", []) and from_hex not in zone.get("coords", []): entered = true
+	if entered: results.append_array(await SharedZones.trigger(self, target, to_hex, "enter"))
+	SharedZones.refresh_inside(self)
 	return results
 
 
@@ -835,6 +843,7 @@ func _resolve_spell_zone_end_turn(target, coord: Vector2i) -> Array[Dictionary]:
 				results.append(await SpellZoneConjurations._resolve_spirit_guardians_zone_save(self, target, zone))
 		elif str(zone.get("spell_id", "")) == "conjure_celestial" and coord in zone.get("coords", []):
 			results.append(await SpellZoneConjurations._resolve_conjure_celestial_zone_trigger(self, target, zone))
+	results.append_array(await SharedZones.trigger(self, target, coord, "end_turn"))
 	return results
 
 
@@ -892,6 +901,7 @@ func _resolve_spell_zone_start_turn(target, coord: Vector2i) -> Array[Dictionary
 				if restored > 0:
 					hud.add_log("[color=green]Aura of Life restores 1 Hit Point to %s at the start of their turn.[/color]" % target.character_name)
 					results.append({"spell_id": "aura_of_life", "healing": restored, "target_id": target_id})
+	results.append_array(await SharedZones.trigger(self, target, coord, "start_turn"))
 	return results
 
 
@@ -968,6 +978,11 @@ func end_area_concentration(caster: Character) -> void:
 	var source_with_fallback := spell_id in ["black_tentacles", "sleet_storm", "conjure_elemental", "conjure_fey", "conjure_woodland_beings", "spirit_guardians", "aura_of_life", "conjure_minor_elementals"]
 	if not (all_caster_areas or exact_source or source_with_fallback):
 		LocalRoomCombat.remove_concentration(caster, spell_id, str(caster.concentrating_on.get("%s_source_id" % spell_id, "")))
+		# Shared zones end with their caster's Concentration.
+		for source_value in active_spell_zones.keys().duplicate():
+			var shared_zone: Dictionary = active_spell_zones.get(str(source_value), {})
+			if bool(shared_zone.get("shared_zone", false)) and bool(shared_zone.get("concentration", false)) and str(shared_zone.get("spell_id", "")) == spell_id and str(shared_zone.get("caster_id", "")) == caster.character_id:
+				_remove_spell_zone(str(source_value))
 		return
 	var concentration_source := str(caster.concentrating_on.get("%s_source_id" % spell_id, ""))
 	LocalRoomCombat.remove_concentration(caster, spell_id, concentration_source)

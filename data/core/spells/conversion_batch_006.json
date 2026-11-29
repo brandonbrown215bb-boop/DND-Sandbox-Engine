@@ -1,0 +1,268 @@
+[
+  {
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "attack_type": "none",
+    "id": "silence",
+    "name": "Silence",
+    "description": "For the duration, no sound can be created within or pass through a 20-foot-radius Sphere centered on a point you choose within range. Any creature or object entirely inside the Sphere has Immunity to Thunder damage, and creatures have the Deafened condition while entirely inside it. Casting a spell that includes a Verbal component is impossible there.",
+    "level": 2,
+    "school": "illusion",
+    "casting_time": "action",
+    "ritual": true,
+    "range": 24,
+    "target": "area",
+    "area_radius": 4,
+    "components": [
+      "V",
+      "S"
+    ],
+    "duration": "Concentration, up to 10 minutes",
+    "duration_seconds": 600,
+    "concentration": true,
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 4
+      }
+    ],
+    "zone": {
+      "conditions_inside": [
+        "deafened"
+      ],
+      "damage_immunities_inside": [
+        "thunder"
+      ],
+      "blocks_verbal": true
+    },
+    "classes": [
+      "bard",
+      "cleric",
+      "ranger"
+    ],
+    "rules_status": "2024-gameplay-partial"
+  },
+  {
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "attack_type": "none",
+    "id": "web",
+    "name": "Web",
+    "description": "You conjure a mass of sticky webbing at a point within range. The webs fill a 20-foot Cube there for the duration. The webs are Difficult Terrain. The first time a creature enters the webs on a turn or starts its turn there, it must succeed on a Dexterity saving throw or have the Restrained condition while in the webs or until it breaks free. A creature Restrained by the webs can take an action to make a Strength (Athletics) check against your spell save DC. If it succeeds, it is no longer Restrained.",
+    "level": 2,
+    "school": "conjuration",
+    "casting_time": "action",
+    "range": 12,
+    "target": "area",
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a bit of spiderweb",
+    "duration": "Concentration, up to 1 hour",
+    "duration_seconds": 3600,
+    "concentration": true,
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "square",
+        "size_feet": 20
+      }
+    ],
+    "zone": {
+      "difficult_terrain": true,
+      "escape_check": {
+        "ability": "STR",
+        "skill": "Athletics"
+      },
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "start_turn"
+          ],
+          "save": "DEX",
+          "condition": "restrained",
+          "condition_lasts": "while_inside"
+        }
+      ]
+    },
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ],
+    "rules_status": "2024-gameplay-partial"
+  },
+  {
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "attack_type": "none",
+    "id": "stinking_cloud",
+    "name": "Stinking Cloud",
+    "description": "You create a 20-foot-radius Sphere of yellow, nauseating gas centered on a point within range. The cloud is Heavily Obscured. The cloud lingers for the duration or until a strong wind (such as the one created by Gust of Wind) disperses it. Each creature that starts its turn in the Sphere must succeed on a Constitution saving throw or have the Poisoned condition until the end of the current turn. While Poisoned in this way, the creature can't take an action or a Bonus Action.",
+    "level": 3,
+    "school": "conjuration",
+    "casting_time": "action",
+    "range": 18,
+    "target": "area",
+    "area_radius": 4,
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a rotten egg",
+    "duration": "Concentration, up to 1 minute",
+    "duration_seconds": 60,
+    "concentration": true,
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 4
+      }
+    ],
+    "zone": {
+      "obscured": "heavy",
+      "gas": true,
+      "triggers": [
+        {
+          "on": [
+            "start_turn"
+          ],
+          "save": "CON",
+          "condition": [
+            "poisoned",
+            "nauseated"
+          ],
+          "condition_lasts": "turn_end"
+        }
+      ]
+    },
+    "classes": [
+      "bard",
+      "sorcerer",
+      "wizard"
+    ],
+    "rules_status": "2024-gameplay-partial"
+  },
+  {
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "attack_type": "none",
+    "id": "flaming_sphere",
+    "name": "Flaming Sphere",
+    "description": "You create a 5-foot-diameter sphere of fire in a space on the ground within range. It lasts for the duration. Any creature that ends its turn within 5 feet of the sphere makes a Dexterity saving throw, taking 2d6 Fire damage on a failed save or half as much damage on a successful one. As a Bonus Action, you can move the sphere up to 30 feet. If you move the sphere into a creature's space, that creature makes the save against the sphere, and the sphere stops moving for the turn. Using a Higher-Level Spell Slot: the damage increases by 1d6 for each spell slot level above 2.",
+    "level": 2,
+    "school": "conjuration",
+    "casting_time": "action",
+    "range": 12,
+    "target": "area",
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a ball of wax",
+    "duration": "Concentration, up to 1 minute",
+    "duration_seconds": 60,
+    "concentration": true,
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "square",
+        "size_feet": 5
+      }
+    ],
+    "zone": {
+      "triggers": [
+        {
+          "on": [
+            "end_turn"
+          ],
+          "near": 1,
+          "save": "DEX",
+          "damage": "2d6",
+          "damage_type": "fire",
+          "half_on_save": true,
+          "upcast": {
+            "starting_level": 2,
+            "damage_per_level": "1d6"
+          }
+        }
+      ],
+      "move": {
+        "action_cost": "bonus_action",
+        "distance": 6,
+        "ram": true,
+        "same_turn": true
+      }
+    },
+    "classes": [
+      "druid",
+      "wizard"
+    ],
+    "rules_status": "2024-gameplay-partial"
+  },
+  {
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "attack_type": "none",
+    "id": "gust_of_wind",
+    "name": "Gust of Wind",
+    "description": "A Line of strong wind 60 feet long blasts from you in a direction you choose for the duration. Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you in a direction following the Line. A creature that ends its turn in the Line must make the same save. The gust disperses gas or vapor. As a Bonus Action on your later turns, you can change the direction in which the Line blasts from you.",
+    "level": 2,
+    "school": "evocation",
+    "casting_time": "action",
+    "range": 0,
+    "target": "area",
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a legume seed",
+    "duration": "Concentration, up to 1 minute",
+    "duration_seconds": 60,
+    "concentration": true,
+    "save": "STR",
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "line",
+        "origin": "self",
+        "size": 12
+      },
+      {
+        "type": "push",
+        "distance": 3,
+        "on_failed_save": true
+      }
+    ],
+    "zone": {
+      "disperses_gas": true,
+      "triggers": [
+        {
+          "on": [
+            "end_turn"
+          ],
+          "save": "STR",
+          "push": 3
+        }
+      ],
+      "move": {
+        "action_cost": "bonus_action",
+        "redirect": true
+      }
+    },
+    "classes": [
+      "druid",
+      "ranger",
+      "sorcerer",
+      "wizard"
+    ],
+    "rules_status": "2024-gameplay-partial"
+  }
+]

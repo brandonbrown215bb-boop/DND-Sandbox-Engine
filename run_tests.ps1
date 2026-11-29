@@ -313,6 +313,13 @@ if ($runIntegration) {
     $scenarios += "batch_066_travel_placement_flow", "batch_076_footprint_terrain_flow", "batch_077_per_swing_choice_flow", "batch_078_declared_capacity_flow"
     $scenarios += "batch_085_cast_transform_flow", "batch_087_choice_routes_flow"
     $scenarios += "druidic_focus_cast_flow"
+    $scenarios += "conversion_batch_003_flow"
+    $scenarios += "conversion_batch_004_flow"
+    $scenarios += "conversion_batch_005_flow"
+    $scenarios += "conversion_batch_006_flow"
+    $scenarios += "conversion_batch_007_flow"
+    $scenarios += "conversion_batch_008_flow"
+    $scenarios += "conversion_batch_009_flow"
     $scenarios = @($scenarios | Select-Object -Unique)
     if ($Scenario.Count -gt 0) {
         # Selecting a reload explicitly still prepares its own checkpoint.

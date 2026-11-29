@@ -11,7 +11,7 @@ static func _cast(h: Node, combat: Node, dest: Vector2i) -> void:
 	combat.call_deferred("_execute_player_spell", dest)
 	for _frame in 180:
 		await h.get_tree().process_frame
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 	combat.pending_action_type = ""
 	combat.pending_spell_data = {}
 

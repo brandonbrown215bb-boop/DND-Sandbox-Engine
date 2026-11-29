@@ -85,8 +85,8 @@ that creature is one of the owner's current concentration targets for the
 named spell and carries the optional condition. Moving the spell or ending
 concentration ends the knowledge. Another creature's concentration never
 reveals anything. `CombatAction.revealed_target_traits` answers the query;
-the marking message names the revealing feature. Hunter's Lore uses
-Hunter's Mark. A Character target reveals only its species resistances and an
+moving the mark (`SpellRetargetRules.move`) names the revealing feature in its
+message. Hunter's Lore uses Hunter's Mark. A Character target reveals only its species resistances and an
 active Protection from Energy type.
 
 ## Location is separate from sight

@@ -379,7 +379,8 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 	if str(cast.spell.get("id", "")) == "conjure_celestial":
 		cast.initial_targets[cast.areas._spell_zone_target_id(p_target)] = cast.areas._current_spell_trigger_turn()
 	
-	if cast.spell.get("concentration", false):
+	# The caster never lists itself (its own record covers it); a self-reference leaks the Character.
+	if cast.spell.get("concentration", false) and p_target != cast.caster:
 		cast.caster.concentrating_on["targets"].append(p_target)
 		
 	await cast.offer_power_word_heal_stand.call(p_target, cast.spell)
@@ -992,7 +993,7 @@ static func _resolve_stepped_spell_cast(cast: SpellCastContext) -> void:
 		cast.interrupted = true
 		return
 	cast.successful = true
-	if cast.spell.get("concentration", false):
+	if cast.spell.get("concentration", false) and not (target is Character and target == cast.caster):
 		cast.caster.concentrating_on["targets"].append(target)
 	await SpellEffectApplication.apply(cast, target if target is Character else null, target if target is Dictionary else {}, cast.spell, origin, target_coord, res)
 

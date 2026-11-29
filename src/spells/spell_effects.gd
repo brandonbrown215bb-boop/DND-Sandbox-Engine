@@ -92,6 +92,8 @@ static func begin_cast(caster: Character, spell: Dictionary, cast_facts: Diction
 	var aftermath: Variant = spell.get("end_aftermath", [])
 	if aftermath is Array and not aftermath.is_empty(): record["end_aftermath"] = aftermath.duplicate(true)
 	if spell.has("_duration_slot_level"): record["duration_slot_level"] = int(spell["_duration_slot_level"])
+	# The level this spell was cast at (Dispel Magic compares against it).
+	record["cast_level"] = clampi(int(spell.get("_selected_spell_slot_level", spell.get("level", 0))), int(spell.get("level", 0)), 9)
 	if bool(spell.get("_until_dispelled", false)):
 		record["remaining_seconds"] = -1
 		record["until_dispelled"] = true
@@ -276,6 +278,16 @@ static func remove(target, source: String, end_reason: String = "source_removed"
 		target.current_hp = mini(target.current_hp, target.max_hp)
 	var projection_receipt := ActorProjectionRules.revert(target, record) if record.has("projection") else {}
 	all_records.erase(source)
+	# on_end_conditions (Haste's lethargy): applied for the holder's next turn when the spell really ends.
+	if end_reason in ["concentration_ended", "expired", "dispelled", "repeat_save_succeeded"]:
+		for condition in record.get("on_end_conditions", []):
+			CombatAction.apply_condition(target, str(condition), 1)
+	# Batch 008: conditions that outlast the source as ordinary conditions
+	# (Hideous Laughter's Prone stays until the creature stands up).
+	if end_reason in ["concentration_ended", "expired", "dispelled", "repeat_save_succeeded", "repeat_save_stage_ended"]:
+		for condition in record.get("remains_after_end", []):
+			if not CombatAction.has_condition(target, str(condition)) and CombatAction.is_alive_entity(target):
+				CombatAction.apply_condition(target, str(condition), 99)
 	if not projection_receipt.is_empty(): event["projection"] = projection_receipt
 	if target is Dictionary:
 		target["spell_effects"] = all_records
@@ -621,6 +633,8 @@ static func prune(target) -> void:
 			continue # This record tracks concentration during its one-minute casting.
 		if str(record.get("spell_id", "")) in PERSISTED_AREA_MARKER_SPELLS and bool(record.get("concentration", false)) and record["conditions"].is_empty():
 			continue # The saved source marker owns a transferred area zone.
+		if bool(record.get("concentration", false)) and DataLoader.get_spell(str(record.get("spell_id", ""))).has("retarget"):
+			continue # A dropped `retarget` target keeps its record until the mark moves or ends.
 		if str(record.get("spell_id", "")) == "goodberry" and int(record.get("berries_remaining", 0)) > 0:
 			continue # Remaining berries are tracked on their owning spell record.
 		if str(record.get("spell_id", "")) == "aid" and int(record.get("aid_hp_bonus", 0)) > 0:
@@ -663,7 +677,9 @@ static func reconcile(casters: Array, targets: Array) -> void:
 			if target is Character and target == caster: continue
 			if records(target).has(source):
 				held.append(target)
-		if held.is_empty() and not records(caster).has(source):
+		# A `retarget` spell (Hunter's Mark) keeps Concentration after its target
+		# drops so the caster can move it; the spell ends only by its own rules.
+		if held.is_empty() and not records(caster).has(source) and not DataLoader.get_spell(str(caster.concentrating_on.get("spell_id", ""))).has("retarget"):
 			end_concentration(caster, targets)
 		else:
 			caster.concentrating_on["targets"] = held
@@ -680,6 +696,14 @@ static func finish_encounter(casters: Array, targets: Array) -> void:
 		if caster is Character: TetherRules.reconcile(caster, targets)
 	var party_targets: Array = targets.filter(func(target): return target is Character)
 	reconcile(casters, party_targets)
+	# An unmoved `retarget` source with no holder left has no timer to run out,
+	# so it ends with the encounter instead of following the party.
+	for caster in casters:
+		if not caster is Character: continue
+		var source := str(caster.concentrating_on.get("effect_source", ""))
+		if source.is_empty() or not DataLoader.get_spell(str(caster.concentrating_on.get("spell_id", ""))).has("retarget"): continue
+		if records(caster).has(source) or party_targets.any(func(t): return records(t).has(source)): continue
+		end_concentration(caster, party_targets)
 
 static func saved_concentration(caster: Character) -> Dictionary:
 	return SpellEffectPersistence.saved_concentration(caster)

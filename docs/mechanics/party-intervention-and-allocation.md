@@ -135,8 +135,9 @@ is authored this way:
   "unspent_policy": "forfeit", "cancel_policy": "no_payment"}}
 ```
 
-A feature whose `resource_id` names itself loops in `get_feature_max_uses`;
-name a separate resource (for example a shared class pool).
+A feature whose `resource_id` names itself (or a chain that loops back) uses
+its own `uses`/`uses_by_level` as the pool; `get_feature_max_uses` stops
+following the chain at the first repeat.
 
 See [ADR-0029](../decisions/0029-party-roll-contributions-and-allocations.md) and
 the [independent review](../../.artifacts/planning/vocabulary-reports/batch-Q-review.md).

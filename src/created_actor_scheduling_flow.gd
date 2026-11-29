@@ -94,7 +94,7 @@ static func run(h: Node) -> void:
 	var spent_serial := CombatAction.active_turn_serial
 	combat._end_active_turn()
 	seen = await _until_ally(h, combat, ally)
-	h._assert(paid.success and int(wardens[0].conditions.dodging) == 1 and made.all(func(a): return int(a.conditions.restrained) == 2) and seen == hounds.map(func(a): return a.character_id) and CombatAction.active_turn_serial > spent_serial and combat._can_spend_action_cost("action"), "Created scheduling removal during a spent owner Action resolves its paid command and all sibling work once, then advances to the ally")
+	h._assert(paid.success and int(wardens[0].conditions.get("dodging", 0)) == 1 and made.all(func(a): return int(a.conditions.get("restrained", 0)) == 2) and seen == hounds.map(func(a): return a.character_id) and CombatAction.active_turn_serial > spent_serial and combat._can_spend_action_cost("action"), "Created scheduling removal during a spent owner Action resolves its paid command and all sibling work once, then advances to the ally")
 	h._teardown_scene(combat)
 	await h.get_tree().process_frame
 	combat = await h._spawn_scene("res://scenes/combat.tscn", 0.4)

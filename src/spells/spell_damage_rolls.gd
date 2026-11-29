@@ -49,6 +49,11 @@ static func spell_damage_formula(caster: Character, spell_data: Dictionary, slot
 			var dice_per_increment := 1 if die_match.get_string(1).is_empty() else int(die_match.get_string(1))
 			var sides := int(die_match.get_string(2))
 			formula += " + %dd%d" % [dice_per_increment * increments, sides]
+	# damage_ability_bonus: add the caster's spellcasting ability modifier (Flame Blade).
+	if bool(spell_data.get("damage_ability_bonus", false)):
+		var ability := str(spell_data.get("_spellcasting_ability", caster.get_spellcasting_ability()))
+		var modifier := caster.ability_scores.get_ability_modifier(ability)
+		if modifier > 0: formula += " + %d" % modifier
 	return formula
 
 
@@ -1944,7 +1949,7 @@ static func _finish_spell_damage(caster: Character, target, details: Dictionary,
 	# continuation never rerolls them. They keep their own amount: no save scale or multiplier.
 	additional_damage_packets = additional_damage_packets.duplicate()
 	if not bool(result.get("suppress_avoided_spell_effects", false)):
-		additional_damage_packets.append_array(CombatAction.marker_rider_packets(target, caster, bool(decisions.get("damage_is_critical", decisions.get("critical", false)))))
+		additional_damage_packets.append_array(CombatAction.marker_rider_packets(target, caster, bool(decisions.get("damage_is_critical", decisions.get("critical", false))), result.has("attack_roll") and bool(result.get("hit", false))))
 	var primary_component_id := str(decisions.get("_shared_component_id", "%s:1" % damage_type))
 	var policy_components: Array[Dictionary] = [{"component_id": primary_component_id, "type": damage_type, "raw": amount}]
 	var packet_component_ids: Array[String] = []

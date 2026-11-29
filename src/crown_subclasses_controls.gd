@@ -233,11 +233,13 @@ static func run(h: Node) -> void:
 	combat._reset_turn_action_economy()
 	CombatAction.advance_combat_turn(ranger, 1)
 	combat.hud.update_hud(ranger, combat.tracker)
-	# Hunter's Mark itself is still refused by the HUD (SpellSupport: its Force damage,
-	# tracking, transfer and upcast clauses aren't built), so apply the mark through its resolver.
-	CombatAction.resolve_hunters_mark(ranger, mob_a, combat.monster_entities)
+	# SC-20: cast the real Hunter's Mark from the spell menu (Bonus Action) and click the target.
+	var mark_entry: Dictionary = h._menu_spell(combat, "hunters_mark")
+	h._assert(not mark_entry.is_empty(), "The Hunter's spell menu offers Hunter's Mark")
+	combat._on_hud_action("cast_spell", {"spell": mark_entry})
+	await combat._on_hex_clicked(Vector2i(1, 0))
 	var lore_read: Dictionary = CombatAction.revealed_target_traits(ranger, mob_a)
-	h._assert(bool(lore_read.get("known", false)) and lore_read.get("damage_resistances", []) == ["cold"] and lore_read.get("damage_vulnerabilities", []) == ["fire"], "A Hunter's Mark on a combat target reveals its resistances and vulnerabilities through Hunter's Lore")
+	h._assert(CombatAction.has_condition(mob_a, "hunters_mark") and not combat.turn_budget.bonus_action_available and combat.turn_budget.action_available and bool(lore_read.get("known", false)) and lore_read.get("damage_resistances", []) == ["cold"] and lore_read.get("damage_vulnerabilities", []) == ["fire"], "Casting Hunter's Mark in combat spends the Bonus Action, keeps the Action and reveals the target's resistances and vulnerabilities through Hunter's Lore (%s)" % combat.hud.log_text.text.right(300))
 
 	FighterChecks._seed_die(20, 15)
 	var first_log_start: int = combat.hud.log_text.text.length()
@@ -258,6 +260,32 @@ static func run(h: Node) -> void:
 	var ledger_second: Dictionary = ActivityHistory.get_records().back() if not ActivityHistory.get_records().is_empty() else {}
 	var second_attacks: Array = ledger_second.get("payload", {}).get("sections", {}).get("attacks", [])
 	h._assert(not second_attacks.is_empty() and second_log.count("extra piercing damage") == 1, "Second-turn hit on wounded target triggers Colossus Slayer 1d8 piercing rider (log=%s)" % second_log)
+	var has_mark_packet := func(attacks: Array) -> bool:
+		return attacks.any(func(a): return a.get("damage_components", []).any(func(c): return str(c.get("label", "")) == "Hunter's Mark" and str(c.get("type", "")) == "force" and int(c.get("value", 0)) >= 1))
+	h._assert(has_mark_packet.call(first_attacks) and has_mark_packet.call(second_attacks), "Each real hit on the marked target carries a Hunter's Mark Force packet")
+
+	# SC-20 retarget: the marked target drops; on a later turn the Features menu moves the mark.
+	h._p_focus(combat, ranger)
+	combat._reset_turn_action_economy()
+	combat.hud._show_feature_selection()
+	var early_move: bool = combat.hud.features_registered.any(func(f): return str(f.get("id", "")) == "spell_retarget")
+	h._assert(not early_move, "Move Hunter's Mark is not offered while the target still has Hit Points")
+	CombatAction.resolve_damage(mob_a, 999, "fire", {}, false, false, ranger)
+	combat._update_grid_entities()
+	CombatAction.advance_combat_turn(ranger, 3)
+	combat._reset_turn_action_economy()
+	combat.hud.update_hud(ranger, combat.tracker)
+	combat.hud._show_feature_selection()
+	var move_index := -1
+	for index in combat.hud.features_registered.size():
+		if str(combat.hud.features_registered[index].get("id", "")) == "spell_retarget": move_index = index
+	h._assert(move_index >= 0 and str(ranger.concentrating_on.get("spell_id", "")) == "hunters_mark", "After the marked target drops, Concentration holds and the Features menu offers Move Hunter's Mark (Bonus Action) (hp=%s conc=%s)" % [str(mob_a.get("current_hp")), str(ranger.concentrating_on.get("spell_id", ""))])
+	if move_index >= 0:
+		await combat.hud._on_feature_selected(move_index)
+		var move_log_start: int = combat.hud.log_text.text.length()
+		await combat._on_hex_clicked(Vector2i(1, 1))
+		var move_log: String = combat.hud.log_text.text.substr(move_log_start)
+		h._assert(CombatAction.has_condition(mob_b, "hunters_mark") and not combat.turn_budget.bonus_action_available and combat.turn_budget.action_available and move_log.contains("moves Hunter's Mark") and move_log.contains("Hunter's Lore") and ranger.concentrating_on.get("targets", []).size() == 1, "Clicking a seen creature moves the mark for the Bonus Action, keeps the Action and reports Hunter's Lore (log=%s)" % move_log)
 
 	# 3) Thief Rogue: Fast Hands Bonus Action Wand of Magic Missiles + Fast Hands Bonus Action lockpick.
 	h._p_focus(combat, rogue)
@@ -267,7 +295,7 @@ static func run(h: Node) -> void:
 	var wand_bonus_idx := -1
 	for idx in combat.hud.features_registered.size():
 		var entry: Dictionary = combat.hud.features_registered[idx]
-		if str(entry.get("id", "")) == "wand_of_magic_missiles_activate" and int(entry.get("charges", 0)) == 1 and str(entry.get("cost", "")) == "bonus_action":
+		if str(entry.get("id", "")) == "magic_item_activate" and int(entry.get("charges", 0)) == 1 and str(entry.get("cost", "")) == "bonus_action":
 			wand_bonus_idx = idx
 			break
 	h._assert(wand_bonus_idx >= 0 and not combat.hud.feature_list.is_item_disabled(wand_bonus_idx), "Thief HUD feature menu offers Bonus Action Wand of Magic Missiles via Fast Hands")

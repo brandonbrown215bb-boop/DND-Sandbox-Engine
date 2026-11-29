@@ -148,6 +148,7 @@ static func _prepare_spell_cast_effects(cast: SpellCastContext) -> void:
 		if SpellEffects.manages(cast.spell):
 			cast.caster.concentrating_on["effect_source"] = cast.spell["_effect_cast"]["source_id"]
 			cast.caster.concentrating_on["save_dc"] = cast.spell["_effect_cast"]["save_dc"]
+		SpellGrantedActions.capture(cast.caster, cast.spell, maxi(cast.slot_level_used, int(cast.spell.get("_selected_spell_slot_level", 0))))
 		if str(cast.spell.get("id", "")) == "protection_from_energy":
 			cast.caster.concentrating_on["duration_rounds_remaining"] = 1200 if bool(cast.spell.get("_metamagic_extended", false)) else 600
 			cast.caster.concentrating_on["duration_started_round"] = cast.tracker.current_round

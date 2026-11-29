@@ -15,7 +15,8 @@
 class_name ReactionTriggers
 extends RefCounted
 
-const EVENTS := ["on_attacked", "on_hit_by_attack", "on_damaged_by_creature", "on_hit_with_attack"]
+## Batch 009: on_creature_falls — the reactor or a creature it can see falls (Feather Fall).
+const EVENTS := ["on_attacked", "on_hit_by_attack", "on_damaged_by_creature", "on_hit_with_attack", "on_creature_falls"]
 const KEYS := ["event", "range_feet", "requires_sight"]
 ## The S-104 switch window each mode trigger fires through (switch_events).
 const MODE_WINDOW_EVENTS := {"on_hit_with_attack": "hit"}

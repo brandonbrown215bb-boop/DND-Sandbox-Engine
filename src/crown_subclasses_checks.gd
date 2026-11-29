@@ -294,18 +294,19 @@ static func _hunter_rules(check: Callable) -> void:
 		"damage_vulnerabilities": [],
 	}
 	check.call(not bool(CombatAction.revealed_target_traits(ranger, troll_a).get("known", true)), "Hunter's Lore is unknown before Hunter's Mark is applied")
-	var mark_a := CombatAction.resolve_hunters_mark(ranger, troll_a, [troll_a, golem_b])
+	var mark_a := HuntersMarkChecks.mark(ranger, troll_a)
 	var lore_a := CombatAction.revealed_target_traits(ranger, troll_a)
-	check.call(bool(mark_a.get("success", false)) and bool(lore_a.get("known", false)) and lore_a.get("damage_immunities", []) == ["poison"] and lore_a.get("condition_immunities", []) == ["poisoned"] and lore_a.get("damage_resistances", []) == ["cold"] and lore_a.get("damage_vulnerabilities", []) == ["fire"] and str(mark_a.get("message", "")).contains("Hunter's Lore"), "Hunter's Lore reveals exact immunities, resistances, and vulnerabilities when marking a target")
+	check.call(bool(mark_a.get("success", false)) and bool(lore_a.get("known", false)) and lore_a.get("damage_immunities", []) == ["poison"] and lore_a.get("condition_immunities", []) == ["poisoned"] and lore_a.get("damage_resistances", []) == ["cold"] and lore_a.get("damage_vulnerabilities", []) == ["fire"], "Hunter's Lore reveals exact immunities, resistances, and vulnerabilities when the real Hunter's Mark marks a target (%s)" % str(mark_a.get("message", "")))
 
 	var other_ranger := _make_character("ranger", 3)
 	check.call(not bool(CombatAction.revealed_target_traits(other_ranger, troll_a).get("known", true)), "Another Hunter cannot read Hunter's Lore from a different Ranger's mark")
 
-	var mark_b := CombatAction.resolve_hunters_mark(ranger, golem_b, [troll_a, golem_b])
-	check.call(bool(mark_b.get("success", false)) and not bool(CombatAction.revealed_target_traits(ranger, troll_a).get("known", true)) and not troll_a.get("conditions", {}).has("hunters_mark") and bool(CombatAction.revealed_target_traits(ranger, golem_b).get("known", false)), "Moving Hunter's Mark immediately ends Hunter's Lore on the previous target and reveals the new target")
+	troll_a["current_hp"] = 0
+	var mark_b := SpellRetargetRules.move(ranger, golem_b, [troll_a, golem_b])
+	check.call(bool(mark_b.get("success", false)) and str(mark_b.get("message", "")).contains("Hunter's Lore") and not bool(CombatAction.revealed_target_traits(ranger, troll_a).get("known", true)) and not troll_a.get("conditions", {}).has("hunters_mark") and bool(CombatAction.revealed_target_traits(ranger, golem_b).get("known", false)), "Moving Hunter's Mark immediately ends Hunter's Lore on the previous target and reveals the new target")
 
-	ranger.concentrating_on.clear()
-	check.call(not bool(CombatAction.revealed_target_traits(ranger, golem_b).get("known", true)), "Ending Concentration on Hunter's Mark immediately ends Hunter's Lore visibility")
+	SpellEffects.end_concentration(ranger, [troll_a, golem_b])
+	check.call(not bool(CombatAction.revealed_target_traits(ranger, golem_b).get("known", true)) and not CombatAction.has_condition(golem_b, "hunters_mark"), "Ending Concentration on Hunter's Mark immediately ends Hunter's Lore visibility and the mark")
 
 	# Hunter's Prey: Colossus Slayer pre-hit missing HP check, weapon damage type, once per turn, OA reset, and rest swap.
 	check.call(ClassProgression.choose_feature_option(ranger, "hunter_hunters_prey", "colossus_slayer"), "Hunter chooses Colossus Slayer for Hunter's Prey")
@@ -406,6 +407,37 @@ static func _thief_rules(check: Callable) -> void:
 	var rejected_bonus_cmd := CombatCommand.from_hud_for_character("activate_magic_item", {"instance_id": fighter_wand_id, "charges": 1, "cost": "bonus_action"}, non_climber)
 	var allowed_magic_cmd := CombatCommand.from_hud_for_character("activate_magic_item", {"instance_id": fighter_wand_id, "charges": 1}, non_climber)
 	check.call(rejected_bonus_cmd == null and allowed_magic_cmd != null, "Non-Thief cannot forge Bonus Action magic item activation, while normal Magic action activation still succeeds")
+
+	# Any item whose definition declares `activation` is usable, not just the Wand.
+	DataLoader.items["fixture:shatter_rod"] = {"id": "fixture:shatter_rod", "name": "Fixture Shatter Rod", "type": "wand", "magical": true, "maximum_charges": 5, "activation": {"action_cost": "magic_action", "spell_id": "shatter", "minimum_charges": 2, "maximum_charges": 3}, "value": 0}
+	var rod_user := _make_character("fighter", 3)
+	rod_user.inventory.add_item("fixture:shatter_rod")
+	var rod_id := _last_instance_id(rod_user)
+	var rod_record := rod_user.inventory.get_instance(rod_id)
+	rod_record["state"] = {"charges": 5}
+	rod_user.inventory.update_instance(rod_record)
+	var unheld_cmd := CombatCommand.from_hud_for_character("activate_magic_item", {"instance_id": rod_id, "charges": 2}, rod_user)
+	rod_user.inventory.equip_instance(Inventory.Slot.HANDS, rod_id)
+	var rod_cmd := CombatCommand.from_hud_for_character("activate_magic_item", {"instance_id": rod_id, "charges": 3}, rod_user)
+	var under_min := CombatCommand.from_hud_for_character("activate_magic_item", {"instance_id": rod_id, "charges": 1}, rod_user)
+	check.call(unheld_cmd == null and under_min == null and rod_cmd != null and str(rod_cmd.payload.spell.get("id", "")) == "shatter" and int(rod_cmd.payload.spell.get("_selected_spell_slot_level", 0)) == 3, "A non-Wand item's data activation casts its declared spell, upcast one level per charge above the minimum, only while held")
+	DataLoader.items.erase("fixture:shatter_rod")
+
+	# Search, Help (every form) and Ready accept action_cost_substitution.
+	var quick := _make_character("fighter", 3)
+	quick.features.append({"id": "fixture:quick_hands", "type": "passive", "effects": [{"type": "action_cost_substitution", "cost": "bonus_action", "actions": ["search", "help", "ready"]}]})
+	var subst_error := OrdinaryActionRules.substitution_error({"type": "action_cost_substitution", "cost": "bonus_action", "actions": ["search", "help", "ready"]})
+	var all_forms := ["search", "ready", "help_check", "help_attack", "stabilize"].all(func(a): return OrdinaryActionRules.cost_allowed(quick, a, "bonus_action"))
+	var search_cmd := CombatCommand.from_hud_for_character("ordinary_action", {"action": "search", "cost": "bonus_action"}, quick)
+	var dash_cmd := CombatCommand.from_hud_for_character("ordinary_action", {"action": "dash", "cost": "bonus_action"}, quick)
+	check.call(subst_error.is_empty() and all_forms and search_cmd != null and str(search_cmd.payload.get("cost", "")) == "bonus_action" and dash_cmd == null, "Search, Help and Ready can be declared at a substituted cost; unlisted Dash still cannot")
+
+	# A feature whose resource_id names itself (or a loop) reads its own uses instead of recursing forever.
+	var looped := _make_character("fighter", 3)
+	looped.features.append({"id": "fixture:self_pool", "type": "active", "resource_id": "fixture:self_pool", "uses": 2})
+	looped.features.append({"id": "fixture:loop_a", "type": "active", "resource_id": "fixture:loop_b", "uses": 4})
+	looped.features.append({"id": "fixture:loop_b", "type": "active", "resource_id": "fixture:loop_a", "uses": 3})
+	check.call(looped.get_feature_max_uses("fixture:self_pool") == 2 and looped.get_feature_max_uses("fixture:loop_a") == 3, "Self-referencing or looping feature resources resolve without infinite recursion")
 
 
 static func _persistence_and_tamper_preflight(check: Callable) -> void:

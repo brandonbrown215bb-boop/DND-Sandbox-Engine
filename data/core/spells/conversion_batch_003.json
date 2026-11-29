@@ -1,0 +1,82 @@
+[
+  {
+    "id": "mind_spike",
+    "name": "Mind Spike",
+    "description": "You drive a spike of psionic energy into the mind of one creature you can see within range. The target makes a Wisdom saving throw, taking 3d8 Psychic damage on a failed save or half as much damage on a successful one. On a failed save, you also always know the target's location until the spell ends. While you have this knowledge, the target can't become hidden from you, and if it has the Invisible condition, it gains no benefit from that condition against you.",
+    "level": 2,
+    "school": "divination",
+    "casting_time": "action",
+    "range": 24,
+    "requires_target_sight": true,
+    "duration": "Concentration, up to 1 hour",
+    "concentration": true,
+    "duration_seconds": 3600,
+    "components": [
+      "S"
+    ],
+    "target": "single",
+    "attack_type": "none",
+    "classes": [
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ],
+    "damage": "3d8",
+    "damage_type": "psychic",
+    "save": "WIS",
+    "half_on_save": true,
+    "upcast": {
+      "starting_level": 2,
+      "damage_per_level": "1d8"
+    },
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "location_known",
+        "on_failed_save": true,
+        "caster_knows_location": true
+      }
+    ]
+  },
+  {
+    "id": "lesser_restoration",
+    "name": "Lesser Restoration",
+    "description": "You touch a creature and end one condition on it: Blinded, Deafened, Paralyzed, or Poisoned.",
+    "level": 2,
+    "school": "abjuration",
+    "casting_time": "bonus_action",
+    "range": 1,
+    "duration": "Instantaneous",
+    "concentration": false,
+    "components": [
+      "V",
+      "S"
+    ],
+    "target": "single",
+    "attack_type": "none",
+    "classes": [
+      "bard",
+      "cleric",
+      "druid",
+      "paladin",
+      "ranger"
+    ],
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "remove_condition",
+        "condition_options": [
+          "blinded",
+          "deafened",
+          "paralyzed",
+          "poisoned"
+        ]
+      }
+    ]
+  }
+]

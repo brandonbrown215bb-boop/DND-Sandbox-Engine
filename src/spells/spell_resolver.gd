@@ -62,6 +62,8 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 		return {"success": false, "refused": true, "message": "You cannot cast spells while wearing armor you lack training in."}
 	if cast.caster.has_condition("raging") and not ongoing_zone_trigger:
 		return {"success": false, "message": "You cannot cast spells while raging."}
+	if CombatAction.has_marker(cast.caster, "no_attacks_or_spells") and not ongoing_zone_trigger:
+		return {"success": false, "message": "You cannot cast spells in this form."}
 	if not ongoing_zone_trigger and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()) and not DruidRules.can_cast_spell(cast.caster, cast.spell):
 		return {"success": false, "message": "You cannot cast this spell while using Wild Shape."}
 	if not ongoing_zone_trigger:
@@ -156,6 +158,7 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 	if SpellEffects.manages(cast.spell) and cast.effect_cast.is_empty():
 		cast.effect_cast = SpellEffects.begin_cast(cast.caster, cast.spell)
 		source_created_for_cast = true
+		if cast.slot_level > 0: cast.effect_cast["cast_level"] = clampi(cast.slot_level, int(cast.spell.get("level", 0)), 9)
 		if SharedSpell.uses(cast.spell) and cast.spell.has("duration_by_slot"):
 			SharedSpell.apply_slot_duration_to_record(cast.effect_cast, cast.spell, cast.slot_level)
 	cast.source_definition_id = cast.spell_definition_id
@@ -208,8 +211,6 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 		var special := SpellControlResolver.animal_messenger(cast)
 		if not special.is_empty():
 			return special
-	if str(cast.spell.get("id", "")) == "hunters_mark":
-		return SpellWardResolver.hunters_mark(cast)
 	if str(cast.spell.get("id", "")) == "false_life":
 		return SpellWardResolver.false_life(cast)
 	if str(cast.spell.get("id", "")) == "divine_favor":

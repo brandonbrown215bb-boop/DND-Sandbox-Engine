@@ -870,9 +870,8 @@ character ID against the recipient's exact source-owned `condition_sources`
 entry and matching `spell_effects` record (`charmed` or `hunters_mark`). A shared
 definition ID or condition label by itself cannot identify a giver. These are
 also live queries. Removing a source removes only its own condition grant and
-effect record. The native Hunter's Mark helper still stores one caster-side
-target ID and does not produce this source-owned record; it is outside these
-queries. Charm behavior itself is not added here.
+effect record. Hunter's Mark is a shared definition and produces this record.
+Charm behavior itself is not added here.
 
 The remaining relationship boundary includes cross-actor control beyond the
 current player/monster lists, willingness requests for NPCs without a represented
@@ -887,6 +886,257 @@ checks all five caster/cast leaf kinds and their pause/resume policy. Track
 those completed boundaries as VS-01–05 in the
 [vocabulary checklist](../reviews/dnd-code-vocabulary-gap-checklist.md#verified-subsets-to-mark-off);
 the broader parent requirements remain open.
+
+## Source damage riders, find Advantage and retarget
+
+A `grant_condition` effect can carry two extras that ride on the granted source
+record, so only that caster benefits and only while the condition is held:
+
+```json
+{"type": "grant_condition", "condition": "hunters_mark",
+ "source_damage_rider": {"dice": "1d6", "damage_type": "force", "label": "Hunter's Mark", "trigger": "attack_roll_hit"},
+ "check_advantage_to_find": ["Perception", "Survival"]}
+```
+
+- `source_damage_rider` adds one typed packet inside that caster's damage
+  occurrence against the holder. `attack_roll_hit` fires on weapon and spell
+  attack-roll hits, even when the hit's own damage was stopped; `damage` fires
+  whenever that caster's attack or spell damages it (curse-style). The packet
+  is doubled on a critical hit and mitigated like any packet. A
+  `spell_damage_dice_override` the caster owns for the record's `spell_id`
+  (Foe Slayer) replaces the die.
+- `check_advantage_to_find` gives that caster Advantage on those skills to find
+  the holder. The combat Search (Perception) rolls a second d20 for that
+  creature only. Out-of-combat Survival tracking has no consumer yet.
+
+A spell-level `retarget` lets a single-target Concentration spell move:
+
+```json
+"retarget": {"when": "target_at_zero_hp", "action_cost": "bonus_action"}
+```
+
+Concentration doesn't end when the target drops; the dropped holder keeps the
+record (no conditions) until the move. The Features menu then offers
+**Move <spell>** at the declared cost; clicking a creature the caster can see
+within the spell's range moves the same source (timer, rider, payment) there
+without recasting. An unmoved mark with no holder ends with the encounter,
+because monster records end there and nothing else carries its timer.
+`HuntersMarkChecks` and `crown_subclasses_flow` cover the boundary.
+
+## Caster-known location and choose-one condition removal
+
+`grant_condition` can add `"caster_knows_location": true`. The flag rides the
+granted source record, so only that caster benefits while the condition is
+held: the holder can't be Hidden from the caster, and its Invisible condition
+gives it no benefit against the caster (`CombatAction.knows_location_by_source`,
+read by `CombatPerception`). Other observers are unaffected. Mind Spike uses it
+with the `location_known` condition on a failed save.
+
+`remove_condition` accepts `condition_options` (two to nine conditions) in place
+of `condition`. Before payment the cast offers only the listed conditions the
+target currently has; a single match is chosen automatically, and a target
+with none is refused without spending anything. Lesser Restoration uses it.
+`ConversionBatch003Checks` and `conversion_batch_003_flow` cover both.
+
+## Ending spells
+
+`{"type": "end_spells", "check_above_slot": true}` ends spell sources on the
+target. Each effect record keeps `cast_level`, the slot it was cast at. A
+source at or below the ending cast's slot level ends automatically; each
+higher one ends on a spellcasting ability check against DC 10 + its level
+(`check_above_slot: false` skips those). The ending cast's own source is left
+alone. Only source-tracked effects (condition grants, source benefits and the
+other managed effect records) can end this way; ongoing area zones, objects and
+untracked native effects are not targets yet. Dispel Magic uses it.
+
+## Granted actions
+
+A spell-level `granted_action` gives its holder an action for as long as the
+spell's Concentration lasts:
+
+```json
+"granted_action": {"holder": "recipient", "action_cost": "magic_action",
+  "same_turn": true, "label": "Exhale (Dragon's Breath)",
+  "spell": {"target": "cone", "cone_size": 3, "range": 0, "save": "DEX",
+            "half_on_save": true, "damage": "3d6", "damage_type": "fire",
+            "effects": [{"type": "area_selection", "shape": "cone", "size": 3}]}}
+```
+
+- `holder: "caster"` offers the action to the concentrating caster;
+  `"recipient"` offers it to any creature holding the spell's granted source
+  (it needs a `grant_condition`).
+- The Features menu lists **<label>** at `action_cost`. Choosing it enters the
+  ordinary spell targeting with the payload; the payload resolves through the
+  normal pipeline but pays only its action: no slot, permission, components,
+  Counterspell or new Concentration. It uses the slot level the casting paid.
+  A recipient's payload also keeps the caster's save DC and a cast-time
+  `damage_type_options` pick.
+- `same_turn: false` withholds the action on the casting turn and allows it once
+  per later turn (Vampiric Touch); `true` allows it whenever the action is
+  affordable (Flame Blade, Call Lightning, Dragon's Breath).
+- `spell` lists the payload fields (target, range, area, attack, damage, save,
+  upcast, effects, steps, `damage_ability_bonus`, sight/cover/object flags).
+  Without `spell`, the action resolves the spell's own payload again
+  (Call Lightning's bolt). A `granted_action` spell may concentrate without a
+  timed condition grant and may have no payload of its own (Flame Blade).
+
+`SpellGrantedActions` owns availability and the payload; `ConversionBatch004/005Checks`
+and `conversion_batch_004_flow`/`conversion_batch_005_flow` cover it.
+
+## Other batch 005 fields
+
+- `damage_ability_bonus: true` adds the caster's spellcasting ability modifier
+  (when positive) to the spell's damage (Flame Blade).
+- `{"type": "ordinary_action", "action": "dash"}` makes the caster take Dash,
+  Disengage or Dodge as part of the cast during a combat turn (Expeditious
+  Retreat). Outside a turn host it is reported, not taken.
+- `grant_condition` may carry `"action_cost_substitution": {"actions": ["dash"],
+  "cost": "bonus_action"}`; while the holder keeps the condition, those
+  ordinary actions are also offered at that cost.
+- Hex's `hexed_<ability>` conditions give Disadvantage on that ability's checks
+  only; Bestow Curse's `cursed_<ability>` still covers checks and saves. A
+  `retarget` move carries a cast-time `condition_options` pick to the new target.
+
+## Shared zones (stage 1)
+
+A shared area spell with a `zone` leaves a zone on its cast area for its
+Concentration or `duration_seconds`:
+
+```json
+"zone": {"difficult_terrain": true,
+         "escape_check": {"ability": "STR", "skill": "Athletics"},
+         "triggers": [{"on": ["enter", "start_turn"], "save": "DEX",
+                       "condition": "restrained", "condition_lasts": "while_inside"}]}
+```
+
+- Area flags: `difficult_terrain`, `obscured: "heavy"` (blocks sight like fog),
+  `conditions_inside` and `damage_immunities_inside` (applied while a creature
+  stands in the zone), `blocks_verbal` (spells with V can't be cast from inside,
+  by players or monsters), `gas` and `disperses_gas` (a dispersing zone ends gas
+  zones it overlaps, ending their caster's Concentration).
+- `triggers` run on `enter`, `start_turn` and/or `end_turn`, at most once per
+  creature per turn per trigger. `near: N` measures from the zone's center
+  instead of its cells. A trigger rolls `save` against the caster's DC, then
+  applies `damage` (with `half_on_save` and an `upcast`), one or a list of
+  `condition`s (lasting `while_inside` or until that creature's `turn_end`)
+  and/or a `push` of N hexes away from the caster. Zone conditions carry the
+  zone's source, so they end when the zone does.
+- `escape_check` lets a creature Restrained by the zone use its action for that
+  ability check against the DC (players by clicking their own hex; monsters on
+  their turn), like Entangle.
+- `move` adds **Move <spell>** or, with `redirect: true`, **Redirect <spell>** to
+  the caster's Features menu at `action_cost` (once per turn; `same_turn: true`
+  also allows the casting turn). A move goes up to `distance` hexes; with `ram`,
+  entering a creature's space runs the save triggers on it and stops there. A
+  redirect re-aims a caster-origin line.
+- A `nauseated` condition (Stinking Cloud) takes the holder's Action and Bonus
+  Action for that turn; a nauseated monster ends its turn.
+
+Stage 1 limits: zones are combat-only (they end with the encounter and aren't
+carried into the local room or save files), lines are one hex wide, zone saves
+don't offer Portent/Bardic Inspiration-style choices, and light, flammability,
+ignition and lightly-obscured areas aren't represented. `ConversionBatch006Checks`
+and `conversion_batch_006_flow` cover the boundary.
+
+## Time markers: Haste and Slow
+
+Two marker conditions carry action-economy rules read by the existing owners:
+
+- `hasted`: +2 AC (`SpellEffects.effective_ac`), double Speed (characters and
+  monsters), Advantage on Dexterity saves, and one **Haste action** per turn
+  (`CombatTurnBudget` cost `hasted_action`). Pair it with
+  `"action_cost_substitution": {"actions": ["dash", "disengage", "hide", "utilize"], "cost": "hasted_action"}`
+  so the Actions menu offers those at that cost.
+- `slowed`: -2 AC and -2 on Dexterity saves, half Speed, no Reactions (and no
+  opportunity attacks), an Action *or* a Bonus Action per turn (spending one
+  closes the other), one attack per Attack action, and a 25% chance that a spell
+  with a Somatic component fails after its slot and action are spent.
+- `grant_condition` may carry `"on_end_conditions": ["incapacitated", "speed_zero"]`:
+  when the source really ends (Concentration, expiry, Dispel or a repeat save,
+  not encounter cleanup) those conditions apply until the end of the holder's
+  next turn (Haste's lethargy).
+
+Limits: the Haste action can't yet make its one attack; a Slowed monster's
+spells don't roll the Somatic failure; Slow's six-creature cap isn't enforced
+(the caster picks creatures in the cube). `ConversionBatch007Checks` and
+`conversion_batch_007_flow` cover the boundary.
+
+## Combat one-offs: post-hit casts, damage saves, ticks and decoys
+
+Batch 008 fields, read by the existing combat owners:
+
+- Spell-level `after_hit: {"attack": "melee_or_unarmed" | "weapon"}` on a
+  single-target Bonus Action spell. The spell menu disables it; right after the
+  active character hits a creature (every attack site's post-hit hook, the same
+  one Divine Smite uses), the HUD offers each matching spell. Accepting picks a
+  payment, spends the slot and the Bonus Action, and resolves the payload on the
+  hit's target. A critical hit doubles its damage dice. Declining or cancelling
+  the payment spends nothing (Searing Smite, Shining Smite, Ensnaring Strike).
+- `repeat_save_on_damage: {"advantage": true}` (needs `repeat_save`): each time
+  the holder takes damage it repeats the save, with Advantage when declared
+  (Hideous Laughter).
+- `save_advantage_sizes: ["large", "huge", "gargantuan"]` gives the initial
+  save Advantage for those sizes.
+- On `grant_condition`:
+  - `turn_start_damage: {"damage", "damage_type", "per_level"?, "then_save"?}`
+    damages the holder at the start of each of its combat turns while it holds the
+    condition (scaled by `per_level` for each slot above the spell's level),
+    then an optional save against the source's DC ends the source on a success.
+  - `escape_check: {"ability", "skill"}` lets a holder Restrained by that source
+    use its action for the check against the source's DC. A player clicks its own
+    hex; a monster tries it on its turn. Success ends the source.
+  - `remains_after_end: true` leaves the condition behind as an ordinary
+    condition when the source really ends (Hideous Laughter's Prone).
+  - `decoys: N` (Mirror Image): when a weapon attack roll hits the holder, roll a
+    d6 per remaining decoy; any 3+ turns the hit into a miss and destroys one. A
+    Blinded attacker, or one with Blindsight or Truesight in range, ignores them.
+    The source ends with its last decoy.
+
+Hellish Rebuke needed no new field: it is shared data with its declared
+`reaction_trigger`, now also fired after a monster's spell damages a player.
+Limits: decoys don't divert spell attack rolls; Rebuke isn't offered for zone or
+other indirect damage; only the restrained creature can attempt the vine escape;
+Shining Smite's light is the `outlined` dim-light marker. `ConversionBatch008Checks`
+and `conversion_batch_008_flow` cover the boundary.
+
+## Combat one-offs part 2: size, fear, planes, mist and falling
+
+Batch 009 markers (in `CombatAction.MARKER_RULES`) and fields:
+
+- `enlarge` / `reduce`: one size category up/down for characters and monsters
+  (`PhysicalFactsRules.get_size`), Advantage/Disadvantage on Strength checks and
+  saves (`check_save_advantage_str` / `check_save_disadvantage_str`), and weapon
+  attack damage +1d4 (2d4 on a crit) / -1d4 (never below 1). Enlarge/Reduce
+  authors them as `condition_options`.
+- Spell-level `willing_target_skips_save: true`: a party character takes the
+  effect with no save; other creatures save normally.
+- `fleeing` (`flees_source`): on its turn a monster holder Dashes away from the
+  source's caster (Command's flee route) instead of acting. `drops_held_items: true`
+  on a grant makes a monster drop its held items when its turn starts.
+  Spell-level `repeat_save_out_of_sight: true` skips the end-of-turn repeat save
+  while the holder can still see the caster (Fear).
+- `turn_end_roll: {"die", "min", "condition"}` on a grant: at the end of each of
+  the holder's combat turns, roll; at or above `min` the holder gains `condition`
+  under the same source until the start of its next turn (Blink's `ethereal`).
+  Returning puts it in its space or the nearest open one.
+- `ethereal` (`untargetable`): creatures on different planes can't see or locate
+  each other, so monsters don't pick it as a target.
+- `gaseous`: Bludgeoning/Piercing/Slashing Resistance, Prone immunity, Advantage
+  on STR/DEX/CON saves, no attacks or spellcasting, and only a hovering 10-foot Fly
+  Speed. Spell-level `end_at_zero_hp: true` ends the source when the holder drops
+  to 0 HP.
+- Reaction event `on_creature_falls` (Feather Fall): when a character falls in a
+  local-room fight, party members with a matching reaction are offered it; a
+  `feather_falling` holder lands without damage and the source ends.
+
+Limits: a player Frightened by Fear keeps control (no forced Dash), and only
+monsters drop items; Blink doesn't stop area effects reaching an Ethereal
+creature, and the return space is the nearest open one rather than a choice;
+Gaseous Form has no Magic action to end it early, and can't share spaces or pass
+narrow gaps; Feather Fall protects one creature, and only for falls in a
+local-room fight (not exploration or monsters pushed off ledges); Enlarge/Reduce
+doesn't target objects or shrink dropped gear. Wind Wall stays native.
+`ConversionBatch009Checks` and `conversion_batch_009_flow` cover the boundary.
 
 ## Conditions, lifetime and other supported fields
 

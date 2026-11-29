@@ -3,7 +3,7 @@
 class_name SharedSpell
 extends RefCounted
 
-const CONDITIONS := ["blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic"]
+const CONDITIONS := ["blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling"]
 ## Conditions whose consumer reads an authored magnitude (hexes) from the source record.
 const AMOUNT_CONDITIONS := {"speed_reduced": [1, 12]}
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
@@ -18,11 +18,11 @@ static func condition_expiry_error(expiry) -> String:
 	if not _integer(expiry["turns"], 1, 10): return "Condition expiry turns must be an integer from 1 to 10."
 	return ""
 
-const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push"]
+const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "end_spells", "ordinary_action"]
 const STEP_FIELDS := ["id", "type", "gate", "gate_step", "target", "shape", "radius", "size", "attack_type", "damage", "damage_type", "damage_components", "component_id", "scaling", "upcast", "save", "half_on_save", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "effects", "incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"]
 const STEP_TYPES := ["attack", "save", "damage", "effect"]
 const STEP_GATES := ["always", "hit", "miss", "failed_save", "successful_save"]
-const FIELDS := ["containment_targeting", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "ritual", "rules_source", "rules_status", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
+const FIELDS := ["containment_targeting", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "ritual", "rules_source", "rules_status", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "after_hit", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
 
 static func damage_dice_policy_error(value: Variant) -> String:
 	if not value is Dictionary or value.is_empty():
@@ -115,10 +115,14 @@ static func per_target_condition_choices(spell: Dictionary) -> Array:
 static func condition_choices(spell: Dictionary) -> Array:
 	var out := []
 	for effect in spell.get("effects", []):
-		if effect is Dictionary and str(effect.get("type", "")) == "grant_condition" and effect.get("condition_options") is Array:
+		if effect is Dictionary and str(effect.get("type", "")) in ["grant_condition", "remove_condition"] and effect.get("condition_options") is Array:
 			for option in effect["condition_options"]:
 				if option not in out: out.append(option)
 	return out
+
+## True when the cast's condition choice ends a condition (offer only ones the target has).
+static func condition_choice_removes(spell: Dictionary) -> bool:
+	return spell.get("effects", []).any(func(e): return e is Dictionary and str(e.get("type", "")) == "remove_condition" and e.get("condition_options") is Array)
 
 static func uses(spell: Dictionary) -> bool:
 	return spell.get("execution", "") == "shared"
@@ -223,10 +227,19 @@ static func _validate_single_effect(effect: Variant) -> String:
 		allowed.append("policy")
 		var response_error := DamageResponseRules.policy_error(effect.get("policy"))
 		if not response_error.is_empty(): return response_error
+	elif kind == "ordinary_action":
+		# The caster immediately takes Dash, Disengage or Dodge (no extra action spent).
+		allowed.append("action")
+		if str(effect.get("action", "")) not in ["dash", "disengage", "dodge"]: return "ordinary_action must be dash, disengage or dodge."
+	elif kind == "end_spells":
+		# Ends spell sources on the target: automatically up to the slot level,
+		# otherwise with a spellcasting check against DC 10 + that spell's level.
+		allowed.append("check_above_slot")
+		if effect.has("check_above_slot") and not effect["check_above_slot"] is bool: return "end_spells check_above_slot must be a boolean."
 	elif kind in ["grant_condition", "remove_condition"]:
 		# A caster-chosen condition (e.g. Blinded or Deafened) is authored as condition_options
 		# instead of condition; the cast stores the pick in spell._chosen_condition.
-		if kind == "grant_condition" and effect.has("condition_options"):
+		if effect.has("condition_options"):
 			allowed.append("condition_options")
 			var options: Variant = effect["condition_options"]
 			if effect.has("condition") or not options is Array or options.size() < 2 or options.size() > 9: return "condition_options needs two to nine conditions and replaces condition."
@@ -235,12 +248,52 @@ static func _validate_single_effect(effect: Variant) -> String:
 				if not option is String or option in seen_options or option not in CONDITIONS or AMOUNT_CONDITIONS.has(option): return "condition_options entries must be distinct supported conditions without amounts."
 				seen_options.append(option)
 			# choice_per_target: area casts ask once per affected creature after the area resolves.
-			if effect.has("choice_per_target"):
+			if kind == "grant_condition" and effect.has("choice_per_target"):
 				allowed.append("choice_per_target")
 				if not effect["choice_per_target"] is bool: return "choice_per_target must be a boolean."
 		else:
 			allowed.append("condition")
 			if effect.get("condition", "") not in CONDITIONS: return "Unsupported shared condition."
+		if kind == "grant_condition" and effect.has("source_damage_rider"):
+			allowed.append("source_damage_rider")
+			var rider_error := source_damage_rider_error(effect["source_damage_rider"])
+			if not rider_error.is_empty(): return rider_error
+		if kind == "grant_condition" and effect.has("check_advantage_to_find"):
+			allowed.append("check_advantage_to_find")
+			var skills: Variant = effect["check_advantage_to_find"]
+			if not skills is Array or skills.is_empty() or skills.any(func(s): return str(s) not in ["Perception", "Survival"]): return "check_advantage_to_find lists Perception and/or Survival."
+		if kind == "grant_condition" and effect.has("action_cost_substitution"):
+			allowed.append("action_cost_substitution")
+			var sub: Variant = effect["action_cost_substitution"]
+			if not sub is Dictionary or sub.keys().any(func(k): return str(k) not in ["actions", "cost"]) or not sub.get("actions") is Array or sub["actions"].is_empty() or sub["actions"].any(func(a): return str(a) not in OrdinaryActionRules.SUBSTITUTABLE_ACTIONS) or str(sub.get("cost", "")) not in ["bonus_action", "reaction", "hasted_action"]: return "action_cost_substitution lists ordinary actions and a bonus_action, reaction or hasted_action cost."
+		if kind == "grant_condition" and effect.has("on_end_conditions"):
+			allowed.append("on_end_conditions")
+			var on_end: Variant = effect["on_end_conditions"]
+			if not on_end is Array or on_end.is_empty() or on_end.any(func(c): return str(c) not in CONDITIONS and str(c) not in ["speed_zero", "incapacitated"]): return "on_end_conditions lists conditions applied for one turn when the source ends."
+		if kind == "grant_condition" and effect.has("turn_start_damage"):
+			allowed.append("turn_start_damage")
+			var tick_error := turn_start_damage_error(effect["turn_start_damage"])
+			if not tick_error.is_empty(): return tick_error
+		if kind == "grant_condition" and effect.has("escape_check"):
+			allowed.append("escape_check")
+			var esc: Variant = effect["escape_check"]
+			if not esc is Dictionary or esc.keys().any(func(k): return str(k) not in ["ability", "skill"]) or str(esc.get("ability", "")) not in ["STR", "DEX"] or not esc.get("skill", "") is String: return "escape_check needs ability STR/DEX and a skill."
+		if kind == "grant_condition" and effect.has("drops_held_items"):
+			allowed.append("drops_held_items")
+			if not effect["drops_held_items"] is bool: return "drops_held_items must be a boolean."
+		if kind == "grant_condition" and effect.has("turn_end_roll"):
+			allowed.append("turn_end_roll")
+			var roll: Variant = effect["turn_end_roll"]
+			if not roll is Dictionary or roll.keys().any(func(k): return str(k) not in ["die", "min", "condition"]) or not _integer(roll.get("die"), 2, 20) or not _integer(roll.get("min"), 1, 20) or int(roll.get("min", 0)) > int(roll.get("die", 0)) or str(roll.get("condition", "")) not in CONDITIONS: return "turn_end_roll needs die, min and a supported condition."
+		if kind == "grant_condition" and effect.has("remains_after_end"):
+			allowed.append("remains_after_end")
+			if not effect["remains_after_end"] is bool: return "remains_after_end must be a boolean."
+		if kind == "grant_condition" and effect.has("decoys"):
+			allowed.append("decoys")
+			if not _integer(effect["decoys"], 1, 10): return "decoys must be an integer from 1 to 10."
+		if kind == "grant_condition" and effect.has("caster_knows_location"):
+			allowed.append("caster_knows_location")
+			if not effect["caster_knows_location"] is bool: return "caster_knows_location must be a boolean."
 		if kind == "grant_condition" and effect.has("expiry"):
 			allowed.append("expiry")
 			var expiry_error := condition_expiry_error(effect["expiry"])
@@ -544,11 +597,25 @@ static func content_error(spell: Dictionary) -> String:
 		for trait_id in traits:
 			if str(trait_id) not in SAVE_AUTO_SUCCESS_TRAITS: return "Unsupported save auto-success trait '%s'." % str(trait_id)
 	if (spell.get("area_creature_choice", false) is bool and spell.get("area_creature_choice", false) or spell.get("area_save_requires_sight", false) is bool and spell.get("area_save_requires_sight", false)) and str(spell.get("target", "")) != "area": return "Area creature choice and area sight gates require an area spell."
-	for key in ["concentration", "half_on_save", "requires_target_sight", "targets_objects", "ignites_objects", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "ritual", "material_component_consumed", "ignore_cover_on_save", "save_advantage_if_fighting_target", "area_creature_choice", "end_on_shake_action", "area_save_requires_sight"]:
+	for key in ["concentration", "half_on_save", "requires_target_sight", "targets_objects", "ignites_objects", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "ritual", "material_component_consumed", "ignore_cover_on_save", "save_advantage_if_fighting_target", "area_creature_choice", "end_on_shake_action", "area_save_requires_sight", "damage_ability_bonus", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp"]:
 		if spell.has(key) and not spell[key] is bool:
 			return "Shared '%s' must be Boolean." % key
 	if spell.has("duration_seconds") and not _integer(spell["duration_seconds"], 1, 86400):
 		return "Shared duration_seconds must be 1-86400."
+	var retarget_rule_error := retarget_error(spell)
+	if not retarget_rule_error.is_empty(): return retarget_rule_error
+	var granted_rule_error := SpellGrantedActions.rule_error(spell)
+	if not granted_rule_error.is_empty(): return granted_rule_error
+	var zone_rule_error := SharedZones.zone_error(spell)
+	if not zone_rule_error.is_empty(): return zone_rule_error
+	var after_hit_rule_error := after_hit_error(spell)
+	if not after_hit_rule_error.is_empty(): return after_hit_rule_error
+	if spell.has("repeat_save_on_damage") and (not spell.has("repeat_save") or not spell["repeat_save_on_damage"] is Dictionary or spell["repeat_save_on_damage"].keys().any(func(k): return str(k) != "advantage") or not spell["repeat_save_on_damage"].get("advantage", false) is bool):
+		return "repeat_save_on_damage needs a repeat_save and accepts only advantage (Boolean)."
+	if bool(spell.get("repeat_save_out_of_sight", false)) and not spell.has("repeat_save"):
+		return "repeat_save_out_of_sight needs a repeat_save."
+	if spell.has("save_advantage_sizes") and (not spell.has("save") or not spell["save_advantage_sizes"] is Array or spell["save_advantage_sizes"].is_empty() or spell["save_advantage_sizes"].any(func(s): return str(s) not in ["tiny", "small", "medium", "large", "huge", "gargantuan"])):
+		return "save_advantage_sizes needs a save and a list of creature sizes."
 	if spell.has("duration_by_slot"):
 		var slot_error := duration_by_slot_error(spell)
 		if not slot_error.is_empty(): return slot_error
@@ -634,17 +701,70 @@ static func content_error(spell: Dictionary) -> String:
 		has_payload = has_payload or kind != "area_selection"
 		if bool(effect.get("on_spell_hit", false)) and spell.get("attack_type", "none") == "none" and not spell.has("steps"): return "on_spell_hit requires attack delivery."
 		if bool(effect.get("on_failed_save", false)) and not spell.has("save") and not spell.has("steps"): return "on_failed_save requires save delivery."
-	if not has_payload: return "Shared spells require an executable payload."
+	# A granted_action spell may only establish Concentration; its action carries the payload.
+	if not has_payload and not spell.has("granted_action") and not spell.has("zone"): return "Shared spells require an executable payload."
 	if areas > 1 or (areas > 0 and spell.get("target", "single") not in ["area", "cone"]):
 		return "Shared area geometry requires one area/cone selector."
 	if spell.get("target", "single") in ["area", "cone"] and not has_effect(spell, "area_selection"):
 		return "Shared area spells require an area_selection effect."
 	if timed and not spell.has("duration_seconds"): return "Condition grants require duration_seconds."
-	if (bool(spell.get("concentration", false)) or spell.has("repeat_save")) and not timed: return "Concentration/repeat saves require a timed condition grant."
+	# A granted_action spell may concentrate only to keep its action available.
+	if ((bool(spell.get("concentration", false)) and not spell.has("granted_action") and not spell.has("zone")) or spell.has("repeat_save")) and not timed: return "Concentration/repeat saves require a timed condition grant."
 	return ""
 
 ## Higher-slot duration tiers: [{min_slot, duration_seconds (-1 = until dispelled), concentration}],
 ## ascending min_slot above the spell's level. The highest tier at or below the slot applies.
+## A source-owned damage rider rides on the granted condition's source record:
+## only the record's caster adds it, and only while the condition is held.
+## `attack_roll_hit` adds it to that caster's attack-roll hits (weapon or spell)
+## even if the hit's own damage was stopped; `damage` adds it whenever that
+## caster's attack or spell damages the target.
+const DAMAGE_RIDER_TRIGGERS := ["attack_roll_hit", "damage"]
+
+## Batch 008: damage the holder takes at the start of each of its turns while it
+## holds the source's condition, scaled per slot level above the spell's; an
+## optional save after the damage ends the source on a success (Searing Smite).
+static func turn_start_damage_error(tick: Variant) -> String:
+	if not tick is Dictionary or tick.keys().any(func(k): return str(k) not in ["damage", "damage_type", "per_level", "then_save"]): return "turn_start_damage accepts damage, damage_type, per_level and then_save."
+	if not _dice_formula(str(tick.get("damage", ""))) or str(tick.get("damage_type", "")) not in CreatedActorRules.DAMAGE_TYPES: return "turn_start_damage needs a dice formula and a known damage type."
+	if tick.has("per_level") and not _dice_formula(str(tick.per_level)): return "turn_start_damage per_level must be a dice formula."
+	if tick.has("then_save") and str(tick.then_save) not in ABILITIES: return "turn_start_damage then_save must be an ability."
+	return ""
+
+## Batch 008: `after_hit` makes a Bonus Action spell castable only right after
+## its caster hits a creature: "melee_or_unarmed" (a melee weapon or an Unarmed
+## Strike) or "weapon" (any weapon). The hit's target receives the payload.
+const AFTER_HIT_KINDS := ["melee_or_unarmed", "weapon"]
+
+static func after_hit_error(spell: Dictionary) -> String:
+	if not spell.has("after_hit"): return ""
+	var rule: Variant = spell["after_hit"]
+	if not rule is Dictionary or rule.keys().any(func(k): return str(k) != "attack") or str(rule.get("attack", "")) not in AFTER_HIT_KINDS: return "after_hit needs attack melee_or_unarmed or weapon."
+	if str(spell.get("casting_time", "")) != "bonus_action" or str(spell.get("target", "")) != "single": return "after_hit spells are single-target Bonus Action casts."
+	if spell.has("steps") or spell.has("projectiles") or str(spell.get("attack_type", "none")) != "none": return "after_hit spells resolve a flat damage/save payload."
+	return ""
+
+static func source_damage_rider_error(rider: Variant) -> String:
+	if not rider is Dictionary: return "source_damage_rider must be an object."
+	for key in rider:
+		if str(key) not in ["dice", "damage_type", "label", "trigger"]: return "source_damage_rider accepts only dice, damage_type, label and trigger."
+	if not _dice_formula(str(rider.get("dice", ""))): return "source_damage_rider needs a dice formula."
+	if str(rider.get("damage_type", "")) not in CreatedActorRules.DAMAGE_TYPES: return "source_damage_rider needs a known damage type."
+	if str(rider.get("trigger", "")) not in DAMAGE_RIDER_TRIGGERS: return "source_damage_rider trigger must be attack_roll_hit or damage."
+	return ""
+
+## `retarget`: once the marked creature drops to 0 HP, the caster may spend the
+## declared action cost to move this source to a new creature it can see within
+## the spell's range, keeping the same Concentration.
+static func retarget_error(spell: Dictionary) -> String:
+	if not spell.has("retarget"): return ""
+	var rule: Variant = spell["retarget"]
+	if not rule is Dictionary or rule.keys().any(func(k): return str(k) not in ["when", "action_cost"]): return "retarget accepts only when and action_cost."
+	if str(rule.get("when", "")) != "target_at_zero_hp": return "retarget when must be target_at_zero_hp."
+	if str(rule.get("action_cost", "")) not in ["bonus_action", "action", "magic_action"]: return "retarget action_cost must be bonus_action, action or magic_action."
+	if not bool(spell.get("concentration", false)) or str(spell.get("target", "")) != "single": return "retarget needs a single-target Concentration spell."
+	return ""
+
 static func duration_by_slot_error(spell: Dictionary) -> String:
 	var tiers: Variant = spell.get("duration_by_slot")
 	if not tiers is Array or tiers.is_empty() or tiers.size() > 9: return "duration_by_slot requires one through nine tiers."
@@ -1109,6 +1229,41 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 				else:
 					SpellEffects.grant(target, result.get("effect_cast", {}), granted_condition)
 				if effect.has("amount"): SpellEffects.set_condition_amount(target, result.get("effect_cast", {}), granted_condition, int(effect["amount"]))
+				if spell.has("granted_action"):
+					SpellGrantedActions.capture_recipient(SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {}), spell)
+				if spell.has("retarget"):
+					var retarget_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
+					if not retarget_record.is_empty(): retarget_record["granted_condition"] = granted_condition
+				if effect.has("on_end_conditions"):
+					var end_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
+					if not end_record.is_empty(): end_record["on_end_conditions"] = effect["on_end_conditions"].duplicate()
+				if bool(effect.get("remains_after_end", false)):
+					var remain_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
+					if not remain_record.is_empty():
+						var remain: Array = remain_record.get("remains_after_end", [])
+						if granted_condition not in remain: remain.append(granted_condition)
+						remain_record["remains_after_end"] = remain
+				if effect.has("turn_end_roll") or bool(effect.get("drops_held_items", false)):
+					var roll_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
+					if not roll_record.is_empty() and effect.has("turn_end_roll"): roll_record["turn_end_roll"] = effect["turn_end_roll"].duplicate(true)
+					# A creature that drops what it holds: the combat host settles monster items.
+					if bool(effect.get("drops_held_items", false)) and target is Dictionary and CombatAction.has_condition(target, granted_condition): target["drop_held_items_pending"] = true
+				if effect.has("turn_start_damage") or effect.has("escape_check") or effect.has("decoys"):
+					var tick_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
+					if not tick_record.is_empty():
+						if effect.has("turn_start_damage"): tick_record["turn_start_damage"] = effect["turn_start_damage"].duplicate(true)
+						if effect.has("escape_check"): tick_record["escape_check"] = effect["escape_check"].duplicate(true)
+						if effect.has("decoys"): tick_record["decoys"] = int(effect["decoys"])
+						tick_record["tick_slot_level"] = int(result.get("slot_level", spell.get("level", 1)))
+				if effect.has("action_cost_substitution"):
+					var sub_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
+					if not sub_record.is_empty(): sub_record["action_cost_substitution"] = effect["action_cost_substitution"].duplicate(true)
+				if effect.has("source_damage_rider") or effect.has("check_advantage_to_find") or bool(effect.get("caster_knows_location", false)):
+					var marked_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
+					if not marked_record.is_empty():
+						if effect.has("source_damage_rider"): marked_record["damage_rider"] = effect["source_damage_rider"].duplicate(true)
+						if effect.has("check_advantage_to_find"): marked_record["find_advantage_skills"] = effect["check_advantage_to_find"].duplicate()
+						if bool(effect.get("caster_knows_location", false)): marked_record["caster_knows_location"] = true
 				# "Indifferent about creatures of your choice": the caster's chosen ids ride on the source record.
 				var scope: Variant = spell.get("_attitude_scope_ids", null)
 				if scope is Array and CombatAction.condition_rule(granted_condition, "attitude_indifferent"):
@@ -1116,15 +1271,59 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 					if not scoped_record.is_empty(): scoped_record["attitude_scope_ids"] = scope.duplicate()
 				if CombatAction.has_condition(target, granted_condition): messages.append("%s is %s." % [target_name, granted_condition])
 			"remove_condition":
-				if target is Character: target.remove_condition(str(effect["condition"]))
+				var ended := chosen_condition(effect, spell, target)
+				if ended.is_empty() or (effect.has("condition_options") and not CombatAction.has_condition(target, ended)):
+					messages.append("%s has no chosen condition to end." % target_name)
+					continue
+				if target is Character: target.remove_condition(ended)
 				else:
-					target.get("conditions", {}).erase(str(effect["condition"]))
-					target.get("condition_sources", {}).erase(str(effect["condition"]))
+					target.get("conditions", {}).erase(ended)
+					target.get("condition_sources", {}).erase(ended)
 				SpellEffects.prune(target)
-				messages.append("%s's %s condition ends." % [target_name, effect["condition"]])
+				messages.append("%s's %s condition ends." % [target_name, ended])
+			"ordinary_action":
+				if host != null and host.apply_ordinary_effect.is_valid() and target == caster:
+					host.apply_ordinary_effect.call(str(effect["action"]))
+				else:
+					messages.append("%s's %s isn't taken outside the combat turn." % [target_name, str(effect["action"]).capitalize()])
+			"end_spells":
+				messages.append_array(end_spells_on(caster, target, slot_level, spell, bool(effect.get("check_above_slot", true))))
 	if not messages.is_empty():
 		result["message"] = str(result.get("message", "")) + " " + " ".join(messages)
 	return result
+
+## Dispel-style ending: every spell source on the target at or below the slot
+## level ends; each higher one ends on a spellcasting check (DC 10 + its level).
+## The ending cast's own source is never touched. Returns log lines.
+static func end_spells_on(caster: Character, target, slot_level: int, spell: Dictionary, check_above_slot: bool = true) -> Array[String]:
+	var lines: Array[String] = []
+	if target == null: return lines
+	var target_name: String = target.character_name if target is Character else str(target.get("name", "The target"))
+	var own_source := str(spell.get("_effect_cast", {}).get("source_id", ""))
+	var ability := str(spell.get("_spellcasting_ability", caster.get_spellcasting_ability() if caster != null else "INT"))
+	var modifier := AbilityScores.get_modifier(caster.ability_scores.get_score(ability)) if caster != null else 0
+	var ended := 0
+	for source in SpellEffects.records(target).keys():
+		var record: Dictionary = SpellEffects.records(target).get(source, {})
+		var spell_id := str(record.get("spell_id", ""))
+		if str(source) == own_source or spell_id.is_empty() or DataLoader.get_spell(spell_id).is_empty(): continue
+		var level := int(record.get("cast_level", DataLoader.get_spell(spell_id).get("level", 0)))
+		var name := str(DataLoader.get_spell(spell_id).get("name", spell_id))
+		if level > slot_level:
+			if not check_above_slot: continue
+			var roll := Dice.roll(20, caster) + modifier
+			if roll < 10 + level:
+				lines.append("%s resists the ending of %s (%d vs DC %d)." % [name, target_name, roll, 10 + level])
+				continue
+			lines.append("%s's check ends %s on %s (%d vs DC %d)." % [caster.character_name if caster != null else "The caster", name, target_name, roll, 10 + level])
+		else:
+			lines.append("%s ends on %s." % [name, target_name])
+		SpellEffects.remove(target, str(source), "dispelled")
+		ended += 1
+	if ended > 0: SpellEffects.prune(target)
+	elif lines.is_empty(): lines.append("No spell on %s ends." % target_name)
+	return lines
+
 
 ## Applied once after attack/save and any awaited Empowered damage settlement.
 static func apply(caster: Character, target, spell: Dictionary, result: Dictionary, host: SpellCastContext = null, decisions: Dictionary = {}) -> Dictionary:
@@ -1156,7 +1355,9 @@ static func delayed_damage_error(spell: Dictionary) -> String:
 ## damage dice (SRD Sorcerous Burst): a die of `sides` that rolls its maximum adds
 ## another, up to `max_extra` extra dice per cast. Single spell attacks only.
 static func damage_choice_error(spell: Dictionary) -> String:
-	if str(spell.get("attack_type", "none")) not in ["ranged_spell", "melee_spell"] or not spell.has("damage") or spell.has("steps") or spell.has("projectiles"):
+	# A granted_action carries the chosen type to its own damaging payload (Dragon's Breath).
+	var granted_choice := spell.has("granted_action") and spell.has("damage_type_options") and not spell.has("exploding_dice")
+	if not granted_choice and (str(spell.get("attack_type", "none")) not in ["ranged_spell", "melee_spell"] or not spell.has("damage") or spell.has("steps") or spell.has("projectiles")):
 		return "damage_type_options and exploding_dice require a single spell attack with a damage payload."
 	if spell.has("damage_type_options"):
 		var options: Variant = spell["damage_type_options"]
@@ -1165,7 +1366,7 @@ static func damage_choice_error(spell: Dictionary) -> String:
 		for option in options:
 			if not option is String or option in seen or option not in DataLoader.VALID_DAMAGE_TYPES or option == "none": return "damage_type_options entries must be distinct valid damage types."
 			seen.append(option)
-		if str(spell.get("damage_type", "")) not in options: return "damage_type must be one of damage_type_options."
+		if not granted_choice and str(spell.get("damage_type", "")) not in options: return "damage_type must be one of damage_type_options."
 	if spell.has("exploding_dice"):
 		var policy: Variant = spell["exploding_dice"]
 		if not policy is Dictionary: return "exploding_dice must be an object."

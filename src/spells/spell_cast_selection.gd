@@ -20,6 +20,15 @@ static func choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 	if str(spell_info.get("casting_time", "action")) == "reaction":
 		cast.hud.add_log("That spell is reaction-only and is offered when its trigger occurs.")
 		return false
+	if spell_info.has("after_hit"):
+		cast.hud.add_log("That spell is offered as a Bonus Action right after you hit a creature.")
+		return false
+	if bool(spell_info.get("_granted_action", false)):
+		# A spell-granted action: no slot, permission, metamagic or Concentration choice.
+		cast.begin_targeting.call()
+		cast.replace_spell(spell_info.duplicate(true))
+		cast.hud.add_log("%s: select a target." % str(spell_info.get("name", "Spell")))
+		return true
 	if bool(spell_info.get("_magic_item_activation", false)):
 		cast.begin_targeting.call()
 		cast.replace_spell(spell_info.duplicate(true))

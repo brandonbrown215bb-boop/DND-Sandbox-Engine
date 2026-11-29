@@ -46,12 +46,12 @@ func valid(state: CombatState, record: Dictionary, require_reaction: bool = true
 	return true
 
 
-func begin(state: CombatState, actor: Character, trigger: Dictionary, response: Dictionary) -> Dictionary:
+func begin(state: CombatState, actor: Character, trigger: Dictionary, response: Dictionary, cost: String = "action") -> Dictionary:
 	var error := trigger_error(trigger)
 	if not error.is_empty(): return {"success":false, "message":error}
-	if actor == null or not state.active_combatant.get("is_player", false) or not is_same(state.active_combatant.get("entity"), actor) or actor != state.active_character or state.turn_budget.budget_actor != actor or not state.turn_budget.can_spend("action") or state.resolving_player_action or state._cast_in_progress: return {"success":false, "message":"Ready needs your own available Action."}
+	if actor == null or not state.active_combatant.get("is_player", false) or not is_same(state.active_combatant.get("entity"), actor) or actor != state.active_character or state.turn_budget.budget_actor != actor or not OrdinaryActionRules.cost_allowed(actor, "ready", cost) or not state.turn_budget.can_spend(cost) or state.resolving_player_action or state._cast_in_progress: return {"success":false, "message":"Ready needs your own available Action."}
 	if response.get("kind", "") not in RESPONSES: return {"success":false, "message":"Choose a supported Ready response."}
-	if response.kind == "spell" and not state.turn_budget.can_spend("magic_action"): return {"success":false, "message":"Readying a spell casts it now; a restricted extra action cannot supply that casting."}
+	if response.kind == "spell" and (cost != "action" or not state.turn_budget.can_spend("magic_action")): return {"success":false, "message":"Readying a spell casts it now; a restricted extra action cannot supply that casting."}
 	if response.kind == "ordinary" and str(response.get("action", "")) not in OrdinaryActionRules.ACTIONS.filter(func(a): return a != "ready"): return {"success":false, "message":"That ordinary action cannot be held."}
 	if response.kind == "ordinary" and response.get("action", "") == "help_check":
 		if not CheckHelpRules.owns(actor, str(response.get("proficiency_kind", "")), str(response.get("proficiency", ""))): return {"success":false, "message":"Help needs one of your actual proficiencies."}
@@ -67,7 +67,7 @@ func begin(state: CombatState, actor: Character, trigger: Dictionary, response: 
 		if not prepared.get("success", false): return prepared
 		record["cast"] = prepared.cast
 		if actor != state.active_character or turn != CombatAction.active_turn_serial or not actor.is_alive or CombatAction.is_incapacitated(actor): return {"success":false, "message":"The Readying turn is no longer available."}
-	if response.kind != "spell" and not state._spend_action_cost("action"): return {"success":false, "message":"The Ready Action is no longer available."}
+	if response.kind != "spell" and not state._spend_action_cost(cost): return {"success":false, "message":"The Ready Action is no longer available."}
 	clear_owner(actor)
 	if response.kind == "attack":
 		record["weapon_copy"] = actor.inventory.equipped_instance_id(Inventory.Slot.WEAPON)

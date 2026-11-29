@@ -87,6 +87,7 @@ var settle_weapon_hit: Callable
 var offer_weapon_damage_riders: Callable
 var publish_true_strike_activity: Callable
 var spend_action_cost: Callable
+var apply_ordinary_effect: Callable # Shared ordinary_action: the caster takes Dash/Disengage/Dodge.
 var trigger_enemy_defeat_features: Callable
 var finish_targeting: Callable
 var begin_targeting: Callable

@@ -242,7 +242,7 @@ static func maximize_healing(target, rolled_amount: int, maximum_amount: int) ->
 
 
 static func effective_ac(target, base_ac: int) -> int:
-	var result := base_ac
+	var result := base_ac + CombatAction.marker_ac_bonus(target)
 	for record in SpellEffects.records(target).values():
 		if str(record.get("spell_id", "")) == "barkskin":
 			result = maxi(result, int(record.get("ac_floor", 0)))

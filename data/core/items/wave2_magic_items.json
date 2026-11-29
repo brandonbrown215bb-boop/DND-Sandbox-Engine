@@ -20,6 +20,7 @@
     "maximum_charges": 7,
     "charge_recovery": {"minimum": 2, "maximum": 7, "cadence": "dawn"},
     "activation": {"action_cost": "magic_action", "spell_id": "magic_missile", "minimum_charges": 1, "maximum_charges": 3},
+    "last_charge_aftermath": {"outcome": "destroy", "roll": {"die": 20, "trigger_on": [1]}},
     "value": 0
   },
   {

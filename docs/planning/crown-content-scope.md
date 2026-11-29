@@ -93,7 +93,7 @@ subclass's first feature is acquired at level 3.
 | [Fighter](../../reference/2024/classes/fighter.json) / [contract](../mechanics/fighter-2024.md) | Fighting Style, Weapon Mastery, Second Wind, Action Surge, Tactical Mind, Extra Attack, Tactical Shift | **Champion:** Improved Critical, Remarkable Athlete | Present with native/shared mixed behavior. Finish S-240's threshold consumer and S-241's post-critical/Tactical Shift movement; S-094/resource refund and S-084/S-085/S-127 remain relevant conversion boundaries. |
 | [Monk](../../reference/2024/classes/monk.json) / [contract](../mechanics/monk-2024.md) | Martial Arts/Unarmed Strike choices, Unarmored Defense, Focus/Flurry/Patient Defense/Step of the Wind, Unarmored Movement, Uncanny Metabolism, Deflect Attacks, Slow Fall, Extra Attack, Stunning Strike | **Open Hand:** Open Hand Technique (Addle, Push, Topple) | Subclass present but its loaded level-3 feature list is empty; Slow Fall also absent from loaded grants. Need S-181 falling, S-241 Push, action/condition/save consumers, and full Deflect target/payment continuation. Step of the Wind's passenger upgrade is level 10 and stays outside Crown. |
 | [Paladin](../../reference/2024/classes/paladin.json) / [contract](../mechanics/paladin-2024.md) | Spellcasting, Lay on Hands, Weapon Mastery, Fighting Style options, Paladin's Smite, Channel Divinity/Divine Sense, Extra Attack, Faithful Steed | **Devotion:** Oath Spells through class level 5, Sacred Weapon | Subclass absent. Reuse spell permission/source benefits and S-084/S-085/S-134–S-139. Finish actual post-hit Smite/Bonus Action routing and the remaining exploration steed controls/occupancy; accepted combat arrival is not a new assignment. |
-| [Ranger](../../reference/2024/classes/ranger.json) / [contract](../mechanics/ranger-2024.md) | Spellcasting, Favored Enemy, Weapon Mastery, Deft Explorer, Fighting Style options, Extra Attack | **Hunter:** Hunter's Lore, Hunter's Prey choices | Subclass absent; Hunter's Mark is currently refused. Need its source-specific damage, duration, free-use/slot, transfer and tracking consumers plus Hunter's actual disclosures/riders; reuse S-031/S-043/S-076/S-141/S-148/S-194 and acquisition owners. Languages and tool/weapon lists need source-backed data. |
+| [Ranger](../../reference/2024/classes/ranger.json) / [contract](../mechanics/ranger-2024.md) | Spellcasting, Favored Enemy, Weapon Mastery, Deft Explorer, Fighting Style options, Extra Attack | **Hunter:** Hunter's Lore, Hunter's Prey choices | Hunter subclass and Hunter's Mark (SC-20 shared: per-hit Force rider, slot durations, Favored Enemy free casts, zero-HP retarget, Search Advantage) are delivered; out-of-combat Survival tracking of a marked creature has no consumer. Languages and tool/weapon lists need source-backed data. |
 | [Rogue](../../reference/2024/classes/rogue.json) / [contract](../mechanics/rogue-2024.md) | Expertise, Sneak Attack, Thieves' Cant, Weapon Mastery, Cunning Action, Steady Aim, Cunning Strike (Poison/Trip/Withdraw), Uncanny Dodge | **Thief:** Fast Hands, Second-Story Work | Subclass absent. Reuse exact hit/turn/die-cost owners; finish S-237 actions/Hide, S-239 climb/jump and S-241 Withdraw. Tools, language and restricted Martial proficiency need real grants; Fast Hands must invoke the correct usable-item action and cost. |
 | [Sorcerer](../../reference/2024/classes/sorcerer.json) / [contract](../mechanics/sorcerer-2024.md) | Spellcasting, Innate Sorcery, Font of Magic, eligible Metamagic options, Sorcerous Restoration | **Draconic:** Draconic Resilience, Draconic Spells through class level 5 | Subclass absent; [source-mapped, not loaded](preparation/draconic-sorcery.md) ([candidate](preparation/draconic-sorcery.candidate.json)). Spells fit `always_prepared_spells`; AC fits `unarmored_defense` but Shield training and level-up AC refresh are unchecked; per-Sorcerer-level max HP has no owner. Reuse AC/max-HP and source spell grants; finish applicable S-123–S-127/S-140/S-141 hosts for each Metamagic option and each spell payload, preserving Sorcery Points/slot choices and casts already in flight. |
 | [Warlock](../../reference/2024/classes/warlock.json) / [contract](../mechanics/warlock-2024.md) | Pact Magic, all in-band eligible invocation options and replacements, Magical Cunning | **Fiend:** Dark One's Blessing, Fiend Spells through class level 5 | Subclass present, mixed execution. Hex, Fiend free-cast transforms and other eligible invocation consumers remain incomplete. Reuse source spell/Pact/resource/Temporary-HP owners; audit familiar/pact-item consumers by actual invocation prerequisites. |
@@ -250,7 +250,7 @@ engine migration gate can close.
 | `divine_smite` | 1 | P | yes | native | 088-8 |
 | `ensnaring_strike` | 1 | R | no | native | 088-8 |
 | `entangle` | 1 | D R | yes | native | 088-3 |
-| `expeditious_retreat` | 1 | S W Z | no | native | 088-4 |
+| `expeditious_retreat` | 1 | S W Z | yes | shared | 088-4 |
 | `faerie_fire` | 1 | B D | yes | native | 088-6 |
 | `false_life` | 1 | S Z | yes | native | 088-4 |
 | `feather_fall` | 1 | B S Z | no | native | 088-6 |
@@ -262,8 +262,8 @@ engine migration gate can close.
 | `healing_word` | 1 | B C D | yes | shared | 088-2 |
 | `hellish_rebuke` | 1 | W | no | native | 088-2 |
 | `heroism` | 1 | B P | yes | native | 088-4 |
-| `hex` | 1 | W | no | native | 088-4 |
-| `hunters_mark` | 1 | R | no | native | 088-4 |
+| `hex` | 1 | W | yes | shared | 088-4 |
+| `hunters_mark` | 1 | R | yes | shared | 088-4 |
 | `ice_knife` | 1 | D S Z | yes | native | 088-2 |
 | `identify` | 1 | B Z | yes | native | 088-7 |
 | `illusory_script` | 1 | B W Z | no | native | 088-7 |
@@ -299,28 +299,28 @@ engine migration gate can close.
 | `darkness` | 2 | S W Z | yes | native | 088-6 |
 | `darkvision` | 2 | D R S Z | yes | native | 088-6 |
 | `detect_thoughts` | 2 | B S Z | no | native | 088-8 |
-| `dragons_breath` | 2 | S Z | no | native | 088-8 |
+| `dragons_breath` | 2 | S Z | yes | shared | 088-8 |
 | `enhance_ability` | 2 | B C D R S Z | yes | native | 088-4 |
 | `enlarge/reduce` | 2 | B D S Z | no | native | 088-4 |
 | `enthrall` | 2 | B W | no | native | 088-3 |
 | `find_steed` | 2 | P | yes | native | 088-8 |
 | `find_traps` | 2 | C D R | no | native | 088-6 |
-| `flame_blade` | 2 | D S | no | native | 088-8 |
-| `flaming_sphere` | 2 | D S Z | no | native | 088-5 |
+| `flame_blade` | 2 | D S | yes | shared | 088-8 |
+| `flaming_sphere` | 2 | D S Z | yes | shared | 088-5 |
 | `gentle_repose` | 2 | C P Z | yes | native | 088-8 |
-| `gust_of_wind` | 2 | D R S Z | no | native | 088-5 |
+| `gust_of_wind` | 2 | D R S Z | yes | shared | 088-5 |
 | `heat_metal` | 2 | B D | no | native | 088-7 |
 | `hold_person` | 2 | B C D S W Z | yes | shared | 088-3 |
 | `invisibility` | 2 | B S W Z | yes | native | 088-6 |
 | `knock` | 2 | B S Z | no | native | 088-7 |
-| `lesser_restoration` | 2 | B C D P R | no | native | 088-8 |
+| `lesser_restoration` | 2 | B C D P R | yes | shared | 088-8 |
 | `levitate` | 2 | S Z | yes | native | 088-6 |
 | `locate_animals_or_plants` | 2 | B D R | no | native | 088-6 |
 | `locate_object` | 2 | B C D P R Z | no | native | 088-6 |
 | `magic_mouth` | 2 | B Z | no | native | 088-7 |
 | `magic_weapon` | 2 | P R S Z | yes | native | 088-4 |
 | `melfs_acid_arrow` | 2 | Z | yes | native | 088-2 |
-| `mind_spike` | 2 | S W Z | no | native | 088-2 |
+| `mind_spike` | 2 | S W Z | yes | shared | 088-2 |
 | `mirror_image` | 2 | B S W Z | no | native | 088-4 |
 | `misty_step` | 2 |  | yes | native | 088-6 |
 | `moonbeam` | 2 | D | yes | native | 088-5 |
@@ -335,31 +335,31 @@ engine migration gate can close.
 | `see_invisibility` | 2 | B S Z | yes | native | 088-6 |
 | `shatter` | 2 | B S Z | yes | native | 088-2 |
 | `shining_smite` | 2 | P | no | native | 088-8 |
-| `silence` | 2 | B C R | no | native | 088-8 |
+| `silence` | 2 | B C R | yes | shared | 088-8 |
 | `spider_climb` | 2 | S W Z | yes | native | 088-6 |
 | `spike_growth` | 2 | D R | yes | native | 088-5 |
 | `spiritual_weapon` | 2 | C | no | native | 088-8 |
 | `suggestion` | 2 | B S W Z | no | native | 088-3 |
 | `warding_bond` | 2 | C P | no | native | 088-4 |
-| `web` | 2 | S Z | no | native | 088-3 |
+| `web` | 2 | S Z | yes | shared | 088-3 |
 | `zone_of_truth` | 2 | B C P | no | native | 088-7 |
 | `animate_dead` | 3 | C Z | yes | native | 088-8 |
 | `beacon_of_hope` | 3 | C | yes | native | 088-4 |
 | `bestow_curse` | 3 | B C Z | no | native | 088-3 |
 | `blink` | 3 | S Z | no | native | 088-6 |
-| `call_lightning` | 3 | D | no | native | 088-5 |
+| `call_lightning` | 3 | D | yes | shared | 088-5 |
 | `clairvoyance` | 3 | B C S Z | no | native | 088-6 |
 | `conjure_animals` | 3 | D R | yes | native | 088-5 |
 | `counterspell` | 3 |  | yes | native | 088-8 |
 | `create_food_and_water` | 3 | C P | no | native | 088-7 |
 | `daylight` | 3 | C D P R S | no | native | 088-6 |
-| `dispel_magic` | 3 | B C D P R S W Z | no | native | 088-8 |
+| `dispel_magic` | 3 | B C D P R S W Z | yes | shared | 088-8 |
 | `fear` | 3 | B S W Z | no | native | 088-3 |
 | `fireball` | 3 |  | yes | shared | 088-2 |
 | `fly` | 3 | S W Z | yes | native | 088-6 |
 | `gaseous_form` | 3 | S W Z | no | native | 088-6 |
 | `glyph_of_warding` | 3 | B C Z | no | native | 088-5 |
-| `haste` | 3 | S Z | no | native | 088-4 |
+| `haste` | 3 | S Z | yes | shared | 088-4 |
 | `hypnotic_pattern` | 3 | B S W Z | no | native | 088-3 |
 | `leomunds_tiny_hut` | 3 | B Z | no | native | 088-6 |
 | `lightning_bolt` | 3 | S Z | no | native | 088-2 |
@@ -375,13 +375,13 @@ engine migration gate can close.
 | `revivify` | 3 | C D P R | yes | native | 088-8 |
 | `sending` | 3 | B C Z | no | native | 088-8 |
 | `sleet_storm` | 3 | D S Z | yes | native | 088-5 |
-| `slow` | 3 | B S Z | no | native | 088-3 |
+| `slow` | 3 | B S Z | yes | shared | 088-3 |
 | `speak_with_dead` | 3 | B C Z | no | native | 088-7 |
 | `speak_with_plants` | 3 | B D R | no | native | 088-7 |
 | `spirit_guardians` | 3 | C | yes | native | 088-5 |
-| `stinking_cloud` | 3 | B S Z | no | native | 088-3 |
+| `stinking_cloud` | 3 | B S Z | yes | shared | 088-3 |
 | `tongues` | 3 | B C S W Z | no | native | 088-8 |
-| `vampiric_touch` | 3 | S W Z | no | native | 088-8 |
+| `vampiric_touch` | 3 | S W Z | yes | shared | 088-8 |
 | `water_breathing` | 3 | D R S Z | no | native | 088-6 |
 | `water_walk` | 3 | C D R S | yes | native | 088-6 |
 | `wind_wall` | 3 | D R | no | native | 088-5 |

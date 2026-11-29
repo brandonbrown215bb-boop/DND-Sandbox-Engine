@@ -215,11 +215,7 @@ const CURATED_FEATURE_EFFECTS := {
 	"artificer_tinker's_magic": {"type": "active", "effects": [{"type": "give_item", "item_id": "ball_bearings"}]},
 }
 
-const CURATED_SPELL_EFFECTS := {
-	"hunters_mark": {"concentration": true, "effects": [{
-		"type": "hunters_mark", "dice": "1d6", "duration": 10
-	}]},
-}
+const CURATED_SPELL_EFFECTS := {}
 
 const CURATED_MONSTER_TYPES := {
 	"goblin": "humanoid",

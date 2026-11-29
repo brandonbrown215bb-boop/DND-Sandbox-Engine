@@ -747,6 +747,36 @@ func get_instance(id: String) -> Dictionary:
 	return copies.records.get(id, {}).duplicate(true)
 
 
+## Data-driven `activation` of the exact copy held in HANDS: the definition's
+## activation block plus `name`, `charges` (what the copy has now) and
+## `slot_level_for` base. Returns {} unless the copy is held and the block
+## names a loaded spell with a sane charge range.
+func held_activation(instance_id: String) -> Dictionary:
+	if instance_id.is_empty() or equipped_instance_id(Slot.HANDS) != instance_id: return {}
+	var record := get_instance(instance_id)
+	var definition := DataLoader.get_item(str(record.get("definition_id", "")))
+	var block: Variant = definition.get("activation", {})
+	if not block is Dictionary or block.is_empty(): return {}
+	var spell := DataLoader.get_spell(str(block.get("spell_id", "")))
+	var minimum := int(block.get("minimum_charges", 1))
+	var maximum := int(block.get("maximum_charges", minimum))
+	if spell.is_empty() or minimum < 1 or maximum < minimum: return {}
+	var result: Dictionary = block.duplicate(true)
+	result["name"] = str(definition.get("name", record.get("definition_id", "")))
+	result["action_cost"] = str(block.get("action_cost", "magic_action"))
+	result["minimum_charges"] = minimum
+	result["maximum_charges"] = maximum
+	result["charges"] = int(record.get("state", {}).get("charges", 0))
+	result["spell_level"] = int(spell.get("level", 0))
+	return result
+
+
+## Slot level an activation casts at: the spell's level, one higher per charge
+## above the minimum.
+static func activation_slot_level(activation: Dictionary, charges: int) -> int:
+	return int(activation.get("spell_level", 0)) + charges - int(activation.get("minimum_charges", 1))
+
+
 func update_instance(record: Dictionary) -> bool:
 	copies.sync(self)
 	var instance_id := str(record.get("instance_id", ""))

@@ -32,6 +32,8 @@ func _prepare() -> void:
 	var permission: Dictionary = c.get_spell_permissions("fixture:021_shared0").filter(func(row): return row.kind == "item")[0]
 	var cast := SpellCastContext.new()
 	cast.caster = c
+	cast.players.assign([{"character": c, "hex_position": Vector2i.ZERO}])
+	cast.player_index = 0
 	cast.spell = DataLoader.get_spell("fixture:021_shared0").duplicate(true)
 	cast.spell.merge({"_source_permission_id":permission.id,"_spell_payment_kind":"item_charges","_spell_payment_source_id":permission.source_id,"_spellcasting_ability":permission.ability})
 	if not SpellCastResources.commit_spell_resource(cast): return _fail("Item payment refused")

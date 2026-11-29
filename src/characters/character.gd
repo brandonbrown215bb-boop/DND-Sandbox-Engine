@@ -631,7 +631,7 @@ func get_speed(ignore_restrained: bool = false) -> int:
 					threshold = int(key)
 			movement_bonus += int(table[str(threshold)]) if threshold > 0 else int(effect.get("bonus", 0))
 	var effective_speed := maxi(0, speed + movement_bonus + SourceBenefitRules.total(self, "speed") + get_modifier("stat", "speed") - exhaustion_level - SpellEffects.condition_amount(self, "speed_reduced") - armor_speed_penalty())
-	return _cap_load_speed(effective_speed, 1)
+	return _cap_load_speed(CombatAction.marker_speed(self, effective_speed), 1)
 
 
 func _cap_load_speed(value: int, maximum: int) -> int:
@@ -639,6 +639,8 @@ func _cap_load_speed(value: int, maximum: int) -> int:
 
 
 func movement_speed_feet(mode: String = "walk", ignore_restrained: bool = false) -> int:
+	# Batch 009: a gaseous body's only movement is a 10-foot Fly Speed (it hovers).
+	if CombatAction.has_marker(self, "gaseous_movement"): return 0 if mode != "fly" or CombatAction.is_speed_zero(self, ignore_restrained) else 10
 	if mode == "walk": return get_speed(ignore_restrained) * 5
 	if mode not in ["climb", "swim", "fly"]: return 0
 	if CombatAction.is_speed_zero(self, ignore_restrained): return 0
@@ -1061,6 +1063,7 @@ func get_ability_check_bonus(skill: String, check_ability: String = "") -> int:
 
 
 func has_ability_check_advantage(ability: String) -> bool:
+	if CombatAction.check_has_marker_advantage(self, ability): return true
 	if SpellEffects.has_enhance_ability_advantage(self, ability):
 		return true
 	for feature in features:
@@ -1950,7 +1953,7 @@ func resist_damage(amount: int, damage_type: String) -> int:
 	var poison_spell_resistance := has_condition("protection_from_poison") and damage_type == "poison"
 	var aura_of_life_resistance := damage_type == "necrotic" and not aura_of_life_sources.is_empty()
 	var custom_resistance: bool = (feature_uses.get("damage_resistances", []) is Array) and (damage_type in (feature_uses.get("damage_resistances", []) as Array))
-	return int(floor(float(amount) / 2.0)) if petrified_resistance or raging_resistance or superior_resistance or fiend_resistance or spell_resistance or poison_spell_resistance or aura_of_life_resistance or custom_resistance else amount
+	return int(floor(float(amount) / 2.0)) if CombatAction.marker_resists(self, damage_type) or petrified_resistance or raging_resistance or superior_resistance or fiend_resistance or spell_resistance or poison_spell_resistance or aura_of_life_resistance or custom_resistance else amount
 
 
 ## Heal HP.
@@ -2019,6 +2022,7 @@ func make_saving_throw_result(ability: String, advantage: bool = false, disadvan
 	base_mod += inventory.magic_item_saving_bonus(character_id)
 	base_mod += get_modifier("roll", "save")
 	base_mod += get_modifier("roll", "save:%s" % ability.to_upper())
+	base_mod += CombatAction.marker_save_bonus(self, ability)
 	base_mod -= exhaustion_level * 2
 	if CombatAction.save_auto_fails(self, ability):
 		return {
@@ -2235,7 +2239,7 @@ func use_feature(feature_id: String) -> bool:
 
 
 ## Return the maximum uses for a feature, including level-scaled resources.
-func get_feature_max_uses(feature_id: String, feature_override: Dictionary = {}) -> int:
+func get_feature_max_uses(feature_id: String, feature_override: Dictionary = {}, _visited: Array = []) -> int:
 	if feature_id == "sorcery_points":
 		return get_max_sorcery_points()
 	var feature_data := feature_override
@@ -2247,8 +2251,13 @@ func get_feature_max_uses(feature_id: String, feature_override: Dictionary = {})
 	if feature_data.is_empty():
 		return -1
 	feature_data = RuleUpgradeRules.effective(self, feature_data)
-	if feature_data.has("resource_id"):
-		return get_feature_max_uses(str(feature_data["resource_id"]))
+	# A resource_id naming this feature (or looping back through others) means
+	# the pool is this feature's own uses; follow the chain only to new IDs.
+	var pool_id := str(feature_data.get("resource_id", ""))
+	if pool_id != "" and pool_id != feature_id and not _visited.has(pool_id):
+		var chain := _visited.duplicate()
+		chain.append(feature_id)
+		return get_feature_max_uses(pool_id, {}, chain)
 	if str(feature_data.get("resource_formula", "")) == "level*5":
 		return level * 5
 	if feature_data.has("uses_ability"):

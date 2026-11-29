@@ -1,0 +1,58 @@
+[
+  {
+    "id": "hunters_mark",
+    "name": "Hunter's Mark",
+    "description": "You magically mark one creature you can see within range as your quarry. Until the spell ends, you deal an extra 1d6 Force damage to the target whenever you hit it with an attack roll. You also have Advantage on any Wisdom (Perception or Survival) check you make to find it. If the target drops to 0 Hit Points before the spell ends, you can take a Bonus Action to move the mark to a new creature you can see within range. Using a Higher-Level Spell Slot: your Concentration can last longer with a spell slot of level 3-4 (up to 8 hours) or 5+ (up to 24 hours).",
+    "level": 1,
+    "school": "divination",
+    "casting_time": "bonus_action",
+    "range": 18,
+    "target": "single",
+    "attack_type": "none",
+    "requires_target_sight": true,
+    "components": [
+      "V"
+    ],
+    "duration": "Concentration, up to 1 hour",
+    "duration_seconds": 3600,
+    "concentration": true,
+    "duration_by_slot": [
+      {
+        "min_slot": 3,
+        "duration_seconds": 28800,
+        "concentration": true
+      },
+      {
+        "min_slot": 5,
+        "duration_seconds": 86400,
+        "concentration": true
+      }
+    ],
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "hunters_mark",
+        "source_damage_rider": {
+          "dice": "1d6",
+          "damage_type": "force",
+          "label": "Hunter's Mark",
+          "trigger": "attack_roll_hit"
+        },
+        "check_advantage_to_find": [
+          "Perception",
+          "Survival"
+        ]
+      }
+    ],
+    "retarget": {
+      "when": "target_at_zero_hp",
+      "action_cost": "bonus_action"
+    },
+    "classes": [
+      "ranger"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD 5.2.1",
+    "rules_status": "2024-gameplay"
+  }
+]

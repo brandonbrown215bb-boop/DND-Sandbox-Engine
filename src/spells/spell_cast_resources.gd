@@ -145,6 +145,17 @@ static func commit_metamagic(cast: SpellCastContext) -> bool:
 
 
 static func commit_spell_resource(cast: SpellCastContext) -> bool:
+	if bool(cast.spell.get("_granted_action", false)):
+		# A spell-granted action pays only its action (spent with the cast).
+		if not SpellGrantedActions.commit(cast.caster, cast.spell):
+			cast.hud.add_log("That spell-granted action is no longer available.")
+			cast.clear_pending(SpellCastContext.CLEAR_ACTION | SpellCastContext.CLEAR_SPELL)
+			cast.highlight_reachable.call()
+			return false
+		cast.spell_level = int(cast.spell.get("level", 0))
+		cast.slot_level_used = int(cast.spell.get("_selected_spell_slot_level", cast.spell_level))
+		cast.incoming_slot_spent = false
+		return true
 	if not revalidate_selection(cast): return false
 	var payment_permission := SpellPermissionRules.selected_permission(cast.caster, cast.spell)
 	if cast.divine_intervention:
@@ -165,24 +176,30 @@ static func commit_spell_resource(cast: SpellCastContext) -> bool:
 	if magic_item_activation:
 		var instance_id := str(cast.spell.get("_magic_item_instance_id", ""))
 		var charges := int(cast.spell.get("_magic_item_charges", 0))
-		var wand_record := cast.caster.inventory.get_instance(instance_id)
-		var charges_before := int(wand_record.get("state", {}).get("charges", 0))
-		if str(wand_record.get("definition_id", "")) != "wand_of_magic_missiles" or cast.caster.inventory.equipped_instance_id(Inventory.Slot.HANDS) != instance_id or charges < 1 or charges > 3 or int(cast.spell.get("_selected_spell_slot_level", 0)) != charges or not cast.caster.inventory.spend_instance_charges(instance_id, charges):
-			cast.hud.add_log("The Wand of Magic Missiles no longer has the selected charges available.")
+		var activation := cast.caster.inventory.held_activation(instance_id)
+		var item_name := str(activation.get("name", "magic item"))
+		var slot_level := Inventory.activation_slot_level(activation, charges)
+		if cast.spell.has("_test_magic_item_destruction_roll"):
+			cast.caster.inventory.forced_last_charge_roll = int(cast.spell["_test_magic_item_destruction_roll"])
+		if activation.is_empty() or str(activation.spell_id) != str(cast.spell.get("id", "")) or charges < int(activation.minimum_charges) or charges > int(activation.maximum_charges) or int(cast.spell.get("_selected_spell_slot_level", 0)) != slot_level or not cast.caster.inventory.spend_instance_charges(instance_id, charges):
+			cast.caster.inventory.forced_last_charge_roll = 0
+			cast.hud.add_log("The %s no longer has the selected charges available." % item_name)
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 			cast.clear_pending(SpellCastContext.CLEAR_SPELL)
 			cast.highlight_reachable.call()
 			return false
-		cast.slot_level_used = charges
-		if charges_before == charges:
-			var destruction_roll := int(cast.spell.get("_test_magic_item_destruction_roll", randi_range(1, 20)))
-			if destruction_roll == 1:
-				cast.caster.inventory.destroy_instance(instance_id)
-				cast.hud.add_log("The Wand of Magic Missiles expends its last charge, crumbles into ashes, and is destroyed.")
-			else:
-				cast.hud.add_log("The Wand of Magic Missiles expended its last charge. It survives the destruction roll (%d)." % destruction_roll)
+		cast.slot_level_used = slot_level
+		# Last-charge aftermath (the Wand's d20 crumble) is the item's declared
+		# last_charge_aftermath, settled inside spend_instance_charges.
+		var receipt: Dictionary = cast.caster.inventory.last_charge_receipt
+		if receipt.is_empty():
+			cast.hud.add_log("The %s expended %d charge%s." % [item_name, charges, "" if charges == 1 else "s"])
+		elif bool(receipt.get("destroyed", false)):
+			cast.hud.add_log("The %s expends its last charge and is destroyed." % item_name)
+		elif receipt.has("roll"):
+			cast.hud.add_log("The %s expended its last charge (roll %d)." % [item_name, int(receipt.roll)])
 		else:
-			cast.hud.add_log("The Wand of Magic Missiles expended %d charge%s." % [charges, "" if charges == 1 else "s"])
+			cast.hud.add_log("The %s expended its last charge." % item_name)
 	var selected_item_payment := str(cast.spell.get("_spell_payment_kind", "")) == "item_charges"
 	if selected_item_payment:
 		var permission := SpellPermissionRules.selected_permission(cast.caster, cast.spell)
@@ -277,6 +294,16 @@ static func commit_spell_resource(cast: SpellCastContext) -> bool:
 	cast.payment_receipt = CastInterruptionRules.payment_receipt(cast.caster, cast.spell, {"slot_level":cast.slot_level_used,"slot_pool_id":cast.incoming_slot_pool_id,"slot_recalled":not cast.incoming_slot_spent} if cast.incoming_slot_spent or cast.spell.get("_spell_payment_kind", "") == "slot" else {}, payment_permission)
 	if "V" in cast.spell.get("components", []): CombatAction.reveal_hidden_attacker(cast.caster)
 	FamiliarSpellDelivery.commit(cast)
+	# Slow-style: a spell with a Somatic component fails 25% of the time; its slot and action are still spent.
+	if "S" in cast.spell.get("components", []) and CombatAction.has_marker(cast.caster, "somatic_failure"):
+		var gesture_roll := int(cast.spell.get("_test_somatic_failure_roll", Dice.roll(4, cast.caster)))
+		if gesture_roll == 1:
+			cast.hud.add_log("[color=orange]%s's gestures are too slow; %s fails.[/color]" % [cast.caster.character_name, str(cast.spell.get("name", "the spell"))])
+			if cast.spend_action_cost.is_valid() and cast.action_cost_for_command.is_valid():
+				cast.spend_action_cost.call(str(cast.action_cost_for_command.call("cast_spell", {"spell": cast.spell})))
+			cast.clear_pending(SpellCastContext.CLEAR_ACTION | SpellCastContext.CLEAR_SPELL)
+			cast.highlight_reachable.call()
+			return false
 	return true
 
 

@@ -74,6 +74,11 @@ static func validate_host(cast: SpellCastContext) -> bool:
 
 
 static func validate_actor(cast: SpellCastContext) -> bool:
+	if SharedZones.verbal_blocked(cast.caster, cast.spell) and not bool(cast.spell.get("_granted_action", false)):
+		cast.hud.add_log("[color=orange]No sound can be made here, so %s's Verbal component is impossible.[/color]" % str(cast.spell.get("name", "the spell")))
+		cast.clear_pending(SpellCastContext.CLEAR_ACTION | SpellCastContext.CLEAR_SPELL)
+		cast.highlight_reachable.call()
+		return false
 	if not str(cast.spell.get("trigger", "")).is_empty():
 		cast.hud.add_log("%s is offered immediately after a qualifying hit." % cast.spell.get("name", "This spell"))
 		return false
@@ -346,7 +351,7 @@ static func validate_creatures_and_components(cast: SpellCastContext) -> bool:
 					cast.hud.add_log("%s can target only willing living party members." % str(cast.spell.get("name", "This spell")))
 					return false
 			seen.append(coord)
-		if selected.size() > SpellCastTargeting._spell_upcast_maximum_targets(cast, cast.spell):
+		if selected.size() > SpellCastTargeting._spell_upcast_maximum_targets(cast, cast.spell) + int(cast.spell.get("_metamagic_twinned_extra_targets", 0)):
 			cast.hud.add_log("Too many targets for this spell slot.")
 			return false
 	if not required_creature_types.is_empty():

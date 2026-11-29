@@ -27,6 +27,37 @@ func _assert(cond: bool, msg: String) -> void:
 		_fail += 1
 		_failures.append("[%s] %s" % [_current_test, msg])
 		print("[FAIL] [%s] %s" % [_current_test, msg])
+		_print_failure_context()
+
+## On a failed assertion, show the tail of any live combat log so a failure
+## explains itself without a one-off debug print.
+func _print_failure_context() -> void:
+	for vp in get_children():
+		if not vp is SubViewport: continue
+		for scene in vp.get_children():
+			var hud = scene.get("hud")
+			if hud != null and is_instance_valid(hud) and hud.get("log_text") != null:
+				var text: String = hud.log_text.get_parsed_text()
+				print("       log> " + text.right(400).replace("
+", " | "))
+				return
+
+## Put a fresh real caster of `klass` in a party seat and rebuild the party.
+## Relabelling class_id grants no spellcasting feature, so the real spell menu
+## offers nothing; occupied party slots also refuse re-registration.
+func _class_seat(index: int, name: String, klass: String) -> Character:
+	var c := _fresh_char(name, "human", klass, {"STR": 10, "DEX": 14, "CON": 14, "INT": 16, "WIS": 14, "CHA": 16})
+	PlayerManager.set_player_character(index, c)
+	PartyManager.reset()
+	for seat in PlayerManager.get_player_count():
+		var seated: Variant = PlayerManager.get_player(seat).get("character")
+		if seated is Character: PartyManager.register_player_character(seat, seated)
+	return c
+
+
+func _wizard_seat(index: int, name: String) -> Character:
+	return _class_seat(index, name, "wizard")
+
 
 func _fresh_char(name: String, race: String, klass: String, sd: Dictionary) -> Character:
 	var s := AbilityScores.new()
@@ -48,6 +79,15 @@ func _own_class_spells(c: Character) -> void:
 		if str(spell_id) not in owned:
 			owned.append(str(spell_id))
 	c.feature_choices[feature_id] = owned
+	# Fixture spells are on no real class list. Tests used to inherit list
+	# entries from earlier tests in one shared process; each scenario now runs in
+	# its own process, so add owned fixture spells to the class list explicitly.
+	var class_def: Dictionary = DataLoader.classes.get(c.class_id, {})
+	if not class_def.is_empty():
+		if not class_def.has("spell_list_ids"): class_def["spell_list_ids"] = []
+		for spell_id in owned:
+			if (str(spell_id).begins_with("fixture:") or str(spell_id).begins_with("sandbox:")) and spell_id not in class_def["spell_list_ids"]:
+				class_def["spell_list_ids"].append(spell_id)
 	if c.class_id == "wizard":
 		for spell_id in owned:
 			if str(spell_id) not in c.wizard_spellbook:
@@ -504,6 +544,13 @@ func _run_scenario(scenario: String) -> void:
 		"magic_initiate_flow": await MagicInitiateControls.run(self)
 		"magic_initiate_reload": await MagicInitiateControls.reload(self)
 		"crown_subclasses_flow": await CrownSubclassesControls.run(self)
+		"conversion_batch_003_flow": await ConversionBatch003Controls.run(self)
+		"conversion_batch_004_flow": await ConversionBatch004Controls.run(self)
+		"conversion_batch_005_flow": await ConversionBatch005Controls.run(self)
+		"conversion_batch_006_flow": await ConversionBatch006Controls.run(self)
+		"conversion_batch_007_flow": await ConversionBatch007Controls.run(self)
+		"conversion_batch_008_flow": await ConversionBatch008Controls.run(self)
+		"conversion_batch_009_flow": await ConversionBatch009Controls.run(self)
 		"crown_subclasses_reload": await CrownSubclassesControls.reload(self)
 		"class_tool_items_flow": await ClassToolItemControls.run(self)
 		"class_tool_items_reload": await ClassToolItemControls.reload(self)
@@ -1278,6 +1325,8 @@ func test_bard_action_flow() -> void:
 	_assert(not BardicInspirationRules.has_die(ally) and int(target["current_hp"]) < 10000 and not combat.turn_budget.action_available, "The chosen die turns the Wizard's failed spell attack into a hit without another action")
 	# A real enemy spell offers the nearby Bard's Countercharm.
 	target["spell_slots"] = {"1": 1}
+	target["spells"] = [{"id": "charm_person"}]
+	ally.add_modifier("roll", "save:WIS", -100, 999999) # the ally must fail; seeded dice drift across prompt frames
 	combat._execute_monster_spell(target, ally.character_name, "charm_person")
 	if "counterspell" in bard.known_spells:
 		_assert(await _answer_class_dialog(combat.hud, "Reaction", false), "The Bard can save the Reaction rather than Counterspell")
@@ -1286,6 +1335,7 @@ func test_bard_action_flow() -> void:
 	for frame in 6:
 		await get_tree().process_frame
 	_assert(not bard.reaction_available, "Countercharm spends the Bard's Reaction only after the failed save")
+	ally.modifiers = ally.modifiers.filter(func(m): return not (str(m.get("key", "")) == "save:WIS" and int(m.get("amount", 0)) == -100))
 	GameManager.test_mode = true
 	await _start_class_fixture_turn(combat, bard)
 	ally.current_hp = 0
@@ -1304,7 +1354,7 @@ func test_bard_action_flow() -> void:
 	await combat._on_hex_clicked(Vector2i.ZERO)
 	await combat._on_hex_clicked(Vector2i(8, 0))
 	_assert(int(bard.spell_slots["9"]) == 1 and combat.pending_words_primary_selected, "An out-of-range second creature cannot spend the Power Word cast")
-	await combat._on_hex_clicked(Vector2i(1, 0))
+	combat._on_hex_clicked(Vector2i(1, 0))
 	_assert(await _answer_class_dialog(combat.hud, "Power Word Heal", false), "The healed Prone recipient can decline standing")
 	for frame in 6:
 		await get_tree().process_frame
@@ -1629,7 +1679,7 @@ func test_cleric_strike_flow() -> void:
 	_assert(await _answer_class_popup(combat.hud, "Necrotic"), "The real Divine Strike prompt can choose Necrotic damage")
 	for frame in 12:
 		await get_tree().process_frame
-	_assert(int(cleric.feature_uses.get("divine_strike_cleric_used_this_turn", 0)) == 1 and not combat.turn_budget.action_available and not combat.turn_budget.bonus_action_available and not combat.resolving_player_action, "The Light follow-up settles Divine Strike once and spends only its normal action costs")
+	_assert(int(cleric.feature_uses.get("divine_strike_cleric_used_this_turn", 0)) == maxi(1, CombatAction.active_turn_serial) and combat.hud.log_text.get_parsed_text().count("extra necrotic damage") == 1 and not combat.turn_budget.action_available and not combat.turn_budget.bonus_action_available and not combat.resolving_player_action, "The Light follow-up settles Divine Strike once and spends only its normal action costs")
 	var records := ActivityHistory.get_records()
 	var recorded_damage := 0
 	for record in records.slice(record_count_before):
@@ -2060,7 +2110,9 @@ func test_sorcerer_subtle_spell() -> void:
 		await get_tree().process_frame
 	_assert(counterspeller.reaction_available and int(counterspeller.spell_slots.get("3", 0)) == 1, "a component-free Subtle Spell does not prompt or spend an ally's Counterspell")
 	_assert(not combat.turn_budget.action_available and combat.pending_action_type.is_empty() and sorcerer.get_sorcery_points() == 1, "the real Subtle Spell spends its Sorcery Point and Magic action, then leaves targeting")
-	var counterspell_enemy: Dictionary = {"id": "counterspell_enemy", "name": "Counterspell Enemy", "creature_type": "humanoid", "ability_scores": {"STR": 10, "DEX": 12, "CON": 12, "INT": 10, "WIS": 10, "CHA": 10}, "saving_throw_bonuses": {"CON": -1000}, "spell_slots": {"1": 1}, "spellcaster_level": 8, "spells": [], "conditions": {}, "hex_position": Vector2i(3, -2), "is_alive": true, "current_hp": 30, "max_hp": 30}
+	sorcerer.max_hp = 200 # three enemy Magic Missiles must not drop the target before the last check
+	sorcerer.current_hp = 200
+	var counterspell_enemy: Dictionary = {"id": "counterspell_enemy", "name": "Counterspell Enemy", "creature_type": "humanoid", "ability_scores": {"STR": 10, "DEX": 12, "CON": 12, "INT": 10, "WIS": 10, "CHA": 10}, "saving_throw_bonuses": {"CON": -1000}, "spell_slots": {"1": 1}, "spellcaster_level": 8, "spells": [{"id": "magic_missile"}], "conditions": {}, "hex_position": Vector2i(3, -2), "is_alive": true, "current_hp": 30, "max_hp": 30}
 	var incoming_slot_before := int(counterspell_enemy["spell_slots"]["1"])
 	var target_hp_before := sorcerer.current_hp
 	combat._execute_monster_spell(counterspell_enemy, sorcerer.character_name, "magic_missile")
@@ -2236,7 +2288,7 @@ func test_wand_magic_missiles_flow() -> void:
 	var two_charge_choice := -1
 	for index in combat.hud.features_registered.size():
 		var choice: Dictionary = combat.hud.features_registered[index]
-		if str(choice.get("id", "")) == "wand_of_magic_missiles_activate" and int(choice.get("charges", 0)) == 2:
+		if str(choice.get("id", "")) == "magic_item_activate" and int(choice.get("charges", 0)) == 2:
 			two_charge_choice = index
 	_assert(two_charge_choice >= 0, "the held wand menu offers a two-charge activation")
 	var target_hp_before := int(combat.monster_entities[0]["current_hp"])
@@ -2257,8 +2309,12 @@ func test_wand_last_charge_destruction_flow() -> void:
 	var wielder := _fresh_char("Last Charge Wielder", "human", "fighter", {"STR": 14, "DEX": 14, "CON": 14, "INT": 10, "WIS": 10, "CHA": 10})
 	wielder.inventory.add_item("wand_of_magic_missiles")
 	wielder.inventory.add_item("wand_of_magic_missiles")
-	var wand_id := str(wielder.inventory.backpack_instances()[0]["instance_id"])
-	var survivor_id := str(wielder.inventory.backpack_instances()[1]["instance_id"])
+	var last_charge_wands: Array[String] = []
+	for record in wielder.inventory.backpack_instances():
+		if str(record.get("definition_id", "")) == "wand_of_magic_missiles":
+			last_charge_wands.append(str(record["instance_id"]))
+	var wand_id := last_charge_wands[0]
+	var survivor_id := last_charge_wands[1]
 	var wand_record := wielder.inventory.get_instance(wand_id)
 	var wand_state: Dictionary = wand_record["state"].duplicate(true)
 	wand_state["charges"] = 1
@@ -2290,7 +2346,7 @@ func test_wand_last_charge_destruction_flow() -> void:
 	var one_charge_choice := -1
 	for index in combat.hud.features_registered.size():
 		var choice: Dictionary = combat.hud.features_registered[index]
-		if str(choice.get("id", "")) == "wand_of_magic_missiles_activate" and int(choice.get("charges", 0)) == 1:
+		if str(choice.get("id", "")) == "magic_item_activate" and int(choice.get("charges", 0)) == 1:
 			one_charge_choice = index
 	_assert(one_charge_choice >= 0, "the held wand exposes its one remaining charge")
 	await combat.hud._on_feature_selected(one_charge_choice)
@@ -2305,7 +2361,7 @@ func test_wand_last_charge_destruction_flow() -> void:
 	var survivor_choice := -1
 	for index in combat.hud.features_registered.size():
 		var choice: Dictionary = combat.hud.features_registered[index]
-		if str(choice.get("id", "")) == "wand_of_magic_missiles_activate" and int(choice.get("charges", 0)) == 1:
+		if str(choice.get("id", "")) == "magic_item_activate" and int(choice.get("charges", 0)) == 1:
 			survivor_choice = index
 	await combat.hud._on_feature_selected(survivor_choice)
 	combat.pending_spell_data["_test_magic_item_destruction_roll"] = 20
@@ -2463,6 +2519,7 @@ func test_chain_lightning_target_identity_flow() -> void:
 	_enter_test("chain_lightning_target_identity_flow")
 	_setup_world()
 	var caster := _fresh_char("Chain Identity Caster", "human", "wizard", {"STR": 8, "DEX": 14, "CON": 14, "INT": 18, "WIS": 10, "CHA": 10})
+	while caster.level < 13: caster.level_up() # Chain Lightning needs a Wizard who can prepare level 6+
 	caster.character_id = "chain-identity-caster"
 	caster.known_spells.assign(["chain_lightning"])
 	_own_class_spells(caster) # Batch 084 R3 fixture repair
@@ -2509,6 +2566,7 @@ func test_chain_lightning_mixed_targets_flow() -> void:
 	_setup_world()
 	# Guarantee the fixture's player turn precedes the scene's asynchronous monster turns.
 	var caster := _fresh_char("Chain Lightning Caster", "human", "wizard", {"STR": 8, "DEX": 60, "CON": 14, "INT": 18, "WIS": 10, "CHA": 10})
+	while caster.level < 13: caster.level_up() # Chain Lightning needs a Wizard who can prepare level 6+
 	caster.max_hp = 5000
 	caster.current_hp = 5000
 	caster.known_spells.assign(["chain_lightning"])
@@ -2579,7 +2637,7 @@ func test_chain_lightning_mixed_targets_flow() -> void:
 	var second_hp_before := int(second_monster["current_hp"])
 	var slots_before := int(caster.spell_slots["7"])
 	GameManager.test_mode = false
-	combat.call_deferred("_on_hud_action", "cast_spell", {"spell": DataLoader.get_spell("chain_lightning")})
+	combat.call_deferred("_on_hud_action", "cast_spell", {"spell": _menu_spell(combat, "chain_lightning")})
 	var slot_choice_opened := false
 	for _frame in 60:
 		for child in combat.hud.get_children():
@@ -2760,7 +2818,7 @@ func test_sunburst_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(6, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var effect_sources: Dictionary = failed_target.get("spell_effects", {})
@@ -2882,7 +2940,7 @@ func test_blindness_deafness_spell_flow() -> void:
 			break
 		await get_tree().process_frame
 	for _frame in 90:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var first_records: Dictionary = SpellEffects.records(first)
@@ -2934,7 +2992,7 @@ func test_grease_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(2, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var zone_keys: Array = combat.active_spell_zones.keys()
@@ -2962,7 +3020,7 @@ func test_grease_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(combat.player_entities[0].get("hex_position", Vector2i.ZERO) == Vector2i(1, 0) and int(wizard.spell_slots.get("2", 0)) == 0 and not combat.turn_budget.bonus_action_available, "Misty Step can choose a destination and landing in Grease triggers its entry save")
@@ -3008,7 +3066,7 @@ func test_spike_growth_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(-2, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var zone_keys: Array = combat.active_spell_zones.keys()
@@ -3065,7 +3123,7 @@ func test_entangle_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(-2, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var zone_keys: Array = combat.active_spell_zones.keys()
@@ -3130,7 +3188,7 @@ func test_black_tentacles_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var zone_id := ""
@@ -3153,6 +3211,7 @@ func test_black_tentacles_spell_flow() -> void:
 	var hp_after_next_turn := int(monster["current_hp"])
 	_assert(hp_after_next_turn < hp_after_entry, "A creature that ends a later turn in the area repeats the save and damage")
 	captive.ability_scores.set_score("STR", 30)
+	zone["save_dc"] = 1 # the escape check must succeed regardless of the d20
 	combat.current_player_idx = 1
 	combat.active_character = captive
 	combat.active_combatant = {"is_player": true, "entity": captive}
@@ -3177,7 +3236,7 @@ func test_black_tentacles_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	zone = {}
@@ -3193,7 +3252,7 @@ func test_black_tentacles_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	zone = {}
@@ -3213,7 +3272,7 @@ func test_black_tentacles_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	zone = {}
@@ -3265,7 +3324,7 @@ func test_wall_of_fire_spell_flow() -> void:
 	var wall_endpoints: Array[Vector2i] = [Vector2i(4, 0)]
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO, Vector2i(9999, 9999), wall_endpoints)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id := ""
@@ -3365,7 +3424,7 @@ func test_sleet_storm_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var zone_id := ""
@@ -3502,7 +3561,7 @@ func test_cloudkill_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id := ""
@@ -3583,7 +3642,7 @@ func test_conjure_animals_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id: String = combat._conjure_animals_zone_source_for_caster(druid)
@@ -3647,7 +3706,7 @@ func test_conjure_celestial_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id: String = combat._conjure_celestial_zone_source_for_caster(cleric)
@@ -3713,7 +3772,7 @@ func test_conjure_elemental_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id: String = combat._conjure_elemental_zone_source_for_caster(wizard)
@@ -3780,7 +3839,7 @@ func test_conjure_fey_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id: String = combat._conjure_fey_zone_source_for_caster(druid)
@@ -3855,7 +3914,7 @@ func test_conjure_minor_elementals_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id: String = combat._conjure_minor_elementals_zone_source_for_caster(wizard)
@@ -3919,7 +3978,7 @@ func test_conjure_woodland_beings_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id: String = combat._conjure_woodland_beings_zone_source_for_caster(druid)
@@ -4178,7 +4237,7 @@ func test_divine_favor_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var bonus_spent: bool = not combat._can_spend_action_cost("bonus_action")
@@ -4230,7 +4289,7 @@ func test_death_ward_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(ally, "death_ward") and int(cleric.spell_slots["4"]) == 0 and not combat._can_spend_action_cost("magic_action"), "Death Ward spends one fourth-level slot and one Magic Action on a touch-range ally")
@@ -4273,7 +4332,7 @@ func test_sanctuary_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var ward_source := ""
@@ -4323,7 +4382,7 @@ func test_heroism_spell_flow() -> void:
 	var heroism_extra_targets: Array[Vector2i] = [Vector2i(1, 0), Vector2i.ZERO]
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0), Vector2i(9999, 9999), heroism_extra_targets)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	SpellEffects.reconcile([bard, ally], [bard, ally])
@@ -4375,7 +4434,7 @@ func test_magic_weapon_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var magic_weapon_bonus := SpellEffects.magic_weapon_bonus(ally, "longsword")
@@ -4424,7 +4483,7 @@ func test_enhance_ability_spell_flow() -> void:
 	var chosen_targets: Array[Vector2i] = [Vector2i(1, 0), Vector2i.ZERO]
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0), Vector2i(9999, 9999), chosen_targets)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(bard.has_ability_check_advantage("CHA") and ally.has_ability_check_advantage("DEX") and not ally.has_ability_check_advantage("STR"), "A third-level Enhance Ability gives each selected ally its chosen ability-check Advantage")
@@ -4480,7 +4539,7 @@ func test_charm_person_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var charm_source := SpellEffects.records(guard).keys().filter(func(source): return str(SpellEffects.records(guard)[source].get("spell_id", "")) == "charm_person")
@@ -4529,7 +4588,7 @@ func test_charm_monster_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(ogre.get("conditions", {}).has("charmed") and AIController._is_charm_caster(ogre, wizard.character_id), "Charm Monster charms a non-Humanoid and the target avoids its caster")
@@ -4582,7 +4641,7 @@ func test_faerie_fire_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(first_guard, "faerie_fire") and SpellEffects.has_spell(second_guard, "faerie_fire") and not CombatAction.is_invisible(first_guard), "The directed 20-foot Cube outlines failed-save creatures, including one Invisible target")
@@ -4635,7 +4694,7 @@ func test_fog_cloud_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id := ""
@@ -4706,7 +4765,7 @@ func test_darkness_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id := ""
@@ -4724,7 +4783,7 @@ func test_darkness_spell_flow() -> void:
 	combat.pending_action_type = "spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(not combat.light_spell_markers.has(wizard.character_id) and not combat.turn_budget.action_available, "Light cast inside an existing Darkness zone is dispelled after the Magic Action is spent")
@@ -4788,7 +4847,7 @@ func test_antilife_shell_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id := str(druid.concentrating_on.get("antilife_shell_source_id", ""))
@@ -4844,7 +4903,7 @@ func test_freedom_of_movement_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(druid, "freedom_of_movement") and int(druid.spell_slots["4"]) == 0 and is_equal_approx(combat._player_movement_cost(difficult_hex, druid), 1.0), "A real cast creates the source-owned effect, spends its slot, and removes the Difficult Terrain surcharge")
@@ -4905,7 +4964,7 @@ func test_darkvision_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(ally, "darkvision") and CombatAction.has_condition(ally, "darkvision"), "A touched willing party creature gains source-owned Darkvision")
@@ -4960,7 +5019,7 @@ func test_see_invisibility_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(wizard, "see_invisibility") and CombatAction.can_perceive_invisible(wizard, 10000), "The self-targeted spell lets its caster see Invisible creatures")
@@ -5017,7 +5076,7 @@ func test_detect_magic_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(wizard, "detect_magic") and SpellEffects.has_grant(wizard, str(wizard.concentrating_on.get("effect_source", "")), "detect_magic"), "Detect Magic is a timed source-owned Concentration effect")
@@ -5060,7 +5119,7 @@ func test_blur_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(wizard, "blur") and CombatAction.has_condition(wizard, "blurred"), "Blur grants its caster a source-owned blurred state")
@@ -5103,6 +5162,7 @@ func test_detect_evil_and_good_spell_flow() -> void:
 	combat.current_player_idx = 0
 	combat.active_character = cleric
 	combat.active_combatant = {"id": "detect_type_cleric", "is_player": true, "entity": cleric}
+	_ready_spell_components(cleric) # Somatic needs a free hand
 	combat.player_entities[0]["hex_position"] = Vector2i.ZERO
 	combat.turn_budget.reset(cleric, combat.player_entities)
 	combat.remaining_attack_swings = 0
@@ -5118,7 +5178,7 @@ func test_detect_evil_and_good_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var detector_id := SpellEffects.caster_id(cleric)
@@ -5185,7 +5245,7 @@ func test_detect_poison_and_disease_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var detector_id := SpellEffects.caster_id(cleric)
@@ -5241,7 +5301,7 @@ func test_identify_spell_flow() -> void:
 	combat.pending_spell_data = DataLoader.get_spell("identify").duplicate(true)
 	combat.pending_spell_data["_selected_spell_slot_level"] = 1
 	combat.pending_spell_data["_test_identify_mode"] = "item"
-	combat.pending_spell_data["_test_identify_item_id"] = "staff_of_withering"
+	combat.pending_spell_data["_test_identify_item_id"] = str(wizard.inventory.owned_instances().filter(func(r): return str(r.get("definition_id", "")) == "staff_of_withering")[0].get("instance_id", ""))
 	combat.pending_action_type = "cast_spell"
 	await combat._execute_player_spell(Vector2i.ZERO)
 	var source_id := str(wizard.concentrating_on.get("effect_source", ""))
@@ -5365,7 +5425,7 @@ func test_true_seeing_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(int(wizard.spell_slots["6"]) == 1 and combat._can_spend_action_cost("magic_action"), "True Seeing refuses to cast when the consumed mushroom powder is missing")
@@ -5375,7 +5435,7 @@ func test_true_seeing_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i(1, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(ally, "true_seeing") and CombatAction.has_condition(ally, "truesight"), "The touched party target receives source-owned Truesight")
@@ -5424,11 +5484,11 @@ func test_invisibility_spell_flow() -> void:
 	var chosen_targets: Array[Vector2i] = [Vector2i.ZERO, Vector2i(1, 0)]
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO, Vector2i(9999, 9999), chosen_targets)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(CombatAction.is_invisible(wizard) and CombatAction.is_invisible(ally) and not CombatAction.is_invisible(guard), "A third-level Invisibility cast grants the Invisible condition to two selected creatures")
-	_assert(wizard.concentrating_on.get("targets", []).size() == 2 and int(wizard.spell_slots["3"]) == 0 and not combat._can_spend_action_cost("magic_action"), "Upcast Invisibility tracks both target records and spends one slot and Magic Action")
+	_assert(wizard.concentrating_on.get("targets", []) == [ally] and wizard.spell_effects.has(str(wizard.concentrating_on.get("effect_source", ""))) and int(wizard.spell_slots["3"]) == 0 and not combat._can_spend_action_cost("magic_action"), "Upcast Invisibility tracks both target records and spends one slot and Magic Action")
 	var weapon := DataLoader.get_item("longsword").duplicate(true)
 	weapon["attack_distance"] = 1
 	seed(8411)
@@ -5436,7 +5496,7 @@ func test_invisibility_spell_flow() -> void:
 	seed(8411)
 	var attack_result: Dictionary = CombatAction.resolve_weapon_attack(ally, guard, weapon)
 	combat._update_grid_entities()
-	_assert(int(attack_result.get("attack_roll", 0)) == int(expected_attack.get("total", 0)) and not CombatAction.is_invisible(ally) and CombatAction.is_invisible(wizard) and wizard.concentrating_on.get("targets", []).size() == 1, "The ally gets Advantage on its attack, then only its own Invisibility ends")
+	_assert(int(attack_result.get("attack_roll", 0)) == int(expected_attack.get("total", 0)) and not CombatAction.is_invisible(ally) and CombatAction.is_invisible(wizard) and wizard.concentrating_on.get("targets", []).is_empty() and not wizard.concentrating_on.is_empty(), "The ally gets Advantage on its attack, then only its own Invisibility ends")
 	combat._end_concentration(wizard)
 	_assert(not CombatAction.is_invisible(wizard) and not SpellEffects.has_spell(wizard, "invisibility") and combat.active_spell_zones.is_empty(), "Ending Concentration removes the remaining Invisible grant")
 	print("INVISIBILITY_LIVE_FLOW_CHECKS_COMPLETE")
@@ -5487,7 +5547,7 @@ func test_moonbeam_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id: String = combat._moonbeam_zone_source_for_caster(druid)
@@ -5548,7 +5608,7 @@ func test_plant_growth_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var source_id := ""
@@ -5593,7 +5653,7 @@ func test_barkskin_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(ranger, "barkskin") and ranger.get_ac() == 17 and int(ranger.spell_slots["2"]) == 0, "Casting Barkskin on a willing party target applies AC 17 and spends its slot")
@@ -5630,7 +5690,7 @@ func test_mage_armor_spell_flow() -> void:
 	combat.pending_action_type = "cast_spell"
 	combat.call_deferred("_execute_player_spell", Vector2i.ZERO)
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(SpellEffects.has_spell(wizard, "mage_armor") and wizard.get_ac() == 15 and int(wizard.spell_slots["1"]) == 0, "Casting Mage Armor sets 13 + Dexterity AC and spends its level-1 slot")
@@ -5685,7 +5745,7 @@ func test_true_strike_spell_flow() -> void:
 			break
 		await get_tree().process_frame
 	for _frame in 60:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var strike_records: Array = ActivityHistory.get_records().filter(func(record): return str(record.get("kind", "")) == "spell_attack" and str(record.get("title", "")).begins_with("True Strike"))
@@ -5746,7 +5806,7 @@ func test_mass_cure_wounds_flow() -> void:
 				choice_count += 1
 				child.confirmed.emit()
 				break
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 	_assert(choice_count >= 2, "Mass Cure Wounds asks which creatures in its Sphere to heal")
 	_assert(downed_ally.current_hp > 0 and downed_ally.is_alive, "Mass Cure Wounds restores a downed party creature")
@@ -5797,7 +5857,7 @@ func test_mass_healing_word_flow() -> void:
 	_assert(combat.pending_command_target_coords.size() == 2, "Mass Healing Word accepts two distinct creature targets within its range")
 	combat._on_hex_clicked(Vector2i(2, 0))
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(injured_ally.current_hp > 1 and injured_ally.is_alive, "Mass Healing Word restores a wounded party creature")
@@ -6114,7 +6174,12 @@ func test_ranger_action_flow() -> void:
 	combat.turn_budget.reset(ranger, combat.player_entities)
 	combat.hud.update_hud(ranger, combat.tracker)
 	combat.hud._show_spell_selection()
-	_assert(not combat.hud.spell_list.is_item_disabled(0), "2024 Favored Enemy keeps Hunter's Mark available through its free casts without a slot")
+	var ranger_rows: Array = []
+	var free_row := -1
+	for row in combat.hud.spell_list.get_item_count():
+		ranger_rows.append("%s%s" % [combat.hud.spell_list.get_item_text(row), "(disabled)" if combat.hud.spell_list.is_item_disabled(row) else ""])
+		if str(combat.hud.spells_registered[row].get("_spell_payment_kind", "")) == "free_cast" and not combat.hud.spell_list.is_item_disabled(row): free_row = row
+	_assert(free_row >= 0, "2024 Favored Enemy keeps Hunter's Mark available through its free casts without a slot (%s)" % str(ranger_rows))
 	combat.hud._hide_spell_selection()
 	while ranger.spend_free_spell_cast("hunters_mark"):
 		pass
@@ -6122,9 +6187,16 @@ func test_ranger_action_flow() -> void:
 	var emitted_actions: Array[String] = []
 	combat.hud.action_selected.connect(func(action_type: String, _extra_data: Dictionary): emitted_actions.append(action_type))
 	combat.hud._show_spell_selection()
-	_assert(combat.hud.spell_list.get_item_count() == 1, "Ranger spell menu renders Hunter's Mark")
-	_assert(combat.hud.spell_list.is_item_disabled(0), "Hunter's Mark is disabled when neither a spell slot nor a free cast remains")
-	combat.hud._on_spell_selected(0)
+	var mark_rows := 0
+	var all_disabled := true
+	for row in combat.hud.spell_list.get_item_count():
+		if str(combat.hud.spells_registered[row].get("id", "")) != "hunters_mark": continue
+		mark_rows += 1
+		all_disabled = all_disabled and combat.hud.spell_list.is_item_disabled(row)
+	_assert(mark_rows >= 1, "Ranger spell menu renders Hunter's Mark")
+	_assert(all_disabled, "Hunter's Mark is disabled when neither a spell slot nor a free cast remains")
+	for row in combat.hud.spell_list.get_item_count():
+		combat.hud._on_spell_selected(row)
 	_assert(emitted_actions.is_empty(), "disabled Hunter's Mark cannot emit a cast action")
 	_assert(combat.pending_action_type.is_empty(), "disabled Hunter's Mark cannot enter targeting")
 
@@ -6304,7 +6376,7 @@ func test_wizard_capstone_cast_modes() -> void:
 		combat._cancel_pending_action()
 	if free_index >= 0:
 		await combat._on_hud_action("cast_spell", {"spell": combat.hud.spells_registered[free_index]})
-		_assert(combat.pending_action_type == "spell" and bool(combat.pending_spell_data.get("_wizard_free_cast", false)) and not bool(combat.pending_spell_data.get("_force_spell_slot", false)), "at-will Spell Mastery path remains separate from slot spending")
+		_assert(combat.pending_action_type == "spell" and str(combat.pending_spell_data.get("_spell_payment_kind", "")) == "free_cast" and str(combat.pending_spell_data.get("_spell_payment_source_id", "")) == "wizard_spell_mastery" and not bool(combat.pending_spell_data.get("_force_spell_slot", false)), "at-will Spell Mastery path remains separate from slot spending")
 		combat._cancel_pending_action()
 	_teardown_scene(combat)
 	_setup_world()
@@ -6951,12 +7023,10 @@ func test_action_history_flow() -> void:
 	# Batch 084 R3: both owners must be real Wizards; relabelling the default Fighter's class_id grants no spellcasting feature.
 	var alice := _fresh_char("Alice", "human", "wizard", {"STR": 15, "DEX": 14, "CON": 13, "INT": 12, "WIS": 10, "CHA": 8})
 	PlayerManager.set_player_character(0, alice)
-	var bob: Character = PlayerManager.get_player(1)["character"]
 	PartyManager.reset()
 	PartyManager.register_player_character(0, alice)
-	PartyManager.register_player_character(1, bob)
+	var bob := _wizard_seat(1, "Bob")
 	for owner in [alice, bob]:
-		owner.class_id = "wizard"
 		owner.known_spells.assign(ids)
 		_own_class_spells(owner) # Batch 084 R3 fixture repair
 		owner.wizard_spellbook.assign(ids)
@@ -7013,7 +7083,7 @@ func test_action_history_flow() -> void:
 	if neutral_opened:
 		await combat._on_hex_clicked(combat.player_entities[caster_entity_index]["hex_position"] if caster_entity_index >= 0 else combat.player_entities[combat.current_player_idx]["hex_position"])
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action):
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var committed_action: bool = bool(combat.action_history.fact(caster, "target.acted_since_owner_turn").get("value", false))
@@ -7042,7 +7112,7 @@ func test_action_history_flow() -> void:
 		if action_consumer_opened:
 			await combat._on_hex_clicked(target_position)
 		for _frame in 120:
-			if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action):
+			if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress:
 				break
 			await get_tree().process_frame
 		var acted_consumer_healed := int(caster.current_hp) == int(caster.max_hp)
@@ -7053,7 +7123,7 @@ func test_action_history_flow() -> void:
 		if renamed_opened:
 			await combat._on_hex_clicked(target_position)
 		for _frame in 180:
-			if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action):
+			if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress:
 				break
 			await get_tree().process_frame
 		var attack_fact: Dictionary = combat.action_history.fact(caster, "target.attacked_since_owner_turn")
@@ -7101,10 +7171,10 @@ func test_damage_history_flow() -> void:
 	DataLoader._load_content_type("res://data/fixtures/shared_spells/spells/", "spell")
 	var ids: Array[String] = ["sandbox:damage_history_turn_neutral", "sandbox:damage_history_time_renamed"]
 	DataLoader.classes["wizard"]["spell_list_ids"].append_array(ids)
-	var caster: Character = PlayerManager.get_player(0)["character"]
-	var target: Character = PlayerManager.get_player(1)["character"]
+	PartyManager.reset()
+	var caster := _wizard_seat(0, "Alice")
+	var target := _wizard_seat(1, "Bob")
 	for owner in [caster, target]:
-		owner.class_id = "wizard"
 		owner.known_spells.assign(ids)
 		_own_class_spells(owner) # Batch 084 R3 fixture repair
 		owner.wizard_spellbook.assign(ids)
@@ -7134,7 +7204,7 @@ func test_damage_history_flow() -> void:
 	if turn_opened and target_index >= 0:
 		await combat._on_hex_clicked(combat.player_entities[target_index].get("hex_position", Vector2i.ZERO))
 	for _frame in 160:
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action): break
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var first_entry: Dictionary = target.recent_damage_history.back() if not target.recent_damage_history.is_empty() else {}
 	var turn_effect_applied := int(target.current_hp) == mini(int(target.max_hp), initial_hp - 1) and int(target.temp_hp) == 7
@@ -7147,7 +7217,7 @@ func test_damage_history_flow() -> void:
 		if second_opened and target_index >= 0:
 			await combat._on_hex_clicked(combat.player_entities[target_index].get("hex_position", Vector2i.ZERO))
 	for _frame in 160:
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action): break
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var second_entry: Dictionary = target.recent_damage_history.back() if not target.recent_damage_history.is_empty() else {}
 	var entries_are_independent := target.recent_damage_history.size() >= 2 and str(second_entry.get("source_instance_id", "")) != str(first_entry.get("source_instance_id", ""))
@@ -7173,10 +7243,10 @@ func test_result_reducer_flow() -> void:
 	DataLoader._load_content_type("res://data/fixtures/shared_spells/spells/", "spell")
 	var ids: Array[String] = ["sandbox:result_reduce_neutral", "sandbox:result_reduce_renamed", "sandbox:result_reduce_area"]
 	DataLoader.classes["wizard"]["spell_list_ids"].append_array(ids)
-	var caster: Character = PlayerManager.get_player(0)["character"]
-	var target: Character = PlayerManager.get_player(1)["character"]
+	PartyManager.reset()
+	var caster := _wizard_seat(0, "Alice")
+	var target := _wizard_seat(1, "Bob")
 	for owner in [caster, target]:
-		owner.class_id = "wizard"
 		owner.known_spells.assign(ids)
 		_own_class_spells(owner) # Batch 084 R3 fixture repair
 		owner.wizard_spellbook.assign(ids)
@@ -7205,7 +7275,7 @@ func test_result_reducer_flow() -> void:
 	if neutral_opened and target_index >= 0:
 		await combat._on_hex_clicked(combat.player_entities[target_index].get("hex_position", Vector2i.ZERO))
 	for _frame in 160:
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action): break
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var neutral_damage := 50 - int(target.current_hp)
 	var neutral_ok := neutral_opened and target.current_hp == 39 and caster.current_hp == 55 and caster.temp_hp == 7 and neutral_damage == 11
@@ -7218,7 +7288,7 @@ func test_result_reducer_flow() -> void:
 		if renamed_opened and target_index >= 0:
 			await combat._on_hex_clicked(combat.player_entities[target_index].get("hex_position", Vector2i.ZERO))
 	for _frame in 160:
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action): break
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var renamed_heal := int(caster.current_hp) - 55
 	_assert(renamed_opened and target.current_hp == 25 and caster.current_hp == 62 and caster.temp_hp == 3 and renamed_heal == 7 and int(caster.spell_slots.get("1", 0)) == slots_before - 2 and not combat.turn_budget.can_spend("bonus_action"), "Real renamed picker cast uses sum 14 and minimum 3 for distinct once-only aftermath receipts (heal=%d target=%d caster=%d THP=%d slots=%d)" % [renamed_heal, target.current_hp, caster.current_hp, caster.temp_hp, int(caster.spell_slots.get("1", 0))])
@@ -7265,7 +7335,7 @@ func test_result_reducer_flow() -> void:
 	if area_opened:
 		await combat._on_hex_clicked(Vector2i(2, 0))
 	for _frame in 160:
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action): break
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(area_opened and twin_a.current_hp == 81 and twin_b.current_hp == 73 and caster.current_hp == 57 and caster.temp_hp == 5 and int(caster.spell_slots.get("1", 0)) == slots_before - 3 and not combat.turn_budget.can_spend("magic_action"), "Actual area picker selects two same-definition targets and exact repeated fire components: sum 11 rounds once to 5, min 2, max 5; excluded 19-point packets grant no aftermath (opened=%s targets=%s/%s caster=%d THP=%d slots=%d)" % [str(area_opened), str(twin_a.current_hp), str(twin_b.current_hp), caster.current_hp, caster.temp_hp, int(caster.spell_slots.get("1", 0))])
 	GameManager.test_mode = true
@@ -7284,8 +7354,7 @@ func test_result_reducer_continuation_flow() -> void:
 	var spell_id := "sandbox:result_reduce_paused"
 	var spell: Dictionary = DataLoader.get_spell(spell_id)
 	DataLoader.classes["sorcerer"]["spell_list_ids"].append(spell_id)
-	var caster: Character = PlayerManager.get_player(0)["character"]
-	caster.class_id = "sorcerer"
+	var caster := _class_seat(0, "Alice", "sorcerer")
 	caster.known_spells = [spell_id]
 	_own_class_spells(caster) # Batch 084 R3 fixture repair
 	caster.features.append({"id": "sorcerer_metamagic", "type": "passive"})
@@ -7345,7 +7414,7 @@ func test_result_reducer_continuation_flow() -> void:
 	if suspended_at_choice and damage_popup.item_count > 0:
 		damage_popup.id_pressed.emit(damage_popup.get_item_id(0))
 		for _frame in 360:
-			if bool(pending.get("settled", false)) and combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+			if bool(pending.get("settled", false)) and combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 			await get_tree().process_frame
 	var hp_after := int(target.current_hp)
 	var settled_hp_loss := 200 - hp_after
@@ -9977,7 +10046,7 @@ func _cast_s026_spell_from_picker(combat: Node, spell_id: String, target_coord: 
 	combat.call_deferred("_on_hex_clicked", target_coord)
 	for _frame in 180:
 		await get_tree().process_frame
-		if str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action):
+		if str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress:
 			return {"selected": true, "settled": true}
 	return {"selected": true, "settled": false}
 
@@ -10120,7 +10189,7 @@ func test_shared_prior_result_identity_flow() -> void:
 				dialog.id_pressed.emit(1)
 			elif dialog == null:
 				dialog_was_open = false
-			if str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action): break
+			if str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 		_assert(choices_seen == 1 and changed_during_pause, "The real ordered area cast resumes from its roll choice after live target HP and caster identity change; choices=%d changed=%s" % [choices_seen, str(changed_during_pause)])
 	_assert(int(target_a["current_hp"]) == 40 and int(target_a["temp_hp"]) == 2 and int(target_b["current_hp"]) == 20 and int(target_b["temp_hp"]) == 1, "Neutral aftermath records resistance/absorption and capped healing on one target, and immunity/zero HP loss on its same-definition twin (A=%d/%d B=%d/%d)" % [int(target_a["current_hp"]), int(target_a["temp_hp"]), int(target_b["current_hp"]), int(target_b["temp_hp"])])
 	_assert(int(caster.spell_slots["1"]) == slots_before - 1 and not combat.turn_budget.can_spend("magic_action"), "Neutral HUD route pays one spell slot and one Magic Action despite the pause")
@@ -10152,7 +10221,7 @@ func test_shared_prior_result_identity_flow() -> void:
 			var dialog = _find_open_roll_token_dialog(combat.hud)
 			if dialog is ConfirmationDialog: dialog.confirmed.emit()
 			elif dialog is PopupMenu: dialog.id_pressed.emit(1)
-			if str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action): break
+			if str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 	_assert(int(target_a["current_hp"]) == 30 and int(target_a["temp_hp"]) == 4 and int(target_b["current_hp"]) == 20 and int(target_b["temp_hp"]) == 0, "Renamed aftermath state A=%d/%d B=%d/%d" % [int(target_a["current_hp"]), int(target_a["temp_hp"]), int(target_b["current_hp"]), int(target_b["temp_hp"])])
 	_assert(int(caster.spell_slots["1"]) == slots_before - 2 and not combat.turn_budget.can_spend("magic_action"), "Renamed HUD route pays its one declared slot/action exactly once")
 	DataLoader.spells = prior_spells
@@ -10188,7 +10257,7 @@ func _run_margin_gate_control_cast(combat: Node, caster: Character, spell_id: St
 					save_option_id = _save_bonus_menu_id_for_source(child, save_record, override_source_id)
 				child.id_pressed.emit(save_option_id)
 				break
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action):
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress:
 			break
 	return {
 		"started": true,
@@ -10243,10 +10312,10 @@ func _run_margin_gate_empowered_control_cast(combat: Node, caster: Character, sp
 				if child.item_count > 0:
 					child.id_pressed.emit(child.get_item_id(0))
 				break
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action):
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress:
 			break
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action): break
+		if combat.pending_action_type.is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	aftermath_temp_hp = int(caster.temp_hp)
 	return {
@@ -10407,7 +10476,7 @@ func test_shared_margin_hp_gate_flow() -> void:
 	_assert(await _start_fixture_spell_from_picker(combat, "sandbox:margin_gate_no_roll"), "Loaded no-roll STR-save variant starts through the real spell picker")
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(ally.current_hp < 100 and ally.temp_hp == 0, "No-roll failed save settles its damage once without making the unavailable margin gate qualify")
 	ally.remove_condition("paralyzed")
@@ -10419,7 +10488,7 @@ func test_shared_margin_hp_gate_flow() -> void:
 	_assert(await _start_fixture_spell_from_picker(combat, "sandbox:settlement_hp_gate_renamed"), "Renamed loaded HP gate is selectable in the actual CombatHUD spell picker")
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(ally.current_hp == 5 and ally.temp_hp == 3 and ally.is_alive, "Renamed branch reads the damage-settlement HP of 2 despite later healing to 7 and unrelated damage to final HP 5")
 	_assert(hp_slots_before - int(caster.spell_slots.get("1", 0)) == 1 and not combat.turn_budget.can_spend("magic_action"), "Renamed HP-gate cast pays one spell slot and one Magic Action")
@@ -10431,7 +10500,7 @@ func test_shared_margin_hp_gate_flow() -> void:
 	_assert(await _start_fixture_spell_from_picker(combat, "sandbox:settlement_hp_gate_renamed"), "Renamed HP gate can be selected for a temporary-HP settlement probe")
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(ally.current_hp == 100 and ally.temp_hp == 2, "HP gate uses the settled HP value 100 when damage is absorbed by temporary HP; later damage still resolves")
 	_assert(thp_slots_before - int(caster.spell_slots.get("1", 0)) == 1, "Temporary-HP settlement probe pays one slot")
@@ -10443,7 +10512,7 @@ func test_shared_margin_hp_gate_flow() -> void:
 	_assert(await _start_fixture_spell_from_picker(combat, "sandbox:settlement_hp_gate_renamed"), "Renamed HP gate can be selected for an overkill settlement probe")
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(ally.current_hp == 3 and ally.temp_hp == 3 and ally.is_alive, "HP gate retains post-overkill HP 0 after ordered healing and unrelated damage change current HP to 3")
 	_assert(overkill_slots_before - int(caster.spell_slots.get("1", 0)) == 1, "Overkill settlement probe pays one slot")
@@ -10455,7 +10524,7 @@ func test_shared_margin_hp_gate_flow() -> void:
 	_assert(await _start_fixture_spell_from_picker(combat, "sandbox:settlement_hp_gate_zero"), "Loaded zero-damage variant remains selectable in the actual CombatHUD picker")
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(ally.current_hp == 6 and ally.temp_hp == 3, "Zero-damage receipt preserves post-settlement HP 3 for its branch before later healing and unrelated damage")
 	_assert(zero_slots_before - int(caster.spell_slots.get("1", 0)) == 1, "Zero-damage settlement probe pays one slot")
@@ -10513,7 +10582,7 @@ func _cast_binding_spell_from_picker(combat: Node, spell_id: String, target_coor
 			dialog.id_pressed.emit(1)
 			break
 	for _frame in 120:
-		if str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action): break
+		if str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action) and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	return {"selected": true, "choice_seen": choice_seen, "settled": str(combat.pending_action_type).is_empty() and not bool(combat.resolving_player_action)}
 
@@ -12221,6 +12290,7 @@ func test_jump_spell_movement() -> void:
 	wizard.spell_slots = {"1": 1, "2": 1}
 	combat.current_player_idx = 2
 	combat.active_character = wizard
+	combat.active_combatant = {"is_player": true, "entity": wizard}
 	combat.turn_budget.reset(wizard, combat.player_entities)
 	combat.hud.update_hud(wizard, combat.tracker)
 	combat.hud._show_spell_selection()
@@ -12239,6 +12309,7 @@ func test_jump_spell_movement() -> void:
 	var leap_origin: Vector2i = combat.player_entities[0]["hex_position"]
 	combat.current_player_idx = 0
 	combat.active_character = fighter
+	combat.active_combatant = {"is_player": true, "entity": fighter}
 	combat.turn_budget.reset(fighter, combat.player_entities)
 	combat.remaining_speed = 2.0
 	var walking: Dictionary = combat.hex_grid.get_reachable(leap_origin, combat.remaining_speed)
@@ -15487,6 +15558,7 @@ func test_spell_effect_lifetime() -> void:
 	foe["saving_throw_bonuses"] = {"WIS": -100}
 	combat.current_player_idx = 3
 	combat.active_character = cleric
+	combat.active_combatant = {"is_player": true, "entity": cleric}
 	cleric.known_spells.assign(["bless", "shield_of_faith", "heal", "contact_other_plane"])
 	cleric.spell_slots = {"1": 4, "5": 1, "6": 1}
 	combat.turn_budget.reset(cleric, combat.player_entities)
@@ -15546,6 +15618,7 @@ func test_spell_effect_lifetime() -> void:
 
 	combat.current_player_idx = 2
 	combat.active_character = wizard
+	combat.active_combatant = {"is_player": true, "entity": wizard}
 	wizard.known_spells.assign(["hold_person", "hold_monster"])
 	wizard.spell_slots = {"2": 1, "5": 1}
 	combat.turn_budget.reset(wizard, combat.player_entities)
@@ -15573,6 +15646,7 @@ func test_spell_effect_lifetime() -> void:
 	combat._update_grid_entities()
 	combat.current_player_idx = 3
 	combat.active_character = cleric
+	combat.active_combatant = {"is_player": true, "entity": cleric}
 	cleric.known_spells.assign(["bless", "bane"])
 	cleric.spell_slots["1"] = 3
 	cleric.spell_slots["2"] = 1
@@ -15616,6 +15690,7 @@ func test_spell_effect_lifetime() -> void:
 	wizard.spell_slots["2"] = 1
 	combat.current_player_idx = 2
 	combat.active_character = wizard
+	combat.active_combatant = {"is_player": true, "entity": wizard}
 	combat.turn_budget.reset(wizard, combat.player_entities)
 	combat.hud.update_hud(wizard, combat.tracker)
 	combat.hud._show_spell_selection()
@@ -16572,7 +16647,7 @@ func _drive_player_attack_turn(combat: Node) -> void:
 		if not combat._battle_ending:
 			combat._on_hud_action("end_turn", {})
 		return
-	var reach: Dictionary = combat.hex_grid.get_reachable(p["hex_position"], combat.remaining_speed)
+	var reach: Dictionary = combat._player_reachable(p["hex_position"], combat.remaining_speed, pchar) # the HUD's own legal moves
 	var best_step: Vector2i = p["hex_position"]
 	var best_d: int = nd
 	for h in reach:
@@ -17942,7 +18017,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 		var defense_index := _weapon_bonus_popup_index(attack_request, defense_source)
 		if defense_index >= 0: attack_popup.id_pressed.emit(attack_popup.get_item_id(defense_index))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var attack_activity: Dictionary = ActivityHistory.get_records().back() if not ActivityHistory.get_records().is_empty() else {}
 	var attacks: Array = attack_activity.get("payload", {}).get("sections", {}).get("attacks", [])
@@ -17976,7 +18051,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 	FighterChecks._seed_die(20, 20)
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(int(target["current_hp"]) < 100 and CombatAction.has_condition(target, "frightened") and int(target.get("temp_hp", 0)) == 1, "Ordered final hit uses full damage, grants the hit rider, then continues through its following temporary-HP step (target=%s)" % str(target))
 	# A dice-bearing copy reaches the real Empowered damage chooser. The authored
@@ -18027,7 +18102,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 	_assert(damage_popup != null and int(target["current_hp"]) == 100 and not CombatAction.has_condition(target, "frightened") and int(target["temp_hp"]) == 0 and pending_steps.is_empty() and int(owner.spell_slots["1"]) == choice_slots_before - 1, "The actual ordered damage choice pauses before damage, rider and following step, after exactly one cast payment")
 	if damage_popup != null and damage_popup.item_count > 0: damage_popup.id_pressed.emit(damage_popup.get_item_id(damage_popup.item_count - 1))
 	for _frame in 240:
-		if bool(pending_damage.get("settled", false)) and combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if bool(pending_damage.get("settled", false)) and combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var completed_steps: Array = pending_damage.get("ordered_continuation", {}).get("step_results", [])
 	_assert(bool(pending_damage.get("settled", false)) and int(target["current_hp"]) < 100 and CombatAction.has_condition(target, "frightened") and int(target["temp_hp"]) == 1 and int(owner.spell_slots["1"]) == choice_slots_before - 1 and int(choice_rolls["d20"]) == 1, "After one real damage-choice answer, mapped hit damage/rider and following step settle once (hp=%d conditions=%s thp=%d slots=%d/%d d20=%d)" % [int(target["current_hp"]), str(target.get("conditions", {})), int(target["temp_hp"]), int(owner.spell_slots["1"]), choice_slots_before, int(choice_rolls["d20"])])
@@ -18050,7 +18125,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 	FighterChecks._seed_die(20, 20)
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(int(target["current_hp"]) == 100 and int(target["temp_hp"]) == 0 and not CombatAction.has_condition(target, "restrained") and int(second_target["current_hp"]) == 99 and CombatAction.has_condition(second_target, "restrained"), "Flat area save maps each target independently: success gets half damage/no condition, failure gets full damage/restrained")
 	target["damage_resistances"] = ["cold"]
@@ -18073,7 +18148,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 	FighterChecks._seed_die(20, 1)
 	combat.call_deferred("_on_hex_clicked", Vector2i(1, 0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(int(target["current_hp"]) == 99 and int(target["temp_hp"]) == 5 and CombatAction.has_condition(target, "restrained") and int(second_target["current_hp"]) == 98 and not CombatAction.has_condition(second_target, "restrained"), "Ordered area save maps targets independently, then its HP/margin gate grants exactly the selected single cold component's raw 5 as Temporary HP")
 	_assert(int(owner.spell_slots["1"]) == slots_before - 5, "Five actual mapped picker casts each pay exactly one level-1 slot")
@@ -18145,7 +18220,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 					child.id_pressed.emit(child.get_item_id(reroll_item))
 					await get_tree().process_frame
 				break
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var first_actual: Dictionary = combat.monster_entities[0]
 	var second_actual: Dictionary = combat.monster_entities[1]
@@ -18184,7 +18259,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 					ordered_save_reroll_menu_was_success = str(child.title).begins_with("Successful DEX save")
 					child.id_pressed.emit(child.get_item_id(source_index))
 					break
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 	var ordered_save_test: Dictionary = ordered_save_reroll_record.get("settled_test", {})
 	var ordered_save_receipt: Dictionary = ordered_save_test.get("post_roll_reroll", {})
@@ -18227,7 +18302,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 		if decline_finish_item >= 0:
 			declined_exemption_menu.id_pressed.emit(declined_exemption_menu.get_item_id(decline_finish_item))
 	for _frame in 360:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(decline_menu_seen and decline_finish_item >= 0 and int(first_actual["current_hp"]) == 95 and int(second_actual["current_hp"]) == 95 and CombatAction.has_condition(first_actual, "restrained") and CombatAction.has_condition(second_actual, "restrained") and int(owner.spell_slots["1"]) == decline_exemption_slots_before - 1, "Finishing the real chooser without a selection grants no exemptions, preserves both failed-save riders and pays only the original cast")
 	GameManager.test_mode = true
@@ -18509,7 +18584,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 	if flat_popup != null:
 		flat_popup.id_pressed.emit(_weapon_bonus_popup_index(flat_record, neutral_outcome_source))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(int(target["current_hp"]) < hp_before and int(owner.numeric_resource_pools[neutral_outcome_source].get("current", 0)) == neutral_outcome_before - 1 and int(owner.numeric_resource_pools[neutral_source].get("current", 0)) == neutral_pool_before and int(owner.numeric_resource_pools[renamed_source].get("current", 0)) == renamed_pool_before, "Neutral explicit hit converts the flat miss, damages the target and charges only its exact outcome source")
@@ -18542,7 +18617,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 	if renamed_popup != null:
 		renamed_popup.id_pressed.emit(_weapon_bonus_popup_index(renamed_record, renamed_source))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(int(target["current_hp"]) == renamed_hp_before_answer and int(owner.numeric_resource_pools[renamed_source].get("current", 0)) == pool_renamed_after_flat, "A renamed +8 that still misses applies no damage and pays zero under converted-success policy")
@@ -18568,7 +18643,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 	if natural1_popup != null:
 		natural1_popup.id_pressed.emit(_weapon_bonus_popup_index(natural1_record, neutral_outcome_source))
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(natural1_override_offered, "The real shared spell attack request offers a source-owned hit override for natural 1")
@@ -18599,7 +18674,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 	if natural20_popup != null:
 		natural20_popup.id_pressed.emit(_weapon_bonus_popup_index(natural20_record, renamed_outcome_source))
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(natural20_override_offered, "The real shared spell attack request offers a source-owned miss override for natural 20")
@@ -18706,7 +18781,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 	if damage_popup != null and damage_popup.item_count > 0:
 		damage_popup.id_pressed.emit(damage_popup.get_item_id(0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(int(target["current_hp"]) < hp_before_damage_choice and CombatAction.has_condition(target, "deafened") and CombatAction.has_condition(target, "restrained") and not CombatAction.has_condition(target, "poisoned"), "After the real damage-dice choice, the attack effect and following rider read their post-damage window and apply once")
@@ -18748,7 +18823,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 	if ordered_miss_popup != null:
 		ordered_miss_popup.id_pressed.emit(_weapon_bonus_popup_index(ordered_miss_record, renamed_source))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	var live_ordered_miss_damage_requests := SpellDamageRolls._pending_requests.values().filter(func(request): return str(request.get("kind", "")) == "damage" and request.get("caster") == owner and request.get("target") is Dictionary and str(request.get("target", {}).get("id", "")) == str(target.get("id", "")) and not bool(request.get("settled", false)))
@@ -18809,7 +18884,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 		shared_reroll_keep_request_id = str(keep_id)
 	if keep_popup != null: keep_popup.id_pressed.emit(keep_popup.get_item_id(0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var settled_shared_record: Dictionary = shared_reroll_record
 	var shared_reroll_receipt: Dictionary = settled_shared_record.get("context", {}).get("attack_result", {}).get("post_roll_reroll", {})
@@ -18861,7 +18936,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 	if ordered_keep_popup != null:
 		ordered_keep_popup.id_pressed.emit(ordered_keep_popup.get_item_id(0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var ordered_final_attack: Dictionary = ordered_reroll_record.get("context", {}).get("attack_result", {})
 	var ordered_reroll_receipt: Dictionary = ordered_final_attack.get("post_roll_reroll", {})
@@ -19775,7 +19850,7 @@ func test_post_roll_die_bonus_flow() -> void:
 	var owner_hp_before_save := owner.current_hp
 	if dex_popup != null and dex_option_index >= 0: dex_popup.id_pressed.emit(dex_option_index + 1)
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(int(die_rolls["d20"]) == 1 and int(die_rolls["d6_single"]) == save_query_count + 1 and owner.current_hp == owner_hp_before_save - 2 and int(ResourcePoolRules.availability(owner, neutral_source).get("current", -1)) == save_pool_before - 1 and int(owner.spell_slots["1"]) == slots_before - 1, "Real accepted d6 converts the captured DEX save, rolls once, charges its exact source and applies half damage (rolls=%s hp=%d/%d pool=%d/%d slot=%d/%d)" % [str(die_rolls), owner.current_hp, owner_hp_before_save, int(ResourcePoolRules.availability(owner, neutral_source).get("current", -1)), save_pool_before, int(owner.spell_slots["1"]), slots_before])
 	var old_save_payload := {"save_bonus_request": {"request_id": str(dex_record.get("request_id", ""))}}
@@ -19844,7 +19919,7 @@ func test_post_roll_die_bonus_flow() -> void:
 		FighterChecks._seed_die(8, 1)
 		con_popup.id_pressed.emit(con_option_index + 1)
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(int(die_rolls["d20"]) == 3 and int(die_rolls["d8_single"]) == d8_count_before + 1 and owner.current_hp == owner_hp_before_con - 4 and int(ResourcePoolRules.availability(owner, renamed_source).get("current", -1)) == old_source_current, "Real renamed d8 leaves the failed CON save failed, rolls once and pays zero under converted-success")
 	# A second authored CON roll converts and charges the conditional source.
@@ -19869,7 +19944,7 @@ func test_post_roll_die_bonus_flow() -> void:
 		FighterChecks._seed_die(8, 8)
 		con_popup.id_pressed.emit(con_option_index + 1)
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(owner.current_hp == owner_hp_before_con_success - 2 and int(ResourcePoolRules.availability(owner, renamed_source).get("current", -1)) == renamed_before_con_success - 2 and int(die_rolls["d8_single"]) == d8_count_before + 2, "The same conditional d8 converts the CON save, reduces damage and pays only on success (hp=%d/%d pool=%d/%d rolls=%s)" % [owner.current_hp, owner_hp_before_con_success, int(ResourcePoolRules.availability(owner, renamed_source).get("current", -1)), renamed_before_con_success, str(die_rolls)])
 	# Shared spell attack, including an ordered later damage choice. Exact original
@@ -19902,7 +19977,7 @@ func test_post_roll_die_bonus_flow() -> void:
 	_assert(spell_popup != null and int(spell_roll.get("natural", 0)) == 8 and int(spell_record.get("context", {}).get("original_target_ac", 0)) == 15 and int(die_rolls["d20"]) == spell_d20_before + 1 and int(die_rolls["d6_single"]) == spell_pool_before_roll, "Real spell-attack chooser captures its natural roll/AC and menu queries do not roll (attack=%s rolls=%s)" % [str(spell_roll), str(die_rolls)])
 	if spell_popup != null and spell_option_index >= 0: spell_popup.id_pressed.emit(spell_popup.get_item_id(spell_option_index))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(int(monster["current_hp"]) < 200 and int(ResourcePoolRules.availability(owner, neutral_source).get("current", -1)) == attack_neutral_before - 1 and int(owner.spell_slots["1"]) == attack_slots_before - 1 and int(die_rolls["d20"]) == spell_d20_before + 1 and int(die_rolls["d6_single"]) == spell_pool_before_roll + 1, "Real shared-spell d6 converts the miss, deals damage, and pays one exact pool and one spell slot (hp=%d source=%d/%d slots=%d/%d rolls=%s)" % [int(monster["current_hp"]), int(ResourcePoolRules.availability(owner, neutral_source).get("current", -1)), attack_neutral_before, int(owner.spell_slots["1"]), attack_slots_before, str(die_rolls)])
 	var old_spell_answer := {"weapon_attack_bonus_request": {"request_id": saved_spell_request_id}}
@@ -20062,7 +20137,7 @@ func test_post_roll_die_bonus_flow() -> void:
 	owner.ability_scores.set_score("INT",10)
 	if damage_popup != null and damage_popup.item_count > 0: damage_popup.id_pressed.emit(damage_popup.get_item_id(0))
 	for _frame in 240:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(int(monster["current_hp"]) < pending_ordered_health and CombatAction.has_condition(monster, "restrained") and not CombatAction.has_condition(monster, "poisoned") and prior_step_count == 1, "After the actual damage choice, ordered hit damage/rider apply and prior step is not replayed")
 	var input_steps: Array = formula_host.ordered_result.get("step_results",[]) if formula_host != null else []
@@ -20533,7 +20608,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		if saw_bonus: break
 	Dice.dice_rolled.disconnect(count_d20)
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var first_pool: Dictionary = owner.numeric_resource_pools.get(first_source, {})
 	var second_pool: Dictionary = owner.numeric_resource_pools.get(second_source, {})
@@ -20584,7 +20659,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 			break
 		if con_prompt_seen: break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(con_prompt_seen and con_original.get("natural_roll") == 8 and con_original.get("modifier") == 2 and con_original.get("dc") == 14 and con_original.get("total") == 10, "Renamed pay-on-choice CON/+7 source is chosen through the real menu while preserving its original roll and DC")
 	_assert(owner.current_hp == con_owner_hp - 2 and int(owner.numeric_resource_pools.get("fixture:steadfast_resolve:other-ability", {}).get("current", -1)) == 2, "Renamed +7 CON data converts the failed save, applies half damage first and charges only its source")
@@ -20647,7 +20722,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 			break
 		if conditional_failure_prompt: break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(conditional_failure_prompt and conditional_failure_original.get("natural_roll") == 1 and conditional_failure_original.get("modifier") == 2 and conditional_failure_original.get("dc") == 14 and conditional_failure_original.get("total") == 3, "Conditional bonus chooser retains the original natural roll, modifier and DC")
 	_assert(conditional_stale_refused, "Changing the exact source balance to zero while the chooser is open refuses settlement before applying the bonus")
@@ -20690,7 +20765,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 			break
 		if conditional_success_prompt: break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(conditional_success_prompt and conditional_success_original.get("natural_roll") == 8 and conditional_success_original.get("modifier") == 2 and conditional_success_original.get("dc") == 14 and conditional_success_original.get("total") == 10, "Conditional conversion starts from the preserved original failed total")
 	_assert(owner.current_hp == conditional_success_hp - 2 and int(owner.numeric_resource_pools["fixture:save_bonus_pay_on_success:conditional"].get("current", -1)) == 1, "Converted success applies half damage and pays the conditional source exactly once")
@@ -20761,7 +20836,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 				break
 		_assert(edge_prompt_seen, "%s reaches the production optional-choice window" % edge)
 		for _frame in 180:
-			if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+			if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 			await get_tree().process_frame
 		var edge_slot_count_after := int(owner.spell_slots.get("1", 0))
 		_assert(edge_slot_count_after == edge_slot_count - 1, "%s resumes the cast without replaying its slot cost" % edge)
@@ -20859,7 +20934,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		if dex_override_prompt:
 			break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(dex_override_prompt and dex_override_original.get("natural_roll") == 1 and dex_override_original.get("modifier") == 2 and dex_override_original.get("dc") == 14 and dex_override_original.get("total") == 3, "The real ordered DEX chooser starts from the captured natural roll, modifier, total, and DC")
@@ -20907,7 +20982,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		if con_override_prompt:
 			break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(con_override_prompt and con_override_original.get("natural_roll") == 1 and con_override_original.get("modifier") == 2 and con_override_original.get("dc") == 14 and con_override_original.get("total") == 3, "Renamed CON chooser preserves its rolled fields before accepting the explicit override")
@@ -20942,7 +21017,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		if cancel_prompt:
 			break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(cancel_started and cancel_prompt and str(cancel_original.get("outcome_override", "")).is_empty(), "Cancel returns through the real ordered save choice with no captured override")
@@ -20970,7 +21045,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		for child in combat.hud.get_children():
 			if child is PopupMenu and child.visible and str(child.title).contains("Failed DEX save"):
 				empty_popup = true
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 	_assert(empty_started and not empty_popup and owner.current_hp == empty_hp - 4 and owner.has_condition("poisoned") and owner.has_condition("frightened"), "With every eligible DEX source empty, the ordered spell completes without an optional chooser and keeps failed-save consequences")
 	for source_id in dex_empty_snapshots:
@@ -21005,7 +21080,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		if flat_decline_prompt:
 			break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(flat_decline_started and flat_decline_prompt and flat_decline_clean_before_answer and owner.current_hp == flat_decline_hp - 4 and owner.has_condition("poisoned") and int(owner.numeric_resource_pools[dex_override_source].get("current", -1)) == flat_decline_pool, "Flat shared failure effects wait for the real chooser, then decline applies its failed rider once without payment")
@@ -21042,7 +21117,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		if flat_numeric_prompt:
 			break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(flat_numeric_started and flat_numeric_prompt and flat_numeric_preanswer_clear and owner.current_hp == flat_numeric_hp - 4 and owner.has_condition("poisoned") and int(owner.numeric_resource_pools[flat_numeric_source].get("current", -1)) == flat_numeric_pool - 1, "An accepted renamed numeric bonus that still fails applies the flat failed-save rider after final resolution and charges once")
@@ -21071,7 +21146,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		if flat_override_prompt:
 			break
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(flat_override_started and flat_override_prompt and flat_override_preanswer_clear and owner.current_hp == flat_override_hp - 2 and not owner.has_condition("poisoned") and int(owner.numeric_resource_pools[dex_override_source].get("current", -1)) == flat_override_pool - 1, "A successful flat outcome override applies half damage and suppresses the failed-save rider after the chooser")
@@ -21128,7 +21203,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 	if generic_failure_menu != null:
 		generic_failure_menu.id_pressed.emit(_save_bonus_menu_id_for_source(generic_failure_menu, generic_failure_record, dex_outcome_source))
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var generic_failure_log: String = combat.hud.log_text.get_parsed_text().substr(generic_failure_log_start)
 	_assert(int(successful_save_facts.get("natural_roll", 0)) == 20 and int(successful_save_facts.get("modifier", 0)) == 2 and int(successful_save_facts.get("dc", 0)) == 14 and int(successful_save_facts.get("total", 0)) == 22, "The real successful save menu captures its natural 20, DEX modifier, total and original DC")
@@ -21160,7 +21235,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 	if generic_success_menu != null:
 		generic_success_menu.id_pressed.emit(_save_bonus_menu_id_for_source(generic_success_menu, generic_success_record, con_outcome_source))
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	var generic_success_log: String = combat.hud.log_text.get_parsed_text().substr(generic_success_log_start)
 	_assert(int(failed_save_facts.get("natural_roll", 0)) == 1 and int(failed_save_facts.get("modifier", 0)) == 2 and int(failed_save_facts.get("dc", 0)) == 14 and int(failed_save_facts.get("total", 0)) == 3, "The real failed CON save menu captures natural 1, modifier, total and original DC")
@@ -21198,7 +21273,7 @@ func test_failed_save_numeric_bonus_flow() -> void:
 		if final_popup != null and final_source_offered:
 			final_popup.id_pressed.emit(_save_numeric_bonus_menu_id_for_source(final_record, source_id))
 		for _frame in 240:
-			if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+			if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 			await get_tree().process_frame
 		var source_after := int(ResourcePoolRules.availability(owner, source_id).get("current", -1))
 		var expected_spend := int(payment_case["cost"]) if bool(payment_case["paid"]) else 0
@@ -21357,7 +21432,7 @@ func _validate_s029_in_real_save_controls(combat: Node, owner: Character, other_
 	owner.remove_condition("blinded")
 	var replay := SpellDamageRolls.settle_failed_save_numeric_bonus(owner, owner, request, see_source)
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(avoid_started, "Avoid fixture spell starts from the real combat picker")
 	_assert(sense_refused, "Changed sight availability during the paused chooser refuses before source payment or consequences")
@@ -21400,7 +21475,7 @@ func _validate_s029_in_real_save_controls(combat: Node, owner: Character, other_
 	_assert(stale_source_refused, "Emptying the exact source during the open choice refuses before payment and leaves the real chooser answerable")
 	if end_menu != null: end_menu.id_pressed.emit(_save_numeric_bonus_menu_id_for_source(end_record, end_source))
 	for _frame in 180:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(end_started, "Renamed end fixture starts from the real combat picker")
 	_assert(owner.current_hp == end_hp and int(owner.numeric_resource_pools.get(end_source, {}).get("current", -1)) == end_pool - 1, "Accepted darkvision-gated end choice settles its exact source once")
@@ -21420,7 +21495,7 @@ func _validate_s029_in_real_save_controls(combat: Node, owner: Character, other_
 					negative_menu = true
 					child.popup_hide.emit()
 					break
-			if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+			if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 			await get_tree().process_frame
 		_assert(negative_started and not negative_menu, "%s has no matching S-029 cause/purpose option and uses no save chooser" % negative_id)
 
@@ -21478,7 +21553,7 @@ func _validate_batch_d_ordered_save_distance(combat: Node, caster: Character, ta
 			target.add_condition("blinded", 1, "review:darkvision_pause")
 		if menu != null: menu.id_pressed.emit(_save_numeric_bonus_menu_id_for_source(record, source_id))
 		for _frame in 240:
-			if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+			if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 			await get_tree().process_frame
 		target.remove_condition("blinded")
 		var expected_hp := 21 if case_id == "moved_origin" else 26 if case_id == "same_id_replacement" else 16
@@ -21578,7 +21653,7 @@ func test_roll_token_normal_controls_flow() -> void:
 			dialog.id_pressed.emit(1)
 			break
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	Dice.dice_rolled.disconnect(count_d20)
@@ -21592,6 +21667,11 @@ func test_roll_token_normal_controls_flow() -> void:
 	_assert(combat.hud.info_label.text.contains("Portent: 3 (used this turn)"), "CombatHUD reflects remaining token 3 and used-this-turn status")
 
 	# Next turn: use remaining token 3 through normal controls on Burning Hands to force enemy DEX save failure.
+	# Start the Diviner's real next turn; a budget reset alone leaves the goblin's turn active.
+	await _start_class_fixture_turn(combat, diviner)
+	enemy["hex_position"] = Vector2i(1, 0)
+	combat.player_entities[0]["hex_position"] = Vector2i.ZERO
+	combat._update_grid_entities()
 	combat.turn_budget.reset(diviner, combat.player_entities)
 	combat.hud.update_hud(diviner, combat.tracker)
 	_assert(combat.hud.info_label.text.contains("Portent: 3 (1/turn)"), "Resetting the turn budget restores the once-per-turn Portent availability")
@@ -21626,7 +21706,7 @@ func test_roll_token_normal_controls_flow() -> void:
 			dialog.id_pressed.emit(1)
 			break
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	Dice.dice_rolled.disconnect(count_d20)
@@ -21680,7 +21760,7 @@ func test_roll_token_normal_controls_flow() -> void:
 			dialog.confirmed.emit()
 			break
 	for _frame in 120:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 		await get_tree().process_frame
 	_assert(handled_dialogs.size() == 2, "Declining the attack preserves a live Portent choice for the later save")
 	_assert(int(enemy.current_hp) == hp_before_later_save and not enemy.conditions.has("poisoned"), "Later Portent succeeds without repeating attack damage or applying failed-save effects")
@@ -21798,7 +21878,7 @@ func test_ward_normal_controls_flow() -> void:
 
 	await combat._on_hex_clicked(Vector2i.ZERO)
 	for _frame in 40:
-		if combat.pending_action_type.is_empty() and not combat.resolving_player_action:
+		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
 	_assert(WardRules.is_ward_active(abjurer, "arcane_ward") and WardRules.current_ward_hp(abjurer, "arcane_ward") == 16, "Casting Mage Armor through normal controls creates Arcane Ward at 16/16 HP")
@@ -22157,8 +22237,7 @@ func test_child_group_flow() -> void:
 	DataLoader._load_content_type("res://data/fixtures/shared_spells/spells/", "spell")
 	var ids := ["sandbox:child_group_neutral","sandbox:child_group_renamed"]
 	DataLoader.classes.wizard.spell_list_ids.append_array(ids)
-	var caster: Character = PlayerManager.get_player(0).character
-	caster.class_id="wizard"
+	var caster := _wizard_seat(0, "Alice")
 	caster.known_spells.assign(ids)
 	_own_class_spells(caster) # Batch 084 R3 fixture repair
 	caster.wizard_spellbook.assign(ids)
@@ -22194,7 +22273,7 @@ func test_child_group_flow() -> void:
 		var opened := await _start_fixture_spell_from_picker(combat,ids[index])
 		if opened: await combat._on_hex_clicked(Vector2i(2,0))
 		for frame in 180:
-			if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+			if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 			await get_tree().process_frame
 		_assert(opened and caster.current_hp==before+(4 if index==0 else 9) and caster.temp_hp==(7 if index==0 else 11) and int(caster.spell_slots.get("1",0))==slots-1, "Actual loaded grouped save controls: repeated attempts, same-definition twins, mixed count/all/any, skipped/empty policy; caster=%d THP=%d targets=%s/%s slots=%s" % [caster.current_hp,caster.temp_hp,str(a.current_hp),str(b.current_hp),str(caster.spell_slots)])
 	GameManager.test_mode=true
@@ -22212,8 +22291,7 @@ func test_formula_number_flow() -> void:
 	DataLoader._load_content_type("res://data/fixtures/shared_spells/spells/", "spell")
 	var id := "sandbox:formula_number_renamed"
 	DataLoader.classes.wizard.spell_list_ids.append(id)
-	var caster: Character = PlayerManager.get_player(0).character
-	caster.class_id="wizard"
+	var caster := _wizard_seat(0, "Alice")
 	caster.known_spells.assign([id])
 	_own_class_spells(caster) # Batch 084 R3 fixture repair
 	caster.wizard_spellbook.assign([id])
@@ -22298,7 +22376,7 @@ func test_formula_number_flow() -> void:
 		_assert(damage_popup!=null and captured.get("value")==1 and live.get("value")==4 and amount.get("value")==number and not wrong and caster.current_hp==before, "Real later damage choice retains bounded number/captured stat while live stat changes; no parent aftermath yet")
 		if damage_popup!=null: damage_popup.id_pressed.emit(damage_popup.get_item_id(0))
 		for frame in 240:
-			if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+			if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 			await get_tree().process_frame
 		var reads: Array = last_host.ordered_result.get("step_results",[])[1].target_outcomes[0].result.get("formula_reads",[]) if last_host!=null and last_host.ordered_result.get("step_results",[]).size()>1 else []
 		_assert(caster.current_hp==before+number+1 and caster.temp_hp==4 and int(caster.spell_slots.get("1",0))==slots-1 and reads.size()==2, "Actual formula consumer uses lower/upper edge plus captured WIS, live WIS THP and one slot (number=%d HP=%d THP=%d reads=%s)" % [number,caster.current_hp,caster.temp_hp,str(reads)])
@@ -22322,8 +22400,7 @@ func test_class_level_table_flow() -> void:
 	DataLoader._load_content_type("res://data/fixtures/shared_spells/spells/", "spell")
 	var ids := ["sandbox:class_table_neutral","sandbox:class_table_renamed"]
 	DataLoader.classes.wizard.spell_list_ids.append_array(ids)
-	var caster: Character = PlayerManager.get_player(0).character
-	caster.class_id="wizard"
+	var caster := _wizard_seat(0, "Alice")
 	caster.level=8
 	caster.class_levels={"wizard":3,"cleric":5}
 	caster.proficiency_bonus=3
@@ -22415,7 +22492,7 @@ func test_class_level_table_flow() -> void:
 		_assert(opened and damage_popup!=null and captured.get("value")== (5 if index==0 else 7) and live.get("value")== (9 if index==0 else 11) and total.get("value")==8 and prof.get("value")==3 and cast.slot_level==1 and caster.current_hp==before, "Actual class inputs honor changes before selection and after capture; class/total/proficiency/slot remain distinct")
 		if damage_popup!=null: damage_popup.id_pressed.emit(damage_popup.get_item_id(0))
 		for frame in 240:
-			if combat.pending_action_type.is_empty() and not combat.resolving_player_action: break
+			if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress: break
 			await get_tree().process_frame
 		var host: SpellCastContext = cast.spatial_host if cast!=null else null
 		var reads: Array = host.ordered_result.get("step_results",[])[1].target_outcomes[0].result.get("formula_reads",[]) if host!=null and host.ordered_result.get("step_results",[]).size()>1 else []

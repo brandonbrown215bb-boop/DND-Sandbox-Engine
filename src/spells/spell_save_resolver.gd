@@ -55,6 +55,9 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	elif cast.target is Dictionary:
 		poison_save_advantage = cast.target.get("conditions", {}).has("protection_from_poison") and CombatAction.spell_grants_condition(cast.spell, "poisoned")
 	var target_save_advantage := poison_save_advantage or (bool(cast.spell.get("save_advantage_if_fighting_target", false)) and is_fighting_caster_side(cast, cast.target))
+	# Batch 008: e.g. Ensnaring Strike's "A Large or larger creature has Advantage on this save."
+	if cast.spell.has("save_advantage_sizes") and PhysicalFactsRules.get_size(cast.target).to_lower() in cast.spell["save_advantage_sizes"]:
+		target_save_advantage = true
 	var auto_fail_creature_types: Array = cast.spell.get("auto_fail_save_creature_types", [])
 	var target_creature_type := ""
 	if cast.target is Character:
@@ -237,7 +240,7 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	if outcome_override in ["success", "failure"]:
 		msg = "%s's %s save was overridden to %s by %s (natural roll %d, total %d vs DC %d)." % [target_name, save_ability, outcome_override, str(save_test.get("outcome_override_source", "an owned source")), int(save_test.get("natural_roll", save_test.get("natural", save_roll))), save_roll, save_dc]
 	elif willing_target_no_save:
-		msg = "%s willingly enters Resilient Sphere without a saving throw." % target_name
+		msg = "%s willingly accepts %s without a saving throw." % [target_name, str(cast.spell.get("name", "the spell"))]
 	elif contact_patron_saved:
 		msg = "%s automatically succeeds on the Contact Other Plane saving throw through Contact Patron." % target_name
 	elif saved:

@@ -107,6 +107,9 @@ static func _resolve_condition_spell_repeat_saves(cast: SpellCastContext, target
 	for source in SpellEffects.records(target).keys():
 		var source_id := str(source)
 		var schedule := SpellEffects.repeat_save_schedule(target, source_id)
+		# Batch 009: e.g. Fear repeats its save only when the holder ends its turn out of the caster's sight.
+		if bool(DataLoader.get_spell(str(SpellEffects.records(target)[source].get("spell_id", ""))).get("repeat_save_out_of_sight", false)) and sees_record_caster(cast, target, SpellEffects.records(target)[source]):
+			continue
 		if not schedule.is_empty() and (schedule != "target_turn_end" or not SpellEffects.claim_target_turn_repeat_save(target, source_id, CombatAction.active_turn_serial)):
 			continue
 		var result := CombatAction.resolve_condition_spell_repeat_save(target, source_id)
@@ -114,6 +117,22 @@ static func _resolve_condition_spell_repeat_saves(cast: SpellCastContext, target
 			var target_name: String = target.character_name if target is Character else str(target.get("name", "The target"))
 			cast.hud.add_log("%s %s the repeat save against %s (%d vs DC %d)." % [target_name, "succeeds on" if result["saved"] else "fails", str(result["spell_id"]), int(result["total"]), int(result["save_dc"])])
 	SpellEffects.reconcile(_casters(cast), cast.areas._spell_effect_targets())
+
+
+## Batch 009: whether the holder has line of sight to the record's caster in this encounter.
+static func sees_record_caster(cast: SpellCastContext, target, record: Dictionary) -> bool:
+	if cast == null or cast.areas == null or cast.areas.hex_grid == null: return true
+	var caster_id := str(record.get("caster_id", ""))
+	var caster_entry: Dictionary = {}
+	var target_hex := Vector2i(9999, 9999)
+	for entry in cast.areas.player_entities:
+		var c: Character = entry.get("character")
+		if c != null and SpellEffects.caster_id(c) == caster_id: caster_entry = entry
+		if c != null and is_same(c, target): target_hex = entry.get("hex_position", target_hex)
+	if target is Dictionary: target_hex = target.get("hex_position", target_hex)
+	if caster_entry.is_empty() or target_hex == Vector2i(9999, 9999): return false
+	var caster_hex: Vector2i = caster_entry.get("hex_position", Vector2i.ZERO)
+	return Targeting.has_line_of_effect(target_hex, caster_hex, cast.areas.hex_grid) and CombatPerception.can_see_target(target, caster_entry.character, target_hex, caster_hex, cast.areas.hex_grid)
 
 
 static func _end_concentration(cast: SpellCastContext, caster: Character) -> void:
@@ -132,7 +151,10 @@ static func _end_concentration(cast: SpellCastContext, caster: Character) -> voi
 			cast.hud.add_log("[color=yellow]%s's concentration ends.[/color]" % caster.character_name)
 		return
 
-	var targets: Array = caster.concentrating_on.get("targets", [])
+	# The caster never lists itself (that would be a self-reference), but a
+	# self-cast still needs its own effects cleaned up here.
+	var targets: Array = caster.concentrating_on.get("targets", []).duplicate()
+	if caster not in targets: targets.append(caster)
 	var concentration_name: String = str(DataLoader.get_spell(spell_id).get("name", spell_id))
 	if spell_id == "ranger_favored_foe":
 		concentration_name = "Favored Foe"
@@ -145,13 +167,6 @@ static func _end_concentration(cast: SpellCastContext, caster: Character) -> voi
 				if str(monster.get("id", "")) == marked_id:
 					monster.get("conditions", {}).erase("favored_foe")
 		caster.feature_uses.erase("ranger_favored_foe_target_id")
-	if spell_id == "hunters_mark":
-		var marked_id := str(caster.feature_uses.get("hunters_mark_target_id", ""))
-		if cast != null and cast.monsters != null:
-			for monster in cast.monsters:
-				if str(monster.get("id", "")) == marked_id:
-					monster.get("conditions", {}).erase("hunters_mark")
-		caster.feature_uses.erase("hunters_mark_target_id")
 	if spell_id == "shield_of_faith":
 		for target in targets:
 			if target is Character:

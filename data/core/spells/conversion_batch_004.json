@@ -1,0 +1,149 @@
+[
+  {
+    "id": "dispel_magic",
+    "name": "Dispel Magic",
+    "description": "Choose one creature within range. Any ongoing spell of level 3 or lower on the target ends. For each ongoing spell of level 4 or higher on the target, make an ability check using your spellcasting ability (DC 10 plus that spell's level). On a successful check, the spell ends. Using a Higher-Level Spell Slot: you automatically end a spell on the target if the spell's level is equal to or less than the level of the spell slot you use.",
+    "level": 3,
+    "school": "abjuration",
+    "casting_time": "action",
+    "range": 24,
+    "duration": "Instantaneous",
+    "concentration": false,
+    "components": [
+      "V",
+      "S"
+    ],
+    "target": "single",
+    "attack_type": "none",
+    "classes": [
+      "bard",
+      "cleric",
+      "druid",
+      "paladin",
+      "ranger",
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ],
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "end_spells",
+        "check_above_slot": true
+      }
+    ]
+  },
+  {
+    "id": "vampiric_touch",
+    "name": "Vampiric Touch",
+    "description": "Make a melee spell attack against one creature within reach. On a hit, the target takes 3d6 Necrotic damage, and you regain Hit Points equal to half the amount of Necrotic damage dealt. Until the spell ends, you can make the attack again on each of your turns as a Magic action, targeting the same creature or a different one. Using a Higher-Level Spell Slot: the damage increases by 1d6 for each spell slot level above 3.",
+    "level": 3,
+    "school": "necromancy",
+    "casting_time": "action",
+    "range": 1,
+    "duration": "Concentration, up to 1 minute",
+    "concentration": true,
+    "components": [
+      "V",
+      "S"
+    ],
+    "target": "single",
+    "classes": [
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ],
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay",
+    "execution": "shared",
+    "steps": [
+      {
+        "id": "touch",
+        "type": "attack",
+        "target": "target",
+        "attack_type": "melee_spell",
+        "damage": "3d6",
+        "damage_type": "necrotic",
+        "upcast": {
+          "starting_level": 3,
+          "damage_per_level": "1d6"
+        }
+      },
+      {
+        "id": "siphon",
+        "type": "effect",
+        "target": "self",
+        "effects": [
+          {
+            "type": "heal",
+            "value": {
+              "op": "floor_divide",
+              "left": {
+                "result_reduce": {
+                  "reducer": "sum",
+                  "steps": [
+                    "touch"
+                  ],
+                  "targets": "all",
+                  "component": "necrotic",
+                  "measure": "resolved",
+                  "empty": "zero"
+                }
+              },
+              "right": 2
+            }
+          }
+        ]
+      }
+    ],
+    "granted_action": {
+      "holder": "caster",
+      "action_cost": "magic_action",
+      "label": "Vampiric Touch again",
+      "spell": {
+        "steps": [
+          {
+            "id": "touch",
+            "type": "attack",
+            "target": "target",
+            "attack_type": "melee_spell",
+            "damage": "3d6",
+            "damage_type": "necrotic",
+            "upcast": {
+              "starting_level": 3,
+              "damage_per_level": "1d6"
+            }
+          },
+          {
+            "id": "siphon",
+            "type": "effect",
+            "target": "self",
+            "effects": [
+              {
+                "type": "heal",
+                "value": {
+                  "op": "floor_divide",
+                  "left": {
+                    "result_reduce": {
+                      "reducer": "sum",
+                      "steps": [
+                        "touch"
+                      ],
+                      "targets": "all",
+                      "component": "necrotic",
+                      "measure": "resolved",
+                      "empty": "zero"
+                    }
+                  },
+                  "right": 2
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+]
