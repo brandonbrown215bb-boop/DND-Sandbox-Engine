@@ -637,6 +637,8 @@
             "spell_lists": [
               "druid"
             ],
+            "replacement": "long_rest",
+            "replacement_count": 100,
             "default_cantrips": [
               "druidcraft",
               "produce_flame"

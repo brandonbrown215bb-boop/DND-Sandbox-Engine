@@ -608,7 +608,7 @@ func _build_spell_selection(c: Character, refresh: Callable) -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(status)
 	var button := Button.new()
-	button.text = "Memorize one spell after Short Rest" if c.class_id == "wizard" and c.wizard_memorize_spell_pending else ("Prepare spells after Long Rest" if (c.class_id == "wizard" and c.wizard_preparation_free_change) or (c.class_id == "cleric" and c.cleric_preparation_free_change) else "Choose spells")
+	button.text = "Memorize one spell after Short Rest" if c.class_id == "wizard" and c.wizard_memorize_spell_pending else (("Prepare spells after Long Rest" if int(c.get_feature_effect("spellcasting").get("replacement_count", 1)) > 1 else "Replace one spell after Long Rest") if c.spell_preparation_rest_open else "Choose spells")
 	button.pressed.connect(func():
 		var choices: Array[String] = []
 		for selector in selectors:

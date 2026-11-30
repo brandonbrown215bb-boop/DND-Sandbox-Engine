@@ -55,22 +55,6 @@ static func grant_beacon_of_hope(target, cast: Dictionary) -> bool:
 	return true
 
 
-static func grant_divine_favor(caster: Character, cast: Dictionary) -> bool:
-	if caster == null:
-		return false
-	var source := str(cast.get("source_id", ""))
-	if source.is_empty():
-		return false
-	for existing_source in caster.spell_effects.keys().duplicate():
-		if str(caster.spell_effects[existing_source].get("spell_id", "")) == "divine_favor":
-			SpellEffects.remove(caster, str(existing_source))
-	var record: Dictionary = cast.duplicate(true)
-	record["spell_id"] = "divine_favor"
-	record["conditions"] = []
-	caster.spell_effects[source] = record
-	return true
-
-
 static func grant_death_ward(target, cast: Dictionary) -> bool:
 	if target == null:
 		return false

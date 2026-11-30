@@ -148,6 +148,8 @@
             "spell_lists": [
               "warlock"
             ],
+            "replacement": "level",
+            "replacement_count": 1,
             "default_cantrips": [
               "eldritch_blast",
               "minor_illusion"

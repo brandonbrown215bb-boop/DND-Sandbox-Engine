@@ -11,7 +11,6 @@ static func _create_antilife_shell_zone(zones: CombatSpellZones, active_characte
 	SpellEffects.records(active_character)[source_id] = effect_cast
 	active_character.concentrating_on["effect_source"] = source_id
 	active_character.concentrating_on["antilife_shell_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 10
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	zones.active_spell_zones[source_id] = {
 		"source_id": source_id,
@@ -19,10 +18,10 @@ static func _create_antilife_shell_zone(zones: CombatSpellZones, active_characte
 		"caster_id": active_character.character_id,
 		"center": caster_hex,
 		"radius_hexes": 2,
-		"rounds_remaining": 10,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "antilife_shell", 10),
 		"concentration": true,
 	}
-	zones.hud.add_log("A 10-foot Antilife Shell surrounds %s for up to 1 minute." % active_character.character_name)
+	zones.hud.add_log("A 10-foot Antilife Shell surrounds %s for up to 1 hour." % active_character.character_name)
 	zones.refresh_grid.call()
 	zones.highlight_reachable.call()
 
@@ -43,11 +42,10 @@ static func _create_conjure_animals_zone(zones: CombatSpellZones, active_charact
 		"save_dc": active_character.get_spell_save_dc(),
 		"damage_formula": "%dd10" % (3 + maxi(0, slot_level - 3)),
 		"last_trigger_turn_by_target": {},
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "conjure_animals", 100),
 		"concentration": true,
 	}
 	active_character.concentrating_on["conjure_animals_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	active_character.feature_uses.erase("conjure_animals_pack_moved_this_turn")
 	active_character.feature_uses.erase("conjure_animals_moved_this_turn")
@@ -75,11 +73,10 @@ static func _create_conjure_celestial_zone(zones: CombatSpellZones, active_chara
 		"slot_level": slot_level,
 		"save_dc": active_character.get_spell_save_dc(),
 		"last_trigger_turn_by_target": initial_targets.duplicate(true),
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "conjure_celestial", 100),
 		"concentration": true,
 	}
 	active_character.concentrating_on["conjure_celestial_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	active_character.feature_uses.erase("conjure_celestial_moved_this_turn")
 	active_character.feature_uses.erase("conjure_celestial_pillar_moved_this_turn")
@@ -169,11 +166,10 @@ static func _create_conjure_elemental_zone(zones: CombatSpellZones, active_chara
 		"slot_level": slot_level,
 		"save_dc": active_character.get_spell_save_dc(),
 		"restrained_targets": [],
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "conjure_elemental", 100),
 		"concentration": true,
 	}
 	active_character.concentrating_on["conjure_elemental_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	zones.hud.add_log("[color=cyan]A Large, intangible %s spirit appears.[/color]" % element.capitalize())
 	zones.refresh_grid.call()
@@ -251,12 +247,11 @@ static func _create_conjure_fey_zone(zones: CombatSpellZones, active_character: 
 		"slot_level": slot_level,
 		"frightened_targets": [],
 		"cast_turn": zones._current_spell_trigger_turn(),
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "conjure_fey", 100),
 		"concentration": true,
 	}
 	active_character.concentrating_on["conjure_fey_source_id"] = source_id
 	active_character.concentrating_on["conjure_fey_cast_turn"] = zones._current_spell_trigger_turn()
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	zones.hud.add_log("[color=cyan]A Medium Conjure Fey spirit appears.[/color]")
 	zones.refresh_grid.call()
@@ -279,11 +274,10 @@ static func _create_conjure_minor_elementals_zone(zones: CombatSpellZones, activ
 		"attack_damage_formula": formula,
 		"damage_type_choices": ["acid", "cold", "fire", "lightning"],
 		"enemy_difficult_terrain": true,
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "conjure_minor_elementals", 100),
 		"concentration": true,
 	}
 	active_character.concentrating_on["conjure_minor_elementals_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	zones.hud.add_log("[color=cyan]Elemental spirits swirl in a 15-foot Emanation around %s; enemy movement there is Difficult Terrain.[/color]" % active_character.character_name)
 	zones.refresh_grid.call()
@@ -307,11 +301,10 @@ static func _create_conjure_woodland_beings_zone(zones: CombatSpellZones, active
 		"save_dc": active_character.get_spell_save_dc(),
 		"damage_formula": formula,
 		"last_trigger_turn_by_target": {},
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "conjure_woodland_beings", 100),
 		"concentration": true,
 	}
 	active_character.concentrating_on["conjure_woodland_beings_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	active_character.feature_uses["conjure_woodland_beings_disengage_source_id"] = source_id
 	zones.hud.add_log("[color=cyan]Nature spirits swirl in a 10-foot Emanation around %s for up to 10 minutes.[/color]" % active_character.character_name)
@@ -329,12 +322,11 @@ static func _create_aura_of_life_zone(zones: CombatSpellZones, active_character:
 		"spell_id": "aura_of_life",
 		"caster_id": active_character.character_id,
 		"radius_hexes": int(spell.get("emanation_radius_hexes", 6)),
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "aura_of_life", 100),
 		"concentration": true,
 		"last_revive_turn_by_target": {},
 	}
 	active_character.concentrating_on["aura_of_life_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	zones.hud.add_log("[color=cyan]A life-protecting 30-foot Emanation surrounds %s.[/color]" % active_character.character_name)
 	zones.refresh_grid.call()
@@ -360,11 +352,10 @@ static func _create_spirit_guardians_zone(zones: CombatSpellZones, active_charac
 		"damage_type": str(pending_spell_data.get("_spirit_guardians_damage_type", "radiant")),
 		"exempt_target_ids": pending_spell_data.get("_spirit_guardians_exempt_target_ids", []).duplicate(),
 		"last_trigger_turn_by_target": {},
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "spirit_guardians", 100),
 		"concentration": true,
 	}
 	active_character.concentrating_on["spirit_guardians_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	zones.hud.add_log("[color=cyan]Protective spirits surround %s in a 15-foot Emanation (%s damage).[/color]" % [active_character.character_name, str(zones.active_spell_zones[source_id]["damage_type"]).capitalize()])
 	zones.refresh_grid.call()

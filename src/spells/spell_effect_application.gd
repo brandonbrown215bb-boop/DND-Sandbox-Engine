@@ -130,8 +130,6 @@ static func _apply_hit_and_save_effects(cast: SpellCastContext, p_target: Charac
 		match str(applied.get("condition", "")):
 			"starry_wisp":
 				cast.hud.add_log("[color=cyan]%s is marked by starlight and cannot benefit from Invisible until the end of its next turn.[/color]" % target_name)
-			"guiding_bolt":
-				cast.hud.add_log("[color=cyan]%s glows with dim light; the next attack against it has Advantage.[/color]" % target_name)
 			"shocking_grasp":
 				cast.hud.add_log("[color=cyan]%s cannot make Opportunity Attacks until the start of its next turn.[/color]" % target_name)
 		if str(applied.get("type", "")) == "prevent_healing":

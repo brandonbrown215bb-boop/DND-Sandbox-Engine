@@ -24,17 +24,8 @@ Done means the logic suite passes and a normal run works in-game
 
 ## Up next
 
-**CXM-23: weapon properties and masteries.** This unblocks the most content
-of any single item: all 38 weapons, plus the creature, Fighting Style and
-Monk work that comes later. Mastery is still a hardcoded weapon-ID map in
-`src/characters/fighter_rules.gd`, so a renamed weapon gets none. Move
-mastery and weapon properties into item data. Spec:
-[CXM-23](docs/planning/crown-engine-mapping/assignments.md#cxm-23--source-weapon-properties-and-masteries-weapon).
-
-**Then CXM-10: spell materials, hands and focus.** It unlocks 28 more items
-and is the first of the three pieces every spell needs. The focus check is
-still a hardcoded item-ID list in `src/characters/inventory.gd`. Spec:
-[CXM-10](docs/planning/crown-engine-mapping/assignments.md#cxm-10--exact-materials-hands-and-focus-roles-component).
+**CXM-53: shared monster actions** (rest of step 5; CXM-19 riders are done). Spec:
+[assignments.md](docs/planning/crown-engine-mapping/assignments.md).
 
 After that, take the queue below in order. You can skip ahead when a later
 item has nothing it's waiting on.
@@ -50,7 +41,14 @@ What has already shipped, and its limits, is in the
 (Ashvale) · 03 starting kits (partial) · 04 backgrounds (partial) · 05 Alert
 initiative swap · 06 natural thresholds/whole damage rolls · 07 armor
 penalties/base AC · 08 carrying capacity · 09 measured portions/fuel ·
-19 riders (Hunter's Mark, Colossus Slayer, Horde Breaker only) · 60 Magic
+10 spell materials/focus (Warding Bond's target ring waits for that spell) ·
+32 + 52 tool use + Tinker scrap output (trap disarm, Cobbler's benefit and
+general crafting wait on their own steps) ·
+19 riders (Hunter's Mark, Hex, Guiding Bolt, Divine Favor, Colossus Slayer,
+Horde Breaker; Sneak Attack stays on its feature effect) · 21 native concentration lifetimes (campaign clock/saving and the
+other owners still open) · 58 class spell-swap cadence from data (Metamagic
+outside single-class Sorcerer and separate repertoires wait on multiclassing) · 23 weapon
+mastery/properties from item data · 60 Magic
 Initiate only · 66/67 event routing and bounties.
 
 **Not started**, ordered by how much content each step unblocks. "Unlocks"
@@ -64,11 +62,11 @@ exact.
 
 | Step | CXM | What | Unlocks | Running total |
 |---:|---|---|---:|---:|
-| 1 | 23 | Weapon properties and masteries *(next)* | 38 items | 38 |
-| 2 | 10 | Spell materials, hands and focus | 28 items | 66 |
-| 3 | 32 + 52 | Real tool use + crafting recipes | 33 items | 99 |
-| 4 | 58 + 21 | Casting sources/repertoires + captured durations | 31 spells | 131 |
-| 5 | 19 + 53 | Finish riders (Hex, Guiding Bolt, Divine Favor, Sneak Attack) + monster actions | 20 creatures, 3 more | 154 |
+| 1 | 23 | Weapon properties and masteries *(done)* | 38 items | 38 |
+| 2 | 10 | Spell materials, hands and focus *(done)* | 28 items | 66 |
+| 3 | 32 + 52 | Real tool use + crafting recipes *(done)* | 33 items | 99 |
+| 4 | 58 + 21 | Casting sources/repertoires + captured durations *(done for single-class play)* | 31 spells | 131 |
+| 5 | 19 + 53 | Finish riders (Hex, Guiding Bolt, Divine Favor, Sneak Attack) + monster actions *(next)* | 20 creatures, 3 more | 154 |
 | 6 | 68 | Monster loot payout *(waits on your loot decision)* | 11 world/items | 165 |
 | 7 | 20 | Recipient benefits | 10 spells | 176 |
 | 8 | 11 | Roll choices (Bardic Inspiration, Cutting Words, Luck, Guidance, Tactical Mind) | 10 | 186 |
@@ -112,15 +110,13 @@ off-turn spells (step 29) are the obvious candidates.
 ## Loose ends that aren't CXM items
 
 - **Subclasses:** Bard, Druid and Paladin have none yet.
-- **Bows** don't use up catalog arrows yet. Arrows are stowed in Quivers.
 - **Spells left partial:** Starry Wisp light, Vicious Mockery's hearing-only
   targeting, Eldritch Blast/Sorcerous Burst/Faerie Fire against objects,
   Bestow Curse, and Calm Emotions' per-recipient scope. Most of these land
   with CXM-30/36. Per-spell status:
   [spell status](docs/mechanics/spell-status.md).
 - **Prayer of Healing:** the last missing Hit Dice/rest piece (CXM-46/47).
-- **Content corrections:** Rogue's Martial weapon restriction, plus the
-  complete class starting packages.
+- **Content corrections:** the complete class starting packages.
 - **Container volume** isn't enforced (only weight is). We chose that on
   purpose, so leave it until something in Crown needs it.
 

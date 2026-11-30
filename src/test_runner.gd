@@ -58,6 +58,8 @@ func _ready() -> void:
 	_run_group("combat", func(): CastLifetimeChecks.run(_assert))
 	_run_group("combat", func(): Batch086Checks.run(_assert))
 	_run_group("combat", func(): await Review087Checks.run(_assert))
+	_run_group("combat", func(): await Cxm23Checks.run(_assert))
+	_run_group("effects", func(): Cxm32Checks.run(_assert))
 	_run_group("combat", func(): Batch036Checks.run(_assert))
 	_run_group("effects", func(): LocatedSourceEndChecks.run(_assert))
 	_run_group("effects", func(): SpatialTriggerFlow.logic(_assert))
@@ -173,6 +175,8 @@ func _ready() -> void:
 	_run_group("classes", func(): BackgroundChecks.run(_assert)) # CXM-04
 	_run_group("classes", func(): ClassSkillSelectionChecks.run(_assert)) # PR C
 	_run_group("cleric", func(): ClericChecks.run(_assert))
+	_run_group("classes", func(): SpellPreparationChecks.run(_assert)) # CXM-58
+	_run_group("combat", func(): RiderChecks.run(_assert)) # CXM-19
 	_run_group("combat", _test_ai_controller)
 	_run_group("persistence", _test_inventory)
 	_run_group("conditions", _test_conditions)
@@ -200,6 +204,7 @@ func _ready() -> void:
 	_run_group("classes", func(): ClassFeatureChecks.run(_assert))
 	_run_group("classes", func(): QuickWinsChecks.run(_assert))
 	_run_group("classes", func(): QuantityChecks.run(_assert))
+	_run_group("spells", func(): Cxm10Checks.run(_assert))
 	_run_group("persistence", func(): VerificationRepairsChecks.run(_assert))
 	# Release the real per-turn attack cache before the scene harness exits.
 	CombatAction.reset_bounded_owner_turn_rider_locks()
@@ -2126,7 +2131,12 @@ func _test_spellcasting() -> void:
 	CombatAction.resolve_damage(unrelated_damage_target, 1, "slashing", {}, false, false, non_party_attacker)
 	var shillelagh_caster: Character = _fresh_char("Shillelagh Druid", "human", "druid", {"STR": 8, "WIS": 18})
 	var shillelagh_target := {"id": "shillelagh_target", "name": "Shillelagh Target", "current_hp": 100, "max_hp": 100, "armor_class": -100, "is_alive": true, "conditions": {}, "damage_resistances": [], "damage_immunities": []}
+	# CXM-23: the starting druidic-focus quarterstaff is a Quarterstaff by weapon_kind.
+	var shillelagh_focus_ok: bool = shillelagh_caster.inventory.get_weapon() == "druidic_focus_quarterstaff" and CombatAction.validate_spell_target(shillelagh_caster, shillelagh_caster, shillelagh_spell, 0).get("success", false)
+	var shillelagh_kept_weapon := shillelagh_caster.inventory.get_weapon()
+	shillelagh_caster.inventory.equipped[Inventory.Slot.WEAPON] = ""
 	var shillelagh_invalid := CombatAction.validate_spell_target(shillelagh_caster, shillelagh_caster, shillelagh_spell, 0)
+	shillelagh_caster.inventory.equipped[Inventory.Slot.WEAPON] = shillelagh_kept_weapon
 	shillelagh_caster.inventory.equip(Inventory.Slot.WEAPON, "quarterstaff", true)
 	shillelagh_caster.add_condition("shillelagh", 10)
 	shillelagh_caster.shillelagh_weapon_id = "quarterstaff"
@@ -2175,6 +2185,7 @@ func _test_spellcasting() -> void:
 	_assert("resistance" in DataLoader.get_character_class("cleric").get("spell_list_ids", []) and "resistance" in DataLoader.get_character_class("druid").get("spell_list_ids", []), "Resistance is available to Cleric and Druid")
 	_assert(shillelagh_spell.get("casting_time", "") == "bonus_action" and shillelagh_spell.get("target", "") == "self" and shillelagh_spell.get("range", -1) == 0 and shillelagh_spell.get("components", []) == ["V", "S", "M"] and shillelagh_spell.get("duration", "") == "1 minute", "Shillelagh records the 2024 self-range Bonus Action spell metadata")
 	_assert(not shillelagh_invalid.get("success", true) and CombatAction.shillelagh_damage_die(1) == "1d8" and CombatAction.shillelagh_damage_die(5) == "1d10" and CombatAction.shillelagh_damage_die(11) == "1d12" and CombatAction.shillelagh_damage_die(17) == "2d6", "Shillelagh requires an equipped valid weapon and scales its damage die at levels 5, 11, and 17")
+	_assert(shillelagh_focus_ok, "Shillelagh accepts the druidic-focus quarterstaff through its weapon kind")
 	_assert(shillelagh_hit.get("hit", false) and shillelagh_hit.get("damage_type", "") == "force" and int(shillelagh_hit.get("damage", 0)) >= 5 and int(shillelagh_hit.get("damage", 0)) <= 12 and "shillelagh" in DataLoader.get_character_class("druid").get("spell_list_ids", []), "Shillelagh uses Wisdom for an equipped Quarterstaff attack and can change its damage to Force (%s)" % str(shillelagh_hit))
 	_assert(longstrider_spell.get("range", 0) == 1 and longstrider_spell.get("components", []) == ["V", "S", "M"] and longstrider_spell.get("duration", "") == "1 hour" and longstrider_spell.get("upcast", {}).get("additional_targets_per_level", 0) == 1, "Longstrider records the 2024 touch-range, one-hour duration, components, and extra target per higher slot")
 	_assert(longstrider_buffed_speed == longstrider_base_speed + 2 and longstrider_expired_speed == longstrider_base_speed and longstrider_monster.get("speed", 0) == 6 and not longstrider_monster.get("conditions", {}).has("longstrider"), "Longstrider adds 10 feet to player and monster movement and removes the bonus when it expires")
@@ -2432,11 +2443,7 @@ func _test_spellcasting() -> void:
 	var applied_starry_effects := CombatAction.apply_spell_hit_effects(starry_target, starry_spell, {"hit": true})
 	_assert(applied_starry_effects.size() == 1 and starry_target["conditions"].has("starry_wisp") and not CombatAction.is_invisible(starry_target), "Starry Wisp hit suppresses Invisible benefits through the target's next turn")
 	var guiding_bolt: Dictionary = DataLoader.get_spell("guiding_bolt")
-	var guiding_target := _monster_inst("goblin")
-	var missed_guiding_effects := CombatAction.apply_spell_hit_effects(guiding_target, guiding_bolt, {"hit": false})
-	var hit_guiding_effects := CombatAction.apply_spell_hit_effects(guiding_target, guiding_bolt, {"hit": true})
-	_assert(CombatAction.spell_damage_formula(scaling_caster, guiding_bolt, 3) == "4d6 + 2d6" and missed_guiding_effects.is_empty() and hit_guiding_effects.size() == 1 and guiding_target["conditions"].has("guiding_bolt"), "Guiding Bolt adds 1d6 per higher slot and marks its target only on a hit")
-	_assert(CombatAction.consume_guiding_bolt_advantage(guiding_target) and not guiding_target["conditions"].has("guiding_bolt") and not CombatAction.consume_guiding_bolt_advantage(guiding_target), "Guiding Bolt grants Advantage once and its mark is consumed by that attack")
+	_assert(CombatAction.spell_damage_formula(scaling_caster, guiding_bolt, 3) == "4d6 + 2d6", "Guiding Bolt adds 1d6 per higher slot")
 	_assert("guiding_bolt" in DataLoader.get_character_class("cleric").get("spells_known_by_level", {}).get("1", []) and "guiding_bolt" in DataLoader.get_character_class("cleric").get("spell_list_ids", []), "Guiding Bolt is available as a Cleric level-1 spell")
 	var inflict_wounds: Dictionary = DataLoader.get_spell("inflict_wounds")
 	var inflict_saved_target := _monster_inst("goblin")

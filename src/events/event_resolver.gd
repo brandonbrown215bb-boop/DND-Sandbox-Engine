@@ -67,6 +67,19 @@ static func resolve_skill_check(character: Character, check_data: Dictionary, de
 	var social_target: Variant = mode_context.get("social_target")
 	mode_context["target_charmed_by_actor"] = (social_target is Character or social_target is Dictionary) and CombatAction.is_charmed_by(social_target, character)
 	var mode_receipt := ability_check_roll_mode(character, ability, skill, mode_context, familiar_help)
+	# CXM-32: tool checks add PB only for the exact tool, and Advantage only with tool + listed skill proficiency.
+	var tool_terms: Dictionary = ToolRules.check_terms(character, check_data.tool_check) if check_data.get("tool_check") is Dictionary else {}
+	if bool(tool_terms.get("advantage", false)):
+		mode_receipt["advantage"] = true
+		var tool_contributors: Array = mode_receipt.get("contributors", [])
+		tool_contributors.append({"source_kind": "tool", "source_id": str(tool_terms.tool_id), "skill": str(tool_terms.advantage_skill), "mode": "advantage", "status": "active"})
+		mode_receipt["contributors"] = tool_contributors
+	var purpose_item := ToolRules.purpose_advantage_item(character, ability, str(check_data.get("purpose", "")))
+	if not purpose_item.is_empty():
+		mode_receipt["advantage"] = true
+		var purpose_contributors: Array = mode_receipt.get("contributors", [])
+		purpose_contributors.append({"source_kind": "item", "source_id": purpose_item, "purpose": str(check_data.purpose), "mode": "advantage", "status": "active"})
+		mode_receipt["contributors"] = purpose_contributors
 	var advantage := bool(mode_receipt.get("advantage", false)) or bool(ordinary_help.advantage)
 	var disadvantage := bool(mode_receipt.get("disadvantage", false))
 	var merged_decisions := check_data.duplicate(true)
@@ -85,7 +98,7 @@ static func resolve_skill_check(character: Character, check_data: Dictionary, de
 	check_context["dc"] = dc
 	var context_tool: Dictionary = character.inventory.skill_check_context_bonus(ability, skill, check_context)
 	var contextual_tool_bonus := int(context_tool.get("bonus", 0))
-	var modifier := character.get_skill_check_modifier(skill, ability) + tool_bonus + contextual_tool_bonus
+	var modifier := character.get_skill_check_modifier(skill, ability) + tool_bonus + contextual_tool_bonus + int(tool_terms.get("bonus", 0))
 	if skill == "Perception": modifier += CombatAction.perception_penalty(character)
 	var base_modifier := modifier
 	var total := roll + modifier
@@ -114,6 +127,7 @@ static func resolve_skill_check(character: Character, check_data: Dictionary, de
 		"guidance_bonus": guidance_bonus,
 		"tool_bonus": tool_bonus,
 		"contextual_tool_bonus": contextual_tool_bonus,
+		"tool_check": tool_terms.duplicate(),
 		"check_context": check_context,
 		"context_tool_source": context_tool,
 		"actor_id": character.character_id,

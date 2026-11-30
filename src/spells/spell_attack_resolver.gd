@@ -23,9 +23,8 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	var spell_attack_disadvantage := bool(perception.disadvantage) or CombatAction.is_blurred_against(cast.target, cast.caster, spell_attack_distance) or CombatAction.attack_target_imposes_disadvantage(cast.target, spell_attack_hexes, bool(perception.target_sees_attacker)) or CombatAction.attacker_has_condition_disadvantage(cast.caster, spell_stat, cast.decisions) or CombatAction.attack_disadvantage_against(cast.caster, cast.target)
 	if cast.caster.get_creature_type() in CombatAction.protected_creature_types_for_target(cast.target):
 		spell_attack_disadvantage = true
-	if (cast.target is Character and cast.target.has_condition("guiding_bolt")) or (cast.target is Dictionary and cast.target.get("conditions", {}).has("guiding_bolt")):
+	if CombatAction.consume_attack_against_markers(cast.target):
 		spell_attack_advantage = true
-		CombatAction.consume_guiding_bolt_advantage(cast.target)
 	var helped_attack := CombatAction.consume_attack_help(cast.target, cast.caster)
 	spell_attack_advantage = spell_attack_advantage or helped_attack
 	if cast.target is Character and cast.target.has_feature("rogue_elusive") and not CombatAction.is_incapacitated(cast.target):

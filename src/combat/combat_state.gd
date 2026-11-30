@@ -84,6 +84,8 @@ var attack_action_total := 0
 ## the whole Attack action ({source_instance_id, damage_type}); {} otherwise.
 ## In memory only and cleared whenever a new Attack action is spent.
 var attack_action_damage_choice := {}
+## CXM-23: Loading weapons (by exact copy) already fired in this Attack action.
+var attack_action_loading_fired: Array = []
 var attack_unit_substitution: Dictionary = {}
 var child_actions := CombatChildActions.new()
 var remaining_flurry_swings := 0
@@ -132,6 +134,7 @@ var _encounter_context: Dictionary
 
 func _ready() -> void:
 	SpellCastSelection.choosing = 0 # A cast prompt abandoned by a freed combat must not leave a stale count.
+	FighterRules.reset_creature_effects() # CXM-23: creature mastery never outlives its fight.
 	_encounter_context = GameManager.transition_context
 	DamageWitnessRules.bind(self)
 	hud.turn_budget = turn_budget
@@ -1015,6 +1018,7 @@ func _start_combat_turn() -> void:
 		remaining_attack_swings = 0
 		attack_action_total = 0
 		attack_action_damage_choice = {}
+		attack_action_loading_fired = []
 		light_attack_weapon = {}
 		active_character.familiar_senses = null
 		active_character.feature_uses.erase("stunning_strike_used")
@@ -1052,8 +1056,7 @@ func _start_combat_turn() -> void:
 		_tick_minor_illusion_duration(active_character)
 		_tick_prestidigitation_effects(active_character)
 		_tick_produce_flame_duration(active_character)
-		_tick_protection_from_energy_duration(active_character)
-		_tick_protection_from_evil_and_good_duration(active_character)
+		_tick_concentration_duration(active_character)
 		_tick_spell_effect_boundary(active_character, "start")
 		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
 		for fall_message in LocalRoomCombat.reconcile_flight_altitudes(player_entities):
@@ -1061,7 +1064,6 @@ func _start_combat_turn() -> void:
 		if _check_battle_end_conditions():
 			return
 		SpellEffects.apply_turn_start(active_character)
-		_tick_resilient_sphere_duration(active_character)
 		_apply_regenerate_turn_start(active_character)
 		_refresh_paladin_divine_sense(active_character)
 		if active_character.class_id == "familiar" and current_player_idx >= 0:
@@ -1189,6 +1191,7 @@ func _start_combat_turn() -> void:
 		var monster: Dictionary = active_combatant["entity"]
 		OrdinaryActionRules.start_turn(monster, player_entities)
 		monster["reaction_available"] = not CombatAction.has_marker(monster, "no_reactions")
+		FighterRules.creature_start_turn(str(monster.get("id", "")))
 		CombatAction.clear_shocking_grasp(monster)
 		if monster_spellcasters.has(str(monster.id)):
 			_tick_spell_effect_boundary(_make_monster_spellcaster(monster), "start")
@@ -2028,6 +2031,7 @@ func _execute_monster_attack(monster: Dictionary, target_player_name: String, at
 	# The shared resolver owns all live condition and perception modes.
 	has_disadvantage = not monster.get("fighter_sap_sources", []).is_empty()
 	monster.erase("fighter_sap_sources")
+	has_advantage = FighterRules.take_creature_vex(str(monster.get("id", "")), target_char) or has_advantage
 	var result := CombatAction.resolve_weapon_attack(
 		monster_attacker,
 		target_char,
@@ -2057,6 +2061,13 @@ func _execute_monster_attack(monster: Dictionary, target_player_name: String, at
 		rider_save_decisions["zero_hp_choice"] = reaction_decisions["zero_hp_choice"]
 	rider_save_decisions.merge({"players": player_entities, "monsters": monster_entities, "damage_source_actor_id": str(monster.get("id", "")), "damage_source_instance_id": str(monster.get("id", ""))}, true)
 	var rider_results := CombatAction.resolve_monster_attack_effects(monster, target_char, attack_data, result, rider_save_decisions, monster_attacker)
+	# CXM-23: an authored creature mastery applies on this attack's outcome.
+	var creature_mastery := FighterRules.apply_creature_mastery(monster, monster_attacker, target_char, attack_data, result)
+	if not str(creature_mastery.get("message", "")).is_empty():
+		hud.add_log("[color=orange]%s[/color]" % str(creature_mastery.message))
+	result["damage"] = int(result.get("damage", 0)) + int(creature_mastery.get("damage", 0))
+	if bool(creature_mastery.get("push", false)) and target_char.is_alive:
+		await _push_combat_target(target_char, monster.get("hex_position", Vector2i.ZERO))
 	var rider_resolved := 0
 	for rider in rider_results:
 		hud.add_log("[color=orange]%s[/color]" % rider.get("message", "Monster effect resolved."))
@@ -4985,6 +4996,12 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		if CombatAction.is_charmed_by(active_character, clicked_monster):
 			hud.add_log("[color=yellow]%s cannot attack their charmer; nothing was spent.[/color]" % active_character.character_name)
 			return
+		# CXM-23 Loading: one shot from each Loading weapon per action. The
+		# Attack action keeps its other swings for a different weapon.
+		var loading_key := _loading_key(active_character, weapon)
+		if not parent_strike and _loading_blocked(loading_key):
+			hud.add_log("[color=yellow]%s has already fired its one Loading shot this action; nothing was spent.[/color]" % str(weapon.get("name", "That weapon")))
+			return
 		if weapon.has("ammunition_kind"):
 			var ammunition_target_error := ContainmentRules.target_error(active_character, clicked_monster, weapon)
 			if CombatAction.has_condition(active_character, "resilient_sphere") or CombatAction.has_condition(clicked_monster, "resilient_sphere"):
@@ -5005,11 +5022,15 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 				return
 		elif remaining_attack_swings <= 0:
 			_spend_action_cost("action")
-			remaining_attack_swings = 1 if "loading" in weapon.get("properties", []) or CombatAction.has_marker(active_character, "single_attack") else 1 + RuleUpgradeRules.extra_attacks(active_character)
+			remaining_attack_swings = _attack_action_swings(active_character)
 			attack_action_total = remaining_attack_swings
 			attack_action_damage_choice = {}
+			attack_action_loading_fired = []
 			carried_damage_type = ""
-		if not parent_strike: remaining_attack_swings -= 1
+		if not parent_strike:
+			remaining_attack_swings -= 1
+			if not loading_key.is_empty():
+				attack_action_loading_fired.append(loading_key)
 		if "light" in weapon.get("properties", []):
 			light_attack_weapon = weapon
 
@@ -5902,6 +5923,7 @@ func _end_active_turn() -> void:
 		if monster_spellcasters.has(str(monster.id)):
 			_tick_spell_effect_boundary(_make_monster_spellcaster(monster), "end")
 		CombatState.tick_monster_condition_durations(monster)
+		FighterRules.creature_end_turn(str(monster.get("id", "")))
 		monster.erase("combat_command")
 		if not CombatAction.has_condition_source(monster, "rogue_cunning_poison"):
 			monster.erase("rogue_cunning_poison_dc")
@@ -6578,8 +6600,8 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 			await _offer_fighter_movement("Forceful Blow", actor, target["hex_position"])
 	if result.get("crit", false) and actor.has_feature("champion_remarkable_athlete"):
 		await _offer_fighter_movement("Remarkable Athlete", actor)
-	if result.get("hit", false) and result.get("mastery", "") == "push" and int(target.get("current_hp", 0)) > 0:
-		await _push_combat_target(target, entity["hex_position"])
+	if result.get("hit", false) and result.get("mastery", "") == "push":
+		await _offer_push_mastery(actor, target, entity["hex_position"])
 	if result.get("hit", false) and result.get("mastery", "") == "cleave" and not actor.feature_uses.get("fighter_cleave_used", false):
 		var origin: Vector2i = entity["hex_position"]
 		for other in monster_entities:
@@ -6731,6 +6753,26 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 			break
 
 
+## SRD Push is optional ("you can push"): ask only when the shove would move
+## the target, so it never silently wrecks a follow-up swing. Returns feet moved.
+func _offer_push_mastery(actor: Character, target: Dictionary, origin: Vector2i) -> int:
+	if int(target.get("current_hp", 0)) <= 0 or not _push_has_room(target, origin):
+		return 0
+	if not await hud.request_reaction(_owner_label_for_character(actor), "push", "Push %s up to 10 feet straight away from you." % str(target.get("name", "the target")), "Use Push?", "Push", "Push Mastery"):
+		return 0
+	if not bool(target.get("is_alive", true)) or target not in monster_entities:
+		return 0
+	return await _push_combat_target(target, origin)
+
+
+## True when a Push (Large or smaller, 10 ft) would move the target at least one space.
+func _push_has_room(target: Dictionary, origin: Vector2i) -> bool:
+	if str(target.get("size", "medium")).to_lower() in ["huge", "gargantuan", "h", "g"]:
+		return false
+	var start: Vector2i = target["hex_position"]
+	return Targeting.get_pushed_position(start, origin, 2, hex_grid, _spell_push_blocked_hexes(null, target)) != start
+
+
 func _push_combat_target(target, origin: Vector2i, distance: int = 2, size_limited: bool = true) -> int:
 	var entity: Dictionary = _fighter_entity(target) if target is Character else target
 	if entity.is_empty(): return 0
@@ -6808,6 +6850,25 @@ func _fighter_hex_occupied(hex: Vector2i) -> bool:
 		if entity.get("is_alive", false) and entity["hex_position"] == hex:
 			return true
 	return false
+
+
+## Swings one Attack action grants. Loading no longer cuts this (CXM-23); it
+## limits each Loading weapon to one shot per action instead.
+func _attack_action_swings(actor: Character) -> int:
+	return 1 if CombatAction.has_marker(actor, "single_attack") else 1 + RuleUpgradeRules.extra_attacks(actor)
+
+
+## True when this Loading weapon copy already fired in the open Attack action.
+func _loading_blocked(loading_key: String) -> bool:
+	return remaining_attack_swings > 0 and not loading_key.is_empty() and loading_key in attack_action_loading_fired
+
+
+## The exact equipped copy of a Loading weapon, or "" for any other weapon.
+func _loading_key(actor: Character, weapon: Dictionary) -> String:
+	if "loading" not in weapon.get("properties", []):
+		return ""
+	var copy := AmmunitionRules.weapon_copy(actor, weapon)
+	return "%s#%s" % [str(weapon.get("id", "")), copy]
 
 
 func _offer_light_attack(target: Dictionary) -> void:
@@ -7306,24 +7367,8 @@ func _tick_produce_flame_duration(caster: Character) -> void:
 	SpellCastMarkers._tick_produce_flame_duration(_spell_cast_context(), caster)
 
 
-func _tick_protection_from_energy_duration(caster: Character) -> void:
-	SpellEncounterLifecycle._tick_protection_from_energy_duration(_spell_cast_context(), caster)
-
-
-func _tick_protection_from_evil_and_good_duration(caster: Character) -> void:
-	SpellEncounterLifecycle._tick_protection_from_evil_and_good_duration(_spell_cast_context(), caster)
-
-
-func _tick_ray_of_enfeeblement_duration(caster: Character) -> void:
-	SpellEncounterLifecycle._tick_ray_of_enfeeblement_duration(_spell_cast_context(), caster)
-
-
-func _tick_resilient_sphere_duration(caster: Character) -> void:
-	SpellEncounterLifecycle._tick_resilient_sphere_duration(_spell_cast_context(), caster)
-
-
-func _tick_hold_monster_duration(caster: Character) -> void:
-	SpellEncounterLifecycle._tick_hold_monster_duration(_spell_cast_context(), caster)
+func _tick_concentration_duration(caster: Character) -> void:
+	SpellEncounterLifecycle._tick_concentration_duration(_spell_cast_context(), caster)
 
 
 func _apply_regenerate_turn_start(target) -> void:

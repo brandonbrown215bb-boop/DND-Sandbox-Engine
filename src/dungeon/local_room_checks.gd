@@ -134,9 +134,12 @@ static func run(check: Callable) -> void:
 	pry_character.inventory.add_item("crowbar")
 	var pry_state := LocalRoomRules.create(definition, [pry_character])
 	pry_state["party_positions"][pry_character.character_id] = [-1, 0]
-	LocalRoomRules.get_object(pry_state, "door")["lock_dc"] = 1
+	LocalRoomRules.get_object(pry_state, "door")["pry_dc"] = 1
+	var crowbar_only := LocalRoomRules.interact(pry_state, "door", "pry", pry_character)
+	check.call(not crowbar_only.get("success", false) and int(crowbar_only.get("seconds", 0)) == 0, "CXM-32 a Crowbar alone is leverage, not a prying tool: refused unpaid")
+	pry_character.inventory.add_item("smiths_tools")
 	var pry_result := LocalRoomRules.interact(pry_state, "door", "pry", pry_character)
-	check.call(pry_result.get("success", false) and LocalRoomRules.get_object(pry_state, "door").get("open", false), "A carried crowbar supplies a playable pry action for locked room objects")
+	check.call(pry_result.get("success", false) and LocalRoomRules.get_object(pry_state, "door").get("open", false) and str(pry_result.check.get("roll_mode", "")) == "advantage", "CXM-32 Smith's Tools pry the locked door open, with Crowbar leverage Advantage")
 	var state := LocalRoomRules.create(definition, [character])
 	var strike_owner := Character.new()
 	strike_owner.initialize("Room striker", "human", "fighter", AbilityScores.new())
@@ -979,13 +982,13 @@ static func run(check: Callable) -> void:
 	check.call(not bool(stranger_open.get("success", true)) and bool(caster_open.get("success", false)) and bool(door_obj["open"]), "LocalRoomRules.interact blocks stranger on Arcane Locked door but allows caster to open it")
 	door_obj.erase("magical_lock")
 
-	# Bar door and force open with crowbar (+2 tool_bonus) and portable_ram (+4 tool_bonus, not double-counted)
+	# Bar door and force open with crowbar (Advantage) and portable_ram (+4 tool_bonus, not double-counted)
 	door_obj["open"] = false
 	door_obj["barred"] = true
 	door_obj["break_dc"] = 5
 	strongman.inventory.add_item("crowbar")
 	var force_res := LocalRoomRules.interact(room_state, "door_test", "force_open", strongman)
-	check.call(bool(force_res.get("success", false)) and int(force_res.get("check", {}).get("tool_bonus", 0)) == 2 and bool(door_obj["open"]) and not bool(door_obj["barred"]), "force_open breaks through barred door with crowbar (+2 tool bonus)")
+	check.call(bool(force_res.get("success", false)) and int(force_res.get("check", {}).get("tool_bonus", 0)) == 0 and str(force_res.get("check", {}).get("roll_mode", "")) == "advantage" and bool(door_obj["open"]) and not bool(door_obj["barred"]), "CXM-32 force_open breaks through a barred door with Crowbar leverage (Advantage, no flat bonus)")
 
 	# Portable ram gives +4 tool bonus (not +8)
 	door_obj["open"] = false

@@ -68,9 +68,8 @@ static func _create_spike_growth_zone(zones: CombatSpellZones, active_character:
 		"slot_level": slot_level,
 		"damage_formula": damage_formula,
 		"concentration": true,
-		"rounds_remaining": 100,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "spike_growth", 100),
 	}
-	active_character.concentrating_on["duration_rounds_remaining"] = 100
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	active_character.concentrating_on["spike_growth_source_id"] = source_id
 	zones.hex_grid.add_difficult_terrain(source_id, coords)
@@ -92,10 +91,9 @@ static func _create_entangle_zone(zones: CombatSpellZones, active_character: Cha
 		"save_dc": active_character.get_spell_save_dc(),
 		"restrained_targets": restrained_targets.duplicate(),
 		"concentration": true,
-		"rounds_remaining": 10,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "entangle", 10),
 	}
 	active_character.concentrating_on["entangle_source_id"] = source_id
-	active_character.concentrating_on["duration_rounds_remaining"] = 10
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	zones.hex_grid.add_difficult_terrain(source_id, coords)
 	zones.hud.add_log("[color=olive]Entangling plants cover a 20-foot square for up to 1 minute, making it Difficult Terrain. A Restrained character can click their hex to spend an Action and attempt a Strength (Athletics) escape.[/color]")
@@ -168,7 +166,7 @@ static func _create_sleet_storm_zone(zones: CombatSpellZones, active_character: 
 	var coords := Targeting.get_sphere_targets(center, radius, zones.hex_grid)
 	if coords.is_empty():
 		return
-	var duration_rounds := 20 if extended else 10
+	var duration_rounds := SpellEncounterLifecycle.captured_rounds(active_character, "sleet_storm", 20 if extended else 10)
 	zones.active_spell_zones[source_id] = {
 		"source_id": source_id,
 		"spell_id": "sleet_storm",
@@ -214,7 +212,7 @@ static func _create_wall_of_fire_zone(zones: CombatSpellZones, active_character:
 			dangerous_cells.append(nearest_side)
 	var spell := DataLoader.get_spell("wall_of_fire")
 	var damage_formula := CombatAction.spell_damage_formula(active_character, spell, slot_level)
-	var duration_rounds := 20 if extended else 10
+	var duration_rounds := SpellEncounterLifecycle.captured_rounds(active_character, "wall_of_fire", 20 if extended else 10)
 	zones.active_spell_zones[source_id] = {
 		"source_id": source_id,
 		"spell_id": "wall_of_fire",
@@ -266,7 +264,7 @@ static func _create_fog_cloud_zone(zones: CombatSpellZones, active_character: Ch
 	var coords := Targeting.get_sphere_targets(center, radius_hexes, zones.hex_grid)
 	if coords.is_empty():
 		return
-	var duration_rounds := 1200 if extended else 600
+	var duration_rounds := SpellEncounterLifecycle.captured_rounds(active_character, "fog_cloud", 1200 if extended else 600)
 	zones.active_spell_zones[source_id] = {
 		"source_id": source_id,
 		"spell_id": "fog_cloud",
@@ -306,7 +304,7 @@ static func _create_darkness_zone(zones: CombatSpellZones, active_character: Cha
 	var coords := Targeting.get_sphere_targets(center, radius_hexes, zones.hex_grid)
 	if coords.is_empty():
 		return
-	var duration_rounds := 200 if extended else 100
+	var duration_rounds := SpellEncounterLifecycle.captured_rounds(active_character, "darkness", 200 if extended else 100)
 	zones.active_spell_zones[source_id] = {
 		"source_id": source_id,
 		"spell_id": "darkness",
@@ -374,7 +372,7 @@ static func _create_cloudkill_zone(zones: CombatSpellZones, active_character: Ch
 		var target_id := zones._spell_zone_target_id(initial_target)
 		if not target_id.is_empty():
 			last_trigger_turn_by_target[target_id] = zones._current_spell_trigger_turn()
-	var duration_rounds := 200 if extended else 100
+	var duration_rounds := SpellEncounterLifecycle.captured_rounds(active_character, "cloudkill", 200 if extended else 100)
 	zones.active_spell_zones[source_id] = {
 		"source_id": source_id,
 		"spell_id": "cloudkill",
@@ -413,7 +411,7 @@ static func _create_cloud_of_daggers_zone(zones: CombatSpellZones, active_charac
 		var target_id := zones._spell_zone_target_id(initial_target)
 		if not target_id.is_empty():
 			last_trigger_turn_by_target[target_id] = zones._current_spell_trigger_turn()
-	var duration_rounds := 20 if extended else 10
+	var duration_rounds := SpellEncounterLifecycle.captured_rounds(active_character, "cloud_of_daggers", 20 if extended else 10)
 	var damage_dice := 4 + maxi(0, slot_level - 2) * 2
 	zones.active_spell_zones[source_id] = {
 		"source_id": source_id,
@@ -457,9 +455,8 @@ static func _create_moonbeam_zone(zones: CombatSpellZones, active_character: Cha
 		"last_trigger_turn_by_target": last_trigger_turn_by_target,
 		"shape_locked_targets": shape_locked_targets.duplicate(),
 		"cast_turn": zones._current_spell_trigger_turn(),
-		"rounds_remaining": 10,
+		"rounds_remaining": SpellEncounterLifecycle.captured_rounds(active_character, "moonbeam", 10),
 	}
-	active_character.concentrating_on["duration_rounds_remaining"] = 10
 	active_character.concentrating_on["duration_started_round"] = zones.tracker.current_round
 	active_character.concentrating_on["moonbeam_source_id"] = source_id
 	zones.hud.add_log("[color=cyan]Moonbeam fills a 5-foot-radius Cylinder with Dim Light. You can move it up to 60 feet with a Magic action on a later turn.[/color]")

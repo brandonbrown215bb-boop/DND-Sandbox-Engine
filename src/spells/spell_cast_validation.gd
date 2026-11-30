@@ -233,8 +233,9 @@ static func validate_actor(cast: SpellCastContext) -> bool:
 
 
 static func validate_weapon_and_steed(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "shillelagh" and cast.caster.inventory.get_weapon() not in ["club", "quarterstaff"]:
-		cast.hud.add_log("[color=orange]Shillelagh needs a Club or Quarterstaff equipped in your weapon hand.[/color]")
+	var required_kinds: Array = cast.spell.get("required_weapon_kinds", [])
+	if not required_kinds.is_empty() and FighterRules.weapon_kind(DataLoader.get_item(cast.caster.inventory.get_weapon())) not in required_kinds:
+		cast.hud.add_log("[color=orange]%s needs a %s equipped in your weapon hand.[/color]" % [cast.spell.get("name", "This spell"), " or ".join(required_kinds.map(func(k): return str(DataLoader.get_item(str(k)).get("name", k))))])
 		cast.highlight_reachable.call()
 		return false
 	if not SharedSpell.weapon_attack_effect(cast.spell).is_empty():
@@ -414,11 +415,10 @@ static func validate_creatures_and_components(cast: SpellCastContext) -> bool:
 			cast.highlight_reachable.call()
 			return false
 	if not cast.material_components_paid:
-		cast.component_item_id = str(cast.spell.get("material_component_item_id", cast.spell.get("consumed_material_item_id", "")))
 		cast.component_instance_id = cast.caster.inventory.required_spell_component_instance(cast.spell)
-		var component_cost := int(cast.spell.get("material_component_cost", 0))
+		cast.component_item_id = cast.caster.inventory.required_spell_component_item_id(cast.spell, cast.component_instance_id)
 		if not cast.material_components_paid and not bool(cast.spell.get("_magic_item_activation", false)) and not cast.caster.inventory.has_required_spell_component(cast.spell, cast.caster.class_id):
-			var component_message := "an available hand and a compatible focus or component pouch" if "M" in cast.spell.get("components", []) and component_cost <= 0 and not bool(cast.spell.get("material_component_consumed", false)) else "its Material component%s (%d GP or more)" % [" (consumed)" if bool(cast.spell.get("material_component_consumed", false)) else "", component_cost]
+			var component_message := "an available hand and a compatible focus or component pouch" if "M" in cast.spell.get("components", []) and Inventory.material_is_substitutable(cast.spell) else "its Material component: %s" % str(cast.spell.get("material", "the exact listed material"))
 			if cast.caster.inventory.available_spellcasting_hands() < 1 and ("S" in cast.spell.get("components", []) or "M" in cast.spell.get("components", [])):
 				component_message = "a free hand for spell components"
 			cast.hud.add_log("%s requires %s." % [cast.spell.get("name", "This spell"), component_message])

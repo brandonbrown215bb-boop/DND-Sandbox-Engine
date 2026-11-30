@@ -1,5 +1,6 @@
 {
   "id": "paladin",
+  "spellcasting_focus_kinds": ["holy"],
   "name": "Paladin",
   "description": "Paladin class. Source: PHB.",
   "hit_die": "d10",
@@ -112,6 +113,8 @@
             "spell_lists": [
               "paladin"
             ],
+            "replacement": "long_rest",
+            "replacement_count": 1,
             "default_prepared_spells": [
               "heroism",
               "searing_smite"

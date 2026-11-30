@@ -35,7 +35,7 @@
       "description": "The town's marketplace bustles with activity. Merchants call out their wares from colorful stalls.",
       "type": "shop",
       "data": {
-        "items": ["potion_healing", "potion_greater_healing", "antidote", "torch", "rope", "dagger", "shortbow", "leather_armor", "scale_mail"],
+        "items": ["potion_healing", "potion_greater_healing", "antidote", "torch", "rope", "dagger", "shortbow", "arrows", "leather_armor", "scale_mail"],
         "price_modifier": 1.0
       }
     },

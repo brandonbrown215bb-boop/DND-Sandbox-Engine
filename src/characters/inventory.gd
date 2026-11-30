@@ -167,43 +167,90 @@ func has_spell_component(item_id: String, minimum_value: int) -> bool:
 	return int(DataLoader.get_item(item_id).get("value", 0)) >= minimum_value
 
 
-## Return the owned copy that can satisfy a priced or consumed Material
-## component. Matching by copy lets the cast consume the right item later.
-func required_spell_component_instance(spell_data: Dictionary) -> String:
+## One spell's Material requirement read from its data (CXM-10).
+## - item_ids: the accepted exact item definitions (any one of them)
+## - min_worth_gp: minimum worth; compared against an item's
+##   `material_worth_gp` when it has one, else its `value` (worth isn't price)
+## - consumed: the cast destroys the copy
+## - exact: a pouch or focus can't stand in (cost, consumed or authored exact)
+## - role: "held" (accessed with a hand) or "worn" (an equipped ring/worn copy)
+static func spell_material_requirement(spell_data: Dictionary) -> Dictionary:
+	var item_ids: Array = []
+	for item_id in spell_data.get("material_component_item_ids", []):
+		if not str(item_id).is_empty() and str(item_id) not in item_ids: item_ids.append(str(item_id))
+	var primary := str(spell_data.get("material_component_item_id", spell_data.get("consumed_material_item_id", "")))
+	if not primary.is_empty() and primary not in item_ids: item_ids.push_front(primary)
 	var consumed := bool(spell_data.get("material_component_consumed", false))
-	var minimum_value := int(spell_data.get("material_component_cost", 0))
-	if not consumed and minimum_value <= 0:
-		return ""
-	var item_id := str(spell_data.get("material_component_item_id", spell_data.get("consumed_material_item_id", "")))
-	if item_id.is_empty():
+	var min_worth := float(spell_data.get("material_component_cost", 0))
+	var role := str(spell_data.get("material_component_role", "held"))
+	var exact := consumed or min_worth > 0.0 or bool(spell_data.get("material_component_exact", false)) or role == "worn"
+	return {"item_ids": item_ids, "min_worth_gp": min_worth, "consumed": consumed, "exact": exact, "role": role}
+
+
+## Whether a component pouch or a permitted focus may replace this spell's
+## Material component: only when it is neither priced, consumed nor exact.
+static func material_is_substitutable(spell_data: Dictionary) -> bool:
+	return not bool(spell_material_requirement(spell_data)["exact"])
+
+
+static func material_worth_gp(item: Dictionary) -> float:
+	return float(item.get("material_worth_gp", item.get("value", 0)))
+
+
+## Return the owned copy that can satisfy a priced, consumed or exact Material
+## component. Matching by copy lets the cast consume the right item later.
+## A worn-role material must be an equipped (worn) copy, never a carried one.
+func required_spell_component_instance(spell_data: Dictionary) -> String:
+	var requirement := spell_material_requirement(spell_data)
+	if not bool(requirement["exact"]) or requirement["item_ids"].is_empty():
 		return ""
 	copies.sync(self)
-	for instance_id in copies.backpack:
-		var record: Dictionary = copies.records.get(instance_id, {})
-		if str(record.get("definition_id", "")) == item_id and int(DataLoader.get_item(item_id).get("value", 0)) >= minimum_value:
+	var pool: Array = []
+	if str(requirement["role"]) == "worn":
+		for slot in [Slot.RING_1, Slot.RING_2, Slot.HEAD, Slot.BODY]:
+			if not str(copies.equipped.get(slot, "")).is_empty(): pool.append(copies.equipped[slot])
+	else:
+		pool = copies.backpack
+	for instance_id in pool:
+		var item_id := str(copies.records.get(instance_id, {}).get("definition_id", ""))
+		if item_id in requirement["item_ids"] and material_worth_gp(DataLoader.get_item(item_id)) >= float(requirement["min_worth_gp"]):
 			return str(instance_id)
 	return ""
 
 
+## The item definition a cast will name and consume: the matched copy's
+## definition, else the spell's first listed item.
+func required_spell_component_item_id(spell_data: Dictionary, instance_id: String = "") -> String:
+	if not instance_id.is_empty():
+		var definition := str(copies.records.get(instance_id, {}).get("definition_id", ""))
+		if not definition.is_empty(): return definition
+	var item_ids: Array = spell_material_requirement(spell_data)["item_ids"]
+	return "" if item_ids.is_empty() else str(item_ids[0])
+
+
+## A carried or equipped component pouch, or a focus whose item data declares
+## a `spellcasting_focus_kind` the class accepts. A weapon focus (a focus
+## Quarterstaff) counts only while held; see held_spellcasting_focus.
 func has_spellcasting_focus(class_id: String) -> bool:
-	for item_id in backpack:
-		if _is_compatible_spellcasting_focus(item_id, class_id):
+	var item_ids: Array = backpack.duplicate()
+	item_ids.append_array(equipped.values())
+	for item_id in item_ids:
+		if str(DataLoader.get_item(str(item_id)).get("type", "")) == "weapon" and str(item_id) not in equipped.values():
+			continue
+		if _is_compatible_spellcasting_focus(str(item_id), class_id):
 			return true
 	return false
 
 
 func _is_compatible_spellcasting_focus(item_id: String, class_id: String) -> bool:
-	if item_id == "component_pouch":
+	if item_id.is_empty():
+		return false
+	var item := DataLoader.get_item(item_id)
+	if bool(item.get("component_pouch", false)):
 		return true
-	if item_id in ["arcane_crystal", "arcane_orb", "arcane_rod", "arcane_staff", "arcane_wand"]:
-		return class_id in ["sorcerer", "warlock", "wizard"]
-	if item_id == "wooden_staff":
-		return class_id in ["druid", "ranger"]
-	if item_id == "holy_symbol":
-		return class_id in ["cleric", "paladin"]
-	if item_id in ["lute", "bagpipes", "drum", "dulcimer", "flute", "horn", "lyre", "pan_flute", "shawm", "viol"]:
-		return class_id == "bard"
-	return false
+	var kind := str(item.get("spellcasting_focus_kind", ""))
+	var kinds: Variant = DataLoader.get_character_class(class_id).get("spellcasting_focus_kinds", [])
+	return not kind.is_empty() and kinds is Array and kind in kinds
 
 
 ## Return the equipped (held) weapon-slot item whose data declares a
@@ -333,9 +380,8 @@ func has_required_spell_component(spell_data: Dictionary, class_id: String = "")
 		# performs the Somatic component. Proficiency is checked by cast validation.
 		var weapon := DataLoader.get_item(get_weapon())
 		return str(weapon.get("type", "")) == "weapon" and int(weapon.get("value", 0)) > 0
-	var consumed := bool(spell_data.get("material_component_consumed", false))
-	var minimum_value := int(spell_data.get("material_component_cost", 0))
-	var exact_material := has_material and (consumed or minimum_value > 0)
+	var requirement := spell_material_requirement(spell_data)
+	var exact_material := has_material and bool(requirement["exact"])
 	if (has_material or has_somatic) and not exact_material and not held_spellcasting_focus(class_id).is_empty():
 		# A held focus replaces unpriced, unconsumed Material components, and that
 		# hand can also perform their Somatic component. This project's existing
@@ -343,10 +389,13 @@ func has_required_spell_component(spell_data: Dictionary, class_id: String = "")
 		# is a house ruling, not the Material rule's same-hand clause.
 		# Priced or consumed materials retain exact-copy and free-hand requirements.
 		return true
-	var needs_hand := has_material or has_somatic
+	# A worn material (Warding Bond's ring) is not handled, so only Somatic
+	# then needs the free hand.
+	var worn_material := exact_material and str(requirement["role"]) == "worn"
+	var needs_hand := (has_material and not worn_material) or has_somatic
 	if needs_hand and available_spellcasting_hands() < 1:
 		return false
-	if has_material and (consumed or minimum_value > 0):
+	if exact_material:
 		return not required_spell_component_instance(spell_data).is_empty()
 	if has_material and not has_spellcasting_focus(class_id):
 		return false

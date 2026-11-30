@@ -281,6 +281,8 @@
             "spell_lists": [
               "wizard"
             ],
+            "replacement": "long_rest",
+            "replacement_count": 100,
             "default_cantrips": [
               "fire_bolt",
               "ray_of_frost",

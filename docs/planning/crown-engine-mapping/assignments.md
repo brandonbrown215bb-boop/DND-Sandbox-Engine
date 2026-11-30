@@ -188,6 +188,8 @@ Conditional dependencies: CARRY: Only admission/overflow into a selected measure
 
 ## CXM-10 — Exact materials, hands and focus roles (COMPONENT)
 
+Runtime status: **Bounded delivery**. Focus compatibility, pouch substitution, exact/any-of/worn materials, worth vs price and Shillelagh's weapon kind come from data. Warding Bond's target ring and duration-long checks wait for that spell. See the [verified scope](../vocabulary-slices.md#spell-materials-hands-and-focus).
+
 Owner: **S-134/S-135/S-136/S-142; S-049 reuse**. Prerequisites: accepted reuse only.
 
 Consumers: spell-materials.json; Warding Bond rings, Gentle Repose coins, Clairvoyance eye/horn, Revivify diamonds, Protection Holy Water; dual-role staff/Holy Symbols.
@@ -344,7 +346,7 @@ Deliver: Weapon-only versus caster attack predicates, next-attack consumption, b
 
 Source check (2026-11-09): Native riders: Hunter's Mark (src/combat/combat_action.gd:1534), also hardcoded as target.marked_by_actor in src/combat/shared_step_executor.gd:552; Guiding Bolt, Divine Favor, Sneak Attack. Replace them. Only retargeting is new.
 
-Runtime (2026-11-28): partial. Hunter's Mark is shared data with a source damage rider and zero-HP retarget; the native Hunter's Mark rider is removed. Colossus Slayer and Horde Breaker are delivered in the [subclass boundary](../vocabulary-slices.md#crown-level-35-subclasses). Remaining: Hex, Guiding Bolt, Divine Favor and Sneak Attack still use native riders, and `target.marked_by_actor` (src/combat/shared_step_executor.gd:564) still names the `hunters_mark` condition, so it can't serve Hex.
+Runtime (2026-11-28): partial. Hunter's Mark is shared data with a source damage rider and zero-HP retarget; the native Hunter's Mark rider is removed. Colossus Slayer and Horde Breaker are delivered in the [subclass boundary](../vocabulary-slices.md#crown-level-35-subclasses). Runtime (2026-11-29): Guiding Bolt and Divine Favor are shared data; Hex was already shared and `target.marked_by_actor` now reads any rider mark. Sneak Attack stays on its `sneak_attack` feature effect. Remaining: monster attack rolls don't consume `guided`.
 
 Acceptance: Real eligible/unrelated/off-turn/critical attacks and spells; first-hit/next-attack/miss consumption follows source. Retarget legal later-turn Bonus only after marked target0. Multi-step/projectile hits neither drop nor multiply riders; source ending leaves siblings.
 

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "platinum_ring_50gp",
+    "name": "Platinum Ring (50 GP)",
+    "description": "A plain platinum ring worth 50 GP. Warding Bond needs two: one worn by you and one by the target for the duration.",
+    "type": "ring",
+    "value": 50
+  },
+  {
+    "id": "copper_piece",
+    "name": "Copper Piece",
+    "description": "A single copper coin, the reusable Material component of Detect Thoughts.",
+    "type": "spell_component",
+    "weight": 0.02,
+    "value": 0.01
+  },
+  {
+    "id": "clairvoyance_jeweled_horn_100gp",
+    "name": "Jeweled Horn (100 GP)",
+    "description": "A jeweled horn worth 100 GP. Clairvoyance uses it as its Material focus when you choose hearing.",
+    "type": "spell_component",
+    "sense": "hearing",
+    "value": 100
+  },
+  {
+    "id": "clairvoyance_glass_eye_100gp",
+    "name": "Glass Eye (100 GP)",
+    "description": "A glass eye worth 100 GP. Clairvoyance uses it as its Material focus when you choose seeing.",
+    "type": "spell_component",
+    "sense": "seeing",
+    "value": 100
+  },
+  {
+    "id": "divinatory_tokens_25gp",
+    "name": "Divinatory Tokens (25 GP)",
+    "description": "Specially marked sticks, bones or cards worth 25 GP, the reusable Material component of Augury.",
+    "type": "spell_component",
+    "value": 25
+  },
+  {
+    "id": "gold_dust_25gp",
+    "name": "Gold Dust (25 GP)",
+    "description": "Gold dust worth 25 GP, consumed by Arcane Lock.",
+    "type": "spell_component",
+    "value": 25
+  },
+  {
+    "id": "ruby_dust_50gp",
+    "name": "Ruby Dust (50 GP)",
+    "description": "Ruby dust worth 50 GP, consumed by Continual Flame.",
+    "type": "spell_component",
+    "value": 50
+  },
+  {
+    "id": "jade_dust_10gp",
+    "name": "Jade Dust (10 GP)",
+    "description": "Jade dust worth 10 GP, consumed by Magic Mouth.",
+    "type": "spell_component",
+    "value": 10
+  },
+  {
+    "id": "diamond_dust_25gp",
+    "name": "Diamond Dust (25 GP)",
+    "description": "A pinch of diamond dust worth 25 GP, consumed by Nondetection.",
+    "type": "spell_component",
+    "value": 25
+  },
+  {
+    "id": "diamond_dust_200gp",
+    "name": "Powdered Diamond (200 GP)",
+    "description": "Powdered diamond worth 200 GP, consumed by Glyph of Warding.",
+    "type": "spell_component",
+    "value": 200
+  },
+  {
+    "id": "salt_silver_100gp",
+    "name": "Salt and Powdered Silver (100 GP)",
+    "description": "Salt and powdered silver worth 100 GP, consumed by Magic Circle.",
+    "type": "spell_component",
+    "value": 100
+  }
+]

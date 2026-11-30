@@ -39,8 +39,9 @@ through an owner decision as well as event checks and attacks. The Godot logic
 suite verifies the spell-save and death-save outcomes; owner-facing prompt
 integration and the concentration-save prompt still need an in-engine scenario.
 Thieves' Cant is not
-modeled, and only Thief level 3 ships. Weapon proficiency data is
-also broader than the 2024 Rogue's exact weapon list.
+modeled, and only Thief level 3 ships. Weapon proficiency is Simple
+plus Martial weapons with Finesse or Light (`martial_finesse`/`martial_light`,
+CXM-23); older saves keep the proficiency list they were saved with.
 Rules reference: [2024 Basic Rules, Rogue](https://www.dndbeyond.com/sources/dnd/br-2024/character-classes).
 
 <a id="srd-feature-inventory"></a>

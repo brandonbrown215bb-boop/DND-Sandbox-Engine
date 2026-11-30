@@ -826,7 +826,7 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 	if action in ["knock", "arcane_lock"] and character.untrained_worn_armor():
 		return failure("You cannot cast spells while wearing armor you lack training in.")
 	var alarm_areas: Array[Dictionary] = []
-	if action in ["open", "close", "lock", "unlock", "pick_lock", "pry", "force_open", "break_open", "bar", "unbar", "jam", "unjam", "close_unheld", "knock", "arcane_lock"]:
+	if action in ["open", "close", "lock", "unlock", "pick_lock", "pry", "seal", "force_open", "break_open", "bar", "unbar", "jam", "unjam", "close_unheld", "knock", "arcane_lock"]:
 		alarm_areas = LocalRoomAreas.touch_object(state, character.character_id, id, int(GameManager.campaign_elapsed_seconds))
 	var alarm_suffix := _alarm_alert_text(alarm_areas)
 	if action == "inspect":
@@ -877,7 +877,7 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 			if bool(object.get("open", false)): return failure("It is already open." + alarm_suffix)
 			var now_sec := int(GameManager.campaign_elapsed_seconds) if GameManager != null else 0
 			var break_dc := CombatObjectRules.effective_break_dc(object, now_sec)
-			var break_check := EventResolver.resolve_skill_check(character, {"ability": "STR", "skill": "Athletics", "context": "forcing_door", "dc": break_dc}, {}, check_context)
+			var break_check := EventResolver.resolve_skill_check(character, {"ability": "STR", "skill": "Athletics", "context": "forcing_door", "purpose": "leverage", "dc": break_dc}, {}, check_context)
 			if not bool(break_check.get("success", false)):
 				return {"success": false, "seconds": 6, "check": break_check, "message": "Forcing check %d vs DC %d: still holds." % [int(break_check.get("total", 0)), break_dc] + alarm_suffix}
 			object["open"] = true
@@ -911,27 +911,42 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 			if action == "lock" and bool(object.get("open", false)): return failure("Close it before locking." + alarm_suffix)
 			if not character.inventory.has_item(str(object.get("key_id", ""))): return failure("The matching key must be in your backpack." + alarm_suffix)
 			object["locked"] = action == "lock"
-		"pick_lock":
+		"pick_lock", "pry", "seal":
+			# CXM-32: an exact owned tool copy's task does the work; owning the tool is not proficiency.
 			var now_sec := int(GameManager.campaign_elapsed_seconds) if GameManager != null else 0
-			if not CombatObjectRules.is_locked(object, now_sec): return failure("It is already unlocked." + alarm_suffix)
-			if not character.inventory.has_item("thieves_tools"): return failure("Thieves' Tools are required." + alarm_suffix)
-			var lock_dc := CombatObjectRules.effective_lock_dc(object, now_sec)
-			var check := EventResolver.resolve_skill_check(character, {"ability": "DEX", "skill": "Sleight of Hand", "tool_id":"thieves_tools", "dc": lock_dc}, {}, check_context)
-			if not check["success"]: return {"success": false, "seconds": 6, "message": "Lock check %d vs DC %d: still locked." % [check["total"], check["dc"]] + alarm_suffix}
-			object["locked"] = false
-			if object.get("magical_lock") is Dictionary:
-				object["magical_lock"]["active"] = false
-		"pry":
-			var now_sec := int(GameManager.campaign_elapsed_seconds) if GameManager != null else 0
-			if (not bool(object.get("lockable", false)) and not CombatObjectRules.is_locked(object, now_sec)) or not CombatObjectRules.is_locked(object, now_sec) or bool(object.get("open", false)): return failure("There is no closed locked object to pry open." + alarm_suffix)
-			if not character.inventory.has_item("crowbar"): return failure("A Crowbar is required to pry this object open." + alarm_suffix)
-			var lock_dc := CombatObjectRules.effective_lock_dc(object, now_sec)
-			var pry_check := EventResolver.resolve_skill_check(character, {"ability": "STR", "skill": "Athletics", "context": "prying", "dc": lock_dc}, {}, check_context)
-			if not pry_check["success"]: return {"success": false, "seconds": 6, "message": "Prying check %d vs DC %d: still locked." % [pry_check["total"], pry_check["dc"]] + alarm_suffix}
-			object["locked"] = false
-			if object.get("magical_lock") is Dictionary:
-				object["magical_lock"]["active"] = false
-			object["open"] = true
+			if str(object.get("kind", "")) not in ["door", "container"]: return failure("That object has no lock or lid to work on." + alarm_suffix)
+			if action == "seal":
+				if bool(object.get("open", false)): return failure("Close it before sealing it." + alarm_suffix)
+				if bool(object.get("stuck", false)) or bool(object.get("jammed", false)): return failure("It is already sealed shut." + alarm_suffix)
+			elif not CombatObjectRules.is_locked(object, now_sec) or bool(object.get("open", false)): return failure("It is already unlocked." + alarm_suffix)
+			var options := ToolRules.operation_options(character, action)
+			if options.is_empty(): return failure({"pick_lock": "You need Thieves' Tools to pick a lock.", "pry": "You need Carpenter's or Smith's Tools to pry it open.", "seal": "You need Carpenter's Tools to seal it."}[action] + alarm_suffix)
+			var chosen: Dictionary = options[0]
+			if not instance_id.is_empty():
+				var picked := options.filter(func(o): return str(o.instance_id) == instance_id)
+				if picked.is_empty(): return failure("That tool copy can't do that." + alarm_suffix)
+				chosen = picked[0]
+			var refused := ToolRules.attempt_error(character, str(chosen.instance_id), str(chosen.task_id))
+			if not refused.is_empty(): return failure(refused + alarm_suffix)
+			var task := ToolRules.task(str(chosen.item_id), str(chosen.task_id))
+			# The object's own authored DC wins; otherwise the tool's listed DC. Arcane Lock adds its bonus.
+			var dc_key: String = {"pick_lock": "lock_dc", "pry": "pry_dc", "seal": "seal_dc"}[action]
+			var task_dc := int(object.get(dc_key, int(task.dc)))
+			if action != "seal" and CombatObjectRules.is_magical_locked(object, now_sec):
+				task_dc += int(object["magical_lock"].get("dc_bonus", 10)) if object.get("magical_lock") is Dictionary else 10
+			var tool_context := check_context.duplicate()
+			var check := ToolRules.roll(character, str(chosen.instance_id), str(chosen.task_id), task_dc, tool_context) if action != "pry" else _leverage_roll(character, chosen, task_dc, tool_context)
+			var label := str(task.name)
+			if not bool(check.success): return {"success": false, "seconds": 6, "check": check, "message": "%s %d vs DC %d: it holds." % [label, int(check.total), int(check.dc)] + alarm_suffix}
+			match action:
+				"seal":
+					CombatObjectRules.jam(object)
+				_:
+					object["locked"] = false
+					if object.get("magical_lock") is Dictionary:
+						object["magical_lock"]["active"] = false
+					if action == "pry": object["open"] = true
+			return {"success": true, "seconds": 6, "check": check, "message": "%s: %s %d vs DC %d — done." % [object["name"], label, int(check.total), int(check.dc)] + alarm_suffix}
 		"take":
 			if str(object.get("kind", "")) == "loose" and bool(object.get("fixed", false)): return failure("Detach the object before picking it up.")
 			if str(object.get("kind", "")) == "container" and not bool(object.get("open", false)): return failure("Open the container first.")
@@ -967,6 +982,17 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 	message += alarm_suffix
 	return {"success": true, "seconds": 6, "message": message}
 
+
+## Prying is a STR tool check where a Crowbar's leverage applies (SRD: Crowbar grants Advantage).
+static func _leverage_roll(character: Character, chosen: Dictionary, dc: int, context: Dictionary) -> Dictionary:
+	var item_id := str(chosen.item_id)
+	var data := ToolRules.check_data(item_id, ToolRules.task(item_id, str(chosen.task_id)), dc, str(chosen.instance_id))
+	data["purpose"] = "leverage"
+	var check := EventResolver.resolve_skill_check(character, data, {}, context)
+	check["tool_item_id"] = item_id
+	check["tool_instance_id"] = str(chosen.instance_id)
+	check["tool_task_id"] = str(chosen.task_id)
+	return check
 
 static func fire_bolt_object(state: Dictionary, id: String, character: Character, grid: HexGrid) -> Dictionary:
 	if ContainmentRules.involved(state, "object", id) or (character != null and not ContainmentRules.relation(state, "character", character.character_id).is_empty()): return failure("Internal targeting and occupied-container damage are unavailable.")

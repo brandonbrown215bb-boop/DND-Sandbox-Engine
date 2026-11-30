@@ -725,7 +725,12 @@ static func choose_spell_selection(c: Character, spell_ids: Array[String]) -> bo
 	if chosen_cantrips.size() != mini(cantrip_capacity, allowed_cantrips.size()) or chosen_spells.size() != mini(prepared_capacity, allowed_spells.size()):
 		return false
 	var previous: Variant = c.feature_choices.get(feature_id, [])
-	if previous is Array and not previous.is_empty() and (c.level > 1 or c.class_id == "cleric"):
+	# CXM-58: the class's spellcasting data declares when prepared spells change
+	# and how many; a Long Rest window only exists for long_rest sources.
+	var casting_effect := c.get_feature_effect("spellcasting")
+	var rest_open := c.spell_preparation_rest_open and str(casting_effect.get("replacement", "level")) == "long_rest"
+	var spell_swaps := int(casting_effect.get("replacement_count", 1)) if rest_open else 1
+	if previous is Array and not previous.is_empty() and (c.level > 1 or c.cleric_spells_trained):
 		var old_cantrips := 0
 		var old_spells := 0
 		for spell_id in previous:
@@ -744,23 +749,21 @@ static func choose_spell_selection(c: Character, spell_ids: Array[String]) -> bo
 			else:
 				removed_spells += 1
 		if c.class_id == "cleric":
-			if c.cleric_spells_trained and (removed_cantrips > (1 if c.cleric_cantrip_replacement_available else 0) or (removed_spells > 0 and not c.cleric_preparation_free_change)):
+			if c.cleric_spells_trained and (removed_cantrips > (1 if c.cleric_cantrip_replacement_available else 0) or (removed_spells > 0 and not rest_open) or removed_spells > spell_swaps):
 				return false
 		elif c.class_id == "wizard" and c.wizard_memorize_spell_pending:
 			if removed_cantrips != 0 or removed_spells != 1:
 				return false
-		elif not (c.class_id == "wizard" and c.wizard_preparation_free_change) and (removed_cantrips > 1 or removed_spells > 1):
+		elif removed_cantrips > 1 or removed_spells > spell_swaps:
 			return false
 		if chosen_cantrips.size() < mini(old_cantrips, cantrip_capacity) or chosen_spells.size() < mini(old_spells, prepared_capacity):
 			return false
 	c.feature_choices[feature_id] = seen.duplicate()
 	c.refresh_spell_selection_from_choices()
 	c.spell_choices_pending = chosen_cantrips.size() < cantrip_capacity or chosen_spells.size() < prepared_capacity
-	if c.class_id == "cleric":
-		c.cleric_spells_trained = true
-	c.cleric_preparation_free_change = false
+	c.cleric_spells_trained = true
+	c.spell_preparation_rest_open = false
 	c.cleric_cantrip_replacement_available = false
-	c.wizard_preparation_free_change = false
 	c.wizard_memorize_spell_pending = false
 	return true
 
@@ -1326,7 +1329,7 @@ static func saved_choices_error(dto: Dictionary) -> String:
 			if not signature_id is String or signature_id not in wizard_spellbook or seen_signature.has(signature_id) or int(signature_spell.get("level", -1)) != 3:
 				return "Wizard Signature Spells require two distinct level 3 spells in the spellbook"
 			seen_signature[signature_id] = true
-	for field in ["cleric_spells_trained", "cleric_preparation_free_change", "cleric_cantrip_replacement_available", "wizard_preparation_free_change", "wizard_memorize_spell_pending", "wizard_mastery_replacement_available"]:
+	for field in ["cleric_spells_trained", "cleric_preparation_free_change", "cleric_cantrip_replacement_available", "wizard_preparation_free_change", "spell_preparation_rest_open", "wizard_memorize_spell_pending", "wizard_mastery_replacement_available"]:
 		if dto.has(field) and not dto[field] is bool:
 			return "Wizard preparation state is invalid"
 	if bool(dto.get("wizard_mastery_replacement_available", false)) and (class_id != "wizard" or feature_level < 18):

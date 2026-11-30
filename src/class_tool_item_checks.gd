@@ -265,7 +265,7 @@ static func _focus_checks(check: Callable, druid: Character) -> void:
 	DataLoader.items.erase("focus_probe_staff")
 	var bad_item := focus_item.duplicate(true)
 	bad_item["id"] = "fixture:bad_focus_kind"
-	bad_item["type"] = "tool"
+	bad_item["type"] = "consumable"
 	var bad_class := DataLoader.get_character_class("druid").duplicate(true)
 	bad_class["id"] = "fixture:bad_focus_kinds"
 	bad_class["spellcasting_focus_kinds"] = "druidic"

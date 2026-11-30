@@ -213,8 +213,6 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 			return special
 	if str(cast.spell.get("id", "")) == "false_life":
 		return SpellWardResolver.false_life(cast)
-	if str(cast.spell.get("id", "")) == "divine_favor":
-		return SpellWardResolver.divine_favor(cast)
 	if str(cast.spell.get("id", "")) == "death_ward":
 		return SpellWardResolver.death_ward(cast)
 	if str(cast.spell.get("id", "")) == "sanctuary":

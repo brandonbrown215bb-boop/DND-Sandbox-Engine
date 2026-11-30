@@ -909,6 +909,18 @@ record, so only that caster benefits and only while the condition is held:
 - `check_advantage_to_find` gives that caster Advantage on those skills to find
   the holder. The combat Search (Perception) rolls a second d20 for that
   creature only. Out-of-combat Survival tracking has no consumer yet.
+- A record carrying `source_damage_rider` is a **mark**: the step fact
+  `target.marked_by_actor` is true while the holder keeps a condition from
+  that caster's rider record (Hunter's Mark, Hex or a renamed copy).
+- `holder_weapon_damage_rider` (same fields, `attack_roll_hit` only) rides on
+  the holder's own record instead (Divine Favor). Each weapon hit by the holder
+  adds that packet; two casts of the same spell add it once. Ending the source
+  removes it.
+
+The `guided` marker (Guiding Bolt) has `next_attack_against_advantage`: the
+next weapon, spell or multi-ray attack roll against its holder gets Advantage
+and uses the marker up, whoever attacks. The old `guiding_bolt` marker in
+saves behaves the same.
 
 A spell-level `retarget` lets a single-target Concentration spell move:
 

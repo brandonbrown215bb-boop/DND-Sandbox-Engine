@@ -48,15 +48,16 @@
     "value": 1
   },
   {
-    "id": "thieves_tools",
+    "id": "thieves_tools", "tool_use": {"ability": "DEX", "tasks": [{"id": "pick_lock", "name": "Pick a lock", "dc": 15, "skills": ["Sleight of Hand"], "operation": "pick_lock"}, {"id": "disarm_trap", "name": "Disarm a trap", "dc": 15, "skills": ["Sleight of Hand"], "blocked": "room traps don't exist yet (CXM-65)"}]},
     "name": "Thieves' Tools",
     "description": "A set of lockpicks and tools for disarming traps.",
     "type": "tool",
-    "effects": [{"type": "enable_check", "check_type": "lockpick"}],
+    "effects": [],
     "value": 25
   },
   {
     "id": "component_pouch",
+    "component_pouch": true,
     "weight": 2,
     "name": "Component Pouch",
     "description": "A pouch containing material components for spellcasting.",

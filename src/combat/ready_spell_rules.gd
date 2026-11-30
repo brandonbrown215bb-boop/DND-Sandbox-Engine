@@ -41,8 +41,8 @@ static func prepare(state: CombatState, actor: Character, selected: Dictionary, 
 	cast.spend_action_cost = func(_cost: String): return false
 	if not await SpellCastSelection.choose(cast, spell) or not own_turn_guard.call(): return {"success":false, "message":"The readied cast selection was cancelled or became stale."}
 	spell = cast.spell
-	cast.component_item_id = str(spell.get("material_component_item_id", spell.get("consumed_material_item_id", "")))
 	cast.component_instance_id = actor.inventory.required_spell_component_instance(spell)
+	cast.component_item_id = actor.inventory.required_spell_component_item_id(spell, cast.component_instance_id)
 	if not actor.inventory.has_required_spell_component(spell, str(SpellPermissionRules.selected_permission(actor, spell).get("class_id", actor.class_id))): return {"success":false, "message":"The readied spell needs its normal components now."}
 	if not cast.component_instance_id.is_empty(): cast.component_copy_validated = true
 	if not SpellCastResources.revalidate_selection(cast): return {"success":false, "message":"The readied cast became unavailable."}

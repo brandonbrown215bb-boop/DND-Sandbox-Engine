@@ -470,10 +470,11 @@ var wizard_spellbook: Array[String] = []
 ## Spells recorded free through spellbook_school_grant features, by school.
 var school_spellbook_grants: Dictionary = {}
 var wizard_spellbook_pending: int = 0
+## Set once any class finishes its first spell training (legacy name kept for saves).
 var cleric_spells_trained: bool = false
-var cleric_preparation_free_change: bool = false
 var cleric_cantrip_replacement_available: bool = false
-var wizard_preparation_free_change: bool = false
+## CXM-58: a Long Rest opened this class's declared preparation replacement window.
+var spell_preparation_rest_open: bool = false
 var wizard_memorize_spell_pending: bool = false
 var wizard_mastery_replacement_available: bool = false
 var wizard_spell_mastery: Dictionary = {}
@@ -632,7 +633,7 @@ func get_speed(ignore_restrained: bool = false) -> int:
 				if int(key) <= level and int(key) > threshold:
 					threshold = int(key)
 			movement_bonus += int(table[str(threshold)]) if threshold > 0 else int(effect.get("bonus", 0))
-	var effective_speed := maxi(0, speed + movement_bonus + SourceBenefitRules.total(self, "speed") + get_modifier("stat", "speed") - exhaustion_level - SpellEffects.condition_amount(self, "speed_reduced") - armor_speed_penalty())
+	var effective_speed := maxi(0, speed + movement_bonus + SourceBenefitRules.total(self, "speed") + get_modifier("stat", "speed") - exhaustion_level - SpellEffects.condition_amount(self, "speed_reduced") - armor_speed_penalty() - FighterRules.creature_slow_penalty(self))
 	return _cap_load_speed(CombatAction.marker_speed(self, effective_speed), 1)
 
 
@@ -2009,14 +2010,21 @@ func is_proficient_in_save(ability: String) -> bool:
 	return false
 
 
-## Weapon proficiency can come from a category, a named weapon, or a species feature.
+## Weapon proficiency can come from a category, a property-qualified category
+## ("martial_light": Martial weapons with Light), a named weapon kind, or a
+## species feature. A renamed copy counts as its weapon_kind (CXM-23).
 func is_proficient_with_weapon(weapon: Dictionary) -> bool:
 	if weapon.is_empty():
 		return false
-	var weapon_id := str(weapon.get("id", ""))
+	var weapon_id := FighterRules.weapon_kind(weapon)
 	var weapon_category := str(weapon.get("weapon_type", ""))
-	if weapon_category in weapon_proficiencies or weapon_id in weapon_proficiencies:
+	if weapon_category in weapon_proficiencies or weapon_id in weapon_proficiencies or str(weapon.get("id", "")) in weapon_proficiencies:
 		return true
+	var properties: Array = weapon.get("properties", [])
+	for entry in weapon_proficiencies:
+		var text := str(entry)
+		if not weapon_category.is_empty() and text.begins_with(weapon_category + "_") and text.substr(weapon_category.length() + 1) in properties:
+			return true
 	var owned_features: Array = features.duplicate()
 	owned_features.append_array(DataLoader.get_race(race_id).get("features", []))
 	for feature in owned_features:
@@ -2369,11 +2377,11 @@ func long_rest(recover_hit_dice: bool = false) -> void:
 			conditions["exhaustion"] = exhaustion_level
 	end_rage()
 	_restore_wizard_signature_spells()
-	if class_id == "cleric":
-		cleric_preparation_free_change = true
+	var spellcasting_effect := get_feature_effect("spellcasting")
+	if not get_spellcasting_feature_id().is_empty() and not bool(spellcasting_effect.get("separate_repertoire", false)) and str(spellcasting_effect.get("replacement", "level")) == "long_rest":
+		spell_preparation_rest_open = true
 		spell_choices_pending = true
 	if class_id == "wizard":
-		wizard_preparation_free_change = true
 		wizard_mastery_replacement_available = has_feature("wizard_spell_mastery")
 		wizard_memorize_spell_pending = false
 		spell_choices_pending = true
@@ -3038,9 +3046,8 @@ func to_dict() -> Dictionary:
 		"school_spellbook_grants": school_spellbook_grants.duplicate(true),
 		"wizard_spellbook_pending": wizard_spellbook_pending,
 		"cleric_spells_trained": cleric_spells_trained,
-		"cleric_preparation_free_change": cleric_preparation_free_change,
+		"spell_preparation_rest_open": spell_preparation_rest_open,
 		"cleric_cantrip_replacement_available": cleric_cantrip_replacement_available,
-		"wizard_preparation_free_change": wizard_preparation_free_change,
 		"wizard_memorize_spell_pending": wizard_memorize_spell_pending,
 		"wizard_mastery_replacement_available": wizard_mastery_replacement_available,
 		"wizard_spell_mastery": wizard_spell_mastery.duplicate(true),
@@ -3254,9 +3261,9 @@ func from_dict(data: Dictionary) -> void:
 				if str(val) in wizard_spellbook and str(val) not in granted: granted.append(str(val))
 			school_spellbook_grants[str(school)] = granted
 	cleric_spells_trained = bool(data.get("cleric_spells_trained", false))
-	cleric_preparation_free_change = bool(data.get("cleric_preparation_free_change", false))
+	# Legacy saves stored the window as two class-named flags.
+	spell_preparation_rest_open = bool(data.get("spell_preparation_rest_open", false)) or bool(data.get("cleric_preparation_free_change", false)) or bool(data.get("wizard_preparation_free_change", false))
 	cleric_cantrip_replacement_available = bool(data.get("cleric_cantrip_replacement_available", false))
-	wizard_preparation_free_change = bool(data.get("wizard_preparation_free_change", false))
 	wizard_memorize_spell_pending = bool(data.get("wizard_memorize_spell_pending", false))
 	wizard_mastery_replacement_available = bool(data.get("wizard_mastery_replacement_available", false))
 	wizard_spell_mastery = data.get("wizard_spell_mastery", {}).duplicate(true)

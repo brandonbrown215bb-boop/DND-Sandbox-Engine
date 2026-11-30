@@ -4,6 +4,7 @@ class_name FighterChecks
 extends RefCounted
 
 static func run(check: Callable) -> void:
+	_data_mastery_checks(check)
 	var c := _fighter()
 	for level in range(1, 21):
 		check.call(c.level == level, "Fighter reaches level %d through normal progression" % level)
@@ -259,6 +260,39 @@ static func run(check: Callable) -> void:
 	var death_reroll := fallen.make_death_save()
 	check.call(death_reroll["natural"] == 10 and fallen.death_save_successes == 1 and fallen.death_save_failures == 0 and fallen.feature_uses["fighter_indomitable"] == 0, "Indomitable rerolls a failed death save before recording success or failure")
 	randomize()
+
+## CXM-23: mastery and weapon properties come from item data, so renamed and
+## variant weapons work without an ID map.
+static func _data_mastery_checks(check: Callable) -> void:
+	var kinds := FighterRules.available_weapons()
+	check.call(kinds.size() == 38 and "musket" in kinds and "pistol" in kinds and kinds.all(func(id): return str(DataLoader.get_item(id).get("mastery", "")) in FighterRules.MASTERY_PROPERTIES), "All 38 SRD weapon kinds carry a mastery in item data, including Musket and Pistol")
+	check.call("druidic_focus_quarterstaff" not in kinds, "A variant weapon is trained through its kind, not offered as its own choice")
+	var f := _fighter()
+	check.call(FighterRules.mastery(f, DataLoader.get_item("longsword")) == "sap" and FighterRules.mastery(f, DataLoader.get_item("dagger")) == "", "Trained longsword uses Sap from data; untrained dagger gets nothing")
+	DataLoader.items["fixture:old_reliable"] = {"id": "fixture:old_reliable", "name": "Old Reliable", "type": "weapon", "weapon_kind": "longsword", "weapon_type": "martial", "damage": "1d8", "versatile_damage": "1d10", "damage_type": "slashing", "properties": ["versatile"], "ability": "STR", "range": 1}
+	DataLoader.items["fixture:moon_glaive"] = {"id": "fixture:moon_glaive", "name": "Moon Glaive", "type": "weapon", "weapon_type": "martial", "mastery": "graze", "damage": "1d10", "damage_type": "slashing", "properties": ["heavy", "reach", "two_handed"], "ability": "STR", "range": 2}
+	check.call(FighterRules.mastery(f, DataLoader.get_item("fixture:old_reliable")) == "sap", "A renamed longsword copy inherits its kind's mastery for a longsword-trained Fighter")
+	check.call(FighterRules.mastery(f, DataLoader.get_item("fixture:moon_glaive")) == "" and "fixture:moon_glaive" in FighterRules.available_weapons(), "A new weapon ID with authored mastery is offered for training but inactive until trained")
+	f.fighter_training["mastery_swaps"] = 1
+	check.call(FighterRules.choose_mastery(f, "fixture:moon_glaive", 2) and FighterRules.mastery(f, DataLoader.get_item("fixture:moon_glaive")) == "graze", "Training the new weapon ID activates its authored mastery")
+	f.fighter_training["tactical_master"] = "push"
+	check.call(FighterRules.mastery(f, DataLoader.get_item("fixture:moon_glaive")) == "graze", "Tactical Master choice is ignored before the feature is gained")
+	DataLoader.items.erase("fixture:old_reliable")
+	DataLoader.items.erase("fixture:moon_glaive")
+	check.call(FighterRules.weapon_definition_error({"id": "x", "type": "weapon", "mastery": "stab"}) != "" and FighterRules.weapon_definition_error({"id": "x", "type": "weapon", "properties": ["reach"], "range": 1}) != "" and FighterRules.weapon_definition_error(DataLoader.get_item("whip")) == "", "Weapon loading rejects unknown masteries and Reach without reach")
+	var scores := AbilityScores.new()
+	scores.from_dict({"STR": 10, "DEX": 16, "CON": 12, "INT": 10, "WIS": 14, "CHA": 10})
+	var monk := Character.new()
+	monk.initialize("Mastery Monk", "human", "monk", scores)
+	var rogue := Character.new()
+	rogue.initialize("Mastery Rogue", "human", "rogue", scores)
+	check.call(monk.is_proficient_with_weapon(DataLoader.get_item("shortsword")) and monk.is_proficient_with_weapon(DataLoader.get_item("scimitar")) and not monk.is_proficient_with_weapon(DataLoader.get_item("longsword")), "Monk Martial proficiency covers Light Martial weapons only")
+	check.call(rogue.is_proficient_with_weapon(DataLoader.get_item("rapier")) and rogue.is_proficient_with_weapon(DataLoader.get_item("whip")) and rogue.is_proficient_with_weapon(DataLoader.get_item("hand_crossbow")) and not rogue.is_proficient_with_weapon(DataLoader.get_item("longsword")) and not rogue.is_proficient_with_weapon(DataLoader.get_item("longbow")), "Rogue Martial proficiency covers Finesse or Light weapons only")
+	var rogue_kinds := FighterRules.eligible_mastery_weapons(rogue)
+	check.call(rogue.has_feature_effect("weapon_mastery") and "rapier" in rogue_kinds and "shortbow" in rogue_kinds and "longsword" not in rogue_kinds and not FighterRules.choose_mastery(rogue, "longsword"), "Mastery choices are limited to proficient weapon kinds")
+	check.call(int(DataLoader.get_item("longbow").get("long_range_feet", 0)) == 600 and int(DataLoader.get_item("dagger").get("normal_range_feet", 0)) == 20 and CombatAction.weapon_range_hexes(DataLoader.get_item("javelin")) == 24 and CombatAction.weapon_range_hexes(DataLoader.get_item("longsword")) == 1, "Ranged and Thrown weapons carry SRD normal/long ranges; melee reach is unchanged")
+	var staff := DataLoader.get_item("staff_of_striking")
+	check.call(str(staff.get("versatile_damage", "")) == "1d8" and str(DataLoader.get_item("sword_of_vengeance").get("versatile_damage", "")) == "1d10", "Versatile magic weapons keep their two-handed die in data")
 
 static func _fighter() -> Character:
 	var scores := AbilityScores.new()

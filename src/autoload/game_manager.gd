@@ -466,6 +466,8 @@ func advance_campaign_time(elapsed_seconds: int) -> Array[Dictionary]:
 	animal_messenger_deliveries.assign(result.get("deliveries", []))
 	var notifications: Array[Dictionary] = result.get("notifications", [])
 	notifications.append_array(containment_receipts)
+	for message in ToolRules.prune_expired(PartyManager.characters.values(), saved_local_room_states(), campaign_elapsed_seconds): # CXM-52: timed tool outputs fall apart.
+		notifications.append({"message": message})
 	for receipt in work_receipts:
 		if receipt is Dictionary and receipt.has("message"): notifications.append(receipt)
 	for receipt in recovery_receipts:

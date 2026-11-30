@@ -27,8 +27,9 @@ Ordinary Attack checks ammunition and hands before payment or RNG, snapshots the
 exact weapon identity before activation choices, rechecks it after a choice, then
 detaches one piece at commitment. A Shield or a second occupied weapon hand
 prevents loading. One-handed offhand profiles can load when the main hand is empty.
-The other hand supports a two-handed weapon during the shot. Existing native
-Loading limits the ordinary Attack action to one shot. Readied attacks check the
+The other hand supports a two-handed weapon during the shot. Loading allows one
+shot per exact weapon copy per action; the Attack action keeps its other swings
+for a different weapon (CXM-23). Readied attacks check the
 same eligibility before paying their Reaction. Shared `weapon_attack` casts check
 ammunition before spell payment and after asynchronous choices; their nested
 attack uses the same debit host.
@@ -58,10 +59,20 @@ invalid copies, duplicate ownership, reused inventory serials and disagreeing
 player/party mirrors before session replacement. Retained copies participate in
 the existing global ownership check alongside inventories and room contents.
 
+## Catalog (CXM-23)
+
+The nine SRD ammunition weapons declare the `ammunition` property and a kind:
+`arrow` (Shortbow, Longbow), `bolt` (the three crossbows), `sling_bullet`,
+`firearm_bullet` (Musket, Pistol) and `needle` (Blowgun). `srd_gear.json`
+supplies one piece of each (`arrows`, `bolts`, `sling_bullets`,
+`firearm_bullets`, `needles`) at SRD per-piece weight and price, plus the
+20-piece `crossbow_bolt_case`. Starting kits that grant arrows feed their bows;
+a bow or crossbow with no matching piece carried refuses the shot. The Crown
+town weapon stall offers arrows beside its shortbow.
+
 ## Boundary
 
-This supplies the ammunition primitive and neutral loaded executable data. It
-does not enable Crown catalogs, package grants, merchant purchase lots, monster
+This does not add package grants, merchant purchase lots, monster
 ammunition inventories or corrosion/destruction of fired ammunition. When the
 latter consumer is wired it must exclude destroyed pieces before recovery.
 No general liquids, S-237/S-238 completion, backgrounds or multiclass support is

@@ -208,6 +208,8 @@
             "spell_lists": [
               "ranger"
             ],
+            "replacement": "long_rest",
+            "replacement_count": 1,
             "default_prepared_spells": [
               "hunters_mark"
             ],

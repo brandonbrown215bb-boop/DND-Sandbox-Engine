@@ -267,6 +267,9 @@
       "M"
     ],
     "material": "gold dust worth 25+ GP, which the spell consumes",
+    "material_component_item_id": "gold_dust_25gp",
+    "material_component_cost": 25,
+    "material_component_consumed": true,
     "duration": "Until dispelled",
     "concentration": false
   },
@@ -319,6 +322,8 @@
       "M"
     ],
     "material": "specially marked sticks, bones, cards, or other divinatory tokens worth 25+ GP",
+    "material_component_item_id": "divinatory_tokens_25gp",
+    "material_component_cost": 25,
     "duration": "Instantaneous",
     "concentration": false
   },
@@ -830,6 +835,8 @@
       "M"
     ],
     "material": "a focus worth 100+ GP, either a jeweled horn for hearing or a glass eye for seeing",
+    "material_component_item_ids": ["clairvoyance_jeweled_horn_100gp", "clairvoyance_glass_eye_100gp"],
+    "material_component_cost": 100,
     "duration": "Concentration, up to 10 minutes",
     "concentration": true
   },
@@ -1015,6 +1022,9 @@
       "M"
     ],
     "material": "ruby dust worth 50+ GP, which the spell consumes",
+    "material_component_item_id": "ruby_dust_50gp",
+    "material_component_cost": 50,
+    "material_component_consumed": true,
     "duration": "Until dispelled",
     "concentration": false
   },
@@ -1362,6 +1372,8 @@
       "M"
     ],
     "material": "1 Copper Piece",
+    "material_component_item_id": "copper_piece",
+    "material_component_cost": 0.01,
     "duration": "Concentration, up to 1 minute",
     "concentration": true
   },
@@ -2120,6 +2132,9 @@
       "M"
     ],
     "material": "powdered diamond worth 200+ GP, which the spell consumes",
+    "material_component_item_id": "diamond_dust_200gp",
+    "material_component_cost": 200,
+    "material_component_consumed": true,
     "duration": "Until dispelled or triggered",
     "concentration": false,
     "damage_type_options": [
@@ -2633,6 +2648,9 @@
       "M"
     ],
     "material": "ink worth 10+ GP, which the spell consumes",
+    "material_component_item_id": "ink",
+    "material_component_cost": 10,
+    "material_component_consumed": true,
     "duration": "10 days",
     "concentration": false
   },
@@ -3062,6 +3080,9 @@
       "M"
     ],
     "material": "salt and powdered silver worth 100+ GP, which the spell consumes",
+    "material_component_item_id": "salt_silver_100gp",
+    "material_component_cost": 100,
+    "material_component_consumed": true,
     "duration": "1 hour",
     "concentration": false
   },
@@ -3108,6 +3129,9 @@
       "M"
     ],
     "material": "jade dust worth 10+ GP, which the spell consumes",
+    "material_component_item_id": "jade_dust_10gp",
+    "material_component_cost": 10,
+    "material_component_consumed": true,
     "duration": "Until dispelled",
     "concentration": false
   },
@@ -3412,6 +3436,9 @@
       "M"
     ],
     "material": "a pinch of diamond dust worth 25+ GP, which the spell consumes",
+    "material_component_item_id": "diamond_dust_25gp",
+    "material_component_cost": 25,
+    "material_component_consumed": true,
     "duration": "8 hours",
     "concentration": false
   },
@@ -4245,6 +4272,7 @@
       "M"
     ],
     "material": "mistletoe",
+    "required_weapon_kinds": ["club", "quarterstaff"],
     "duration": "1 minute",
     "duration_seconds": 60,
     "effects": [
@@ -4953,6 +4981,9 @@
       "M"
     ],
     "material": "a pair of platinum rings worth 50+ GP each, which you and the target must wear for the duration",
+    "material_component_item_id": "platinum_ring_50gp",
+    "material_component_cost": 50,
+    "material_component_role": "worn",
     "duration": "1 hour",
     "concentration": false
   },

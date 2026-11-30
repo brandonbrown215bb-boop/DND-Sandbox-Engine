@@ -12,6 +12,11 @@
   {"id": "robe", "name": "Robe", "description": "A simple travel robe.", "weight": 4, "type": "tool", "value": 1},
   {"id": "arrows", "name": "Arrow", "description": "One Arrow; sold in bundles of 20 for 1 GP.", "weight": 0.05, "type": "ammunition", "ammunition_kind": "arrow", "purchase_quantity": 20, "value": 0.05},
   {"id": "quiver", "name": "Quiver", "description": "A Quiver holds up to 20 Arrows.", "weight": 1, "type": "tool", "value": 1, "container": {"compartments": [{"id": "pieces", "item_types": ["ammunition"], "max_count": 20}]}},
+  {"id": "bolts", "name": "Bolt", "description": "One crossbow Bolt; sold in bundles of 20 for 1 GP.", "weight": 0.075, "type": "ammunition", "ammunition_kind": "bolt", "purchase_quantity": 20, "value": 0.05},
+  {"id": "sling_bullets", "name": "Sling Bullet", "description": "One Sling Bullet; sold in bundles of 20 for 4 CP.", "weight": 0.075, "type": "ammunition", "ammunition_kind": "sling_bullet", "purchase_quantity": 20, "value": 0.002},
+  {"id": "firearm_bullets", "name": "Firearm Bullet", "description": "One Firearm Bullet; sold in bundles of 10 for 3 GP.", "weight": 0.2, "type": "ammunition", "ammunition_kind": "firearm_bullet", "purchase_quantity": 10, "value": 0.3},
+  {"id": "needles", "name": "Blowgun Needle", "description": "One Blowgun Needle; sold in bundles of 50 for 1 GP.", "weight": 0.02, "type": "ammunition", "ammunition_kind": "needle", "purchase_quantity": 50, "value": 0.02},
+  {"id": "crossbow_bolt_case", "name": "Crossbow Bolt Case", "description": "A Crossbow Bolt Case holds up to 20 Bolts.", "weight": 1, "type": "tool", "value": 1, "container": {"compartments": [{"id": "pieces", "item_types": ["ammunition"], "max_count": 20}]}},
   {"id": "travelers_clothes", "name": "Traveler's Clothes", "description": "Sturdy clothes for travel.", "weight": 4, "type": "tool", "value": 2},
   {"id": "pouch", "name": "Pouch", "description": "A cloth or leather pouch holding up to 6 pounds within one-fifth of a cubic foot.", "weight": 1, "type": "tool", "value": 0.5, "container": {"compartments": [{"id": "main", "max_weight": 6}]}},
   {"id": "candle", "name": "Candle", "description": "For 1 hour, a lit Candle sheds Bright Light in a 5-foot radius and Dim Light for an additional 5 feet. Weight not listed.", "type": "consumable", "action_cost": "bonus_action", "effects": [], "light_source": {"bright_radius_feet": 5, "dim_radius_feet": 10, "duration_seconds": 3600}, "value": 0.01},
@@ -45,6 +50,7 @@
   },
   {
     "id": "arcane_crystal",
+    "spellcasting_focus_kind": "arcane",
     "weight": 1,
     "name": "Crystal (Arcane Focus)",
     "description": "A crystal used to channel arcane spells. Can replace material components without a listed cost.",
@@ -58,6 +64,7 @@
   },
   {
     "id": "arcane_orb",
+    "spellcasting_focus_kind": "arcane",
     "weight": 3,
     "name": "Orb (Arcane Focus)",
     "description": "A polished orb used to channel arcane spells. Can replace material components without a listed cost.",
@@ -71,6 +78,7 @@
   },
   {
     "id": "arcane_rod",
+    "spellcasting_focus_kind": "arcane",
     "weight": 2,
     "name": "Rod (Arcane Focus)",
     "description": "A rod used to channel arcane spells. Can replace material components without a listed cost.",
@@ -84,6 +92,7 @@
   },
   {
     "id": "arcane_staff",
+    "spellcasting_focus_kind": "arcane",
     "weight": 4,
     "name": "Staff (Arcane Focus)",
     "description": "A carved staff used to channel arcane spells. Can replace material components without a listed cost.",
@@ -97,6 +106,7 @@
   },
   {
     "id": "arcane_wand",
+    "spellcasting_focus_kind": "arcane",
     "weight": 1,
     "name": "Wand (Arcane Focus)",
     "description": "A slender wand used to channel arcane spells. Can replace material components without a listed cost.",
@@ -181,26 +191,14 @@
     "id": "crowbar",
     "weight": 5,
     "name": "Crowbar",
-    "description": "An iron bar that grants leverage when forcing doors, crates, and lids.",
+    "description": "Using a Crowbar gives you Advantage on Strength checks where its leverage can be applied: forcing a door or lid open, or prying with tools.",
     "type": "tool",
-    "effects": [
-      {
-        "type": "skill_bonus",
-        "skill": "Athletics",
-        "bonus": 2,
-        "context": "prying"
-      },
-      {
-        "type": "skill_bonus",
-        "skill": "Athletics",
-        "bonus": 2,
-        "context": "forcing_door"
-      }
-    ],
+    "effects": [{"type": "check_advantage", "abilities": ["STR"], "purposes": ["leverage"]}],
     "value": 2
   },
   {
-    "id": "lute",
+    "id": "lute", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 2,
     "name": "Lute",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -210,6 +208,7 @@
   },
   {
     "id": "wooden_staff",
+    "spellcasting_focus_kind": "druidic",
     "weight": 4,
     "name": "Wooden Staff (Druidic Focus)",
     "description": "A staff of living wood used to channel druidic spells.",
@@ -301,7 +300,8 @@
     "value": 50
   },
   {
-    "id": "bagpipes",
+    "id": "bagpipes", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 6,
     "name": "Bagpipes",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -310,7 +310,8 @@
     "value": 30
   },
   {
-    "id": "drum",
+    "id": "drum", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 3,
     "name": "Drum",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -319,7 +320,8 @@
     "value": 6
   },
   {
-    "id": "dulcimer",
+    "id": "dulcimer", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 10,
     "name": "Dulcimer",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -328,7 +330,8 @@
     "value": 25
   },
   {
-    "id": "flute",
+    "id": "flute", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 1,
     "name": "Flute",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -337,7 +340,8 @@
     "value": 2
   },
   {
-    "id": "horn",
+    "id": "horn", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 2,
     "name": "Horn",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -346,7 +350,8 @@
     "value": 3
   },
   {
-    "id": "lyre",
+    "id": "lyre", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 2,
     "name": "Lyre",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -355,7 +360,8 @@
     "value": 30
   },
   {
-    "id": "pan_flute",
+    "id": "pan_flute", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 2,
     "name": "Pan Flute",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -364,7 +370,8 @@
     "value": 12
   },
   {
-    "id": "shawm",
+    "id": "shawm", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 1,
     "name": "Shawm",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -373,7 +380,8 @@
     "value": 2
   },
   {
-    "id": "viol",
+    "id": "viol", "tool_use": {"ability": "CHA", "tasks": [{"id": "play_known_tune", "name": "Play a known tune", "dc": 10, "skills": ["Performance"]}, {"id": "improvise_song", "name": "Improvise a song", "dc": 15, "skills": ["Performance"]}]},
+    "spellcasting_focus_kind": "musical_instrument",
     "weight": 1,
     "name": "Viol",
     "description": "A musical instrument. Bards can use it as a spellcasting focus.",
@@ -382,7 +390,7 @@
     "value": 30
   },
   {
-    "id": "dice_set",
+    "id": "dice_set", "tool_use": {"ability": "WIS", "tasks": [{"id": "spot_cheating", "name": "Discern whether someone is cheating", "dc": 10, "skills": ["Insight"]}, {"id": "win_game", "name": "Win the game", "dc": 20}]},
     "name": "Gaming Set (Dice)",
     "description": "A gaming set. Ability: Wisdom. Utilize: Discern whether someone is cheating (DC 10), or win the game (DC 20).",
     "type": "tool",
@@ -390,7 +398,7 @@
     "value": 0.1
   },
   {
-    "id": "dragonchess_set",
+    "id": "dragonchess_set", "tool_use": {"ability": "WIS", "tasks": [{"id": "spot_cheating", "name": "Discern whether someone is cheating", "dc": 10, "skills": ["Insight"]}, {"id": "win_game", "name": "Win the game", "dc": 20}]},
     "name": "Gaming Set (Dragonchess)",
     "description": "A gaming set. Ability: Wisdom. Utilize: Discern whether someone is cheating (DC 10), or win the game (DC 20).",
     "type": "tool",
@@ -398,7 +406,7 @@
     "value": 1
   },
   {
-    "id": "playing_card_set",
+    "id": "playing_card_set", "tool_use": {"ability": "WIS", "tasks": [{"id": "spot_cheating", "name": "Discern whether someone is cheating", "dc": 10, "skills": ["Insight"]}, {"id": "win_game", "name": "Win the game", "dc": 20}]},
     "name": "Gaming Set (Playing Cards)",
     "description": "A gaming set. Ability: Wisdom. Utilize: Discern whether someone is cheating (DC 10), or win the game (DC 20).",
     "type": "tool",
@@ -406,7 +414,7 @@
     "value": 0.5
   },
   {
-    "id": "three_dragon_ante_set",
+    "id": "three_dragon_ante_set", "tool_use": {"ability": "WIS", "tasks": [{"id": "spot_cheating", "name": "Discern whether someone is cheating", "dc": 10, "skills": ["Insight"]}, {"id": "win_game", "name": "Win the game", "dc": 20}]},
     "name": "Gaming Set (Three-Dragon Ante)",
     "description": "A gaming set. Ability: Wisdom. Utilize: Discern whether someone is cheating (DC 10), or win the game (DC 20).",
     "type": "tool",

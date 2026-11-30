@@ -9,6 +9,7 @@
   },
   {
     "id": "gentle_repose_copper",
+    "material_worth_gp": 0.02,
     "name": "Gentle Repose component packet (2 CP)",
     "description": "A merchant-prepared packet containing the two copper coins consumed by Gentle Repose. The packet's shop price is 1 GP.",
     "type": "spell_component",

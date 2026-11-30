@@ -29,6 +29,7 @@
     "description": "A cursed magic weapon that requires attunement. Attuning to it binds the curse to the wielder. While cursed, the wielder cannot voluntarily end attunement; Remove Curse can break that attunement.",
     "type": "weapon",
     "damage": "1d8",
+    "versatile_damage": "1d10",
     "damage_type": "slashing",
     "ability": "STR",
     "range": 1,

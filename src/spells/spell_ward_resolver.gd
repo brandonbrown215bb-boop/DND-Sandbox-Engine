@@ -11,11 +11,6 @@ static func false_life(cast: SpellResolutionContext) -> Dictionary:
 	return {"success": true, "hit": true, "damage": 0, "temporary_hp": cast.caster.temp_hp, "message": "%s gains %d temporary Hit Points from False Life." % [cast.caster.character_name, cast.caster.temp_hp]}
 
 
-static func divine_favor(cast: SpellResolutionContext) -> Dictionary:
-	SpellEffects.grant_divine_favor(cast.caster, cast.effect_cast)
-	return {"success": true, "hit": true, "damage": 0, "effect_cast": cast.effect_cast, "message": "%s's weapon attacks deal an extra 1d4 Radiant damage on a hit for 1 minute." % cast.caster.character_name}
-
-
 static func death_ward(cast: SpellResolutionContext) -> Dictionary:
 	SpellEffects.grant_death_ward(cast.target, cast.effect_cast)
 	var target_name: String = cast.target.character_name if cast.target is Character else str(cast.target.get("name", "The creature"))

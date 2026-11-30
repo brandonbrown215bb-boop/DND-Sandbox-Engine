@@ -2,7 +2,7 @@
 class_name CombatUtilizeRules
 extends RefCounted
 
-const ACTIONS := ["open", "close", "lock", "unlock", "pick_lock", "pry", "force_open", "bar", "unbar", "jam", "unjam", "extinguish", "take", "put"]
+const ACTIONS := ["open", "close", "lock", "unlock", "pick_lock", "pry", "seal", "force_open", "bar", "unbar", "jam", "unjam", "extinguish", "take", "put"]
 
 
 static func error(state: CombatState, actor: Character, room: Dictionary, object: Dictionary, position: Vector2i) -> String:
@@ -55,7 +55,7 @@ static func options(object: Dictionary) -> Array[String]:
 			if CombatObjectRules.is_locked(object): result.append_array(["pick_lock", "pry"])
 			result.append("force_open")
 			if object.get("barrable", false) and not object.get("barred", false): result.append("bar")
-			if not object.get("stuck", false) and not object.get("jammed", false): result.append("jam")
+			if not object.get("stuck", false) and not object.get("jammed", false): result.append_array(["jam", "seal"])
 		if object.get("barred", false): result.append("unbar")
 		if object.get("stuck", false) or object.get("jammed", false): result.append("unjam")
 	if object.get("burning", false): result.append("extinguish")
@@ -87,6 +87,18 @@ static func request(state: CombatState, actor: Character, object: Dictionary, cu
 			labels[str(record.instance_id)] = InventoryCopies.display_name(record, ids.size())
 		instance_id = await state.hud._request_popup_choice("Utilize: choose the exact item", ids, labels)
 		if instance_id.is_empty(): return {"status":"ignored"}
+	elif action in ["pick_lock", "pry", "seal"]:
+		# CXM-32: choose the exact tool copy when more than one can do it; none refuses unpaid in interact.
+		var tools := ToolRules.operation_options(actor, action)
+		if tools.size() > 1:
+			var ids: Array[String] = []
+			labels = {}
+			for option in tools:
+				ids.append(str(option.instance_id))
+				labels[str(option.instance_id)] = str(option.label)
+			instance_id = await state.hud._request_popup_choice("Utilize: choose the tool", ids, labels)
+			if instance_id.is_empty(): return {"status":"ignored"}
+			if not current.call(): return {"status":"stale"}
 	return settle(state, actor, room, object, position, action, instance_id, current, pay)
 
 

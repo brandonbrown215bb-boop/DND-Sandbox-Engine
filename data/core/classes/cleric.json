@@ -1,5 +1,6 @@
 {
   "id": "cleric",
+  "spellcasting_focus_kinds": ["holy"],
   "name": "Cleric",
   "description": "A divine spellcaster using Wisdom. Base-class rules follow SRD 5.2.1; supported spell and feat choices remain curated.",
   "hit_die": "d8",
@@ -187,6 +188,8 @@
             "spell_lists": [
               "cleric"
             ],
+            "replacement": "long_rest",
+            "replacement_count": 100,
             "default_cantrips": [
               "guidance",
               "sacred_flame",

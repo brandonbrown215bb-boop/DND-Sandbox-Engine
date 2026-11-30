@@ -57,6 +57,7 @@ var extinguish_light_button: Button
 var refuel_button: Button
 var use_portion_button: Button
 var pour_button: Button
+var use_tool_button: Button
 var encounter_button: Button
 var pending_teleport_spell := ""
 var pending_water_area_mode := ""
@@ -289,6 +290,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	pour_button = _add_button(item_action_row, "Pour", func():
 		var source_id := _selected(items)
 		choose_exact("Pour into which container?", QuantityRules.pour_options(actor().inventory, source_id), func(o): return QuantityRules.pour_option(actor().inventory, _selected(items), o), func(): return QuantityRules.pour_refusal(actor().inventory, _selected(items)), true))
+	use_tool_button = _add_button(item_action_row, "Use tool", func(): _use_tool())
 	# S-066: start, join or stop qualified work on the selected copy.
 	_add_button(item_action_row, "Start work", func(): _result(WorkRules.start(actor(), _selected(items))))
 	# Batch 074: offer every other member's active work; the pick is rechecked (site proximity included) when confirmed.
@@ -443,6 +445,7 @@ func _refresh_item_actions() -> void:
 	if extinguish_light_button != null: extinguish_light_button.disabled = not can_act or not LightSourceRules.is_lit(record)
 	if refuel_button != null: refuel_button.disabled = not can_act or not LightSourceRules.can_refuel(actor().inventory, str(record.get("instance_id", "")))
 	if use_portion_button != null: use_portion_button.disabled = not can_act or QuantityRules.portion_options(actor().inventory, str(record.get("instance_id", "")), actor()).is_empty()
+	if use_tool_button != null: use_tool_button.disabled = not can_act or ToolRules.hand_tasks(str(record.get("definition_id", ""))).is_empty()
 	if pour_button != null: pour_button.disabled = not can_act or not QuantityRules.has_measured(record) or QuantityRules.amount(record) <= QuantityRules.EPSILON
 
 func click(position: Vector2i) -> void:
@@ -878,9 +881,12 @@ func refresh() -> void:
 			_add_button(action_row, "Close" if object.get("open", false) else "Open", func(): _interact("close" if object.get("open", false) else "open"))
 			if object.get("lockable", false):
 				_add_button(action_row, "Unlock" if object.get("locked", false) else "Lock", func(): _interact("unlock" if object.get("locked", false) else "lock"))
-			if CombatObjectRules.is_locked(object):
-				_add_button(action_row, "Pick lock", func(): _interact("pick_lock"))
-				if actor().inventory.has_item("crowbar"): _add_button(action_row, "Pry", func(): _interact("pry"))
+			# CXM-32: each button lists the owned tool copies whose task does that operation.
+			if CombatObjectRules.is_locked(object) and not bool(object.get("open", false)):
+				_add_button(action_row, "Pick lock", func(): _tool_operation("pick_lock"))
+				_add_button(action_row, "Pry", func(): _tool_operation("pry"))
+			if not bool(object.get("open", false)) and not bool(object.get("stuck", false)) and not bool(object.get("jammed", false)) and not ToolRules.operation_options(actor(), "seal").is_empty():
+				_add_button(action_row, "Seal", func(): _tool_operation("seal"))
 			if not bool(object.get("open", false)) and (CombatObjectRules.is_locked(object) or bool(object.get("barred", false)) or bool(object.get("stuck", false)) or bool(object.get("jammed", false))):
 				_add_button(action_row, "Force open", func(): _interact("force_open"))
 			if bool(object.get("barred", false)):
@@ -954,6 +960,30 @@ func _move_load(object: Dictionary) -> void:
 		return LocalRoomRules.shift_load(room, owner, object, from, option.destination, option.operation, option.tool, characters),
 		func(): return LocalRoomRules.failure(refusal), true)
 
+
+func _tool_operation(action: String) -> void:
+	var options := ToolRules.operation_options(actor(), action)
+	var owner := actor()
+	var room := state
+	var id := _selected(objects)
+	choose_exact("%s with which tool?" % action.replace("_", " ").capitalize(), options, func(o):
+		if not is_same(state, room): return LocalRoomRules.failure("That room is no longer open.")
+		return CombatNoiseRules.room_interact(room, owner, characters, grid, id, action, str(o.instance_id)),
+		func(): return CombatNoiseRules.room_interact(room, owner, characters, grid, id, action))
+
+## CXM-32: the selected tool's own Utilize tasks (plain checks and Tinker output).
+func _use_tool() -> void:
+	var owner := actor()
+	var instance_id := _selected(items)
+	var record := owner.inventory.get_instance(instance_id)
+	var options := []
+	for t in ToolRules.hand_tasks(str(record.get("definition_id", ""))):
+		options.append({"label": "%s (DC %d)%s" % [t.name, int(t.dc), " — not yet playable" if t.has("blocked") else ""], "task_id": str(t.id)})
+	var room := state
+	choose_exact("Use %s" % DataLoader.get_item(str(record.get("definition_id", ""))).get("name", "tool"), options, func(o):
+		if not is_same(state, room): return LocalRoomRules.failure("That room is no longer open.")
+		return ToolRules.use(owner, instance_id, str(o.task_id), LocalRoomSearchRules.check_context(room, owner, grid, characters)),
+		func(): return LocalRoomRules.failure("That item has no tool tasks to use here."), true)
 
 func _interact(action: String, instance_id: String = "") -> void:
 	if room_strike_pending: return

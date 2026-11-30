@@ -507,6 +507,27 @@ Malformed duration/flag fields refuse production save preflight on both DTO path
 This does not add broader source/concentration cross-link tamper guarantees.
 See [attack profiles](../mechanics/attack-profiles.md#cast-local-condition-lifetimes-s-141-continuation).
 
+CXM-19 (2026-11-29) moves Guiding Bolt and Divine Favor to shared data with a
+consumable `guided` marker and `holder_weapon_damage_rider`. It removes their
+per-ID resolver, record and attack branches and makes `target.marked_by_actor` read
+any rider mark, so Hex qualifies. `RiderChecks` covers both spells, legacy markers,
+nonstacking and mark ownership. Sneak Attack stays on its `sneak_attack` feature
+effect, which isn't keyed to a class ID. Monster attack rolls don't consume `guided` yet.
+
+CXM-58 (2026-11-29) puts every core class's prepared-spell replacement cadence in its
+spellcasting data (`replacement`, `replacement_count`); Long Rest and the primary chooser read it,
+so Druid re-prepares and Paladin/Ranger swap one spell after a Long Rest. `SpellPreparationChecks`
+covers declarations, Druid/Paladin/Bard windows and legacy-save loading. Core classes still use the
+primary chooser; separate repertoires and multiclass Metamagic wait on multiclassing.
+
+CXM-21 (2026-11-29) moves native concentration lifetimes onto the same rule:
+one captured round count from the actual cast, one generic combat tick, the
+paid `cast_level` on every concentration record, and native zones reading that
+value (Antilife Shell now lasts its hour; Extended Spell now reaches every native
+concentration zone). `CastLifetimeChecks` covers capture, managed skip, zone
+read-back and the ten-round tick. Campaign-clock aging and saving of unmanaged
+concentration remain open; see [attack profiles](../mechanics/attack-profiles.md#native-concentration-lifetimes-cxm-21).
+
 S-141 remains **partial**, with no accepted-count change. Source-benefit carriers
 still enforce catalog-bound lifetimes; native, ordered, area, tether, projection
 and summon owners refuse lifetime changes here. Created-actor parameters,
@@ -1729,7 +1750,7 @@ the existing modules instead of rebuilding these bounded hosts.
 | S-124 — Selected damage/healing dice rerolls | Verified (VS-104; authored healing policy and exact payment receipt) | V-023 | Reuse actual rolled-dice selection with declared eligibility/kept policy/count/cost; chosen dice reroll once and frozen siblings remain unchanged. | S-123 |
 | S-125 — Critical and final-result multipliers | Verified (VS-105; explicit critical exclusion) | V-023 | Multiply the declared dice/component/result at its stated stage with explicit rounding; fixed bonuses, typed components and critical exclusions remain distinct. | S-123, S-109 |
 | S-126 — Qualifying ability/die/type/attack/DC replacement | Verified (VS-116; weapon profiles and spell save DC; batch 085 extends spell profiles with S-140 cast fields) | V-024 | Build a scoped actual attack/cast profile with replaced/additive/inherited fields; chosen damage type or fixed attack/DC cannot mutate catalog or unrelated actions. | S-036, S-024 |
-| S-127 — Reach/mastery and damage-type choice | Planned | V-024 | Offer legal per-hit/activation reach/mastery/type options for the qualifying profile; property source and selection timing remain explicit. Batch 067 boundary: damage-type choices at an authored `choice_window` are built (see [attack profiles](../mechanics/attack-profiles.md)); batch 077 hosts them per Extra Attack swing and batch 087 on Opportunity, Light/Nick, Cleave and created-creature turn attacks. PARTIAL: S-156 commanded actors, summon attacks, item-granted profiles; reach/mastery choices remain open. | S-126, S-103 |
+| S-127 — Reach/mastery and damage-type choice | Planned | V-024 | Offer legal per-hit/activation reach/mastery/type options for the qualifying profile; property source and selection timing remain explicit. Batch 067 boundary: damage-type choices at an authored `choice_window` are built (see [attack profiles](../mechanics/attack-profiles.md)); batch 077 hosts them per Extra Attack swing and batch 087 on Opportunity, Light/Nick, Cleave and created-creature turn attacks. PARTIAL: S-156 commanded actors, summon attacks, item-granted profiles; reach/mastery choices remain open. CXM-23 (2026-11-29): the property source is now item data — each weapon's `mastery`/`weapon_kind`/properties/`versatile_damage`, no weapon-ID map; renamed and variant copies train through their kind (checks in `src/fighter_checks.gd`). CXM-23 finish: mastery picks need proficiency; property-qualified proficiency (`martial_light`/`martial_finesse`, Monk and Rogue corrected); Loading limits one shot per exact copy per action instead of cutting Extra Attack; Push is an optional per-hit prompt; SRD normal/long ranges in weapon data. Creature attacks may author `mastery` (graze/push/sap/slow/topple/vex, optional `mastery_dc`) against player characters, as transient per-fight state; no Crown monster authors one yet. The nine SRD ammunition weapons declare `ammunition`/`ammunition_kind` with catalog arrows, bolts, sling and firearm bullets and needles. Checks: `src/cxm23_checks.gd`. Owner decision: Tactical Master stays a sheet preset (level 9, outside Crown). | S-126, S-103 |
 | S-128 — Source-specific unrecoverable injury | Planned | V-085, V-057 | Record exact unhealable damage separately from other missing HP; ordinary heal/rest honors its amount, source cure removes only that restriction. | S-034, S-071, S-072 |
 | S-129 — Unhealable damage through revival/recovery | Planned | V-085, V-067 | Apply declared injury policy to revival/allowed checkpoints while preserving healable deficits; source removal/cure restores eligibility without manufacturing healed HP. | S-128, S-176 |
 | S-130 — Source-owned maximum-HP changes | Verified (VS-115; Character maximum-HP sources) | V-095, V-057 | Apply/remove source deltas or periodic reduction with current/max-HP clamps, floor and cure boundaries; equivalent sources cannot revoke one another. | S-048, S-109 |
@@ -4071,6 +4092,44 @@ restore exact states in `quantity_reload`. See
 [quantities and fuel](../mechanics/quantities-and-fuel.md). Catalog item
 promotion, Healer's Kit target stabilization, thrown/ground Oil hazards, hood
 controls and spoilage remain separate.
+
+## Spell materials, hands and focus
+
+**CXM-10, 2026-11-29.** `Cxm10Checks` proves focus compatibility from item
+`spellcasting_focus_kind` and class `spellcasting_focus_kinds` (no item-ID
+list; a renamed focus works and loses the role when its declaration is
+removed), `component_pouch` for any caster, and that a pouch or focus never
+stands in for priced, consumed, exact or worn materials on fourteen spells.
+It covers any-of materials (Clairvoyance, Bless's Holy Symbol forms),
+fractional cost (Detect Thoughts' 1 CP), `material_worth_gp` over shop price,
+Warding Bond's worn caster ring needing no hand while its Somatic part still
+does, and a renamed druidic Quarterstaff passing Shillelagh, True Strike and
+Topple. The loader refuses focus kinds on non-held items. See
+[spell materials and focus](../mechanics/spell-materials-and-focus.md).
+Warding Bond's target ring and duration check, Clairvoyance's sense match and
+the eleven newly authored spells' own effects remain with those spells; the
+new items aren't stocked in shops.
+
+## Tool use and the Tinker scrap output
+
+**CXM-32 + CXM-52, 2026-11-29.** `Cxm32Checks` covers several things. Every SRD
+tool, instrument and gaming set loads a `tool_use` policy (ability plus Utilize
+tasks and DCs from p.93-94). The tool check adds PB only for proficiency with
+that exact tool id, so Flute proficiency is not Lute proficiency. It gets
+Advantage only with tool and listed-skill proficiency together; a skill alone
+adds nothing. Picking a lock needs an owned Thieves' Tools copy. A wrong tool or
+no tool is refused unpaid. A failed pick costs the attempt and leaves the exact
+door locked, and a success unlocks it. Carpenter's Tools seal, and Carpenter's
+or Smith's Tools pry. Blocked tasks (Disarm a trap, Cobbler's footwear) refuse
+before rolling. A stale tool copy is refused unpaid. The Crowbar is now SRD
+leverage: Advantage on STR checks with `purpose: "leverage"` (Force open and
+tool prying), not a +2 and not a prying requirement. The CXM-52 slice is the
+one written output: Tinker's scrap assembly (DC 20) creates exactly one copy
+with a 60-second deadline, which is pruned carried or in a room. A failure makes
+nothing. Craft lists grant no products. See [tools](../mechanics/tools.md). Not
+covered: trap disarming (CXM-65), Cobbler's benefit (CXM-20), world facts for
+plain-check tasks to reveal, nonmagical crafting time/materials/helpers, potion
+brewing, scroll scribing and Rock Gnome clockwork.
 
 ## Magic Initiate spell choices
 

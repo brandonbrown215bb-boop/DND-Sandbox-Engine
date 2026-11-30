@@ -1,5 +1,6 @@
 {
   "id": "bard",
+  "spellcasting_focus_kinds": ["musical_instrument"],
   "name": "Bard",
   "description": "Bard class. Source: PHB.",
   "hit_die": "d8",
@@ -223,6 +224,8 @@
             "spell_lists": [
               "bard"
             ],
+            "replacement": "level",
+            "replacement_count": 1,
             "default_cantrips": [
               "dancing_lights",
               "vicious_mockery"

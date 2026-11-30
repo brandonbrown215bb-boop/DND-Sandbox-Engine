@@ -179,6 +179,12 @@ const MARKER_RULES := {
 	"blinking": {},
 	# Feather Fall-style: the next landing deals no falling damage and ends the source.
 	"feather_falling": {"no_fall_damage": true},
+	# Guiding Bolt-style: the next attack roll against the holder has Advantage
+	# and uses the marker up. "guiding_bolt" is the legacy save name.
+	"guided": {"next_attack_against_advantage": true},
+	"guiding_bolt": {"next_attack_against_advantage": true},
+	# Divine Favor-style: the holder's own record carries holder_weapon_rider.
+	"empowered_weapons": {},
 }
 
 ## Numeric marker consequences: AC, a save bonus per ability and a Speed multiplier.
@@ -1013,24 +1019,36 @@ static func tick_healing_suppression_for_source(target, source_id: String) -> vo
 		target["healing_suppression_sources"] = sources
 
 
-## Guiding Bolt grants Advantage on one attack against its marked target.
-static func consume_guiding_bolt_advantage(target) -> bool:
-	if target is Character:
-		if not target.has_condition("guiding_bolt"):
-			return false
-		target.remove_condition("guiding_bolt")
-		return true
-	if target is Dictionary:
-		var conditions: Dictionary = target.get("conditions", {})
-		if not conditions.has("guiding_bolt"):
-			return false
-		conditions.erase("guiding_bolt")
-		target["conditions"] = conditions
-		var sources: Dictionary = target.get("condition_sources", {})
-		sources.erase("guiding_bolt")
-		target["condition_sources"] = sources
-		return true
-	return false
+## CXM-19: a next_attack_against_advantage marker gives the next attack roll
+## against its holder Advantage and is used up by that roll, whoever attacks.
+static func consume_attack_against_markers(target) -> bool:
+	var used := false
+	for condition in conditions_with_consequence(target, "next_attack_against_advantage"):
+		used = true
+		SpellEffects.consume_condition(target, condition)
+		if not has_condition(target, condition): continue
+		# Legacy unsourced marker from an older save.
+		if target is Character:
+			target.remove_condition(condition)
+		elif target is Dictionary:
+			target.get("conditions", {}).erase(condition)
+			target.get("condition_sources", {}).erase(condition)
+	return used
+
+
+## Weapon-hit packets carried by spell records the attacker holds on itself.
+static func holder_weapon_riders(attacker) -> Array[Dictionary]:
+	var riders: Array[Dictionary] = []
+	var seen_spells := {}
+	for record in SpellEffects.records(attacker).values():
+		if not record is Dictionary or not record.has("holder_weapon_rider"): continue
+		if record.get("conditions", []).filter(func(c): return has_condition(attacker, str(c))).is_empty(): continue
+		# Two casts of the same spell don't combine; one rider applies.
+		if seen_spells.has(str(record.get("spell_id", ""))): continue
+		seen_spells[str(record.get("spell_id", ""))] = true
+		var data: Dictionary = record["holder_weapon_rider"]
+		riders.append({"formula": str(data.get("dice", "")), "type": str(data.get("damage_type", "")), "label": str(data.get("label", record.get("spell_id", "")))})
+	return riders
 
 
 static func blocks_opportunity_attack(target) -> bool:
@@ -1893,8 +1911,10 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 			weapon_data["ability"] = "DEX" if attacker.ability_scores.get_score("DEX") > attacker.ability_scores.get_score("STR") else "STR"
 		var damage := str(weapon_data.get("damage", "1"))
 		if "versatile" in properties and attacker.inventory.get_equipped(Inventory.Slot.SHIELD).is_empty() and attacker.inventory.get_equipped(Inventory.Slot.OFFHAND).is_empty():
-			var die := "1d10" if str(weapon_data.get("id", "")) in ["longsword", "battleaxe", "warhammer", "war_pick", "trident"] else "1d8"
-			damage = damage.replace(damage.split("+")[0].strip_edges(), die)
+			# CXM-23: the two-handed die is the weapon's own versatile_damage.
+			var die := str(weapon_data.get("versatile_damage", ""))
+			if not die.is_empty():
+				damage = damage.replace(damage.split("+")[0].strip_edges(), die)
 		weapon_data["damage"] = damage
 		# Heavy weapons are harder to use when the relevant physical ability is
 		# below 13. Thrown attacks keep the weapon's normal ability selection.
@@ -1930,9 +1950,8 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 		advantage = true
 	if has_condition(target_entity, "reckless_attack"):
 		advantage = true
-	if (target_entity is Character and target_entity.has_condition("guiding_bolt")) or (target_entity is Dictionary and target_entity.get("conditions", {}).has("guiding_bolt")):
+	if consume_attack_against_markers(target_entity):
 		advantage = true
-		consume_guiding_bolt_advantage(target_entity)
 	var attack_distance_feet := maxi(0, attack_distance_hexes * 5)
 	var perception := CombatPerception.attack_visibility(attacker, target_entity, attack_distance_feet, reaction_decisions)
 	if attack_target_imposes_disadvantage(target_entity, attack_distance_hexes, bool(perception.target_sees_attacker)): disadvantage = true
@@ -1983,6 +2002,8 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 	# Roll attack
 	var helped_attack := consume_attack_help(target_entity, attacker)
 	advantage = advantage or helped_attack
+	# CXM-23: a creature's Sap gives this character's next attack roll Disadvantage.
+	disadvantage = FighterRules.take_creature_sap(attacker) or disadvantage
 	var attack_result := attacker.make_attack_roll(ability, advantage, disadvantage, weapon_data, reaction_decisions)
 	reveal_hidden_attacker(attacker)
 	SpellEffects.consume_spell(attacker, "invisibility", "attack", {"actor_id": attacker.character_id, "action": "attack"})
@@ -2365,8 +2386,8 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 			packet_inputs.append(packet)
 	if not next_hit_grant.is_empty():
 		packet_inputs.append({"fixed_amount": int(next_hit_grant.get("amount", 2)), "type": str(next_hit_grant.get("damage_type", "fire")), "label": "Next melee hit"})
-	if str(weapon_data.get("type", "")) == "weapon" and SpellEffects.has_spell(attacker, "divine_favor"):
-		packet_inputs.append({"formula": "1d4", "type": "radiant", "label": "Divine Favor"})
+	if str(weapon_data.get("type", "")) == "weapon":
+		packet_inputs.append_array(holder_weapon_riders(attacker))
 	# Marker riders (a curse's extra damage) are hit packets: doubled on a crit, settled last.
 	for rider in marker_damage_riders(target_entity, attacker, true):
 		packet_inputs.append({"formula": str(rider.dice), "type": str(rider.damage_type), "label": str(rider.label), "marker_condition": str(rider.condition), "requires_prior_damage": bool(rider.get("requires_prior_damage", true))})
@@ -2954,8 +2975,9 @@ static func validate_spell_target(caster: Character, target_entity, spell_data: 
 	var damage_prevention_bypass := SharedSpell.allows_damage_prevention_bypass(spell_data)
 	if ((has_condition(target_entity, "resilient_sphere") and not target_is_caster and spell_id != "disintegrate") or (has_condition(caster, "resilient_sphere") and not target_is_caster)) and not damage_prevention_bypass:
 		return {"success": false, "message": "Resilient Sphere blocks the spell's effect across its barrier."}
-	if str(spell_data.get("id", "")) == "shillelagh" and caster.inventory.get_weapon() not in ["club", "quarterstaff"]:
-		return {"success": false, "message": "Shillelagh needs a Club or Quarterstaff equipped in your weapon hand."}
+	var required_weapon_kinds: Array = spell_data.get("required_weapon_kinds", [])
+	if not required_weapon_kinds.is_empty() and FighterRules.weapon_kind(DataLoader.get_item(caster.inventory.get_weapon())) not in required_weapon_kinds:
+		return {"success": false, "message": "%s needs a %s equipped in your weapon hand." % [spell_data.get("name", "This spell"), " or ".join(required_weapon_kinds.map(func(k): return str(DataLoader.get_item(str(k)).get("name", k))))]}
 	match target_type:
 		"self":
 			if not target_entity is Character or target_entity != caster:

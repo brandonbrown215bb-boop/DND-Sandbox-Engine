@@ -58,7 +58,28 @@ also retain their casting ability. Point casting plus Metamagic checks the whole
 Sorcery Point cost before either spends. A stale free Metamagic choice refuses
 instead of substituting paid points. Point payments are leveled spells only.
 
-## Item permissions
+## Class replacement cadence (CXM-58)
+
+Every core class `spellcasting` effect now declares `replacement` and
+`replacement_count`, and the primary (legacy) preparation chooser reads them
+instead of checking for Cleric or Wizard by ID:
+
+| Class | `replacement` | `replacement_count` |
+|---|---|---|
+| Bard, Sorcerer, Warlock | `level` | 1 |
+| Cleric, Druid, Wizard | `long_rest` | 100 (whole list) |
+| Paladin, Ranger | `long_rest` | 1 |
+
+A Long Rest opens `spell_preparation_rest_open` for `long_rest` sources only.
+The next confirmed choice may then remove up to `replacement_count` prepared
+spells and closes the window. Outside that window a pending choice may replace one spell.
+Cantrips still change at most one at a time; the Cleric's level-up cantrip
+flag and Wizard Memorize Spell are unchanged. The first completed training
+(any class) sets `cleric_spells_trained`; the name is kept for saves. Legacy
+saves with `cleric_preparation_free_change` or `wizard_preparation_free_change`
+load as an open window. Separate repertoires read the same two fields.
+
+
 
 An item may declare a bounded `spell_permissions` array. Each policy names
 `spells`, `ability`, optional restrictions above, and an integer `charges` cost:
@@ -107,7 +128,8 @@ sources and receipt shape before either full-save DTO replaces the session.
 Reload restores receipts without reopening spent windows or acquiring spells.
 
 Current limits: independent preparation is verified for opted-in authored class
-sources; existing core classes have not been converted to this policy. General
+sources. Core classes declare their cadence (above) but still use the primary
+chooser, not `separate_repertoire`; that switch waits on multiclassing. General
 native multiclass feature acquisition and multiple editable Wizard books remain
 outside the verified host. Combined ordinary/Pact slots, fixed-level Mystic
 Arcanum uses and source-specific ritual permissions have a separate bounded

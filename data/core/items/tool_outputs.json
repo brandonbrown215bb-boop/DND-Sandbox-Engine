@@ -1,0 +1,10 @@
+[
+  {
+    "id": "tinker_scrap_item",
+    "name": "Tinker Scrap Assembly",
+    "description": "A Tiny item assembled from scrap with Tinker's Tools. It does nothing on its own and falls apart 1 minute after it is made (SRD 5.2.1 p.94).",
+    "type": "tool",
+    "weight": 0,
+    "value": 0
+  }
+]

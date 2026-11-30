@@ -59,6 +59,7 @@
   },
   {
     "id": "holy_symbol",
+    "spellcasting_focus_kind": "holy",
     "name": "Holy Symbol",
     "type": "tool",
     "description": "An amulet representing a deity or pantheon, usable as a Cleric spellcasting focus.",

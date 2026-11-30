@@ -121,7 +121,9 @@ has no per-ID branches.
   (`CreatedCommandRules`, synchronous), Conjure-style summon attacks and monster
   attacks; they settle with the inherited type.
 - Item-granted attack profiles aren't supported, because items grant only
-  `mode_choice`/`rule_upgrade` features. Reach and mastery choices aren't built.
+  `mode_choice`/`rule_upgrade` features. The mastery a weapon uses
+comes from its item data, and Push is an optional per-hit prompt (see
+[Fighter 2024](fighter-2024.md), CXM-23).
 
 ## Cast-local transformations (S-140, batch 085)
 
@@ -180,6 +182,28 @@ captured copy without applying the transformation again.
   migrated yet.
 - The S-141 continuation below supplies duration/concentration for flat shared
   condition grants. Other lifetime owners and created-actor parameters remain open.
+
+### Native concentration lifetimes (CXM-21)
+
+Native (non-`SpellEffects`) concentration casts capture their lifetime when
+concentration starts: `concentrating_on.duration_rounds_remaining` is
+`ceil(duration_seconds / 6)` of the actual invocation, so Extended Spell and
+cast-local duration edits carry through without a per-spell table. Every
+concentration record also stores `cast_level`, the paid slot level (at least
+the spell's level), for later Dispel Magic checks. One combat tick at the
+caster's turn start ages the record after its cast round and ends concentration
+at zero; it skips casts whose `effect_source` has a managed spell-effect record
+(those age by `remaining_seconds`). Native zone creators (conjurations, Spirit
+Guardians, Aura of Life, Antilife Shell, Spike Growth, Entangle, Moonbeam, Sleet
+Storm, Wall of Fire, Fog Cloud, Darkness, Cloudkill, Cloud of Daggers) read that
+captured value through `SpellEncounterLifecycle.captured_rounds`, falling back to
+their old fixed count only when no matching concentration exists. Black
+Tentacles keeps its slot-level duration rule; Grease and Plant Growth have no
+concentration.
+
+Limits: unmanaged concentration is still encounter-only. It isn't saved, and
+the campaign clock doesn't age it. Wall of Fire has no authored
+`duration_seconds`, so it uses its fallback.
 
 ## Cast-local condition lifetimes (S-141 continuation)
 

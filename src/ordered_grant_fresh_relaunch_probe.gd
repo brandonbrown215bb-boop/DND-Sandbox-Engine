@@ -125,7 +125,7 @@ func _prepare() -> void:
 		if spell_opt not in legal_selection:
 			legal_selection.append(spell_opt)
 
-	aldric.cleric_preparation_free_change = true
+	aldric.spell_preparation_rest_open = true
 	aldric.spell_choices_pending = true
 	if not ClassProgression.choose_spell_selection(aldric, legal_selection):
 		_fail("could not legally prepare sandbox:save_then_attack and sandbox:resolve on aldric")

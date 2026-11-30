@@ -107,8 +107,9 @@ Material: the same hand may perform Somatic). The current project policy also
 allows Somatic-only spells with this held focus; that is an additional house
 ruling rather than a consequence of the SRD Material clause. Priced/consumed materials keep
 their exact-copy and free-hand rules; a stowed focus or plain weapon does not
-count. Known limit: the focus isn't yet recognized as a Quarterstaff for
-Shillelagh or Topple. See
+count. The focus is a Quarterstaff for Shillelagh, True Strike and Topple
+through its `weapon_kind` (CXM-10; see
+[spell materials and focus](spell-materials-and-focus.md)). See
 [the evidence](../reviews/druidic-focus-sickle.md).
 
 PR C class skills (SRD 5.2.1 Core Traits; `srd.txt` lines): Barbarian 2 of 6

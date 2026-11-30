@@ -153,8 +153,6 @@ static func grant_beacon_of_hope(target, cast: Dictionary) -> bool:
 
 
 
-static func grant_divine_favor(caster: Character, cast: Dictionary) -> bool:
-	return SpellEffectBenefits.grant_divine_favor(caster, cast)
 
 
 

@@ -229,8 +229,6 @@ const CURATED_MONSTER_TYPES := {
 }
 
 # Imported weapon descriptions omit the traits used by Martial Arts eligibility.
-const MONK_SIMPLE_MELEE_WEAPONS := ["club", "dagger", "greatclub", "handaxe", "javelin", "light_hammer", "mace", "quarterstaff", "sickle", "spear"]
-const MONK_LIGHT_MARTIAL_WEAPONS := ["scimitar", "shortsword"]
 
 const VALID_SPELL_CASTING_TIMES := ["action", "bonus_action", "reaction", "minute", "hour"]
 const VALID_SPELL_TARGETS := ["self", "single", "single_ally", "multi", "area", "cone", "point"]
@@ -534,8 +532,11 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 		if not measure_error.is_empty():
 			_load_errors.append("%s in %s" % [measure_error, source])
 			return false
-	if content_type == "item" and data.has("spellcasting_focus_kind") and (not data["spellcasting_focus_kind"] is String or str(data["spellcasting_focus_kind"]).is_empty() or str(data.get("type", "")) != "weapon"):
-		_load_errors.append("spellcasting_focus_kind must be a non-empty string on a weapon item in %s" % source)
+	if content_type == "item" and data.has("spellcasting_focus_kind") and (not data["spellcasting_focus_kind"] is String or str(data["spellcasting_focus_kind"]).is_empty() or str(data.get("type", "")) not in ["weapon", "tool", "wand", "staff", "rod"]):
+		_load_errors.append("spellcasting_focus_kind must be a non-empty string on a held item (weapon, tool, wand, staff or rod) in %s" % source)
+		return false
+	if content_type == "item" and ((data.has("component_pouch") and not data["component_pouch"] is bool) or (data.has("material_worth_gp") and (not (data["material_worth_gp"] is int or data["material_worth_gp"] is float) or float(data["material_worth_gp"]) < 0.0))):
+		_load_errors.append("component_pouch must be a bool and material_worth_gp a non-negative number in %s" % source)
 		return false
 	if content_type == "item":
 		var context_effect_error := _check_context_item_effect_error(data)
@@ -567,6 +568,11 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 	if content_type == "spell":
 		_curate_spell_effects(data)
 	if content_type == "monster":
+		for attack in data.get("attacks", []):
+			var mastery_error := FighterRules.creature_attack_error(attack) if attack is Dictionary else ""
+			if not mastery_error.is_empty():
+				_load_errors.append("Monster in %s: %s" % [source, mastery_error])
+				return false
 		var language_error := CommunicationRules.definition_languages_error(data)
 		if not language_error.is_empty():
 			_load_errors.append("%s in %s" % [language_error, source])
@@ -581,17 +587,11 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 			return false
 		_curate_monster_data(data)
 	if content_type == "item" and data.get("type", "") == "weapon":
-		FighterRules.curate_weapon(data)
-		var weapon_id := str(data.get("id", ""))
-		if weapon_id in MONK_SIMPLE_MELEE_WEAPONS and not data.has("weapon_type"):
-			data["weapon_type"] = "simple"
-		if weapon_id in MONK_LIGHT_MARTIAL_WEAPONS:
-			data["weapon_type"] = "martial"
-			var properties: Array = data.get("properties", []).duplicate()
-			for property_name in ["light", "finesse"]:
-				if property_name not in properties:
-					properties.append(property_name)
-			data["properties"] = properties
+		# CXM-23: properties, category and mastery come from the item's own data.
+		var weapon_error := FighterRules.weapon_definition_error(data)
+		if not weapon_error.is_empty():
+			_load_errors.append("Weapon in %s: %s" % [source, weapon_error])
+			return false
 	if content_type == "spell" and int(data.get("level", -1)) < 0:
 		_load_errors.append("Spell has invalid level in %s" % source)
 		return false
@@ -750,6 +750,11 @@ func _validate_semantics(data: Dictionary, content_type: String, source: String)
 		var active_error := ActiveTimeRules.policy_error(data["active_time"])
 		if not active_error.is_empty():
 			_load_errors.append("%s in %s" % [active_error, source])
+			valid = false
+	if content_type == "item" and data.has("tool_use"):
+		var tool_use_error := ToolRules.policy_error(data)
+		if not tool_use_error.is_empty():
+			_load_errors.append("%s in %s" % [tool_use_error, source])
 			valid = false
 	if content_type == "item" and data.has("work"):
 		var work_error := WorkRules.policy_error(data["work"])

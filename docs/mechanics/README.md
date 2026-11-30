@@ -35,6 +35,7 @@ behavior before reopening a finding or claiming broader support.
 | Source-owned condition suppression and moving combat auras (VS-73/74/75 accepted) | [Condition suppression and auras](condition-suppression-and-auras.md) |
 | Ordinary combat actions and their remaining hosts | [Ordinary actions](ordinary-actions.md) |
 | Purpose-aware event skill-check context and owned tools | [Check context](purpose-aware-check-context.md) |
+| Tool abilities, Utilize tasks/DCs, tool+skill Advantage, lock/pry/seal and the Tinker scrap output (CXM-32/52) | [Tools](tools.md) |
 | Weighted campaign events, shops, map rumors, bosses and bounties | [Campaign events](campaign-events.md) |
 | Exact item/cast/progression AC and speed benefits (VS-59/60) | [Source carriers](source-benefit-carriers.md) |
 | Starting/multiclass grants and permanent level gains (VS-68/69 accepted) | [Permanent progression](permanent-progression.md) |
@@ -46,6 +47,7 @@ behavior before reopening a finding or claiming broader support.
 | Ordinary JSON spells supported now | [Authoring](shared-spells.md) |
 | Shared repeat-save schedules, staged conditions and DC history (Batch 026 accepted) | [Authoring](shared-spells.md#conditions-lifetime-and-other-supported-fields) |
 | Source-owned spell permission, payment and preparation (Batch 021 accepted) | [Casting permissions](spell-permissions-and-preparation.md) |
+| Spell materials, focus kinds, pouches, worth and worn/held roles (CXM-10) | [Spell materials and focus](spell-materials-and-focus.md) |
 | Combined ordinary/Pact slot pools, fixed-level uses and ritual-only access (Batch 022 accepted) | [Slot and ritual casting](spell-slots-and-ritual-casting.md) |
 | Attack/Flurry substitution and paid child continuations (Batch 028 accepted) | [Attack unit substitution](attack-unit-substitution.md) |
 | Cast interruption, cancellation, stopping-costs, and recipient negation (Batch 029 accepted) | [Cast interruption and settlement](cast-interruption-and-settlement.md) |

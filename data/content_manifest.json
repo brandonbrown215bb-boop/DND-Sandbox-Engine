@@ -3246,9 +3246,18 @@
     {
       "type": "spell",
       "id": "divine_favor",
-      "winner": "res://data/core/spells/srd_additional_spells.json#172",
+      "winner": "res://data/core/spells/crown_sc_19.json#2",
       "replaces": [
-        "res://data/core/spells/imported_spells.json#58"
+        "res://data/core/spells/imported_spells.json#58",
+        "res://data/core/spells/srd_additional_spells.json#172"
+      ]
+    },
+    {
+      "type": "spell",
+      "id": "guiding_bolt",
+      "winner": "res://data/core/spells/crown_sc_19.json#1",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#89"
       ]
     },
     {

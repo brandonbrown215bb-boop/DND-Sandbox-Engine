@@ -1,0 +1,79 @@
+[
+  {
+    "id": "guiding_bolt",
+    "name": "Guiding Bolt",
+    "description": "You hurl a bolt of light toward a creature within range. Make a ranged spell attack against the target. On a hit, it takes 4d6 Radiant damage, and the next attack roll made against it before the end of your next turn has Advantage. Using a Higher-Level Spell Slot: the damage increases by 1d6 for each spell slot level above 1.",
+    "level": 1,
+    "school": "evocation",
+    "casting_time": "action",
+    "range": 24,
+    "target": "single",
+    "attack_type": "ranged_spell",
+    "damage": "4d6",
+    "damage_type": "radiant",
+    "upcast": {
+      "starting_level": 1,
+      "damage_per_level": "1d6"
+    },
+    "components": [
+      "V",
+      "S"
+    ],
+    "duration": "1 round",
+    "duration_seconds": 12,
+    "concentration": false,
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "guided",
+        "on_spell_hit": true,
+        "expiry": {
+          "boundary": "caster_turn_end",
+          "turns": 2
+        }
+      }
+    ],
+    "classes": [
+      "cleric"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial"
+  },
+  {
+    "id": "divine_favor",
+    "name": "Divine Favor",
+    "description": "Until the spell ends, your attacks with weapons deal an extra 1d4 Radiant damage on a hit.",
+    "level": 1,
+    "school": "transmutation",
+    "casting_time": "bonus_action",
+    "range": 0,
+    "target": "self",
+    "attack_type": "none",
+    "components": [
+      "V",
+      "S"
+    ],
+    "duration": "1 minute",
+    "duration_seconds": 60,
+    "concentration": false,
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "empowered_weapons",
+        "holder_weapon_damage_rider": {
+          "dice": "1d4",
+          "damage_type": "radiant",
+          "label": "Divine Favor",
+          "trigger": "attack_roll_hit"
+        }
+      }
+    ],
+    "classes": [
+      "paladin"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial"
+  }
+]

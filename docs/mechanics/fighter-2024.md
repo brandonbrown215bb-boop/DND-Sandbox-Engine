@@ -68,14 +68,42 @@ preserving normal movement. Cancel forfeits only this optional movement.
 Action Surge activation is free, once per turn. It grants one additional
 non-Magic action, restores on Short/Long Rest, and cannot bypass spell costs
 through altered command metadata. Extra Attack belongs to each Attack action,
-including Surge. Loading weapons still fire once per action. A dead target
+including Surge. A Loading weapon fires once per action (per exact copy); the Attack action
+keeps its other swings for a different weapon (CXM-23). A dead target
 leaves remaining swings available for another legal target.
 
 Weapon Mastery supports Graze, Vex, Sap, Slow, Topple, Push, Cleave and Nick.
-Tactical Master selects the trained weapon's property or Push/Sap/Slow from the
+Each weapon's property is its item's `mastery` field (CXM-23); there is no
+weapon-ID map. A training choice names a weapon kind: every loaded weapon with
+a `mastery` and no `weapon_kind` pointing elsewhere is offered (all 38 SRD
+weapons, Musket and Pistol included). A renamed or variant copy sets
+`weapon_kind` (for example the focus quarterstaffs → `quarterstaff`) and uses
+that kind's training and, unless it authors its own, its mastery. Loading
+rejects an unknown `mastery`, a blank `weapon_kind` and a Reach weapon with
+range below 2. Properties, category and the Versatile die
+(`versatile_damage`) are read from the item; the loader no longer fills them
+in by ID. Tactical Master selects the trained weapon's property or Push/Sap/Slow from the
 sheet, including during combat. Sap/Slow expire at their owner's next turn;
-overlapping Fighters retain separate effects. Push uses two clear unoccupied
-tiles away from the attacker and excludes Huge/Gargantuan targets. Cleave and
+overlapping Fighters retain separate effects. Push is offered after each hit
+(it is optional) when the target would actually move; it uses two clear
+unoccupied tiles away from the attacker and excludes Huge/Gargantuan targets.
+Mastery choices are limited to weapon kinds the character is proficient with.
+Proficiency entries may be property-qualified (`martial_light`,
+`martial_finesse`); a renamed copy counts as its `weapon_kind`. Ranged and
+Thrown weapons carry SRD `normal_range_feet`/`long_range_feet`, so the
+existing range-band check gives Disadvantage past normal range and refuses
+past long range.
+
+Creature attacks may author `mastery` (Graze, Push, Sap, Slow, Topple or Vex)
+and an optional `mastery_dc` (default 8 + the creature's proficiency bonus +
+the attack's ability modifier). Against a player character Sap gives the next
+attack roll Disadvantage and Slow costs 10 feet, both until the monster's next
+turn starts; Vex gives the monster Advantage on its next attack against that
+target until the end of its next turn; Topple is a CON save against Prone;
+Push always moves a Large-or-smaller target 10 feet; Graze deals the ability
+modifier on a miss. Cleave and Nick are refused at load. The state lives only
+for the current fight and is never saved. Tactical Master stays a sheet
+preset by owner decision. Cleave and
 Light attacks offer nearby legal targets, with Nick preserving the Bonus Action.
 Two-Weapon Fighting restores the Light extra attack's positive ability damage.
 Off-hand weapons require a separate owned Light weapon and a free shield hand.

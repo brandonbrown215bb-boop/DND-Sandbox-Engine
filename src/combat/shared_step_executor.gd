@@ -561,7 +561,7 @@ static func _read_fact(fact: String, adapter: Object, target):
 		"target.willingness": return _actor_willingness(target)
 		"target.relationship": return _actor_relationship(cast, target)
 		"target.charmed_by_actor": return _target_has_source_condition(target, cast.caster, "charmed")
-		"target.marked_by_actor": return _target_has_source_condition(target, cast.caster, "hunters_mark")
+		"target.marked_by_actor": return _target_marked_by(target, cast.caster)
 		"target.actor_hex_distance_feet": return _actor_distance_feet(cast, cast.caster, target)
 		"target.source_hex_distance_feet": return _source_distance_feet(cast, target)
 		"target.first_round", "target.first_own_turn", "target.acted_since_combat_turn", "target.acted_since_owner_turn", "target.attacked_since_combat_turn", "target.attacked_since_owner_turn", "target.damage_raw_since_combat_turn", "target.damage_prevented_since_combat_turn", "target.damage_absorbed_since_combat_turn", "target.damage_resolved_since_combat_turn", "target.damage_hp_loss_since_combat_turn", "target.damage_raw_since_owner_turn", "target.damage_prevented_since_owner_turn", "target.damage_absorbed_since_owner_turn", "target.damage_resolved_since_owner_turn", "target.damage_hp_loss_since_owner_turn":
@@ -629,6 +629,18 @@ static func _participant_side(actor, players: Array, monsters: Array) -> String:
 		if is_same(actor, participant): monster_match = true
 	if player_match == monster_match: return ""
 	return "players" if player_match else "monsters"
+
+
+## CXM-19: a mark is any held condition whose granting record carries a
+## source_damage_rider from this giver (Hunter's Mark, Hex and renamed copies).
+static func _target_marked_by(target, giver) -> Dictionary:
+	var giver_id := SpellEffects.caster_id(giver) if giver is Character else str(giver.get("id", "")) if giver is Dictionary else ""
+	if giver_id.is_empty(): return {"available": false}
+	for record in SpellEffects.records(target).values():
+		if not record is Dictionary or not record.has("damage_rider") or str(record.get("caster_id", "")) != giver_id: continue
+		for condition in record.get("conditions", []):
+			if CombatAction.has_condition(target, str(condition)) and not CombatAction.marker_suppresses(target, str(condition)): return {"available": true, "value": true}
+	return {"available": true, "value": false}
 
 
 static func _target_has_source_condition(target, giver, condition: String) -> Dictionary:

@@ -3846,6 +3846,7 @@ static func _relationship_query_checks(check: Callable) -> void:
 	var enemy_source := "spell:relation-caster:2"
 	_seed_relation_condition(ally, caster.character_id, ally_source, "charmed")
 	_seed_relation_condition(enemy, caster.character_id, enemy_source, "hunters_mark")
+	enemy.spell_effects[enemy_source]["damage_rider"] = {"dice": "1d6", "damage_type": "force", "label": "Mark", "trigger": "attack_roll_hit"} # a mark is a rider-carrying source
 	var neutral_gate: Dictionary = neutral["steps"][0]["effects"][0]["when"]
 	var renamed_gate: Dictionary = renamed["steps"][0]["effects"][0]["when"]
 	var neutral_result := CombatAction.resolve_spell(caster, ally, neutral, false, {"players": players, "monsters": monsters})

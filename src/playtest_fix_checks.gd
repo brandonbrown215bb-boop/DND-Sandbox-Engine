@@ -51,6 +51,7 @@ static func weapon_damage(check: Callable) -> void:
 			var weapon := DataLoader.get_item(weapon_id).duplicate(true)
 			weapon["attack_bonus_override"] = 100
 			weapon["attack_distance"] = 1
+			weapon.erase("ammunition_kind") # CXM-23: this checks damage math, not ammunition; spending is covered by cxm23_checks.
 			var target := {"name": "Regression target", "armor_class": -100, "current_hp": 1000, "max_hp": 1000, "is_alive": true, "conditions": {"paralyzed": 1}}
 			var result := CombatAction.resolve_weapon_attack(actor, target, weapon, true)
 			check.call(result.get("hit", false), "%s production %s hits the fixture" % [klass, weapon_id])

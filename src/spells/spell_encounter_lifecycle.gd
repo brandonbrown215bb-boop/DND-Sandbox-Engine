@@ -3,56 +3,48 @@ class_name SpellEncounterLifecycle
 extends RefCounted
 
 
-static func _tick_protection_from_energy_duration(cast: SpellCastContext, caster: Character) -> void:
-	if caster == null or str(caster.concentrating_on.get("spell_id", "")) != "protection_from_energy":
-		return
-	if cast.tracker.current_round <= int(caster.concentrating_on.get("duration_started_round", cast.tracker.current_round)):
-		return
-	var remaining := int(caster.concentrating_on.get("duration_rounds_remaining", 600)) - 1
-	caster.concentrating_on["duration_rounds_remaining"] = remaining
-	if remaining <= 0:
-		SpellEncounterLifecycle._end_concentration(cast, caster)
+## CXM-21: one concentration lifetime captured from the actual cast. Extended
+## Spell and cast-local duration edits have already rewritten duration_seconds,
+## so every native concentration owner inherits them without a per-spell table.
+static func duration_rounds(spell: Dictionary) -> int:
+	var seconds := int(spell.get("duration_seconds", 0))
+	if seconds < 0:
+		return -1
+	return 0 if seconds == 0 else maxi(1, ceili(seconds / 6.0))
 
 
-static func _tick_protection_from_evil_and_good_duration(cast: SpellCastContext, caster: Character) -> void:
-	if caster == null or str(caster.concentrating_on.get("spell_id", "")) != "protection_from_evil_and_good":
+static func capture_concentration_lifetime(cast: SpellCastContext) -> void:
+	var record: Dictionary = cast.caster.concentrating_on
+	var spell_level := int(cast.spell.get("level", 0))
+	record["cast_level"] = clampi(maxi(cast.slot_level_used, int(cast.spell.get("_selected_spell_slot_level", 0))), spell_level, 9)
+	# Managed spell-effect records keep their own captured remaining_seconds.
+	if SpellEffects.manages(cast.spell):
 		return
-	if cast.tracker.current_round <= int(caster.concentrating_on.get("duration_started_round", cast.tracker.current_round)):
+	var rounds := duration_rounds(cast.spell)
+	if rounds == 0:
 		return
-	var remaining := int(caster.concentrating_on.get("duration_rounds_remaining", 100)) - 1
-	caster.concentrating_on["duration_rounds_remaining"] = remaining
-	if remaining <= 0:
-		SpellEncounterLifecycle._end_concentration(cast, caster)
+	record["duration_rounds_remaining"] = rounds
+	record["duration_started_round"] = cast.tracker.current_round if cast.tracker != null else 0
 
 
-static func _tick_ray_of_enfeeblement_duration(cast: SpellCastContext, caster: Character) -> void:
-	if caster == null or str(caster.concentrating_on.get("spell_id", "")) != "ray_of_enfeeblement":
-		return
-	if cast.tracker.current_round <= int(caster.concentrating_on.get("duration_started_round", cast.tracker.current_round)):
-		return
-	var remaining := int(caster.concentrating_on.get("duration_rounds_remaining", 10)) - 1
-	caster.concentrating_on["duration_rounds_remaining"] = remaining
-	if remaining <= 0:
-		SpellEncounterLifecycle._end_concentration(cast, caster)
+## Native zone creators read the lifetime the cast just captured; the authored
+## fallback only covers direct/legacy calls with no matching concentration.
+static func captured_rounds(caster: Character, spell_id: String, fallback: int) -> int:
+	if caster == null or str(caster.concentrating_on.get("spell_id", "")) != spell_id:
+		return fallback
+	return int(caster.concentrating_on.get("duration_rounds_remaining", fallback))
 
 
-static func _tick_resilient_sphere_duration(cast: SpellCastContext, caster: Character) -> void:
-	if caster == null or str(caster.concentrating_on.get("spell_id", "")) != "resilient_sphere":
+static func _tick_concentration_duration(cast: SpellCastContext, caster: Character) -> void:
+	if caster == null or not caster.concentrating_on.has("duration_rounds_remaining"):
 		return
-	if cast.tracker.current_round <= int(caster.concentrating_on.get("duration_started_round", cast.tracker.current_round)):
+	var source := str(caster.concentrating_on.get("effect_source", ""))
+	if not source.is_empty() and caster.spell_effects.has(source):
 		return
-	var remaining := int(caster.concentrating_on.get("duration_rounds_remaining", 10)) - 1
-	caster.concentrating_on["duration_rounds_remaining"] = remaining
-	if remaining <= 0:
-		SpellEncounterLifecycle._end_concentration(cast, caster)
-
-
-static func _tick_hold_monster_duration(cast: SpellCastContext, caster: Character) -> void:
-	if caster == null or str(caster.concentrating_on.get("spell_id", "")) != "hold_monster":
+	var remaining := int(caster.concentrating_on.get("duration_rounds_remaining", 0))
+	if remaining < 0 or cast.tracker.current_round <= int(caster.concentrating_on.get("duration_started_round", cast.tracker.current_round)):
 		return
-	if cast.tracker.current_round <= int(caster.concentrating_on.get("duration_started_round", cast.tracker.current_round)):
-		return
-	var remaining := int(caster.concentrating_on.get("duration_rounds_remaining", 10)) - 1
+	remaining -= 1
 	caster.concentrating_on["duration_rounds_remaining"] = remaining
 	if remaining <= 0:
 		SpellEncounterLifecycle._end_concentration(cast, caster)

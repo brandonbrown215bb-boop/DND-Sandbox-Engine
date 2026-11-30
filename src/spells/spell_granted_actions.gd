@@ -13,7 +13,7 @@ const COSTS := ["action", "magic_action", "bonus_action"]
 ## Payload fields an author may set; everything else comes from the spell.
 const PAYLOAD_KEYS := ["target", "range", "area_radius", "cone_size", "attack_type", "damage", "damage_type", "save", "half_on_save", "upcast", "effects", "steps", "damage_ability_bonus", "requires_target_sight", "ignore_cover", "targets_objects"]
 ## Cast-time details that never carry into a granted payload.
-const META_ONLY := ["granted_action", "retarget", "duration", "duration_seconds", "duration_by_slot", "concentration", "damage_type_options", "material", "material_component_cost", "material_component_item_id", "material_component_consumed", "consumed_material_item_id", "ritual", "repeat_save"]
+const META_ONLY := ["granted_action", "retarget", "duration", "duration_seconds", "duration_by_slot", "concentration", "damage_type_options", "material", "material_component_cost", "material_component_item_id", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "ritual", "repeat_save"]
 ## The casting's resolution, replaced when the rule declares its own `spell`
 ## payload. Without one, the action resolves the spell's own payload again.
 const RESOLUTION := ["effects", "steps", "attack_type", "damage", "damage_type", "save", "half_on_save", "upcast", "area_radius", "cone_size", "damage_ability_bonus"]

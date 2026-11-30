@@ -401,7 +401,7 @@ static func can_cast_spell(character: Character, spell_data: Dictionary) -> bool
 		return false
 	if not is_shaped(character):
 		return true
-	return int(spell_data.get("material_component_cost", 0)) <= 0 and not bool(spell_data.get("material_component_consumed", false))
+	return Inventory.material_is_substitutable(spell_data)
 
 
 static func ignores_free_material_components(character: Character, spell_data: Dictionary) -> bool:

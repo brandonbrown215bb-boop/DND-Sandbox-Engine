@@ -89,6 +89,7 @@ static func _berserker(check: Callable) -> void:
 	CombatAction.advance_combat_turn(barb, 1)
 	barb.add_condition("reckless_attack", 2)
 	var bow := DataLoader.get_item("longbow").duplicate(true)
+	bow.erase("ammunition_kind") # CXM-23: this checks damage math, not ammunition; spending is covered by cxm23_checks.
 	var shot := _hit(barb, ogre, bow)
 	check.call(not shot.is_empty() and CombatAction.resolve_weapon_damage_riders(barb, ogre, {}, bow, bool(shot.get("crit", false)), true, shot).is_empty(), P + "a Dexterity attack doesn't trigger Frenzy")
 	var rider := ClassProgression.selected_feature_effects_of_type(_make("barbarian", 9), "weapon_damage_rider").filter(func(e): return str(e.get("id", "")) == "frenzy")

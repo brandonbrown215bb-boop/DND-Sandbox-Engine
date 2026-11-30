@@ -6,7 +6,7 @@
   "primary_ability": "DEX",
   "saving_throw_proficiencies": ["DEX", "INT"],
   "armor_proficiencies": ["light"],
-  "weapon_proficiencies": ["simple", "martial"],
+  "weapon_proficiencies": ["simple", "martial_finesse", "martial_light"],
   "creation_proficiency_choices": true,
   "tool_proficiency_grants": ["thieves_tools"],
   "skill_choices": {"pick": 4, "from": ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Persuasion", "Sleight of Hand", "Stealth"]},

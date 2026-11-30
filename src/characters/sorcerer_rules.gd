@@ -102,7 +102,7 @@ static func can_subtle_spell(caster: Character, spell_data: Dictionary) -> bool:
 	for component in components:
 		if str(component) in ["V", "S"]:
 			return true
-		if str(component) == "M" and int(spell_data.get("material_component_cost", 0)) <= 0 and not bool(spell_data.get("material_component_consumed", false)):
+		if str(component) == "M" and Inventory.material_is_substitutable(spell_data):
 			return true
 	return false
 
@@ -115,7 +115,7 @@ static func apply_subtle_spell(spell_data: Dictionary) -> Dictionary:
 		var component_id := str(component)
 		if component_id in ["V", "S"]:
 			removed_components.append(component_id)
-		elif component_id == "M" and int(subtle.get("material_component_cost", 0)) <= 0 and not bool(subtle.get("material_component_consumed", false)):
+		elif component_id == "M" and Inventory.material_is_substitutable(subtle):
 			removed_components.append(component_id)
 		else:
 			remaining_components.append(component)

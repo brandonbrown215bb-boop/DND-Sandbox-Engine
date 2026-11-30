@@ -10,13 +10,32 @@
   {
     "id": "alchemists_supplies",
     "name": "Alchemist's Supplies",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Intelligence']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Identify a substance (15), or start a fire (15)']}, {'name': 'Craft:', 'type': 'item', 'entries': [\"Acid, Alchemist's Fire, Component Pouch, Oil, Paper, Perfume\"]}]}",
+    "description": "Ability: Intelligence. Utilize: Identify a substance (DC 15), or start a fire (DC 15). Craft: Acid, Alchemist's Fire, Component Pouch, Oil, Paper, Perfume.",
     "type": "tool",
     "effects": [],
-    "value": 50
+    "value": 50,
+    "tool_use": {
+      "ability": "INT",
+      "tasks": [
+        {
+          "id": "identify_substance",
+          "name": "Identify a substance",
+          "dc": 15,
+          "skills": [
+            "Arcana"
+          ]
+        },
+        {
+          "id": "start_fire",
+          "name": "Start a fire",
+          "dc": 15
+        }
+      ]
+    }
   },
   {
     "id": "amulet",
+    "spellcasting_focus_kind": "holy",
     "name": "Amulet",
     "description": "",
     "type": "tool",
@@ -25,6 +44,7 @@
   },
   {
     "id": "amulet",
+    "spellcasting_focus_kind": "holy",
     "name": "Amulet",
     "description": "For an Amulet to be an effective Holy Symbol, it must be worn or held.",
     "type": "tool",
@@ -42,10 +62,28 @@
   {
     "id": "brewers_supplies",
     "name": "Brewer's Supplies",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Intelligence']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Detect poisoned drink (15), or identify alcohol (10)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Antitoxin']}]}",
+    "description": "Ability: Intelligence. Utilize: Detect poisoned drink (DC 15), or identify alcohol (DC 10). Craft: Antitoxin.",
     "type": "tool",
     "effects": [],
-    "value": 20
+    "value": 20,
+    "tool_use": {
+      "ability": "INT",
+      "tasks": [
+        {
+          "id": "detect_poisoned_drink",
+          "name": "Detect poisoned drink",
+          "dc": 15,
+          "skills": [
+            "Perception"
+          ]
+        },
+        {
+          "id": "identify_alcohol",
+          "name": "Identify alcohol",
+          "dc": 10
+        }
+      ]
+    }
   },
   {
     "id": "calligraphers_supplies",
@@ -58,10 +96,20 @@
   {
     "id": "calligraphers_supplies",
     "name": "Calligrapher's Supplies",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Dexterity']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Write text with impressive flourishes that guard against forgery (15)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Ink, Spell Scroll']}]}",
+    "description": "Ability: Dexterity. Utilize: Write text with impressive flourishes that guard against forgery (DC 15). Craft: Ink, Spell Scroll.",
     "type": "tool",
     "effects": [],
-    "value": 10
+    "value": 10,
+    "tool_use": {
+      "ability": "DEX",
+      "tasks": [
+        {
+          "id": "flourished_text",
+          "name": "Write text with flourishes that guard against forgery",
+          "dc": 15
+        }
+      ]
+    }
   },
   {
     "id": "carpenters_tools",
@@ -74,10 +122,33 @@
   {
     "id": "carpenters_tools",
     "name": "Carpenter's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Strength']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Seal or pry open a door or container (20)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Club, Greatclub, Quarterstaff, Barrel, Chest, Ladder, Pole, Portable Ram, Torch']}]}",
+    "description": "Ability: Strength. Utilize: Seal or pry open a door or container (DC 20). Craft: Club, Greatclub, Quarterstaff, Barrel, Chest, Ladder, Pole, Portable Ram, Torch.",
     "type": "tool",
     "effects": [],
-    "value": 8
+    "value": 8,
+    "tool_use": {
+      "ability": "STR",
+      "tasks": [
+        {
+          "id": "seal",
+          "name": "Seal a door or container",
+          "dc": 20,
+          "skills": [
+            "Athletics"
+          ],
+          "operation": "seal"
+        },
+        {
+          "id": "pry",
+          "name": "Pry open a door or container",
+          "dc": 20,
+          "skills": [
+            "Athletics"
+          ],
+          "operation": "pry"
+        }
+      ]
+    }
   },
   {
     "id": "cartographers_tools",
@@ -90,10 +161,23 @@
   {
     "id": "cartographers_tools",
     "name": "Cartographer's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Wisdom']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Draft a map of a small area (15)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Map']}]}",
+    "description": "Ability: Wisdom. Utilize: Draft a map of a small area (DC 15). Craft: Map.",
     "type": "tool",
     "effects": [],
-    "value": 15
+    "value": 15,
+    "tool_use": {
+      "ability": "WIS",
+      "tasks": [
+        {
+          "id": "draft_map",
+          "name": "Draft a map of a small area",
+          "dc": 15,
+          "skills": [
+            "Survival"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "cobblers_tools",
@@ -106,10 +190,21 @@
   {
     "id": "cobblers_tools",
     "name": "Cobbler's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Dexterity']}, {'name': 'Utilize:', 'type': 'item', 'entries': [\"Modify footwear to give Advantage on the wearer's next Dexterity ({@skill Acrobatics}) check (10)\"]}, {'name': 'Craft:', 'type': 'item', 'entries': [\"Climber's Kit\"]}]}",
+    "description": "Ability: Dexterity. Utilize: Modify footwear to give Advantage on the wearer's next Dexterity (Acrobatics) check (DC 10). Craft: Climber's Kit.",
     "type": "tool",
     "effects": [],
-    "value": 5
+    "value": 5,
+    "tool_use": {
+      "ability": "DEX",
+      "tasks": [
+        {
+          "id": "modify_footwear",
+          "name": "Modify footwear for the wearer's next Acrobatics check",
+          "dc": 10,
+          "blocked": "giving the wearer Advantage on their next Dexterity (Acrobatics) check needs recipient benefits (CXM-20)"
+        }
+      ]
+    }
   },
   {
     "id": "cooks_utensils",
@@ -122,10 +217,28 @@
   {
     "id": "cooks_utensils",
     "name": "Cook's Utensils",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Wisdom']}, {'name': 'Utilize:', 'type': 'item', 'entries': [\"Improve food's flavor (10), or detect spoiled or poisoned food (15)\"]}, {'name': 'Craft:', 'type': 'item', 'entries': ['Rations']}]}",
+    "description": "Ability: Wisdom. Utilize: Improve food's flavor (DC 10), or detect spoiled or poisoned food (DC 15). Craft: Rations.",
     "type": "tool",
     "effects": [],
-    "value": 1
+    "value": 1,
+    "tool_use": {
+      "ability": "WIS",
+      "tasks": [
+        {
+          "id": "improve_flavor",
+          "name": "Improve food's flavor",
+          "dc": 10
+        },
+        {
+          "id": "detect_spoiled_food",
+          "name": "Detect spoiled or poisoned food",
+          "dc": 15,
+          "skills": [
+            "Perception"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "dark_shard_amulet",
@@ -146,13 +259,27 @@
   {
     "id": "disguise_kit",
     "name": "Disguise Kit",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Charisma']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Apply makeup (10)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Costume']}]}",
+    "description": "Ability: Charisma. Utilize: Apply makeup (DC 10). Craft: Costume.",
     "type": "tool",
     "effects": [],
-    "value": 25
+    "value": 25,
+    "tool_use": {
+      "ability": "CHA",
+      "tasks": [
+        {
+          "id": "apply_makeup",
+          "name": "Apply makeup",
+          "dc": 10,
+          "skills": [
+            "Deception"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "emblem",
+    "spellcasting_focus_kind": "holy",
     "name": "Emblem",
     "description": "",
     "type": "tool",
@@ -161,6 +288,7 @@
   },
   {
     "id": "emblem",
+    "spellcasting_focus_kind": "holy",
     "name": "Emblem",
     "description": "For an Emblem to be an effective Holy Symbol, it must be borne on fabric (such as a tabard or banner) or a Shield.",
     "type": "tool",
@@ -178,10 +306,28 @@
   {
     "id": "forgery_kit",
     "name": "Forgery Kit",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Dexterity']}, {'name': 'Utilize:', 'type': 'item', 'entries': [\"Mimic 10 or fewer words of someone else's handwriting (15), or duplicate a wax seal (20)\"]}]}",
+    "description": "Ability: Dexterity. Utilize: Mimic 10 or fewer words of someone else's handwriting (DC 15), or duplicate a wax seal (DC 20).",
     "type": "tool",
     "effects": [],
-    "value": 15
+    "value": 15,
+    "tool_use": {
+      "ability": "DEX",
+      "tasks": [
+        {
+          "id": "mimic_handwriting",
+          "name": "Mimic 10 or fewer words of someone else's handwriting",
+          "dc": 15,
+          "skills": [
+            "Deception"
+          ]
+        },
+        {
+          "id": "duplicate_seal",
+          "name": "Duplicate a wax seal",
+          "dc": 20
+        }
+      ]
+    }
   },
   {
     "id": "glassblowers_tools",
@@ -194,10 +340,23 @@
   {
     "id": "glassblowers_tools",
     "name": "Glassblower's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Intelligence']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Discern what a glass object held in the past 24 hours (15)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Glass Bottle, Magnifying Glass, Spyglass, Vial']}]}",
+    "description": "Ability: Intelligence. Utilize: Discern what a glass object held in the past 24 hours (DC 15). Craft: Glass Bottle, Magnifying Glass, Spyglass, Vial.",
     "type": "tool",
     "effects": [],
-    "value": 30
+    "value": 30,
+    "tool_use": {
+      "ability": "INT",
+      "tasks": [
+        {
+          "id": "glass_history",
+          "name": "Discern what a glass object held in the past 24 hours",
+          "dc": 15,
+          "skills": [
+            "Investigation"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "hat_of_many_spells",
@@ -226,10 +385,23 @@
   {
     "id": "herbalism_kit",
     "name": "Herbalism Kit",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Intelligence']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Identify a plant (10)']}, {'name': 'Craft:', 'type': 'item', 'entries': [\"Antitoxin, Candle, Healer's Kit, Potion of Healing\"]}]}",
+    "description": "Ability: Intelligence. Utilize: Identify a plant (DC 10). Craft: Antitoxin, Candle, Healer's Kit, Potion of Healing.",
     "type": "tool",
     "effects": [],
-    "value": 5
+    "value": 5,
+    "tool_use": {
+      "ability": "INT",
+      "tasks": [
+        {
+          "id": "identify_plant",
+          "name": "Identify a plant",
+          "dc": 10,
+          "skills": [
+            "Nature"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "jewelers_tools",
@@ -242,10 +414,23 @@
   {
     "id": "jewelers_tools",
     "name": "Jeweler's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Intelligence']}, {'name': 'Utilize:', 'type': 'item', 'entries': [\"Discern a gem's value (15)\"]}, {'name': 'Craft:', 'type': 'item', 'entries': ['Arcane Focus, Holy Symbol']}]}",
+    "description": "Ability: Intelligence. Utilize: Discern a gem's value (DC 15). Craft: Arcane Focus, Holy Symbol.",
     "type": "tool",
     "effects": [],
-    "value": 25
+    "value": 25,
+    "tool_use": {
+      "ability": "INT",
+      "tasks": [
+        {
+          "id": "gem_value",
+          "name": "Discern a gem's value",
+          "dc": 15,
+          "skills": [
+            "Investigation"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "leatherworkers_tools",
@@ -258,10 +443,20 @@
   {
     "id": "leatherworkers_tools",
     "name": "Leatherworker's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Dexterity']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Add a design to a leather item (10)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Sling, Whip, Hide Armor, Leather Armor, Studded Leather Armor, Backpack, Crossbow Bolt Case, Map or Scroll Case, Parchment, Pouch, Quiver, Waterskin']}]}",
+    "description": "Ability: Dexterity. Utilize: Add a design to a leather item (DC 10). Craft: Sling, Whip, Hide Armor, Leather Armor, Studded Leather Armor, Backpack, Crossbow Bolt Case, Map or Scroll Case, Parchment, Pouch, Quiver, Waterskin.",
     "type": "tool",
     "effects": [],
-    "value": 5
+    "value": 5,
+    "tool_use": {
+      "ability": "DEX",
+      "tasks": [
+        {
+          "id": "leather_design",
+          "name": "Add a design to a leather item",
+          "dc": 10
+        }
+      ]
+    }
   },
   {
     "id": "masons_tools",
@@ -274,10 +469,20 @@
   {
     "id": "masons_tools",
     "name": "Mason's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Strength']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Chisel a symbol or hole in stone (10)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Block and Tackle']}]}",
+    "description": "Ability: Strength. Utilize: Chisel a symbol or hole in stone (DC 10). Craft: Block and Tackle.",
     "type": "tool",
     "effects": [],
-    "value": 10
+    "value": 10,
+    "tool_use": {
+      "ability": "STR",
+      "tasks": [
+        {
+          "id": "chisel_stone",
+          "name": "Chisel a symbol or hole in stone",
+          "dc": 10
+        }
+      ]
+    }
   },
   {
     "id": "natures_mantle",
@@ -298,10 +503,31 @@
   {
     "id": "navigators_tools",
     "name": "Navigator's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Wisdom']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Plot a course (10), or determine position by stargazing (15)']}]}",
+    "description": "Ability: Wisdom. Utilize: Plot a course (DC 10), or determine position by stargazing (DC 15).",
     "type": "tool",
     "effects": [],
-    "value": 25
+    "value": 25,
+    "tool_use": {
+      "ability": "WIS",
+      "tasks": [
+        {
+          "id": "plot_course",
+          "name": "Plot a course",
+          "dc": 10,
+          "skills": [
+            "Survival"
+          ]
+        },
+        {
+          "id": "stargaze_position",
+          "name": "Determine position by stargazing",
+          "dc": 15,
+          "skills": [
+            "Survival"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "painters_supplies",
@@ -314,10 +540,20 @@
   {
     "id": "painters_supplies",
     "name": "Painter's Supplies",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Wisdom']}, {'name': 'Utilize:', 'type': 'item', 'entries': [\"Paint a recognizable image of something you've seen (10)\"]}, {'name': 'Craft:', 'type': 'item', 'entries': ['Druidic Focus, Holy Symbol']}]}",
+    "description": "Ability: Wisdom. Utilize: Paint a recognizable image of something you've seen (DC 10). Craft: Druidic Focus, Holy Symbol.",
     "type": "tool",
     "effects": [],
-    "value": 10
+    "value": 10,
+    "tool_use": {
+      "ability": "WIS",
+      "tasks": [
+        {
+          "id": "paint_image",
+          "name": "Paint a recognizable image of something you've seen",
+          "dc": 10
+        }
+      ]
+    }
   },
   {
     "id": "poisoners_kit",
@@ -330,10 +566,23 @@
   {
     "id": "poisoners_kit",
     "name": "Poisoner's Kit",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Intelligence']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Detect a poisoned object (10)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Basic Poison']}]}",
+    "description": "Ability: Intelligence. Utilize: Detect a poisoned object (DC 10). Craft: Basic Poison.",
     "type": "tool",
     "effects": [],
-    "value": 50
+    "value": 50,
+    "tool_use": {
+      "ability": "INT",
+      "tasks": [
+        {
+          "id": "detect_poisoned_object",
+          "name": "Detect a poisoned object",
+          "dc": 10,
+          "skills": [
+            "Investigation"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "potters_tools",
@@ -346,13 +595,27 @@
   {
     "id": "potters_tools",
     "name": "Potter's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Intelligence']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Discern what a ceramic object held in the past 24 hours (15)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Jug, Lamp']}]}",
+    "description": "Ability: Intelligence. Utilize: Discern what a ceramic object held in the past 24 hours (DC 15). Craft: Jug, Lamp.",
     "type": "tool",
     "effects": [],
-    "value": 10
+    "value": 10,
+    "tool_use": {
+      "ability": "INT",
+      "tasks": [
+        {
+          "id": "ceramic_history",
+          "name": "Discern what a ceramic object held in the past 24 hours",
+          "dc": 15,
+          "skills": [
+            "Investigation"
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "reliquary",
+    "spellcasting_focus_kind": "holy",
     "name": "Reliquary",
     "description": "",
     "type": "tool",
@@ -361,6 +624,7 @@
   },
   {
     "id": "reliquary",
+    "spellcasting_focus_kind": "holy",
     "name": "Reliquary",
     "description": "For a Reliquary to be an effective Holy Symbol, it must be held.",
     "type": "tool",
@@ -386,13 +650,28 @@
   {
     "id": "smiths_tools",
     "name": "Smith's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Strength']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Pry open a door or container (20)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Any Melee weapon (except Club, Greatclub, Quarterstaff, and Whip), Medium armor (except Hide Armor), Heavy armor, Ball Bearings, Bucket, Caltrops, Chain, Crowbar, Firearm Bullets (10) Bullets, Grappling Hook, Iron Pot, Iron Spikes, Sling Bullets (20) Bullets']}]}",
+    "description": "Ability: Strength. Utilize: Pry open a door or container (DC 20). Craft: Any Melee weapon (except Club, Greatclub, Quarterstaff, and Whip), Medium armor (except Hide), Heavy armor, Ball Bearings, Bucket, Caltrops, Chain, Crowbar, Firearm Bullets, Grappling Hook, Iron Pot, Iron Spikes, Sling Bullets.",
     "type": "tool",
     "effects": [],
-    "value": 20
+    "value": 20,
+    "tool_use": {
+      "ability": "STR",
+      "tasks": [
+        {
+          "id": "pry",
+          "name": "Pry open a door or container",
+          "dc": 20,
+          "skills": [
+            "Athletics"
+          ],
+          "operation": "pry"
+        }
+      ]
+    }
   },
   {
     "id": "sprig_of_mistletoe",
+    "spellcasting_focus_kind": "druidic",
     "name": "Sprig of Mistletoe",
     "description": "",
     "type": "tool",
@@ -401,6 +680,7 @@
   },
   {
     "id": "sprig_of_mistletoe",
+    "spellcasting_focus_kind": "druidic",
     "name": "Sprig of Mistletoe",
     "description": "",
     "type": "tool",
@@ -434,10 +714,24 @@
   {
     "id": "tinkers_tools",
     "name": "Tinker's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Dexterity']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Assemble a Tiny item composed of scrap, which falls apart in 1 minute (20)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Musket, Pistol, Bell, Bullseye Lantern, Flask, Hooded Lantern, Hunting Trap, Lock, Manacles, Mirror, Shovel, Signal Whistle, Tinderbox']}]}",
+    "description": "Ability: Dexterity. Utilize: Assemble a Tiny item composed of scrap, which falls apart in 1 minute (DC 20). Craft: Musket, Pistol, Bell, Bullseye Lantern, Flask, Hooded Lantern, Hunting Trap, Lock, Manacles, Mirror, Shovel, Signal Whistle, Tinderbox.",
     "type": "tool",
     "effects": [],
-    "value": 50
+    "value": 50,
+    "tool_use": {
+      "ability": "DEX",
+      "tasks": [
+        {
+          "id": "assemble_scrap",
+          "name": "Assemble a Tiny item from scrap",
+          "dc": 20,
+          "creates": {
+            "item_id": "tinker_scrap_item",
+            "lifetime_seconds": 60
+          }
+        }
+      ]
+    }
   },
   {
     "id": "tome_of_the_stilled_tongue",
@@ -449,6 +743,7 @@
   },
   {
     "id": "totem",
+    "spellcasting_focus_kind": "druidic",
     "name": "Totem",
     "description": "",
     "type": "tool",
@@ -466,10 +761,25 @@
   {
     "id": "weavers_tools",
     "name": "Weaver's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Dexterity']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Mend a tear in clothing (10), or sew a Tiny design (10)']}, {'name': 'Craft:', 'type': 'item', 'entries': [\"Padded Armor, Basket, Bedroll, Blanket, Fine Clothes, Net, Robe, Rope, Sack, String, Tent, Traveler's Clothes\"]}]}",
+    "description": "Ability: Dexterity. Utilize: Mend a tear in clothing (DC 10), or sew a Tiny design (DC 10). Craft: Padded Armor, Basket, Bedroll, Blanket, Fine Clothes, Net, Robe, Rope, Sack, String, Tent, Traveler's Clothes.",
     "type": "tool",
     "effects": [],
-    "value": 1
+    "value": 1,
+    "tool_use": {
+      "ability": "DEX",
+      "tasks": [
+        {
+          "id": "mend_clothing",
+          "name": "Mend a tear in clothing",
+          "dc": 10
+        },
+        {
+          "id": "sew_design",
+          "name": "Sew a Tiny design",
+          "dc": 10
+        }
+      ]
+    }
   },
   {
     "id": "woodcarvers_tools",
@@ -482,13 +792,24 @@
   {
     "id": "woodcarvers_tools",
     "name": "Woodcarver's Tools",
-    "description": "{'type': 'list', 'style': 'list-hang-notitle', 'items': [{'name': 'Ability:', 'type': 'item', 'entries': ['Dexterity']}, {'name': 'Utilize:', 'type': 'item', 'entries': ['Carve a pattern in wood (10)']}, {'name': 'Craft:', 'type': 'item', 'entries': ['Club, Greatclub, Quarterstaff, Ranged weapons (except Pistol, Musket, and  Sling), Arcane Focus, Arrows (20), Bolts (20), Druidic Focus, Ink Pen, Needles (50)']}]}",
+    "description": "Ability: Dexterity. Utilize: Carve a pattern in wood (DC 10). Craft: Club, Greatclub, Quarterstaff, Ranged weapons (except Pistol, Musket, and Sling), Arcane Focus, Arrows, Bolts, Druidic Focus, Ink Pen, Needles.",
     "type": "tool",
     "effects": [],
-    "value": 1
+    "value": 1,
+    "tool_use": {
+      "ability": "DEX",
+      "tasks": [
+        {
+          "id": "carve_pattern",
+          "name": "Carve a pattern in wood",
+          "dc": 10
+        }
+      ]
+    }
   },
   {
     "id": "yew_wand",
+    "spellcasting_focus_kind": "druidic",
     "name": "Yew Wand",
     "description": "",
     "type": "tool",
@@ -497,6 +818,7 @@
   },
   {
     "id": "yew_wand",
+    "spellcasting_focus_kind": "druidic",
     "name": "Yew Wand",
     "description": "",
     "type": "tool",

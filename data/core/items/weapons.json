@@ -11,6 +11,7 @@
     "properties": [
       "versatile"
     ],
+    "mastery": "sap",
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
@@ -28,6 +29,7 @@
     "properties": [
       "finesse"
     ],
+    "mastery": "vex",
     "ability": "DEX",
     "range": 1,
     "value": 25
@@ -46,8 +48,11 @@
       "light",
       "thrown"
     ],
+    "mastery": "nick",
     "ability": "DEX",
     "range": 1,
+    "normal_range_feet": 20,
+    "long_range_feet": 60,
     "thrown_range": 4,
     "value": 2
   },
@@ -64,8 +69,11 @@
       "light",
       "thrown"
     ],
+    "mastery": "vex",
     "ability": "STR",
     "range": 1,
+    "normal_range_feet": 20,
+    "long_range_feet": 60,
     "thrown_range": 4,
     "value": 5
   },
@@ -81,6 +89,7 @@
     "properties": [
       "versatile"
     ],
+    "mastery": "topple",
     "versatile_damage": "1d8",
     "ability": "STR",
     "range": 1,
@@ -96,11 +105,16 @@
     "damage": "1d6",
     "damage_type": "piercing",
     "properties": [
+      "ammunition",
       "ranged",
       "two_handed"
     ],
+    "ammunition_kind": "arrow",
+    "mastery": "vex",
     "ability": "DEX",
     "range": 16,
+    "normal_range_feet": 80,
+    "long_range_feet": 320,
     "value": 25
   },
   {
@@ -113,12 +127,17 @@
     "damage": "1d8",
     "damage_type": "piercing",
     "properties": [
+      "ammunition",
       "ranged",
       "two_handed",
       "heavy"
     ],
+    "ammunition_kind": "arrow",
+    "mastery": "slow",
     "ability": "DEX",
     "range": 30,
+    "normal_range_feet": 150,
+    "long_range_feet": 600,
     "value": 50
   },
   {
@@ -133,6 +152,7 @@
     "properties": [
       "light"
     ],
+    "mastery": "slow",
     "ability": "STR",
     "range": 1,
     "value": 1
@@ -149,6 +169,7 @@
     "properties": [
       "two_handed"
     ],
+    "mastery": "push",
     "ability": "STR",
     "range": 1,
     "value": 1
@@ -165,8 +186,11 @@
     "properties": [
       "thrown"
     ],
+    "mastery": "slow",
     "ability": "STR",
     "range": 1,
+    "normal_range_feet": 30,
+    "long_range_feet": 120,
     "thrown_range": 6,
     "value": 1
   },
@@ -183,8 +207,11 @@
       "light",
       "thrown"
     ],
+    "mastery": "nick",
     "ability": "STR",
     "range": 1,
+    "normal_range_feet": 20,
+    "long_range_feet": 60,
     "thrown_range": 4,
     "value": 2
   },
@@ -198,6 +225,7 @@
     "damage": "1d6",
     "damage_type": "bludgeoning",
     "properties": [],
+    "mastery": "sap",
     "ability": "STR",
     "range": 1,
     "value": 5
@@ -214,6 +242,7 @@
     "properties": [
       "light"
     ],
+    "mastery": "nick",
     "ability": "STR",
     "range": 1,
     "value": 1
@@ -231,9 +260,12 @@
       "thrown",
       "versatile"
     ],
+    "mastery": "sap",
     "versatile_damage": "1d8",
     "ability": "STR",
     "range": 1,
+    "normal_range_feet": 20,
+    "long_range_feet": 60,
     "thrown_range": 4,
     "value": 1
   },
@@ -251,8 +283,11 @@
       "thrown",
       "ranged"
     ],
+    "mastery": "vex",
     "ability": "DEX",
     "range": 4,
+    "normal_range_feet": 20,
+    "long_range_feet": 60,
     "value": 1
   },
   {
@@ -265,12 +300,17 @@
     "damage": "1d8",
     "damage_type": "piercing",
     "properties": [
+      "ammunition",
       "ranged",
       "loading",
       "two_handed"
     ],
+    "ammunition_kind": "bolt",
+    "mastery": "slow",
     "ability": "DEX",
     "range": 16,
+    "normal_range_feet": 80,
+    "long_range_feet": 320,
     "value": 25
   },
   {
@@ -282,10 +322,15 @@
     "damage": "1d4",
     "damage_type": "bludgeoning",
     "properties": [
+      "ammunition",
       "ranged"
     ],
+    "ammunition_kind": "sling_bullet",
+    "mastery": "slow",
     "ability": "DEX",
     "range": 6,
+    "normal_range_feet": 30,
+    "long_range_feet": 120,
     "value": 1
   },
   {
@@ -300,6 +345,7 @@
     "properties": [
       "versatile"
     ],
+    "mastery": "topple",
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
@@ -315,6 +361,7 @@
     "damage": "1d8",
     "damage_type": "bludgeoning",
     "properties": [],
+    "mastery": "sap",
     "ability": "STR",
     "range": 1,
     "value": 10
@@ -333,6 +380,7 @@
       "reach",
       "two_handed"
     ],
+    "mastery": "graze",
     "ability": "STR",
     "range": 2,
     "value": 20
@@ -350,6 +398,7 @@
       "heavy",
       "two_handed"
     ],
+    "mastery": "cleave",
     "ability": "STR",
     "range": 1,
     "value": 30
@@ -367,6 +416,7 @@
       "heavy",
       "two_handed"
     ],
+    "mastery": "graze",
     "ability": "STR",
     "range": 1,
     "value": 50
@@ -385,6 +435,7 @@
       "reach",
       "two_handed"
     ],
+    "mastery": "cleave",
     "ability": "STR",
     "range": 2,
     "value": 20
@@ -403,6 +454,7 @@
       "reach",
       "two_handed"
     ],
+    "mastery": "topple",
     "ability": "STR",
     "range": 2,
     "value": 10
@@ -420,6 +472,7 @@
       "heavy",
       "two_handed"
     ],
+    "mastery": "topple",
     "ability": "STR",
     "range": 1,
     "value": 10
@@ -434,6 +487,7 @@
     "damage": "1d8",
     "damage_type": "piercing",
     "properties": [],
+    "mastery": "sap",
     "ability": "STR",
     "range": 1,
     "value": 15
@@ -452,6 +506,7 @@
       "reach",
       "two_handed"
     ],
+    "mastery": "push",
     "ability": "STR",
     "range": 2,
     "value": 5
@@ -469,6 +524,7 @@
       "finesse",
       "light"
     ],
+    "mastery": "nick",
     "ability": "DEX",
     "range": 1,
     "value": 25
@@ -486,6 +542,7 @@
       "finesse",
       "light"
     ],
+    "mastery": "vex",
     "ability": "DEX",
     "range": 1,
     "value": 10
@@ -503,9 +560,12 @@
       "thrown",
       "versatile"
     ],
+    "mastery": "topple",
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
+    "normal_range_feet": 20,
+    "long_range_feet": 60,
     "thrown_range": 4,
     "value": 5
   },
@@ -521,6 +581,7 @@
     "properties": [
       "versatile"
     ],
+    "mastery": "sap",
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
@@ -538,6 +599,7 @@
     "properties": [
       "versatile"
     ],
+    "mastery": "push",
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
@@ -556,6 +618,7 @@
       "finesse",
       "reach"
     ],
+    "mastery": "slow",
     "ability": "DEX",
     "range": 2,
     "value": 2
@@ -570,11 +633,16 @@
     "damage": "1",
     "damage_type": "piercing",
     "properties": [
+      "ammunition",
       "ranged",
       "loading"
     ],
+    "ammunition_kind": "needle",
+    "mastery": "vex",
     "ability": "DEX",
     "range": 5,
+    "normal_range_feet": 25,
+    "long_range_feet": 100,
     "value": 10
   },
   {
@@ -587,12 +655,17 @@
     "damage": "1d6",
     "damage_type": "piercing",
     "properties": [
+      "ammunition",
       "ranged",
       "light",
       "loading"
     ],
+    "ammunition_kind": "bolt",
+    "mastery": "vex",
     "ability": "DEX",
     "range": 6,
+    "normal_range_feet": 30,
+    "long_range_feet": 120,
     "value": 75
   },
   {
@@ -605,13 +678,18 @@
     "damage": "1d10",
     "damage_type": "piercing",
     "properties": [
+      "ammunition",
       "ranged",
       "heavy",
       "loading",
       "two_handed"
     ],
+    "ammunition_kind": "bolt",
+    "mastery": "push",
     "ability": "DEX",
     "range": 20,
+    "normal_range_feet": 100,
+    "long_range_feet": 400,
     "value": 50
   },
   {
@@ -624,12 +702,17 @@
     "damage": "1d12",
     "damage_type": "piercing",
     "properties": [
+      "ammunition",
       "ranged",
       "loading",
       "two_handed"
     ],
+    "ammunition_kind": "firearm_bullet",
+    "mastery": "slow",
     "ability": "DEX",
     "range": 8,
+    "normal_range_feet": 40,
+    "long_range_feet": 120,
     "value": 500
   },
   {
@@ -642,11 +725,16 @@
     "damage": "1d10",
     "damage_type": "piercing",
     "properties": [
+      "ammunition",
       "ranged",
       "loading"
     ],
+    "ammunition_kind": "firearm_bullet",
+    "mastery": "vex",
     "ability": "DEX",
     "range": 6,
+    "normal_range_feet": 30,
+    "long_range_feet": 90,
     "value": 250
   },
   {
@@ -661,6 +749,8 @@
     "properties": [
       "versatile"
     ],
+    "weapon_kind": "quarterstaff",
+    "mastery": "topple",
     "versatile_damage": "1d8",
     "ability": "STR",
     "range": 1,
@@ -679,6 +769,8 @@
     "properties": [
       "versatile"
     ],
+    "weapon_kind": "quarterstaff",
+    "mastery": "topple",
     "versatile_damage": "1d8",
     "ability": "STR",
     "range": 1,

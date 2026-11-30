@@ -5,17 +5,9 @@ extends RefCounted
 
 const STYLES := ["defense", "archery", "great_weapon_fighting", "two_weapon_fighting"]
 const ASI_LEVELS := [4, 6, 8, 12, 14, 16]
-const MASTERIES := {
-	"club": "slow", "dagger": "nick", "greatclub": "push", "handaxe": "vex",
-	"javelin": "slow", "light_hammer": "nick", "mace": "sap", "quarterstaff": "topple",
-	"sickle": "nick", "spear": "sap", "dart": "vex", "light_crossbow": "slow",
-	"shortbow": "vex", "sling": "slow", "battleaxe": "topple", "flail": "sap",
-	"glaive": "graze", "greataxe": "cleave", "greatsword": "graze", "halberd": "cleave",
-	"lance": "topple", "longsword": "sap", "maul": "topple", "morningstar": "sap",
-	"pike": "push", "rapier": "vex", "scimitar": "nick", "shortsword": "vex",
-	"trident": "topple", "warhammer": "push", "war_pick": "sap", "whip": "slow",
-	"blowgun": "vex", "hand_crossbow": "vex", "heavy_crossbow": "push", "longbow": "slow",
-}
+## Mastery properties an item's `mastery` field may name. The weapon's own
+## data picks one (CXM-23); nothing here is keyed by weapon ID.
+const MASTERY_PROPERTIES := ["cleave", "graze", "nick", "push", "sap", "slow", "topple", "vex"]
 
 ## Automatic Fighter training skills; with the G2 picker they are the
 ## preselected class picks (SRD 5.2.1 Core Fighter Traits: choose 2).
@@ -87,31 +79,34 @@ static func initialize_training(c: Character) -> void:
 	for field in ["asi_spent", "mastery_swaps"]:
 		c.fighter_training[field] = int(c.fighter_training.get(field, 0))
 
-static func curate_weapon(weapon: Dictionary) -> void:
-	var id := str(weapon.get("id", ""))
-	if id not in MASTERIES:
-		return
-	var properties: Array = weapon.get("properties", []).duplicate()
-	var tags := {
-		"light": ["club", "dagger", "handaxe", "light_hammer", "sickle", "scimitar", "shortsword", "hand_crossbow"],
-		"finesse": ["dagger", "dart", "rapier", "scimitar", "shortsword", "whip"],
-		"versatile": ["quarterstaff", "spear", "battleaxe", "longsword", "trident", "warhammer", "war_pick"],
-		"two_handed": ["greatclub", "light_crossbow", "shortbow", "glaive", "greataxe", "greatsword", "halberd", "lance", "maul", "pike", "heavy_crossbow", "longbow"],
-		"heavy": ["glaive", "greataxe", "greatsword", "halberd", "lance", "maul", "pike", "heavy_crossbow", "longbow"],
-		"reach": ["glaive", "halberd", "lance", "pike", "whip"],
-		"ranged": ["dart", "light_crossbow", "shortbow", "sling", "blowgun", "hand_crossbow", "heavy_crossbow", "longbow"],
-		"loading": ["light_crossbow", "blowgun", "hand_crossbow", "heavy_crossbow"],
-	}
-	for property in tags:
-		if id in tags[property] and property not in properties:
-			properties.append(property)
-	weapon["properties"] = properties
-	weapon["weapon_type"] = "simple" if id in ["club", "dagger", "greatclub", "handaxe", "javelin", "light_hammer", "mace", "quarterstaff", "sickle", "spear", "dart", "light_crossbow", "shortbow", "sling"] else "martial"
-	weapon["mastery"] = MASTERIES[id]
-	if "ranged" in properties:
-		weapon["ability"] = "DEX"
-	elif "reach" in properties:
-		weapon["range"] = 2
+## Load-time check for the weapon fields mastery and property routes read.
+## Returns "" when the definition is usable.
+static func weapon_definition_error(weapon: Dictionary) -> String:
+	if weapon.has("mastery") and str(weapon.get("mastery", "")) not in MASTERY_PROPERTIES:
+		return "unknown weapon mastery '%s'" % str(weapon.get("mastery", ""))
+	if weapon.has("weapon_kind") and (not weapon["weapon_kind"] is String or str(weapon["weapon_kind"]).strip_edges().is_empty()):
+		return "weapon_kind must be a nonempty string"
+	if weapon.has("weapon_type") and str(weapon.get("weapon_type", "")) not in ["simple", "martial"]:
+		return "weapon_type must be simple or martial"
+	var properties: Variant = weapon.get("properties", [])
+	if not properties is Array:
+		return "weapon properties must be an array"
+	if "reach" in properties and "ranged" not in properties and int(weapon.get("range", 1)) < 2:
+		return "a Reach weapon needs range 2 or more"
+	return ""
+
+## The weapon kind a mastery choice trains: an authored `weapon_kind`
+## (a renamed or variant copy) or the item's own ID.
+static func weapon_kind(weapon: Dictionary) -> String:
+	var kind := str(weapon.get("weapon_kind", ""))
+	return kind if not kind.is_empty() else str(weapon.get("id", ""))
+
+## The weapon's own mastery property: its authored field, else the loaded
+## definition of its kind (covers partial attack dicts and variant copies).
+static func weapon_mastery_property(weapon: Dictionary) -> String:
+	if weapon.has("mastery"):
+		return str(weapon["mastery"])
+	return str(DataLoader.get_item(weapon_kind(weapon)).get("mastery", ""))
 
 static func choose_skills(c: Character, first: String, second: String) -> bool:
 	var legal: Array = DataLoader.get_character_class("fighter").get("skill_choices", {}).get("from", [])
@@ -162,22 +157,28 @@ static func choose_style(c: Character, style: String, replace_index: int = -1) -
 	return true
 
 static func available_weapons() -> Array[String]:
+	# Every loaded weapon kind with a mastery property; variant copies
+	# (an authored weapon_kind pointing elsewhere) train through their kind.
 	var ids: Array[String] = []
-	for id in MASTERIES:
-		if str(DataLoader.get_item(id).get("type", "")) == "weapon":
-			ids.append(id)
+	for item in DataLoader.items.values():
+		if item is Dictionary and str(item.get("type", "")) == "weapon" and str(item.get("mastery", "")) in MASTERY_PROPERTIES and weapon_kind(item) == str(item.get("id", "")):
+			ids.append(str(item.get("id", "")))
 	ids.sort()
 	return ids
 
+## Weapon kinds this character may train: proficient ones (SRD: "kinds of
+## weapons with which you have proficiency"), and melee only where the
+## granting effect says so (Barbarian).
 static func eligible_mastery_weapons(c: Character) -> Array[String]:
-	var ids := available_weapons()
-	if bool(c.get_feature_effect("weapon_mastery").get("melee_only", false)):
-		var melee: Array[String] = []
-		for id in ids:
-			if "ranged" not in DataLoader.get_item(id).get("properties", []):
-				melee.append(id)
-		return melee
-	return ids
+	var melee_only := bool(c.get_feature_effect("weapon_mastery").get("melee_only", false))
+	var result: Array[String] = []
+	for id in available_weapons():
+		var definition := DataLoader.get_item(id)
+		if melee_only and ("ranged" in definition.get("properties", []) or "ammunition" in definition.get("properties", [])):
+			continue
+		if c.is_proficient_with_weapon(definition):
+			result.append(id)
+	return result
 
 static func weapon_mastery_capacity(c: Character) -> int:
 	return c.get_weapon_mastery_capacity()
@@ -225,18 +226,19 @@ static func _increase_score(c: Character, ability: String, amount: int) -> void:
 	ClassProgression.increase_score(c, ability, amount)
 
 static func mastery(c: Character, weapon: Dictionary) -> String:
-	var id := str(weapon.get("id", ""))
+	var id := weapon_kind(weapon)
 	var trained: Array = c.weapon_masteries
 	# Keep compatibility with the Fighter's pre-existing saved training field,
 	# which is still written by its training UI and older integrations.
 	if c.class_id == "fighter":
 		trained = c.fighter_training.get("masteries", c.weapon_masteries)
-	if not c.has_feature_effect("weapon_mastery") or id not in trained:
+	var own := weapon_mastery_property(weapon)
+	if not c.has_feature_effect("weapon_mastery") or id not in trained or own.is_empty():
 		return ""
 	var selected := str(c.fighter_training.get("tactical_master", "weapon"))
 	if c.has_feature("fighter_tactical_master") and selected in ["push", "sap", "slow"]:
 		return selected
-	return str(MASTERIES.get(id, ""))
+	return own
 
 static func tactical_mind(c: Character, total: int, dc: int) -> Dictionary:
 	if total >= dc or not c.has_feature("fighter_tactical_mind") or int(c.feature_uses.get("fighter_second_wind", 0)) <= 0:
@@ -303,7 +305,7 @@ static func inspire_die(c: Character, sides: int, value: int) -> int:
 static func weapon_damage(c: Character, weapon: Dictionary, detail: Dictionary) -> int:
 	var two_hands := bool(weapon.get("_damage_two_hands", c.inventory.get_equipped(Inventory.Slot.SHIELD).is_empty() and c.inventory.get_equipped(Inventory.Slot.OFFHAND).is_empty()))
 	var properties: Array = weapon.get("properties", [])
-	var is_two_handed := "two_handed" in properties or "two-handed" in properties or "versatile" in properties or str(weapon.get("id", "")) in ["greatsword", "greataxe", "maul", "halberd", "glaive", "pike"]
+	var is_two_handed := "two_handed" in properties or "two-handed" in properties or "versatile" in properties
 	var thrown_attack := "thrown" in properties and int(weapon.get("attack_distance", 1)) > int(weapon.get("range", 1))
 	var gain := 0
 	if has_style(c, "great_weapon_fighting") and two_hands and "ranged" not in properties and not thrown_attack and is_two_handed:
@@ -376,3 +378,112 @@ static func monster_speed(monster: Dictionary) -> int:
 	var speed := maxi(0, int(monster.get("speed", 6)) - exhaustion - (2 if not monster.get("fighter_slow_sources", []).is_empty() else 0) - SpellEffects.condition_amount(monster, "speed_reduced"))
 	speed = CombatAction.marker_speed(monster, speed)
 	return int(floor(float(speed) / 2.0)) if monster.get("fighter_stood_up", false) else speed
+
+## CXM-23 creature mastery: a monster attack may author `mastery` (graze, push,
+## sap, slow, topple or vex) and optional `mastery_dc`. Cleave and Nick need
+## extra-attack routing and are refused at load. Effects on player characters
+## are transient combat state keyed by the source monster's combat id; nothing
+## is saved. Push movement is performed by the combat host.
+const CREATURE_MASTERIES := ["graze", "push", "sap", "slow", "topple", "vex"]
+static var creature_effects: Dictionary = {}
+
+static func creature_attack_error(attack: Dictionary) -> String:
+	if not attack.has("mastery"):
+		return ""
+	if str(attack["mastery"]) not in CREATURE_MASTERIES:
+		return "creature attack mastery must be one of %s" % ", ".join(CREATURE_MASTERIES)
+	if attack.has("mastery_dc") and (not (attack["mastery_dc"] is int or attack["mastery_dc"] is float) or float(attack["mastery_dc"]) != floorf(float(attack["mastery_dc"])) or int(attack["mastery_dc"]) < 1):
+		return "creature attack mastery_dc must be a positive whole number"
+	return ""
+
+static func reset_creature_effects() -> void:
+	creature_effects.clear()
+
+static func _creature_record(monster_id: String) -> Dictionary:
+	if not creature_effects.has(monster_id):
+		creature_effects[monster_id] = {"sap": [], "slow": [], "vex": {}}
+	return creature_effects[monster_id]
+
+## Apply a creature attack's authored mastery to a player target. Returns
+## {"mastery", "message", "push"}; "push" asks the host to move the target.
+static func apply_creature_mastery(monster: Dictionary, attacker: Character, target: Character, attack: Dictionary, result: Dictionary) -> Dictionary:
+	var property := str(attack.get("mastery", ""))
+	var outcome := {"mastery": property, "message": "", "push": false}
+	if property.is_empty() or target == null or monster.is_empty():
+		return outcome
+	var monster_id := str(monster.get("id", ""))
+	var key := target_key(target)
+	var ability := str(attack.get("ability", "STR"))
+	var modifier := attacker.ability_scores.get_ability_modifier(ability) if attacker != null else 0
+	if not result.get("hit", false):
+		if property == "graze" and bool(result.has("attack_roll")) and not bool(result.get("refused", false)):
+			var damage_type := str(attack.get("damage_type", "slashing"))
+			var actual := int(CombatAction.resolve_damage(target, maxi(0, modifier), damage_type)["damage"])
+			outcome["damage"] = actual
+			outcome["message"] = "Graze deals %d %s damage to %s." % [actual, damage_type, target.character_name]
+		return outcome
+	var record := _creature_record(monster_id)
+	match property:
+		"vex":
+			if int(result.get("damage", 0)) > 0:
+				record["vex"][key] = 2 # survives this turn's end and the next one
+				outcome["message"] = "Vex: %s has Advantage on its next attack against %s." % [str(monster.get("name", "The creature")), target.character_name]
+		"sap":
+			if key not in record["sap"]:
+				record["sap"].append(key)
+			outcome["message"] = "Sap: %s has Disadvantage on its next attack roll." % target.character_name
+		"slow":
+			if int(result.get("damage", 0)) > 0 and key not in record["slow"]:
+				record["slow"].append(key)
+				outcome["message"] = "Slow: %s's Speed drops by 10 feet." % target.character_name
+		"topple":
+			var proficiency := attacker.proficiency_bonus if attacker != null else 2
+			var dc := int(attack.get("mastery_dc", 8 + proficiency + modifier))
+			var total := target.saving_throw_to_dc("CON", dc)
+			if total < dc:
+				target.add_condition("prone", 99)
+			outcome["message"] = "Topple: %s CON %d vs DC %d%s." % [target.character_name, total, dc, "" if total >= dc else ", knocked Prone"]
+		"push":
+			outcome["push"] = PhysicalFactsRules.get_size(target).to_lower() not in ["huge", "gargantuan"]
+	return outcome
+
+## Sap and Slow from this monster end when its next turn starts.
+static func creature_start_turn(monster_id: String) -> void:
+	if creature_effects.has(monster_id):
+		creature_effects[monster_id]["sap"] = []
+		creature_effects[monster_id]["slow"] = []
+
+## Vex lasts until the end of the monster's next turn.
+static func creature_end_turn(monster_id: String) -> void:
+	if not creature_effects.has(monster_id):
+		return
+	var vex: Dictionary = creature_effects[monster_id]["vex"]
+	for key in vex.keys():
+		vex[key] = int(vex[key]) - 1
+		if int(vex[key]) <= 0:
+			vex.erase(key)
+
+## Consume a Vex this monster holds against the target (Advantage on one attack).
+static func take_creature_vex(monster_id: String, target: Character) -> bool:
+	var vex: Dictionary = creature_effects.get(monster_id, {}).get("vex", {})
+	return target != null and vex.erase(target_key(target))
+
+## Consume one Sap on this character (Disadvantage on its next attack roll).
+static func take_creature_sap(c: Character) -> bool:
+	if c == null:
+		return false
+	var key := target_key(c)
+	for record in creature_effects.values():
+		if key in record["sap"]:
+			for other in creature_effects.values():
+				other["sap"].erase(key)
+			return true
+	return false
+
+## Speed lost (in 5-foot squares) to creature Slow; overlapping sources don't stack.
+static func creature_slow_penalty(c: Character) -> int:
+	var key := target_key(c)
+	for record in creature_effects.values():
+		if key in record["slow"]:
+			return 2
+	return 0

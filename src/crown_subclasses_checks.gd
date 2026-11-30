@@ -314,6 +314,7 @@ static func _hunter_rules(check: Callable) -> void:
 
 	CombatAction.advance_combat_turn(ranger, 1)
 	var longbow := DataLoader.get_item("longbow").duplicate(true)
+	longbow.erase("ammunition_kind") # CXM-23: this checks damage math, not ammunition; spending is covered by cxm23_checks.
 	var full_ogre := {"id": "ogre_1", "name": "Ogre", "current_hp": 120, "max_hp": 120, "armor_class": 5, "is_alive": true, "conditions": {}}
 	seed(12345)
 	var first_hit := CombatAction.resolve_weapon_attack(ranger, full_ogre, longbow)
