@@ -33,7 +33,8 @@ still works:
    [shared spells](docs/mechanics/shared-spells.md#exploration-only-room-effects-room_effect))*.
 2. ~~Pact of the Chain / Blade grants~~ *(done: `familiar_pact` and
    `pact_weapon` effects, see [Find Familiar](docs/mechanics/find-familiar-2024.md#pact-of-the-chain))*.
-3. Illusion stats (Minor Illusion, Silent Image, Major Image).
+3. ~~Illusion stats~~ *(done: `illusion` block, see
+   [shared spells](docs/mechanics/shared-spells.md#located-illusions-illusion))*.
 4. Message/Sending word limits and markers.
 5. Smaller ones: Augury history key, Starry Wisp dim light, Sacred Weapon
    condition, Tongues/Comprehend Languages conditions.

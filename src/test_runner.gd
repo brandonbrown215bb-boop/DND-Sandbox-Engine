@@ -217,6 +217,7 @@ func _ready() -> void:
 	_run_group("spells", func(): Cxm30Checks.run_illusions(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_chain(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_pact_rename(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_illusion_rename(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_daylight(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_marks(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_dispel_object(_assert))
@@ -2284,10 +2285,10 @@ func _test_spellcasting() -> void:
 	for message_class in ["bard", "druid", "sorcerer", "wizard"]:
 		_assert("message" in DataLoader.get_character_class(message_class).get("spell_list_ids", []), "Message is available to %s" % message_class.capitalize())
 	var minor_illusion_spell: Dictionary = DataLoader.get_spell("minor_illusion")
-	var minor_illusion := MinorIllusionRules.create_illusion(Vector2i(2, -1), "illusion-caster", "Illusion Caster", "image", "A wooden chest", 3)
+	var minor_illusion := MinorIllusionRules.create_illusion(Vector2i(2, -1), "illusion-caster", "Illusion Caster", "image", "A wooden chest", 3, minor_illusion_spell)
 	var minor_illusion_tick := MinorIllusionRules.tick(minor_illusion)
 	_assert(minor_illusion_spell.get("rules_source", "") == "SRD5.2.1" and minor_illusion_spell.get("rules_status", "") == "2024-gameplay-partial" and minor_illusion_spell.get("duration_seconds", 0) == 60 and minor_illusion_spell.get("components", []) == ["S", "M"] and not str(minor_illusion_spell.get("description", "")).ends_with("..."), "Minor Illusion records the complete 2024 minute-long sound/image spell contract and partial world-interaction boundary")
-	_assert(minor_illusion_tick.get("active", false) and minor_illusion_tick.get("illusion", {}).get("rounds_remaining", 0) == 9 and MinorIllusionRules.create_illusion(Vector2i.ZERO, "caster", "Caster", "both", "", 0).is_empty(), "Minor Illusion markers expire after ten rounds and reject unsupported forms or blank descriptions")
+	_assert(minor_illusion_tick.get("active", false) and minor_illusion_tick.get("illusion", {}).get("rounds_remaining", 0) == 9 and MinorIllusionRules.create_illusion(Vector2i.ZERO, "caster", "Caster", "both", "", 0, minor_illusion_spell).is_empty(), "Minor Illusion markers expire after ten rounds and reject unsupported forms or blank descriptions")
 	for illusion_class in ["bard", "sorcerer", "warlock", "wizard"]:
 		_assert("minor_illusion" in DataLoader.get_character_class(illusion_class).get("spell_list_ids", []), "Minor Illusion is available to %s" % illusion_class.capitalize())
 	var prestidigitation_spell: Dictionary = DataLoader.get_spell("prestidigitation")

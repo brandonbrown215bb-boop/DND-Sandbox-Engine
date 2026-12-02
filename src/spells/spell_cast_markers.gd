@@ -7,7 +7,7 @@ static func _resolve_spell_cast_markers(cast: SpellCastContext) -> bool:
 		return await _cast_prestidigitation(cast)
 	if str(cast.spell.get("id", "")) == "produce_flame" and bool(cast.spell.get("_produce_flame_create", false)):
 		return await _cast_produce_flame(cast)
-	if MinorIllusionRules.TIMED.has(str(cast.spell.get("id", ""))):
+	if MinorIllusionRules.is_illusion(cast.spell):
 		return await _cast_minor_illusion(cast)
 	if str(cast.spell.get("id", "")) in ["message", "sending"]:
 		return await _cast_message(cast)
@@ -76,12 +76,12 @@ static func _cast_minor_illusion(cast: SpellCastContext) -> bool:
 			str(cast.spell.get("_minor_illusion_form", "")),
 			str(cast.spell.get("_minor_illusion_description", "")),
 			cast.tracker.current_round,
-			str(cast.spell.get("id", "minor_illusion")),
+			cast.spell,
 			cast.caster.get_spell_save_dc()
 		)
 		if not illusion.is_empty():
-			var spell_id := str(cast.spell.get("id", "minor_illusion"))
-			if bool(MinorIllusionRules.TIMED[spell_id]["concentration"]):
+			var spell_id := str(cast.spell.get("id", ""))
+			if bool(cast.spell.get("concentration", false)):
 				if not cast.caster.concentrating_on.is_empty():
 					cast.end_concentration.call(cast.caster)
 				cast.caster.concentrating_on = {"spell_id": spell_id, "effects": [], "targets": []}

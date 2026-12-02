@@ -78,13 +78,12 @@ static func choose_spirit_guardians(cast: SpellCastContext) -> bool:
 
 
 static func choose_utility_options(cast: SpellCastContext) -> bool:
-	if MinorIllusionRules.TIMED.has(str(cast.spell.get("id", ""))):
-		var illusion_spell_id := str(cast.spell.get("id", ""))
-		if not cast.grid.has_tile(cast.target_coord) or not Targeting.is_in_range(cast.spell_origin, cast.target_coord, int(MinorIllusionRules.TIMED[illusion_spell_id]["range_hexes"])):
+	if MinorIllusionRules.is_illusion(cast.spell):
+		if not cast.grid.has_tile(cast.target_coord) or not Targeting.is_in_range(cast.spell_origin, cast.target_coord, CombatAction.spell_range_in_hexes(cast.spell, cast.caster.level)):
 			cast.hud.add_log("[color=orange]Choose a point within range for %s.[/color]" % str(cast.spell.get("name", "the illusion")))
 			cast.highlight_reachable.call()
 			return false
-		var illusion_choice: Dictionary = await cast.hud.request_minor_illusion(illusion_spell_id)
+		var illusion_choice: Dictionary = await cast.hud.request_minor_illusion(cast.spell)
 		if not illusion_choice.get("success", false):
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 			cast.clear_pending(SpellCastContext.CLEAR_SPELL)

@@ -3248,7 +3248,15 @@
     ],
     "material": "a bit of fleece",
     "duration": "Concentration, up to 10 minutes",
-    "concentration": true
+    "concentration": true,
+    "illusion": {
+      "forms": [
+        "image",
+        "image_and_sound"
+      ],
+      "rounds": 100,
+      "prompt": "Describe the image and its sound. Each creature can look into it to see through it."
+    }
   },
   {
     "id": "mass_healing_word",
@@ -3414,7 +3422,15 @@
     "duration_seconds": 60,
     "concentration": false,
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "illusion": {
+      "forms": [
+        "sound",
+        "image"
+      ],
+      "rounds": 10,
+      "prompt": "Create one sound or one object image within range. Images fit in a 5-foot Cube."
+    }
   },
   {
     "id": "mirror_image",
@@ -4460,7 +4476,14 @@
     ],
     "material": "a bit of fleece",
     "duration": "Concentration, up to 10 minutes",
-    "concentration": true
+    "concentration": true,
+    "illusion": {
+      "forms": [
+        "image"
+      ],
+      "rounds": 100,
+      "prompt": "Describe the image. Each creature can look into it to see through it."
+    }
   },
   {
     "id": "sleep",

@@ -1,4 +1,5 @@
-## Combat-grid marker for the image and sound illusions (Minor Illusion, Silent Image, Major Image).
+## Combat-grid marker for any spell with an `illusion` block in its JSON
+## ({forms, rounds, prompt}; range and concentration come from the spell).
 ## Each observer who looks into it separately can see through it: one Investigation
 ## check per observer against the caster's spell save DC, or by touching it.
 class_name MinorIllusionRules
@@ -7,17 +8,30 @@ extends RefCounted
 const RANGE_HEXES := 6 # 30 feet.
 const DURATION_ROUNDS := 10 # One minute at six seconds per round.
 const IMAGE_MAX_CUBE_FEET := 5
-const TIMED := {
-	"minor_illusion": {"range_hexes": 6, "rounds": 10, "forms": ["sound", "image"], "concentration": false},
-	"silent_image": {"range_hexes": 12, "rounds": 100, "forms": ["image"], "concentration": true},
-	"major_image": {"range_hexes": 24, "rounds": 100, "forms": ["image", "image_and_sound"], "concentration": true},
-}
+const FORMS := ["sound", "image", "image_and_sound"]
 
 
-static func create_illusion(position: Vector2i, caster_id: String, caster_name: String, form: String, description: String, cast_round: int, spell_id: String = "minor_illusion", save_dc: int = 0) -> Dictionary:
-	var rules: Dictionary = TIMED.get(spell_id, {})
-	if rules.is_empty() or form not in rules["forms"] or description.strip_edges().is_empty():
+## "" when the spell's illusion block is usable.
+static func content_error(spell: Dictionary) -> String:
+	var block: Variant = spell.get("illusion")
+	if not block is Dictionary: return "illusion must be an object."
+	var forms: Variant = block.get("forms")
+	if not forms is Array or forms.is_empty() or forms.any(func(f): return str(f) not in FORMS): return "illusion forms must be some of %s." % ", ".join(FORMS)
+	var rounds: Variant = block.get("rounds")
+	if not (rounds is int or (rounds is float and rounds == floorf(rounds))) or int(rounds) < 1 or int(rounds) > 14400: return "illusion rounds must be 1-14400."
+	if str(block.get("prompt", "")).strip_edges().is_empty(): return "illusion needs a prompt."
+	return ""
+
+
+static func is_illusion(spell: Dictionary) -> bool:
+	return spell.has("illusion") and content_error(spell).is_empty()
+
+
+static func create_illusion(position: Vector2i, caster_id: String, caster_name: String, form: String, description: String, cast_round: int, spell: Dictionary, save_dc: int = 0) -> Dictionary:
+	if not is_illusion(spell) or form not in spell.illusion.forms or description.strip_edges().is_empty():
 		return {}
+	var spell_id := str(spell.get("id", ""))
+	var rules: Dictionary = spell.illusion
 	return {
 		"position": [position.x, position.y],
 		"caster_id": caster_id,

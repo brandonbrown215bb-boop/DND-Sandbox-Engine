@@ -192,10 +192,10 @@ static func run_messages(check: Callable) -> void:
 ## CXM-42: image illusions are seen through one observer at a time.
 static func run_illusions(check: Callable) -> void:
 	for spell_id in ["minor_illusion", "silent_image", "major_image"]:
-		check.call(SpellSupport.is_available(DataLoader.get_spell(spell_id)) and MinorIllusionRules.TIMED.has(spell_id), "CXM-42 %s is available as a located illusion" % spell_id)
-	var image := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "image", "A knight", 1, "silent_image", 14)
-	var no_sound := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "sound", "A growl", 1, "silent_image", 14)
-	var minor_sound := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "sound", "A growl", 1, "minor_illusion", 12)
+		check.call(SpellSupport.is_available(DataLoader.get_spell(spell_id)) and MinorIllusionRules.is_illusion(DataLoader.get_spell(spell_id)), "CXM-42 %s is available as a located illusion" % spell_id)
+	var image := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "image", "A knight", 1, DataLoader.get_spell("silent_image"), 14)
+	var no_sound := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "sound", "A growl", 1, DataLoader.get_spell("silent_image"), 14)
+	var minor_sound := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "sound", "A growl", 1, DataLoader.get_spell("minor_illusion"), 12)
 	check.call(not image.is_empty() and no_sound.is_empty() and not minor_sound.is_empty() and int(image.rounds_remaining) == 100 and int(minor_sound.rounds_remaining) == 10, "CXM-42 Silent Image is image-only and lasts 10 minutes; Minor Illusion allows sound and lasts 1")
 	var failed := MinorIllusionRules.investigate(image, "alice", 13)
 	var passed := MinorIllusionRules.investigate(image, "bob", 14)
@@ -233,6 +233,20 @@ static func run_chain(check: Callable) -> void:
 	var ready := {"reaction_available": true, "character": FamiliarRules.character(warlock), "familiar_form_id": "imp"}
 	var spent := {"reaction_available": false, "character": FamiliarRules.character(warlock), "familiar_form_id": "imp"}
 	check.call(FamiliarChainRules.error(warlock, ready, 1).is_empty() and not FamiliarChainRules.error(warlock, ready, 0).is_empty() and not FamiliarChainRules.error(warlock, spent, 1).is_empty() and not FamiliarChainRules.error(plain, ready, 1).is_empty(), "CXM-54 the borrowed attack needs the Attack action, an unspent Reaction and the pact")
+
+## ADR-0018: illusion stats come from the spell's illusion block, not its ID.
+static func run_illusion_rename(check: Callable) -> void:
+	var copy := DataLoader.get_spell("major_image").duplicate(true)
+	copy["id"] = "renamed_major_image"
+	DataLoader.spells[copy.id] = copy
+	var made := MinorIllusionRules.create_illusion(Vector2i(1, 0), "caster", "Caster", "image_and_sound", "A dragon roars", 1, copy, 15)
+	var refused := MinorIllusionRules.create_illusion(Vector2i(1, 0), "caster", "Caster", "sound", "Just a roar", 1, copy, 15)
+	check.call(SpellSupport.is_available(copy) and not made.is_empty() and int(made.rounds_remaining) == 100 and str(made.spell_id) == "renamed_major_image" and refused.is_empty(), "ADR-0018 a renamed Major Image is available, uses its data forms and lasts its data rounds")
+	var broken := copy.duplicate(true)
+	broken["illusion"] = {"forms": ["smell"], "rounds": 10, "prompt": "x"}
+	check.call(not SpellSupport.is_available(broken) and MinorIllusionRules.create_illusion(Vector2i.ZERO, "c", "C", "smell", "x", 1, broken).is_empty(), "ADR-0018 an illusion with an unknown form is unavailable")
+	DataLoader.spells.erase(copy.id)
+
 
 ## ADR-0018: pact behavior comes from the invocation's effects, not its ID.
 ## Both pacts are copied under made-up IDs; the copies must still work.

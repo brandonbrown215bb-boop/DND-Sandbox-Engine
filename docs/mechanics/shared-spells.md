@@ -341,6 +341,22 @@ An unknown `type` or bad field makes the spell unavailable with a reason; it
 never casts partially. Shared (`execution`) spells may also use
 `casting_time` `minute` or `hour`; those are unavailable in combat.
 
+## Located illusions (`illusion`)
+
+A spell with an `illusion` block places a combat-grid image or sound that each
+observer sees through separately (Investigation vs. the caster's spell save DC,
+or touching an image). Range and concentration come from the spell's own
+`range` and `concentration`. Code: `src/spells/minor_illusion_rules.gd`.
+
+```json
+"illusion": {"forms": ["image", "image_and_sound"], "rounds": 100,
+             "prompt": "Describe the image and its sound."}
+```
+
+`forms` is any of `sound`, `image`, `image_and_sound`; `rounds` is 1–14400;
+`prompt` is the text in the cast dialog. A bad block makes the spell
+unavailable. Moving the image and heightened durations aren't modeled.
+
 ## Ordered steps: executable mixed checks and gating (ADR-0019)
 
 Spells can declare an ordered `steps` array to execute multi-phase deliveries

@@ -2225,19 +2225,19 @@ func request_dancing_lights_form() -> Dictionary:
 	return decision
 
 
-func request_minor_illusion(spell_id: String = "minor_illusion") -> Dictionary:
+func request_minor_illusion(spell: Dictionary) -> Dictionary:
 	if GameManager.test_mode:
-		return {"success": true, "form": str(MinorIllusionRules.TIMED[spell_id]["forms"][0]), "description": "A test whisper"}
+		return {"success": true, "form": str(spell.illusion.forms[0]), "description": "A test whisper"}
 	var dialog := ConfirmationDialog.new()
-	dialog.title = str(DataLoader.get_spell(spell_id).get("name", "Illusion"))
-	dialog.dialog_text = "Create one sound or one object image within range. Images fit in a 5-foot Cube." if spell_id == "minor_illusion" else "Describe the image%s. Each creature can look into it to see through it." % (" and its sound" if spell_id == "major_image" else "")
+	dialog.title = str(spell.get("name", "Illusion"))
+	dialog.dialog_text = str(spell.illusion.prompt)
 	dialog.ok_button_text = "Create Illusion"
 	dialog.cancel_button_text = "Cancel"
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	var form_picker := OptionButton.new()
 	var form_labels := {"sound": "Sound", "image": "Object image", "image_and_sound": "Image with sound"}
-	for form_id in MinorIllusionRules.TIMED[spell_id]["forms"]:
+	for form_id in spell.illusion.forms:
 		form_picker.add_item(str(form_labels[form_id]))
 		form_picker.set_item_metadata(form_picker.item_count - 1, form_id)
 	content.add_child(form_picker)
