@@ -720,7 +720,14 @@
       "minimum_level": 1,
       "effects": [
         {
-          "type": "pact_weapon"
+          "type": "pact_weapon",
+          "attack_ability": "CHA",
+          "damage_type_options": [
+            "necrotic",
+            "psychic",
+            "radiant"
+          ],
+          "bond_seconds": 60
         }
       ]
     },
@@ -730,7 +737,17 @@
       "minimum_level": 1,
       "effects": [
         {
-          "type": "familiar_pact"
+          "type": "familiar_pact",
+          "grants_spell": "find_familiar",
+          "free_cast": true,
+          "extra_forms": [
+            "imp",
+            "pseudodragon",
+            "quasit",
+            "skeleton",
+            "sprite"
+          ],
+          "familiar_attack": true
         }
       ]
     },

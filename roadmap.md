@@ -31,8 +31,8 @@ Convert them in this order, each with a check that a renamed definition
 still works:
 1. ~~Room spells~~ *(done: `room_effect` data, see
    [shared spells](docs/mechanics/shared-spells.md#exploration-only-room-effects-room_effect))*.
-2. Pact of the Chain / Blade grants (free Find Familiar, borrowed familiar
-   attack, pact weapon bond).
+2. ~~Pact of the Chain / Blade grants~~ *(done: `familiar_pact` and
+   `pact_weapon` effects, see [Find Familiar](docs/mechanics/find-familiar-2024.md#pact-of-the-chain))*.
 3. Illusion stats (Minor Illusion, Silent Image, Major Image).
 4. Message/Sending word limits and markers.
 5. Smaller ones: Augury history key, Starry Wisp dim light, Sacred Weapon

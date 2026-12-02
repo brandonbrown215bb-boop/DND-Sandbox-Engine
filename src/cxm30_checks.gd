@@ -234,6 +234,41 @@ static func run_chain(check: Callable) -> void:
 	var spent := {"reaction_available": false, "character": FamiliarRules.character(warlock), "familiar_form_id": "imp"}
 	check.call(FamiliarChainRules.error(warlock, ready, 1).is_empty() and not FamiliarChainRules.error(warlock, ready, 0).is_empty() and not FamiliarChainRules.error(warlock, spent, 1).is_empty() and not FamiliarChainRules.error(plain, ready, 1).is_empty(), "CXM-54 the borrowed attack needs the Attack action, an unspent Reaction and the pact")
 
+## ADR-0018: pact behavior comes from the invocation's effects, not its ID.
+## Both pacts are copied under made-up IDs; the copies must still work.
+static func run_pact_rename(check: Callable) -> void:
+	var options: Array = DataLoader.get_character_class("warlock")["eldritch_invocation_options"]
+	var added: Array = []
+	for original_id in ["pact_of_the_chain", "pact_of_the_blade"]:
+		for option in options.duplicate():
+			if str(option.get("id", "")) == original_id:
+				var copy: Dictionary = option.duplicate(true)
+				copy["id"] = "renamed_%s" % original_id
+				options.append(copy)
+				added.append(copy)
+	var warlock := _hero("warlock", 1, "")
+	warlock.known_spells.clear()
+	warlock.character_id = "cxm30:renamed_chain"
+	var chose := WarlockRules.choose_invocations(warlock, ["renamed_pact_of_the_chain"])
+	warlock.spell_slots = {}
+	Batch041Checks.add_copy(warlock, "incense_10gp")
+	warlock.inventory.add_item("component_pouch")
+	var room := _room(warlock)
+	room["party_positions"][warlock.character_id] = [0, 0]
+	var cast := LocalRoomFamiliars.cast_find_familiar(room, warlock, [warlock], "imp", "fiend", false)
+	var ready := {"reaction_available": true, "character": FamiliarRules.character(warlock), "familiar_form_id": "imp"}
+	check.call(chose and not WarlockRules.has_invocation(warlock, "pact_of_the_chain") and cast.get("success", false) and "find_familiar" in warlock.known_spells and "imp" in FamiliarRules.pact_forms(warlock) and FamiliarChainRules.error(warlock, ready, 1).is_empty(), "ADR-0018 a renamed Pact of the Chain still grants free Find Familiar, its forms and the borrowed attack (%s)" % str(cast.get("message", "")))
+	var blade := _hero("warlock", 1, "")
+	blade.character_id = "cxm30:renamed_blade"
+	var chose_blade := WarlockRules.choose_invocations(blade, ["renamed_pact_of_the_blade"])
+	blade.inventory.add_item("longsword")
+	blade.inventory.equip(Inventory.Slot.WEAPON, "longsword")
+	var bonded := WarlockRules.bond_pact_weapon(blade)
+	var sword := DataLoader.get_item("longsword")
+	warlock = blade
+	check.call(chose_blade and bonded.get("success", false) and int(bonded.get("seconds", 0)) == 60 and WarlockRules.is_pact_weapon(warlock, sword) and WarlockRules.choose_pact_weapon_damage_type(warlock, "radiant") and not WarlockRules.choose_pact_weapon_damage_type(warlock, "fire"), "ADR-0018 a renamed Pact of the Blade still bonds, counts as the pact weapon and offers only its data damage types")
+	for copy in added: options.erase(copy)
+
 ## CXM-37: Pass without Trace is a shared spell granting a flat Stealth bonus.
 static func run_veil(check: Callable) -> void:
 	var spell := DataLoader.get_spell("pass_without_trace")

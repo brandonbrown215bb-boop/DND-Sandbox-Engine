@@ -216,6 +216,7 @@ func _ready() -> void:
 	_run_group("spells", func(): Cxm30Checks.run_messages(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_illusions(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_chain(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_pact_rename(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_daylight(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_marks(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_dispel_object(_assert))

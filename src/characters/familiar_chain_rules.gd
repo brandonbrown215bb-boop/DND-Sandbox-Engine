@@ -1,4 +1,4 @@
-## Pact of the Chain: the owner gives up one attack so the familiar can make one of its own.
+## familiar_pact with familiar_attack: the owner gives up one attack so the familiar can make one of its own.
 class_name FamiliarChainRules
 extends RefCounted
 
@@ -22,7 +22,7 @@ static func profile(form_id: String) -> Dictionary:
 
 ## Why the owner can't hand an attack to the familiar right now ("" when they can).
 static func error(owner: Character, familiar_entity: Dictionary, swings_left: int) -> String:
-	if owner == null or not WarlockRules.has_invocation(owner, "pact_of_the_chain"): return "Only a Pact of the Chain warlock can do this."
+	if not bool(WarlockRules.granted(owner, "familiar_pact").get("familiar_attack", false)): return "Only a character whose familiar pact allows it can do this."
 	if swings_left < 1: return "Take the Attack action first; the familiar borrows one of its attacks."
 	if familiar_entity.is_empty() or not bool(familiar_entity.get("reaction_available", false)): return "Your familiar isn't here or has already used its Reaction."
 	var familiar: Character = familiar_entity.get("character")

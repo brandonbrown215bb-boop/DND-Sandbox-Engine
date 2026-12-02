@@ -732,10 +732,10 @@ func refresh() -> void:
 			var selected_movement_spell: String = movement_spell
 			_add_button(action_row, "Cast %s" % str(DataLoader.get_spell(selected_movement_spell).get("name", selected_movement_spell)), func():
 				_result(LocalRoomRules.cast_movement_spell(state, selected_movement_spell, actor(), characters)))
-	if WarlockRules.has_invocation(actor(), "pact_of_the_blade"):
+	if not WarlockRules.granted(actor(), "pact_weapon").is_empty():
 		_add_button(action_row, "Bond pact weapon", func():
 			var bonded := WarlockRules.bond_pact_weapon(actor())
-			_result({"success": bonded.get("success", false), "seconds": 60 if bonded.get("success", false) else 0, "message": bonded.get("message", "")}))
+			_result({"success": bonded.get("success", false), "seconds": int(bonded.get("seconds", 0)), "message": bonded.get("message", "")}))
 	for room_spell in LocalRoomSpellEffects.known(actor(), "self"):
 		var self_spell_id := str(room_spell.id)
 		_add_button(action_row, "Cast %s" % str(room_spell.get("name", self_spell_id)), func():
@@ -765,7 +765,7 @@ func refresh() -> void:
 		for child in row.get_children():
 			row.remove_child(child)
 			child.queue_free()
-	var chain_pact := WarlockRules.has_invocation(actor(), "pact_of_the_chain")
+	var chain_pact := not WarlockRules.granted(actor(), "familiar_pact").is_empty()
 	familiar_summon_row.visible = actor().has_feature("druid_wild_companion") or "find_familiar" in actor().known_spells or chain_pact
 	familiar_presence_row.visible = not FamiliarRules.state(actor()).is_empty()
 	if actor().has_feature("druid_wild_companion"):
@@ -786,7 +786,7 @@ func refresh() -> void:
 			spell_forms.add_item(str(form.get("name", form["id"])))
 			spell_forms.set_item_metadata(spell_forms.item_count - 1, form["id"])
 		if chain_pact:
-			for chain_form in FamiliarRules.CHAIN_FORMS:
+			for chain_form in FamiliarRules.pact_forms(actor()):
 				spell_forms.add_item(str(DataLoader.get_monster(chain_form).get("name", chain_form)))
 				spell_forms.set_item_metadata(spell_forms.item_count - 1, chain_form)
 		familiar_summon_row.add_child(spell_forms)

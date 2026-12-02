@@ -24,6 +24,14 @@ static func has_invocation(c: Character, invocation_id: String) -> bool:
 	return false
 
 
+## The first effect of this type granted by any owned feature or invocation
+## ({} if none). Pact behavior reads these, never the invocation's ID.
+static func granted(c: Character, effect_type: String) -> Dictionary:
+	if c == null: return {}
+	var found := c.get_feature_effects(effect_type)
+	return found[0] if not found.is_empty() else {}
+
+
 static func _known_damage_cantrips(c: Character, attack_roll_only: bool = false) -> Array[String]:
 	var result: Array[String] = []
 	for spell_id in c.known_spells:
@@ -290,18 +298,18 @@ static func recharge_hurl_through_hell_with_slot(c: Character) -> bool:
 
 ## Pact of the Blade: bond the melee weapon in the main hand as the pact weapon.
 static func bond_pact_weapon(c: Character) -> Dictionary:
-	if c == null or not has_invocation(c, "pact_of_the_blade"): return {"success": false, "message": "Only a Pact of the Blade warlock can bond a pact weapon."}
+	if granted(c, "pact_weapon").is_empty(): return {"success": false, "message": "Only a character with a pact weapon can bond one."}
 	var weapon_id := c.inventory.get_weapon()
 	var weapon := DataLoader.get_item(weapon_id)
 	if weapon_id.is_empty() or str(weapon.get("type", "")) != "weapon" or int(weapon.get("range", 1)) > 1:
 		return {"success": false, "message": "Hold a melee weapon in your main hand to bond it."}
 	c.pact_weapon_copy_id = c.inventory.attacking_copy_id(weapon_id)
-	return {"success": true, "message": "%s bonds %s as their pact weapon." % [c.character_name, str(weapon.get("name", weapon_id))]}
+	return {"success": true, "seconds": int(granted(c, "pact_weapon").get("bond_seconds", 60)), "message": "%s bonds %s as their pact weapon." % [c.character_name, str(weapon.get("name", weapon_id))]}
 
 
 ## The weapon being used is the pact weapon: the bonded copy, or any held melee weapon if nothing is bonded.
 static func is_pact_weapon(c: Character, weapon_data: Dictionary) -> bool:
-	if c == null or c.class_id != "warlock" or not has_invocation(c, "pact_of_the_blade"): return false
+	if granted(c, "pact_weapon").is_empty(): return false
 	if str(weapon_data.get("type", "")) != "weapon" or int(weapon_data.get("range", 1)) > 1: return false
 	var weapon_id := str(weapon_data.get("id", ""))
 	if c.pact_weapon_copy_id.is_empty():
@@ -309,11 +317,12 @@ static func is_pact_weapon(c: Character, weapon_data: Dictionary) -> bool:
 	return c.inventory.attacking_copy_id(weapon_id) == c.pact_weapon_copy_id
 
 
-## Pact of the Blade damage type selection: normal (empty), necrotic, psychic, or radiant.
+## Pact weapon damage type: normal (empty) or one of the effect's damage_type_options.
 static func choose_pact_weapon_damage_type(c: Character, damage_type: String) -> bool:
-	if c == null or not has_invocation(c, "pact_of_the_blade"):
+	var pact := granted(c, "pact_weapon")
+	if pact.is_empty():
 		return false
-	if damage_type not in ["", "necrotic", "psychic", "radiant"]:
+	if not damage_type.is_empty() and damage_type not in pact.get("damage_type_options", []):
 		return false
 	c.pact_weapon_damage_type = damage_type
 	return true

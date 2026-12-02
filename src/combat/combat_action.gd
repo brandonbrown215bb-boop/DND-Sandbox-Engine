@@ -2004,7 +2004,7 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 			if attacker.ability_scores.get_score(heavy_ability) < 13:
 				disadvantage = true
 	if WarlockRules.is_pact_weapon(attacker, weapon_data):
-		weapon_data["ability"] = "CHA"
+		weapon_data["ability"] = str(WarlockRules.granted(attacker, "pact_weapon").get("attack_ability", "CHA"))
 	if attacker.can_use_martial_arts() and (attacker.is_monk_weapon(weapon_data) or weapon_data.get("id", "") == "unarmed_strike"):
 		if attacker.ability_scores.get_score("DEX") > attacker.ability_scores.get_score("STR") and not bool(weapon_data.get("_true_strike", false)):
 			weapon_data["ability"] = "DEX"

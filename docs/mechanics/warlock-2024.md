@@ -46,8 +46,9 @@ via DataLoader to `data/core/subclasses/fiend_patron.json`.
     Misty Visions, One with Shadows, Otherworldly Leap, Pact of the Blade,
     Pact of the Tome, Repelling Blast, Thirsting Blade, Visions of Distant Realms,
     Whispers of the Grave, Witch Sight.
-  - **Pact of the Blade:** Uses Charisma for weapon attack rolls and damage modifiers,
-    and supports necrotic, psychic, radiant, or physical damage type selection.
+  - **Pact of the Blade:** its `pact_weapon` effect sets `attack_ability` (Charisma),
+    `damage_type_options` (necrotic, psychic, radiant, or the weapon's own) and
+    `bond_seconds` (60). Code reads the effect, not the invocation ID.
   - **Thirsting Blade & Devouring Blade:** Extra Attack grants 1 extra attack at level 5
     and 2 extra attacks (3 attacks total) at level 12.
   - **Eldritch Smite:** Expends a Pact Magic slot on a pact weapon hit to deal

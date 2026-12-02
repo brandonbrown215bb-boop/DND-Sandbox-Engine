@@ -6,10 +6,15 @@ const STATE_KEY := "druid_wild_companion_state"
 const FORM_KEY := "druid_wild_companion_form"
 const ABSENT := Vector2i(9999, 9999)
 ## Extra familiar forms a Pact of the Chain warlock may choose; each keeps its own creature type.
-const CHAIN_FORMS := ["imp", "pseudodragon", "quasit", "skeleton", "sprite"]
-
+## A saved familiar form must be a druid companion form or an existing creature
+## (pact forms come from familiar_pact.extra_forms in data).
 static func form_known(form_id: String) -> bool:
-	return form_id in DruidRules.WILD_COMPANION_FORMS or form_id in CHAIN_FORMS
+	return form_id in DruidRules.WILD_COMPANION_FORMS or not DataLoader.get_monster(form_id).is_empty()
+
+
+## Extra familiar forms granted by familiar_pact effects.
+static func pact_forms(owner: Character) -> Array:
+	return WarlockRules.granted(owner, "familiar_pact").get("extra_forms", [])
 
 static func state(owner: Character) -> Dictionary:
 	if owner == null: return {}

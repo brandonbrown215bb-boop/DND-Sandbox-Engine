@@ -752,8 +752,8 @@ func _show_feature_selection() -> void:
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "A party member can eat one magically created berry to regain 1 Hit Point.")
 		features_registered.append({"id": "goodberry_eat", "name": "Eat Goodberry", "type": "active", "action_cost": "bonus_action"})
 	if chain_attack_available:
-		feature_list.add_item("Chain: Familiar Attacks (forgo one attack, Reaction)")
-		features_registered.append({"id": "chain_familiar_attack", "name": "Chain: Familiar Attack", "type": "active", "action_cost": "free"})
+		feature_list.add_item("Familiar Attack (forgo one attack, Reaction)")
+		features_registered.append({"id": "chain_familiar_attack", "name": "Familiar Attack", "type": "active", "action_cost": "free"})
 	for illusion_caster in illusions_to_investigate:
 		feature_list.add_item("Investigate Illusion (Action)")
 		features_registered.append({"id": "investigate_illusion", "name": "Investigate Illusion", "type": "active", "action_cost": "action", "caster_id": str(illusion_caster)})
