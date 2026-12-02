@@ -341,6 +341,14 @@ An unknown `type` or bad field makes the spell unavailable with a reason; it
 never casts partially. Shared (`execution`) spells may also use
 `casting_time` `minute` or `hour`; those are unavailable in combat.
 
+## Combat whispers (`message_exchange`)
+
+A spell with `"message_exchange": {"max_words": N}` targets a living party
+character in combat and opens the private hot-seat whisper exchange
+(`MessageRules`). `max_words` is 0–1000; 0 means no limit. A bad value makes
+the spell unavailable. Room-only messaging (Sending) uses
+`room_effect.type: "message_exchange"` instead.
+
 ## Located illusions (`illusion`)
 
 A spell with an `illusion` block places a combat-grid image or sound that each

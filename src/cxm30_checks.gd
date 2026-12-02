@@ -234,6 +234,18 @@ static func run_chain(check: Callable) -> void:
 	var spent := {"reaction_available": false, "character": FamiliarRules.character(warlock), "familiar_form_id": "imp"}
 	check.call(FamiliarChainRules.error(warlock, ready, 1).is_empty() and not FamiliarChainRules.error(warlock, ready, 0).is_empty() and not FamiliarChainRules.error(warlock, spent, 1).is_empty() and not FamiliarChainRules.error(plain, ready, 1).is_empty(), "CXM-54 the borrowed attack needs the Attack action, an unspent Reaction and the pact")
 
+## ADR-0018: the combat whisper comes from message_exchange data, not the spell ID.
+static func run_message_rename(check: Callable) -> void:
+	var copy := DataLoader.get_spell("message").duplicate(true)
+	copy["id"] = "renamed_message"
+	check.call(SpellSupport.is_available(copy) and MessageRules.is_exchange(copy) and int(copy.message_exchange.max_words) == 0, "ADR-0018 a renamed Message is available and still opens an unlimited whisper exchange")
+	var capped := copy.duplicate(true)
+	capped["message_exchange"] = {"max_words": 25}
+	var broken := copy.duplicate(true)
+	broken["message_exchange"] = {"max_words": -3}
+	check.call(MessageRules.is_exchange(capped) and not SpellSupport.is_available(broken) and not MessageRules.is_exchange(DataLoader.get_spell("sending")), "ADR-0018 message word caps come from data, a bad cap is unavailable, and room-only Sending has no combat whisper")
+
+
 ## ADR-0018: illusion stats come from the spell's illusion block, not its ID.
 static func run_illusion_rename(check: Callable) -> void:
 	var copy := DataLoader.get_spell("major_image").duplicate(true)

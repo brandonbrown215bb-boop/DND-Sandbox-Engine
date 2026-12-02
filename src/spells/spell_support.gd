@@ -12,7 +12,7 @@ const AVAILABLE_SLICES := [
 	"grease", "guidance", "guiding_bolt", "heal", "hold_monster",
 	"heroism", "magic_weapon", "enhance_ability", "ice_knife", "light", "mass_cure_wounds", "mass_healing_word",
 	"jump", "longstrider", "mage_armor", "mage_hand", "magic_missile", "meteor_swarm", "chain_lightning", "melfs_acid_arrow", "fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk", "wall_of_fire",
-	"message", "misty_step", "moonbeam", "plant_growth", "power_word_heal",
+	"misty_step", "moonbeam", "plant_growth", "power_word_heal",
 	"power_word_kill", "power_word_stun", "prestidigitation", "produce_flame", "protection_from_energy", "invisibility",
 	"protection_from_evil_and_good", "protection_from_poison", "purify_food_and_drink", "create_or_destroy_water", "ray_of_enfeeblement",
 	"ray_of_frost", "ray_of_sickness", "regenerate", "revivify", "gentle_repose", "resilient_sphere",
@@ -27,6 +27,9 @@ static func availability(spell: Dictionary) -> Dictionary:
 		if GameManager.current_state == GameManager.GameState.COMBAT and not bool(spell.room_effect.get("also_in_combat", false)):
 			return {"available": false, "reason": "%s is cast while exploring a local room." % str(spell.get("name", "That spell"))}
 		return {"available": true, "reason": ""}
+	if spell.has("message_exchange") and not spell.has("execution"):
+		var exchange_error := MessageRules.exchange_error(spell)
+		return {"available": exchange_error.is_empty(), "reason": exchange_error}
 	if spell.has("illusion") and not spell.has("execution"):
 		var illusion_error := MinorIllusionRules.content_error(spell)
 		return {"available": illusion_error.is_empty(), "reason": illusion_error}

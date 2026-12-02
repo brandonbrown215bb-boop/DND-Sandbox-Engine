@@ -9,7 +9,7 @@ static func _resolve_spell_cast_markers(cast: SpellCastContext) -> bool:
 		return await _cast_produce_flame(cast)
 	if MinorIllusionRules.is_illusion(cast.spell):
 		return await _cast_minor_illusion(cast)
-	if str(cast.spell.get("id", "")) in ["message", "sending"]:
+	if MessageRules.is_exchange(cast.spell):
 		return await _cast_message(cast)
 	if str(cast.spell.get("id", "")) == "mage_hand":
 		return await _cast_mage_hand(cast)
@@ -118,7 +118,7 @@ static func _cast_message(cast: SpellCastContext) -> bool:
 				cast.caster.character_name,
 				message_target.character_name,
 				int(cast.spell.get("_message_target_owner", -1)),
-				25 if str(cast.spell.get("id", "")) == "sending" else 0
+				int(cast.spell.message_exchange.get("max_words", 0))
 			)
 			if exchange.get("success", false):
 				cast.hud.add_log(MessageRules.activity_summary(cast.caster.character_name, message_target.character_name))

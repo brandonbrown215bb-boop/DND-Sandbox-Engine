@@ -3395,7 +3395,10 @@
     "duration_seconds": 6,
     "concentration": false,
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "message_exchange": {
+      "max_words": 0
+    }
   },
   {
     "id": "minor_illusion",

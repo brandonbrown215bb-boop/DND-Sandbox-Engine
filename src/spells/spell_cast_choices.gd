@@ -169,7 +169,7 @@ static func choose_orders_and_types(cast: SpellCastContext) -> bool:
 				cast.highlight_reachable.call()
 				return false
 			cast.spell["_animal_messenger_order"] = order_validation
-	if str(cast.spell.get("id", "")) in ["message", "sending"]:
+	if MessageRules.is_exchange(cast.spell):
 		var message_target: Character = null
 		var message_target_owner := -1
 		for player in cast.players:
@@ -179,7 +179,7 @@ static func choose_orders_and_types(cast: SpellCastContext) -> bool:
 				message_target_owner = int(player.get("owner_player_index", -1))
 				break
 		if message_target == null:
-			cast.hud.add_log("[color=orange]Message currently needs a living party character to receive the hot-seat whisper.[/color]")
+			cast.hud.add_log("[color=orange]%s currently needs a living party character to receive the hot-seat whisper.[/color]" % str(cast.spell.get("name", "This spell")))
 			cast.highlight_reachable.call()
 			return false
 		cast.spell["_message_target_id"] = message_target.character_id

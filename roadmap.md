@@ -35,7 +35,8 @@ still works:
    `pact_weapon` effects, see [Find Familiar](docs/mechanics/find-familiar-2024.md#pact-of-the-chain))*.
 3. ~~Illusion stats~~ *(done: `illusion` block, see
    [shared spells](docs/mechanics/shared-spells.md#located-illusions-illusion))*.
-4. Message/Sending word limits and markers.
+4. ~~Message/Sending word limits and markers~~ *(done: `message_exchange`
+   block, see [shared spells](docs/mechanics/shared-spells.md#combat-whispers-message_exchange))*.
 5. Smaller ones: Augury history key, Starry Wisp dim light, Sacred Weapon
    condition, Tongues/Comprehend Languages conditions.
 
