@@ -413,6 +413,8 @@ static func _has_spell_target_at(cast: SpellCastContext, coord: Vector2i, spell:
 			if CombatObjectRules.can_take_spell_damage(object):
 				object_target_available = true
 				break
+	if not object_target_available and SharedSpell.ends_areas(spell) and cast.areas != null and not cast.areas.spell_areas_at(coord).is_empty():
+		object_target_available = true # an ongoing spell area is a "magical effect" target
 	return SpellCastTargeting._has_spell_creature_at(cast, coord, spell) or object_target_available
 
 

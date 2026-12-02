@@ -1006,9 +1006,17 @@ target. Each effect record keeps `cast_level`, the slot it was cast at. A
 source at or below the ending cast's slot level ends automatically; each
 higher one ends on a spellcasting ability check against DC 10 + its level
 (`check_above_slot: false` skips those). The ending cast's own source is left
-alone. Only source-tracked effects (condition grants, source benefits and the
-other managed effect records) can end this way; ongoing area zones, objects and
-untracked native effects are not targets yet. Dispel Magic uses it.
+alone. Source-tracked effects (condition grants, source benefits and the other
+managed effect records) and object spell marks end this way.
+
+With `"areas": true`, a combat hex inside an ongoing spell area (any entry in
+the encounter's spell zones whose spell has data, shared or native) is also a
+valid target. If several areas cover the hex the caster picks one. The area's
+level is its saved `slot_level`, else the spell's level; the same automatic /
+DC 10 + level rule applies. If the area's caster is concentrating on that
+spell, the Concentration ends; otherwise the area is removed directly.
+Untracked native effects and room-exploration areas are not targets yet.
+Dispel Magic uses both.
 
 ## Granted actions
 

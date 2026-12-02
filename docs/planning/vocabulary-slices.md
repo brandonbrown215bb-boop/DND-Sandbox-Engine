@@ -73,6 +73,15 @@ Sunburst uses. Daylight uses both. Limits: combat only; checked at rule level (`
 a played cast; no attach-to-object (Continual Flame, which needs one, is still unavailable); Dispel Magic still
 ends one creature's spells only, not areas or objects.
 
+**CXM-44 Dispel Magic on spell areas (2026-12-01):** `end_spells` takes `areas: true`; Dispel Magic has it.
+A combat hex inside an ongoing spell area is a valid Dispel target (`CombatSpellZones.spell_areas_at`); with
+several areas there the caster picks one. Level is the zone's saved `slot_level` (else the spell's level); at or
+below the slot it ends, higher needs DC 10 + level. Ending goes through the caster's Concentration when they hold
+it (`end_spell_area`). Checks: `Cxm30Checks.run_dispel_areas` (real `resolve_spell` against a zone host,
+renamed area spell, failed high-level check). Limits: the combat click-to-target and multi-area picker are wired,
+not played; room-exploration areas and a monster caster's own concentration record aren't handled; Darkness vs
+Daylight overlap was already handled by `dispels_darkness`.
+
 **CXM-37 Pass without Trace, first piece (2026-11-30):** converted to a shared spell: up to eight
 chosen creatures within 30 feet get +10 on Stealth checks while the caster concentrates (1 hour).
 This adds a generic marker bonus (`MARKER_RULES.skill_check_bonus`, `CombatAction.marker_skill_bonus`)

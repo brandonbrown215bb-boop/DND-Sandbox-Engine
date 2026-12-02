@@ -32,7 +32,8 @@
     "effects": [
       {
         "type": "end_spells",
-        "check_above_slot": true
+        "check_above_slot": true,
+        "areas": true
       }
     ]
   },

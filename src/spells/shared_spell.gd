@@ -234,8 +234,9 @@ static func _validate_single_effect(effect: Variant) -> String:
 	elif kind == "end_spells":
 		# Ends spell sources on the target: automatically up to the slot level,
 		# otherwise with a spellcasting check against DC 10 + that spell's level.
-		allowed.append("check_above_slot")
+		allowed.append_array(["check_above_slot", "areas"])
 		if effect.has("check_above_slot") and not effect["check_above_slot"] is bool: return "end_spells check_above_slot must be a boolean."
+		if effect.has("areas") and not effect["areas"] is bool: return "end_spells areas must be a boolean."
 	elif kind in ["grant_condition", "remove_condition"]:
 		# A caster-chosen condition (e.g. Blinded or Deafened) is authored as condition_options
 		# instead of condition; the cast stores the pick in spell._chosen_condition.
@@ -1316,6 +1317,8 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 static func end_spells_on(caster: Character, target, slot_level: int, spell: Dictionary, check_above_slot: bool = true) -> Array[String]:
 	var lines: Array[String] = []
 	if target == null: return lines
+	if target is Dictionary and target.has("spell_area_source"):
+		return end_spell_area(caster, str(target.spell_area_source), slot_level, spell, check_above_slot)
 	var target_name: String = target.character_name if target is Character else str(target.get("name", "The target"))
 	if target is Dictionary and bool(target.get("is_object", false)) and target.get("world_object") is Dictionary:
 		# Dispel Magic on an exact object ends its spell marks (Continual Flame, ...).
@@ -1353,6 +1356,39 @@ static func end_spells_on(caster: Character, target, slot_level: int, spell: Dic
 	if ended > 0: SpellEffects.prune(target)
 	elif lines.is_empty(): lines.append("No spell on %s ends." % target_name)
 	return lines
+
+
+## True when the spell's end_spells effect can target an ongoing spell area.
+static func ends_areas(spell: Dictionary) -> bool:
+	return uses(spell) and spell.get("effects", []).any(func(e): return e is Dictionary and str(e.get("type", "")) == "end_spells" and bool(e.get("areas", false)))
+
+
+## A resolution target standing for one spell area (Dispel Magic on a magical effect).
+static func spell_area_target(source_id: String) -> Dictionary:
+	var zones := SharedZones.host()
+	var zone: Dictionary = zones.active_spell_zones.get(source_id, {}) if zones != null else {}
+	var area_name := str(DataLoader.get_spell(str(zone.get("spell_id", ""))).get("name", "The spell area"))
+	return {"name": area_name, "spell_area_source": source_id, "is_object": true, "is_alive": true, "current_hp": 1, "max_hp": 1, "conditions": {}, "damage_resistances": [], "damage_immunities": []}
+
+
+## Ends one spell area like any other spell source: automatically at or below
+## the slot level, otherwise on a spellcasting check against DC 10 + its level.
+static func end_spell_area(caster: Character, source_id: String, slot_level: int, spell: Dictionary, check_above_slot: bool = true) -> Array[String]:
+	var zones := SharedZones.host()
+	if zones == null or not zones.active_spell_zones.has(source_id): return ["That spell area is already gone."]
+	var zone: Dictionary = zones.active_spell_zones[source_id]
+	var area_name := str(DataLoader.get_spell(str(zone.get("spell_id", ""))).get("name", "The spell area"))
+	var level := zones.spell_area_level(source_id)
+	if level > slot_level:
+		if not check_above_slot: return ["%s is too strong to end." % area_name]
+		var ability := str(spell.get("_spellcasting_ability", caster.get_spellcasting_ability() if caster != null else "INT"))
+		var modifier := AbilityScores.get_modifier(caster.ability_scores.get_score(ability)) if caster != null else 0
+		var roll := Dice.roll(20, caster) + modifier
+		if roll < 10 + level: return ["%s resists the ending (%d vs DC %d)." % [area_name, roll, 10 + level]]
+		zones.end_spell_area(source_id)
+		return ["%s's check ends %s (%d vs DC %d)." % [caster.character_name if caster != null else "The caster", area_name, roll, 10 + level]]
+	zones.end_spell_area(source_id)
+	return ["%s ends." % area_name]
 
 
 ## Applied once after attack/save and any awaited Empowered damage settlement.

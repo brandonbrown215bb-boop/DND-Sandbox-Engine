@@ -195,6 +195,8 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 			await _resolve_object_target(cast, object_target, target_hex, target_index > 0)
 			if object_owner != null:
 				CombatObjectRules.sync_owned_item_object(object_owner, chain_target_id.trim_prefix("object:"), object_target)
+		elif is_single_target_spell and p_target == null and m_target.is_empty() and not single_object_target and SharedSpell.ends_areas(cast.spell) and cast.areas != null and not cast.areas.spell_areas_at(target_hex).is_empty():
+			await _resolve_spell_area_target(cast, target_hex)
 		elif single_object_target:
 			await _resolve_object_target(cast, object_target, target_hex)
 			if CombatObjectRules.spell_ignites(cast.spell) and bool(cast.spell.get("_last_object_hit", false)) and CombatObjectRules.ignite(object_target):
@@ -256,6 +258,27 @@ static func _resolve_object_target(cast: SpellCastContext, object: Dictionary, t
 	cast.hud.add_log(str(result.get("message", "%s is affected." % str(object.get("name", "The object")))))
 	if not result.get("success", true):
 		cast.interrupted = true
+
+
+## Dispel-style spells on a magical effect: pick one spell area covering the hex.
+static func _resolve_spell_area_target(cast: SpellCastContext, target_hex: Vector2i) -> void:
+	var sources := cast.areas.spell_areas_at(target_hex)
+	var chosen := sources[0]
+	if sources.size() > 1:
+		var candidates: Array[Dictionary] = []
+		for source_id in sources:
+			var zone: Dictionary = cast.areas.active_spell_zones[source_id]
+			candidates.append({"id": source_id, "label": "%s (level %d)" % [str(DataLoader.get_spell(str(zone.get("spell_id", ""))).get("name", "Spell area")), cast.areas.spell_area_level(source_id)]})
+		chosen = await cast.hud.request_named_choice("%s: choose a spell area" % str(cast.spell.get("name", "Spell")), candidates)
+		if chosen.is_empty(): chosen = sources[0]
+	var target := SharedSpell.spell_area_target(chosen)
+	var decisions := SpellCastResults._spell_decisions_for_target(cast, cast.counterspell_decisions, cast.counterspell_pending)
+	var observers := cast.counterspell_observers if cast.counterspell_pending else []
+	var result := CombatAction.resolve_spell(cast.caster, target, cast.spell, false, decisions, observers, cast.slot_level_used, HexUtils.get_distance(cast.spell_origin, target_hex) * 5, cast)
+	cast.counterspell_pending = false
+	if result.get("success", true): cast.successful = true
+	cast.hud.add_log(str(result.get("message", "%s is affected." % str(target.name))))
+	if not result.get("success", true): cast.interrupted = true
 
 
 static func _resolve_meteor_object_target(cast: SpellCastContext, object: Dictionary) -> void:

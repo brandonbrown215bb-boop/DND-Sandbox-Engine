@@ -348,6 +348,43 @@ static func run_marks(check: Callable) -> void:
 	grid.free()
 
 
+## CXM-44: Dispel Magic can target an ongoing spell area ("a magical effect").
+static func run_dispel_areas(check: Callable) -> void:
+	var dispel := DataLoader.get_spell("dispel_magic").duplicate(true)
+	var renamed := dispel.duplicate(true)
+	renamed["id"] = "renamed_dispel"
+	check.call(SharedSpell.content_error(dispel).is_empty() and SharedSpell.ends_areas(dispel) and SharedSpell.ends_areas(renamed) and not SharedSpell.ends_areas(DataLoader.get_spell("fireball")), "CXM-44 Dispel Magic (and a renamed copy) can target spell areas from data")
+	var bad := dispel.duplicate(true)
+	bad["effects"] = [{"type": "end_spells", "areas": "yes"}]
+	check.call(not SharedSpell.content_error(bad).is_empty(), "CXM-44 a non-boolean areas flag is rejected")
+	var grid := PerceptionChecks.grid()
+	var zones := CombatSpellZones.new()
+	zones.hex_grid = grid
+	SharedZones.bind(zones)
+	var cloud_caster := _hero("wizard", 1, "stinking_cloud")
+	cloud_caster.character_id = "cxm44:cloud_caster"
+	cloud_caster.concentrating_on = {"spell_id": "stinking_cloud"}
+	zones.player_entities = [{"character": cloud_caster, "hex_position": Vector2i(0, 4)}]
+	zones.end_concentration = func(c): c.concentrating_on = {}
+	var cloud_copy := DataLoader.get_spell("stinking_cloud").duplicate(true)
+	cloud_copy["id"] = "renamed_cloud"
+	DataLoader.spells[cloud_copy.id] = cloud_copy
+	zones.active_spell_zones["zone:low"] = {"source_id": "zone:low", "spell_id": "stinking_cloud", "caster_id": cloud_caster.character_id, "coords": [Vector2i(2, 0), Vector2i(3, 0)], "slot_level": 3, "shared_zone": true, "concentration": true}
+	zones.active_spell_zones["zone:high"] = {"source_id": "zone:high", "spell_id": "renamed_cloud", "caster_id": "someone_else", "coords": [Vector2i(3, 0), Vector2i(4, 0)], "slot_level": 9, "shared_zone": true, "concentration": true}
+	check.call(zones.spell_areas_at(Vector2i(2, 0)) == ["zone:low"] and zones.spell_areas_at(Vector2i(3, 0)).size() == 2 and zones.spell_areas_at(Vector2i(4, 0)) == ["zone:high"] and zones.spell_areas_at(Vector2i(7, 7)).is_empty(), "CXM-44 spell areas are found by the hex they cover, renamed spells included")
+	var weak := _hero("wizard", 1, "dispel_magic")
+	weak.ability_scores.intelligence = 1
+	weak.ability_scores.wisdom = 1
+	weak.ability_scores.charisma = 1
+	var resisted := SharedSpell.end_spell_area(weak, "zone:high", 3, dispel, true)
+	var too_strong := SharedSpell.end_spell_area(weak, "zone:high", 3, dispel, false)
+	check.call(zones.active_spell_zones.has("zone:high") and str(resisted[0]).contains("resists") and str(too_strong[0]).contains("too strong"), "CXM-44 a level-9 area survives a level-3 Dispel that fails its DC 19 check, and with checks off it isn't tried")
+	var result := CombatAction.resolve_spell(weak, SharedSpell.spell_area_target("zone:low"), dispel, false, {}, [], 3, 10)
+	check.call(result.get("success", false) and not zones.active_spell_zones.has("zone:low") and cloud_caster.concentrating_on.is_empty() and zones.active_spell_zones.has("zone:high"), "CXM-44 a real Dispel cast ends a level-3 Stinking Cloud outright, ends its caster's Concentration, and leaves the other area (%s)" % str(result.get("message", "")))
+	DataLoader.spells.erase(cloud_copy.id)
+	grid.free()
+
+
 ## CXM-44: Dispel Magic can pick an exact marked object in a room.
 static func run_dispel_object(check: Callable) -> void:
 	var dispel := DataLoader.get_spell("dispel_magic")

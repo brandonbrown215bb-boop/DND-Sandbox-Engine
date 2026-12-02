@@ -960,6 +960,36 @@ func _is_unoccupied_conjure_elemental_space(center: Vector2i) -> bool:
 	return true
 
 
+## Source ids of ongoing spell areas covering a hex (any area whose spell has data).
+func spell_areas_at(coord: Vector2i) -> Array[String]:
+	var found: Array[String] = []
+	for source_value in active_spell_zones.keys():
+		var zone: Dictionary = active_spell_zones[source_value]
+		var spell_id := str(zone.get("spell_id", ""))
+		if spell_id.is_empty() or DataLoader.get_spell(spell_id).is_empty(): continue
+		if coord in zone.get("coords", []): found.append(str(source_value))
+	return found
+
+
+## The level an area's spell was cast at: its saved slot, else the spell's own level.
+func spell_area_level(source_id: String) -> int:
+	var zone: Dictionary = active_spell_zones.get(source_id, {})
+	return int(zone.get("slot_level", DataLoader.get_spell(str(zone.get("spell_id", ""))).get("level", 0)))
+
+
+## Ends one spell area. When its caster is concentrating on that spell, the
+## Concentration ends (so everything else the spell did ends with it).
+func end_spell_area(source_id: String) -> void:
+	var zone: Dictionary = active_spell_zones.get(source_id, {})
+	if zone.is_empty(): return
+	var spell_id := str(zone.get("spell_id", ""))
+	var caster := _spell_zone_caster(zone)
+	if caster != null and str(caster.concentrating_on.get("spell_id", "")) == spell_id and end_concentration.is_valid():
+		end_concentration.call(caster)
+	if active_spell_zones.has(source_id): _remove_spell_zone(source_id)
+	if refresh_grid.is_valid(): refresh_grid.call()
+
+
 func _spell_effect_targets() -> Array:
 	var targets: Array = []
 	for player in player_entities:
