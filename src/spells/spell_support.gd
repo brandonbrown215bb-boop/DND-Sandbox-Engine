@@ -12,17 +12,25 @@ const AVAILABLE_SLICES := [
 	"grease", "guidance", "guiding_bolt", "heal", "hold_monster",
 	"heroism", "magic_weapon", "enhance_ability", "ice_knife", "light", "mass_cure_wounds", "mass_healing_word",
 	"jump", "longstrider", "mage_armor", "mage_hand", "magic_missile", "meteor_swarm", "chain_lightning", "melfs_acid_arrow", "fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk", "wall_of_fire",
-	"message", "sending", "minor_illusion", "silent_image", "major_image", "misty_step", "moonbeam", "plant_growth", "power_word_heal",
+	"message", "minor_illusion", "silent_image", "major_image", "misty_step", "moonbeam", "plant_growth", "power_word_heal",
 	"power_word_kill", "power_word_stun", "prestidigitation", "produce_flame", "protection_from_energy", "invisibility",
-	"protection_from_evil_and_good", "protection_from_poison", "purify_food_and_drink", "create_or_destroy_water", "create_food_and_water", "mending", "ray_of_enfeeblement",
-	"ray_of_frost", "ray_of_sickness", "regenerate", "revivify", "gentle_repose", "remove_curse", "resilient_sphere", "speak_with_dead",
+	"protection_from_evil_and_good", "protection_from_poison", "purify_food_and_drink", "create_or_destroy_water", "ray_of_enfeeblement",
+	"ray_of_frost", "ray_of_sickness", "regenerate", "revivify", "gentle_repose", "resilient_sphere",
 	"resistance", "scorching_ray", "shatter", "shield", "shillelagh", "shocking_grasp", "sorcerous_burst", "spare_the_dying", "starry_wisp",
 	"sanctuary", "sleep", "sleet_storm", "spike_growth", "spirit_guardians", "sunburst", "thunderwave", "true_strike", "vicious_mockery",
 ]
 
 static func availability(spell: Dictionary) -> Dictionary:
+	if spell.has("room_effect"):
+		var room_error := LocalRoomSpellEffects.content_error(spell)
+		if not room_error.is_empty(): return {"available": false, "reason": room_error}
+		if GameManager.current_state == GameManager.GameState.COMBAT and not bool(spell.room_effect.get("also_in_combat", false)):
+			return {"available": false, "reason": "%s is cast while exploring a local room." % str(spell.get("name", "That spell"))}
+		return {"available": true, "reason": ""}
 	if spell.has("execution"):
 		var error := SharedSpell.content_error(spell)
+		if error.is_empty() and str(spell.get("casting_time", "action")) in ["minute", "hour"] and GameManager.current_state == GameManager.GameState.COMBAT:
+			return {"available": false, "reason": "%s takes longer than a turn to cast; cast it while exploring." % str(spell.get("name", "That spell"))}
 		return {"available": error.is_empty(), "reason": error}
 	# Preserve the public resolver's legacy raw-record callers for converted IDs.
 	# New authored definitions still need the validated shared contract.
@@ -30,8 +38,6 @@ static func availability(spell: Dictionary) -> Dictionary:
 		return {"available": true, "reason": ""}
 	if str(spell.get("id", "")) == "animate_dead" and GameManager.current_state == GameManager.GameState.COMBAT:
 		return {"available": false, "reason": "Animate Dead takes one minute; use the local room's remains and renewal controls."}
-	if str(spell.get("id", "")) == "speak_with_dead" and GameManager.current_state == GameManager.GameState.COMBAT:
-		return {"available": false, "reason": "Speak with Dead uses the local room's remains controls."}
 	if str(spell.get("id", "")) == "alarm" and GameManager.current_state == GameManager.GameState.COMBAT:
 		return {"available": false, "reason": "Alarm can only be cast while exploring a local room."}
 	if str(spell.get("id", "")) == "levitate" and GameManager.current_state == GameManager.GameState.COMBAT:

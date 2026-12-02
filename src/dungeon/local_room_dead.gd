@@ -1,4 +1,4 @@
-## Speak with Dead on recorded remains in a local room (CXM-41).
+## Questioning recorded remains (Speak with Dead and any spell with a question_remains room_effect) in a local room (CXM-41).
 ## The 10-day mark and the live question session are saved on the remains
 ## object itself. Answers come only from the remains' authored `knowledge`.
 class_name LocalRoomDead
@@ -16,8 +16,8 @@ static func session_active(body: Dictionary, caster: Character, now_seconds: int
 	return caster != null and session is Dictionary and str(session.get("caster_id", "")) == caster.character_id and now_seconds - int(session.get("started", -KnowledgeRules.DEAD_SECONDS)) < KnowledgeRules.DEAD_SECONDS
 
 
-static func cast(room: Dictionary, caster: Character, id: String) -> Dictionary:
-	var spell := DataLoader.get_spell("speak_with_dead")
+## Reached through LocalRoomSpellEffects for any spell whose room_effect is question_remains.
+static func cast(room: Dictionary, caster: Character, spell: Dictionary, id: String) -> Dictionary:
 	var error := LocalRoomRules._room_spell_caster_error(caster, spell)
 	if not error.is_empty(): return LocalRoomRules.failure(error)
 	var body := _body(room, caster, id)

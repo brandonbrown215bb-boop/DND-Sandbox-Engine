@@ -15,6 +15,7 @@ static func run(check: Callable) -> void:
 	_suggestion(check)
 	_saved(check)
 	_room_dead(check)
+	_room_spell_rename(check)
 
 
 static func _augury(check: Callable) -> void:
@@ -113,9 +114,9 @@ static func _room_dead(check: Callable) -> void:
 		{"id": "far", "name": "Far remains", "kind": "remains", "position": [4,0], "size": "Medium", "body_creature_type": "humanoid", "remains": "bones", "hp": 10, "contents": []},
 		{"id": "ghoul", "name": "Ghoul remains", "kind": "remains", "position": [1,0], "size": "Medium", "body_creature_type": "undead", "remains": "bones", "hp": 10, "contents": []}]}
 	check.call(not LocalRoomDead.ask(room, caster, "near", "killer").get("success", true), "CXM-41 no questions can be asked before the spell is cast")
-	check.call(not LocalRoomDead.cast(room, caster, "far").get("success", true) and caster.spell_slots["3"] == 1, "CXM-41 remains out of range are refused without spending the slot")
-	check.call(not LocalRoomDead.cast(room, caster, "ghoul").get("success", true) and caster.spell_slots["3"] == 1, "CXM-41 undead remains are refused without spending the slot")
-	var cast := LocalRoomDead.cast(room, caster, "near")
+	check.call(not LocalRoomSpellEffects.cast(room, caster, "speak_with_dead", "far", [caster]).get("success", true) and caster.spell_slots["3"] == 1, "CXM-41 remains out of range are refused without spending the slot")
+	check.call(not LocalRoomSpellEffects.cast(room, caster, "speak_with_dead", "ghoul", [caster]).get("success", true) and caster.spell_slots["3"] == 1, "CXM-41 undead remains are refused without spending the slot")
+	var cast := LocalRoomSpellEffects.cast(room, caster, "speak_with_dead", "near", [caster])
 	check.call(cast.get("success", false) and caster.spell_slots["3"] == 0 and KnowledgeRules.corpse_error(room.objects[0]).is_empty(), "CXM-41 casting spends the slot and saves the mark and session on the remains")
 	var answer := LocalRoomDead.ask(room, caster, "near", "killer")
 	check.call(answer.get("success", false) and answer.message == "A hooded woman." and answer.seconds == 6, "CXM-41 the remains give their authored answer")
@@ -125,7 +126,54 @@ static func _room_dead(check: Callable) -> void:
 	other.character_id = "cxm41:other"
 	check.call(not LocalRoomDead.ask(room, other, "near", "killer").get("success", true), "CXM-41 only the caster can question the remains")
 	caster.spell_slots["3"] = 1
-	check.call(not LocalRoomDead.cast(room, caster, "near").get("success", true), "CXM-41 the same remains can't be questioned again within 10 days")
+	check.call(not LocalRoomSpellEffects.cast(room, caster, "speak_with_dead", "near", [caster]).get("success", true), "CXM-41 the same remains can't be questioned again within 10 days")
 	GameManager.campaign_elapsed_seconds = 700
 	check.call(not LocalRoomDead.ask(room, caster, "near", "killer").get("success", true), "CXM-41 the remains fall silent after 10 minutes")
 	GameManager.campaign_elapsed_seconds = 0
+
+
+## ADR-0018: room spells come from their room_effect data, not their IDs.
+## Each one is copied under a made-up ID; the copy must still be offered,
+## cast, spend its slot and stay out of combat.
+static func _room_spell_rename(check: Callable) -> void:
+	GameManager.campaign_elapsed_seconds = 0
+	var added: Array[String] = []
+	for original_id in ["sending", "remove_curse", "mending", "create_food_and_water", "speak_with_dead"]:
+		var copy := DataLoader.get_spell(original_id).duplicate(true)
+		copy["id"] = "renamed_%s" % original_id
+		copy["name"] = "Renamed %s" % original_id
+		DataLoader.spells[copy.id] = copy
+		added.append(str(copy.id))
+	var caster := _caster()
+	caster.character_id = "cxm41:renamer"
+	caster.known_spells.assign(added)
+	caster.spell_slots = {"3": 5}
+	caster.inventory.unequip(Inventory.Slot.SHIELD)
+	caster.inventory.add_item("component_pouch")
+	var friend := _caster()
+	friend.character_id = "cxm41:friend"
+	friend.add_condition("cursed", 100)
+	var party: Array = [caster, friend]
+	var room := {"id": "cxm41:rename_room", "cells": [[0,0],[1,0],[2,0],[3,0],[0,1],[1,1]], "walls": [], "party_positions": {caster.character_id: [0,0], friend.character_id: [1,0]}, "objects": [
+		{"id": "bones", "name": "Old bones", "kind": "remains", "position": [0,1], "size": "Medium", "body_creature_type": "humanoid", "remains": "bones", "hp": 10, "contents": [], "knowledge": {"who": {"question": "Who are you?", "answer": "A guard."}}}]}
+	var listed := LocalRoomSpellEffects.known(caster, "other_party_member").map(func(sp): return sp.id) + LocalRoomSpellEffects.known(caster, "party_member").map(func(sp): return sp.id) + LocalRoomSpellEffects.known(caster, "self").map(func(sp): return sp.id) + LocalRoomSpellEffects.known(caster, "remains").map(func(sp): return sp.id)
+	check.call(added.all(func(id): return id in listed), "ADR-0018 renamed room spells are still offered in the room menu")
+	var sent := LocalRoomSpellEffects.cast(room, caster, "renamed_sending", friend, party)
+	var lifted := LocalRoomSpellEffects.cast(room, caster, "renamed_remove_curse", friend, party)
+	var fed := LocalRoomSpellEffects.cast(room, caster, "renamed_create_food_and_water", null, party)
+	var spoke := LocalRoomSpellEffects.cast(room, caster, "renamed_speak_with_dead", "bones", party)
+	check.call(sent.get("success", false) and int(sent.get("exchange", {}).get("max_words", 0)) == 25 and lifted.get("success", false) and not friend.has_condition("cursed") and fed.get("success", false) and not LocalRoomRules.get_object(room, "conjured_food_1").is_empty() and spoke.get("success", false) and LocalRoomDead.ask(room, caster, "bones", "who").get("message", "") == "A guard." and caster.spell_slots["3"] == 1, "ADR-0018 renamed Sending, Remove Curse, Create Food and Water and Speak with Dead cast from data and each spend one slot")
+	var mend_copy := DataLoader.get_spell("renamed_mending")
+	check.call(LocalRoomSpellEffects.target_kind(mend_copy) == "party_member" and not LocalRoomSpellEffects.offers(mend_copy, caster, friend), "ADR-0018 renamed Mending targets party armor and is only offered when there is corrosion")
+	var broken := DataLoader.get_spell("renamed_sending").duplicate(true)
+	broken["id"] = "renamed_broken_room_spell"
+	broken["room_effect"] = {"type": "teleport_everyone"}
+	check.call(not SpellSupport.is_available(broken) and not LocalRoomSpellEffects.content_error(broken).is_empty(), "ADR-0018 an unknown room_effect type is unavailable instead of silently casting")
+	var previous_state = GameManager.current_state
+	GameManager.current_state = GameManager.GameState.COMBAT
+	var in_combat := SpellSupport.is_available(DataLoader.get_spell("renamed_sending")) or SpellSupport.is_available(DataLoader.get_spell("magic_mouth"))
+	var curse_in_combat := SpellSupport.is_available(DataLoader.get_spell("renamed_remove_curse"))
+	GameManager.current_state = previous_state
+	check.call(curse_in_combat, "ADR-0018 a renamed Remove Curse (also_in_combat) stays castable in combat")
+	check.call(not in_combat and SpellSupport.is_available(DataLoader.get_spell("renamed_sending")) and SpellSupport.is_available(DataLoader.get_spell("magic_mouth")), "Room spells and one-minute casts are unavailable in combat but available while exploring")
+	for id in added: DataLoader.spells.erase(id)

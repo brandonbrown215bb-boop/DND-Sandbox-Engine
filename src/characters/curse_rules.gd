@@ -45,7 +45,7 @@ static func attune_error(actor) -> String:
 
 static func can_break(definition_id: String, spell_id: String, slot_level: int) -> bool:
 	var p := policy(definition_id)
-	if p.is_empty(): return spell_id == "remove_curse"
+	if p.is_empty(): return true # no declared requirement: any curse-ending spell breaks it
 	var b: Dictionary = p.get("break", {})
 	return spell_id in b.get("spells", []) and slot_level >= int(b.get("min_slot_level", 0))
 

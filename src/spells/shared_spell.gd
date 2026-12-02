@@ -465,8 +465,8 @@ static func content_error(spell: Dictionary) -> String:
 		if not dice_error.is_empty(): return dice_error
 	if spell.has("damage_result_multiplier"):
 		var multiplier_error := damage_multiplier_error(spell["damage_result_multiplier"])
-	if spell.get("casting_time", "action") not in ["action", "bonus_action", "reaction"] or not str(spell.get("trigger", "")).is_empty():
-		return "Shared spells support ordinary Action, Bonus Action or Reaction casts."
+	if spell.get("casting_time", "action") not in ["action", "bonus_action", "reaction", "minute", "hour"] or not str(spell.get("trigger", "")).is_empty():
+		return "Shared spells support Action, Bonus Action, Reaction, minute or hour casts."
 	if spell.get("casting_time", "action") == "reaction" and not spell.has("cancellation_rule") and not spell.has("stopping_cost_policy") and not spell.has("reaction_trigger"):
 		return "Shared reaction spells require a cancellation_rule, stopping_cost_policy or reaction_trigger." # Batch 065: or a data-declared trigger.
 	if spell.has("interruption_policy"):

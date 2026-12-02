@@ -59,7 +59,6 @@ static func cast_object(state: Dictionary, caster: Character, spell_id: String, 
 			var marked := ObjectMarkRules.apply(object, caster, spell, int(result.get("slot_level_used", spell.get("level", 0))))
 			if not marked.get("success", false): return LocalRoomRules.failure(str(marked.get("message", "The object can't hold the spell.")))
 			result["message"] = str(marked.message)
-			if str(spell.get("id", "")) == "magic_mouth": result["seconds"] = 60 # Its real casting time is one minute.
 			return result
 		if not spell.has("damage_type"): return result # e.g. Dispel Magic: no damage to apply
 		result["damage"] = CombatObjectRules.apply_damage(object, int(result.get("damage", 0)), str(spell["damage_type"]), true)
@@ -143,5 +142,5 @@ static func _finish_room_cast(state: Dictionary, caster: Character, spell: Dicti
 		SpellEffects.end_concentration(caster, party)
 		caster.concentrating_on = {"spell_id": spell["id"], "effect_source": result["effect_cast"]["source_id"], "targets": [target]}
 	SpellEffects.reconcile(party, party)
-	result["seconds"] = 6
+	result["seconds"] = ClassProgression._spell_casting_time_seconds(spell)
 	CombatNoiseRules.publish_room_spell_effect(state, caster, party, cast.grid, spell, cast, result)

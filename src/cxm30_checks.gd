@@ -182,10 +182,10 @@ static func run_messages(check: Callable) -> void:
 	check.call(quiet == 0 and spoke == [stored] and LocalRoomRules.spoken_messages.is_empty() and ObjectMarkRules.marks(LocalRoomRules.get_object(room, "crate_a")).is_empty(), "CXM-40 touching the crate makes it speak once, and other objects stay quiet")
 	var friend := _hero("fighter", 1, "")
 	friend.character_id = "sending_friend"
-	var no_slot := LocalRoomRules.sending(room, wizard, friend, [wizard, friend])
+	var no_slot := LocalRoomSpellEffects.cast(room, wizard, "sending", friend, [wizard, friend])
 	wizard.spell_slots = {"3": 1}
-	var sent := LocalRoomRules.sending(room, wizard, friend, [wizard, friend])
-	var to_self := LocalRoomRules.sending(room, wizard, wizard, [wizard, friend])
+	var sent := LocalRoomSpellEffects.cast(room, wizard, "sending", friend, [wizard, friend])
+	var to_self := LocalRoomSpellEffects.cast(room, wizard, "sending", wizard, [wizard, friend])
 	check.call(not no_slot.get("success", true) and sent.get("success", false) and int(sent.exchange.max_words) == 25 and wizard.spell_slots["3"] == 0 and not to_self.get("success", true), "CXM-40 Sending costs a level 3 slot, is capped at 25 words and needs someone else")
 	grid.free()
 

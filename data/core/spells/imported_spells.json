@@ -1105,7 +1105,26 @@
       "S"
     ],
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "room_effect": {
+      "type": "create_objects",
+      "objects": [
+        {
+          "id_prefix": "conjured_food",
+          "name": "Conjured food",
+          "food_or_drink": true,
+          "food_servings": 45,
+          "spoils_after_seconds": 86400
+        },
+        {
+          "id_prefix": "conjured_water",
+          "name": "Conjured water",
+          "food_or_drink": true,
+          "water_gallons": 30,
+          "capacity_gallons": 30
+        }
+      ]
+    }
   },
   {
     "id": "create_or_destroy_water",
@@ -3156,7 +3175,7 @@
     "description": "You implant a message within an object in range, a message that is uttered when a trigger condition is met. Choose an object that you can see and that isn't being worn or carried by another creature. Then speak the message, which must be 25 words or less, though it can be delivered over as long as 1...",
     "level": 2,
     "school": "illusion",
-    "casting_time": "action",
+    "casting_time": "minute",
     "range": 6,
     "target": "single",
     "attack_type": "none",
@@ -3337,7 +3356,11 @@
     ],
     "material": "two lodestones",
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "room_effect": {
+      "type": "repair_corrosion",
+      "slot": "body"
+    }
   },
   {
     "id": "message",
@@ -3986,7 +4009,11 @@
     "ends_curses_on_creatures": true,
     "breaks_cursed_item_attunement": true,
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "room_effect": {
+      "type": "end_curses",
+      "also_in_combat": true
+    }
   },
   {
     "id": "resistance",
@@ -4230,7 +4257,11 @@
     ],
     "material": "a copper wire",
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "room_effect": {
+      "type": "message_exchange",
+      "max_words": 25
+    }
   },
   {
     "id": "shatter",
@@ -4587,7 +4618,10 @@
     ],
     "material": "burning incense",
     "duration": "10 minutes",
-    "concentration": false
+    "concentration": false,
+    "room_effect": {
+      "type": "question_remains"
+    }
   },
   {
     "id": "speak_with_plants",

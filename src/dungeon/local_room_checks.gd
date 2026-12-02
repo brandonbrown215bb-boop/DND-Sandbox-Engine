@@ -215,10 +215,10 @@ static func run(check: Callable) -> void:
 	var destroyed_water := LocalRoomRules.create_or_destroy_water(state, "cistern", "destroy", purifier)
 	check.call(destroyed_water.get("success", false) and LocalRoomRules.get_object(state, "cistern").get("water_gallons", 0) == 10 and purifier.spell_slots["1"] == 0, "Destroy Water removes up to ten gallons from the same container")
 	purifier.known_spells.append("create_food_and_water")
-	var no_slot_feast := LocalRoomRules.create_food_and_water(state, purifier)
+	var no_slot_feast := LocalRoomSpellEffects.cast(state, purifier, "create_food_and_water", null, [purifier])
 	purifier.spell_slots["3"] = 1
 	var feast_start: int = GameManager.campaign_elapsed_seconds
-	var feast := LocalRoomRules.create_food_and_water(state, purifier)
+	var feast := LocalRoomSpellEffects.cast(state, purifier, "create_food_and_water", null, [purifier])
 	var feast_food := LocalRoomRules.get_object(state, "conjured_food_1")
 	var feast_water := LocalRoomRules.get_object(state, "conjured_water_1")
 	check.call(not no_slot_feast.get("success", true) and feast.get("success", false) and purifier.spell_slots["3"] == 0 and float(feast_food.get("food_servings", 0)) == 45.0 and float(feast_water.get("water_gallons", 0)) == 30.0 and int(feast_food.get("food_spoils_at_seconds", 0)) == feast_start + 86400 and not feast_water.has("food_spoils_at_seconds") and DungeonPersistence.local_error(JSON.parse_string(JSON.stringify(state))).is_empty(), "Create Food and Water needs a level 3 slot and conjures 45 lb of food that spoils in a day plus 30 gallons of water that never does")
@@ -257,14 +257,14 @@ static func run(check: Callable) -> void:
 	state["party_positions"][smith.character_id] = [1, 1]
 	state["party_positions"][armored.character_id] = [1, 1]
 	var mend_party: Array = [smith, armored]
-	var mended := LocalRoomRules.mend_armor(state, smith, armored, mend_party)
-	var mended_again := LocalRoomRules.mend_armor(state, smith, armored, mend_party)
+	var mended := LocalRoomSpellEffects.cast(state, smith, "mending", armored, mend_party)
+	var mended_again := LocalRoomSpellEffects.cast(state, smith, "mending", armored, mend_party)
 	smith.known_spells.append("remove_curse")
 	armored.add_condition("cursed", 100)
-	var no_slot_curse := LocalRoomRules.remove_curse(state, smith, armored, mend_party)
+	var no_slot_curse := LocalRoomSpellEffects.cast(state, smith, "remove_curse", armored, mend_party)
 	smith.spell_slots["3"] = 1
-	var lifted := LocalRoomRules.remove_curse(state, smith, armored, mend_party)
-	var lifted_again := LocalRoomRules.remove_curse(state, smith, armored, mend_party)
+	var lifted := LocalRoomSpellEffects.cast(state, smith, "remove_curse", armored, mend_party)
+	var lifted_again := LocalRoomSpellEffects.cast(state, smith, "remove_curse", armored, mend_party)
 	check.call(not no_slot_curse.get("success", true) and lifted.get("success", false) and not armored.has_condition("cursed") and smith.spell_slots["3"] == 0 and not lifted_again.get("success", true), "Remove Curse in a room needs a touch and a level 3 slot, ends the creature's curse, and refuses when there is none")
 	state["party_positions"].erase(smith.character_id)
 	state["party_positions"].erase(armored.character_id)

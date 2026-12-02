@@ -736,30 +736,22 @@ func refresh() -> void:
 		_add_button(action_row, "Bond pact weapon", func():
 			var bonded := WarlockRules.bond_pact_weapon(actor())
 			_result({"success": bonded.get("success", false), "seconds": 60 if bonded.get("success", false) else 0, "message": bonded.get("message", "")}))
-	if "sending" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("sending")):
-		for send_target: Character in characters:
-			if send_target == actor(): continue
-			var selected_send_target := send_target
-			_add_button(action_row, "Send to %s" % send_target.character_name, func():
-				var sent := LocalRoomRules.sending(state, actor(), selected_send_target, characters)
-				_result(sent)
-				if sent.get("success", false):
-					var exchange: Dictionary = await hud.request_message_exchange(actor().character_name, selected_send_target.character_name, -1, int(sent.exchange.max_words))
-					if not exchange.get("success", false): hud.add_log("The message was not sent."))
-	if "remove_curse" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("remove_curse")):
-		for curse_target: Character in characters:
-			var selected_curse_target := curse_target
-			_add_button(action_row, "Remove Curse on %s" % curse_target.character_name, func():
-				_result(LocalRoomRules.remove_curse(state, actor(), selected_curse_target, characters)))
-	if "mending" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("mending")):
-		for mend_target: Character in characters:
-			if ItemCorrosionRules.armor_penalty(mend_target) > 0:
-				var selected_mend_target := mend_target
-				_add_button(action_row, "Mend %s's armor" % mend_target.character_name, func():
-					_result(LocalRoomRules.mend_armor(state, actor(), selected_mend_target, characters)))
-	if "create_food_and_water" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("create_food_and_water")):
-		_add_button(action_row, "Create Food and Water", func():
-			_result(LocalRoomRules.create_food_and_water(state, actor())))
+	for room_spell in LocalRoomSpellEffects.known(actor(), "self"):
+		var self_spell_id := str(room_spell.id)
+		_add_button(action_row, "Cast %s" % str(room_spell.get("name", self_spell_id)), func():
+			_result(LocalRoomSpellEffects.cast(state, actor(), self_spell_id, actor(), characters)))
+	for kind in ["party_member", "other_party_member"]:
+		for room_spell in LocalRoomSpellEffects.known(actor(), kind):
+			for member: Character in characters:
+				if not LocalRoomSpellEffects.offers(room_spell, actor(), member): continue
+				var party_spell_id := str(room_spell.id)
+				var chosen := member
+				_add_button(action_row, "%s → %s" % [str(room_spell.get("name", party_spell_id)), member.character_name], func():
+					var cast := LocalRoomSpellEffects.cast(state, actor(), party_spell_id, chosen, characters)
+					_result(cast)
+					if cast.get("success", false) and cast.has("exchange"):
+						var exchange: Dictionary = await hud.request_message_exchange(actor().character_name, chosen.character_name, -1, int(cast.exchange.max_words))
+						if not exchange.get("success", false): hud.add_log("The message was not sent."))
 	if "create_or_destroy_water" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("create_or_destroy_water")):
 		_add_button(action_row, "Create Water Rain", func():
 			pending_search.clear()

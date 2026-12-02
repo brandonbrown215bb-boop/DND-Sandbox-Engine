@@ -317,6 +317,30 @@ same resolver continuation and recheck live occupancy before applying damage or
 failed-save effects. The local-room host rejects room/actor plane mismatches.
 Other save shapes remain outside this placement policy.
 
+## Exploration-only room effects (`room_effect`)
+
+A spell with a `room_effect` block is cast from the local-room menu and is
+unavailable in combat unless `also_in_combat` is set. The menu lists every known spell that has one, so a
+new or renamed spell needs only data. Slots are spent once, after the target
+checks pass; cantrips spend nothing. The room clock advances by the spell's
+`casting_time` (`minute` = 60 seconds). Code: `src/dungeon/local_room_spell_effects.gd`.
+
+| `type` | Target | Fields |
+|---|---|---|
+| `message_exchange` | another living party member, any distance | `max_words` (1–1000) |
+| `end_curses` | party member within `range` | optional `also_in_combat` (keeps the combat cast); reads the spell's `removes_conditions`, `breaks_cursed_item_attunement`, `ends_curses_on_creatures` |
+| `repair_corrosion` | party member within `range` with corroded worn armor | `slot`: `"body"` only |
+| `create_objects` | self; objects go on the nearest free cells in `range` | `objects`: each needs `id_prefix` and `name`, optional `food_or_drink`, `food_servings`, `water_gallons`, `capacity_gallons`, `spoils_after_seconds` |
+| `question_remains` | recorded remains within `range` | none; answers come from the remains' `knowledge` (see KnowledgeRules) |
+
+```json
+"room_effect": {"type": "message_exchange", "max_words": 25}
+```
+
+An unknown `type` or bad field makes the spell unavailable with a reason; it
+never casts partially. Shared (`execution`) spells may also use
+`casting_time` `minute` or `hour`; those are unavailable in combat.
+
 ## Ordered steps: executable mixed checks and gating (ADR-0019)
 
 Spells can declare an ordered `steps` array to execute multi-phase deliveries
