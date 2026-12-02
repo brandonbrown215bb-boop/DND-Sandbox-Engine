@@ -197,7 +197,7 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 				CombatObjectRules.sync_owned_item_object(object_owner, chain_target_id.trim_prefix("object:"), object_target)
 		elif single_object_target:
 			await _resolve_object_target(cast, object_target, target_hex)
-			if bool(cast.spell.get("ignites_objects", false)) and bool(cast.spell.get("_last_object_hit", false)) and CombatObjectRules.ignite(object_target):
+			if CombatObjectRules.spell_ignites(cast.spell) and bool(cast.spell.get("_last_object_hit", false)) and CombatObjectRules.ignite(object_target):
 				cast.hud.add_log("%s catches fire." % str(object_target.get("name", "The object")))
 		elif not is_single_target_spell and bool(cast.spell.get("targets_objects", false)):
 			for area_object in CombatObjectRules.all_at(cast.grid, target_hex):
@@ -212,6 +212,11 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 				if CombatObjectRules.can_take_spell_damage(area_object) and CombatObjectRules.ignite(area_object):
 					cast.successful = true
 					cast.hud.add_log("%s catches fire." % str(area_object.get("name", "A flammable object")))
+		if bool(cast.spell.get("outlines_objects", false)):
+			for outlined_object in CombatObjectRules.all_at(cast.grid, target_hex, cast.caster):
+				if CombatObjectRules.outline(outlined_object, cast.caster, str(cast.spell.get("_effect_cast", {}).get("source_id", ""))):
+					cast.successful = true
+					cast.hud.add_log("%s is outlined in light." % str(outlined_object.get("name", "An object")))
 		if cast.interrupted:
 			break
 	if cast.spell.has("leap_on_matching_dice") and not cast.interrupted and cast.targets.size() == 1:
@@ -227,6 +232,12 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 
 
 static func _resolve_object_target(cast: SpellCastContext, object: Dictionary, target_hex: Vector2i, ignore_spell_range: bool = false) -> void:
+	if cast.spell.has("object_mark"):
+		# A mark spell (Continual Flame) puts its effect on the exact object instead of rolling damage.
+		var marked := ObjectMarkRules.apply(object, cast.caster, cast.spell, cast.slot_level_used)
+		cast.successful = bool(marked.get("success", false))
+		cast.hud.add_log(str(marked.get("message", "The object can't hold the spell.")))
+		return
 	var target := CombatObjectRules.make_resolution_target(object)
 	var origin: Vector2i = cast.players[cast.player_index].get("hex_position", Vector2i.ZERO)
 	var distance_feet := 0 if ignore_spell_range else HexUtils.get_distance(cast.spell_origin, target_hex) * 5

@@ -40,6 +40,12 @@ static func refresh(view: LocalRoomView) -> void:
 		var object := LocalRoomRules.get_object(view.state, target_id)
 		if not object.is_empty() and "gentle_repose" in view.actor().known_spells:
 			view._add_button(view.created_row, "Preserve remains", func(): view._result(preserve(view.state, view.actor(), target_id)))
+		if not object.is_empty() and "speak_with_dead" in view.actor().known_spells:
+			if LocalRoomDead.session_active(object, view.actor(), int(GameManager.campaign_elapsed_seconds)):
+				for question in KnowledgeRules.dead_questions(object):
+					view._add_button(view.created_row, "Ask: %s" % question.question, func(): view._result(LocalRoomDead.ask(view.state, view.actor(), target_id, str(question.id))))
+			else:
+				view._add_button(view.created_row, "Speak with Dead", func(): view._result(LocalRoomDead.cast(view.state, view.actor(), target_id)))
 	else:
 		var record := CreatedCreatureRules.get_record(target_id)
 		if record.get("owner_id", "") != view.actor().character_id: return

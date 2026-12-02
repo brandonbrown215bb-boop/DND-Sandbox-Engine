@@ -78,9 +78,8 @@ static func summon_wild_companion(character: Character, form_id: String, cost: S
 		for key in character.spell_slots:
 			if int(character.spell_slots[key]) > 0 and (slot_level == 0 or int(key) < slot_level):
 				slot_level = int(key)
-		if slot_level <= 0:
+		if not SpellSlotRules.spend(character, "ordinary", slot_level):
 			return {"success": false, "message": "No spell slots remain."}
-		character.spell_slots[str(slot_level)] = int(character.spell_slots[str(slot_level)]) - 1
 	else:
 		return {"success": false, "message": "Choose a spell slot or Wild Shape use."}
 	FamiliarRules.create(character, form_id)
@@ -114,8 +113,10 @@ static func eligible_form_options(character: Character) -> Array[Dictionary]:
 static func is_eligible_form(character: Character, form: Dictionary) -> bool:
 	if character == null or character.class_id != "druid" or character.level < 2:
 		return false
+	if str(form.get("creature_type", "")).to_lower() == "swarm" or bool(form.get("is_swarm", false)) or "swarm" in str(form.get("id", "")).to_lower():
+		return false
 	var max_cr := 0.25 if character.level < 4 else (0.5 if character.level < 8 else 1.0)
-	return float(form.get("challenge_rating", 99.0)) <= max_cr and (character.level >= 8 or int(form.get("fly_speed", 0)) <= 0)
+	return float(form.get("challenge_rating", 99.0)) <= max_cr and (character.level >= 8 or int(form.get("fly_speed", form.get("fly_speed_feet", 0))) <= 0)
 
 
 static func known_form_capacity(character: Character) -> int:
@@ -180,23 +181,23 @@ static func replace_known_form(character: Character, old_form_id: String, new_fo
 static func wild_resurgence_state(character: Character) -> Dictionary:
 	if character == null or character.class_id != "druid" or not character.has_feature("druid_wild_resurgence"):
 		return {}
-	if int(character.feature_uses.get("druid_wild_resurgence", 0)) <= 0:
-		return {}
 	var wild_uses := int(character.feature_uses.get("druid_wild_shape_uses", 0))
 	if wild_uses <= 0:
-		var available_slots: Array[int] = []
-		for key in character.spell_slots:
-			if int(character.spell_slots[key]) > 0:
-				available_slots.append(int(key))
-		available_slots.sort()
-		return {"mode": "slot_to_wild_shape", "spell_slots": available_slots} if not available_slots.is_empty() else {}
-	var slot_capacity := _spell_slot_capacity(character, 1)
-	if bool(character.feature_uses.get("druid_wild_resurgence_long_rest_used", false)) or int(character.spell_slots.get("1", 0)) >= slot_capacity:
+		if int(character.feature_uses.get("druid_wild_resurgence", 0)) <= 0:
+			return {}
+		var sources := SpellSlotRules.pool_rows(character).filter(func(row): return int(row.remaining) > 0)
+		var levels: Array[int] = []
+		for row in sources:
+			if int(row.level) not in levels:
+				levels.append(int(row.level))
+		levels.sort()
+		return {"mode": "slot_to_wild_shape", "spell_slots": levels, "slot_sources": sources} if not sources.is_empty() else {}
+	if bool(character.feature_uses.get("druid_wild_resurgence_long_rest_used", false)) or not SpellSlotRules.can_create(character, 1, 1):
 		return {}
 	return {"mode": "wild_shape_to_slot", "spell_level": 1}
 
 
-static func use_wild_resurgence(character: Character, slot_level: int = 0) -> Dictionary:
+static func use_wild_resurgence(character: Character, slot_level: int = 0, slot_pool_id: String = "ordinary") -> Dictionary:
 	var state := wild_resurgence_state(character)
 	if state.is_empty():
 		return {"success": false, "message": "Wild Resurgence is not available right now."}
@@ -205,32 +206,18 @@ static func use_wild_resurgence(character: Character, slot_level: int = 0) -> Di
 		var allowed_slots: Array = state.get("spell_slots", [])
 		if slot_level not in allowed_slots:
 			return {"success": false, "message": "Choose an available spell slot."}
-		var restored := ClassProgression.restore_resource_from_spell_slot(character, "druid_wild_shape_uses", slot_level)
-		if not restored.get("success", false):
-			return restored
-		if not character.use_feature("druid_wild_resurgence"):
-			# All validation and spending occur synchronously, so reaching this
-			# branch means the owned feature record changed unexpectedly.
-			return {"success": false, "message": "Wild Resurgence could not be committed."}
+		if not SpellSlotRules.spend(character, slot_pool_id, slot_level):
+			return {"success": false, "message": "The selected spell slot is no longer available."}
+		character.feature_uses["druid_wild_shape_uses"] = 1
+		character.feature_uses["druid_wild_resurgence"] = 0
 		return {"success": true, "mode": mode, "slot_level": slot_level, "message": "Wild Resurgence restores one Wild Shape use by spending a level %d spell slot." % slot_level}
-	if mode == "wild_shape_to_slot":
+	if mode == "wild_shape_to_slot" and slot_level == 0:
 		if not character.use_feature("druid_wild_shape"):
 			return {"success": false, "message": "No Wild Shape uses remain."}
-		if not character.use_feature("druid_wild_resurgence"):
-			character.feature_uses["druid_wild_shape_uses"] += 1
-			return {"success": false, "message": "Wild Resurgence could not be committed."}
-		character.spell_slots["1"] = int(character.spell_slots.get("1", 0)) + 1
+		SpellSlotRules.create(character, 1)
 		character.feature_uses["druid_wild_resurgence_long_rest_used"] = true
 		return {"success": true, "mode": mode, "slot_level": 1, "message": "Wild Resurgence restores a level 1 spell slot by spending one Wild Shape use."}
 	return {"success": false, "message": "Wild Resurgence option is invalid."}
-
-
-static func _spell_slot_capacity(character: Character, spell_level: int) -> int:
-	if character == null or spell_level < 1:
-		return 0
-	var table: Dictionary = DataLoader.get_character_class(character.class_id).get("spell_slots_by_character_level", {})
-	var counts: Array = table.get(str(character.level), [])
-	return int(counts[spell_level - 1]) if counts.size() >= spell_level else 0
 
 
 static func form_data(form_id: String) -> Dictionary:
@@ -267,6 +254,7 @@ static func transform(character: Character, form_id: String) -> Dictionary:
 		"form_id": form_id,
 		"original_ability_scores": character.ability_scores.to_dict(),
 		"original_speed": character.speed,
+		"original_movement_speeds": character.movement_speeds_feet.duplicate(true),
 		"equipment_mode": "merged",
 		"merged_copies": character.inventory.copies.records.keys()
 	}
@@ -276,6 +264,12 @@ static func transform(character: Character, form_id: String) -> Dictionary:
 		replacement.set_score(ability, character.ability_scores.get_score(ability))
 	character.ability_scores = replacement
 	character.speed = maxi(1, int(floor(float(form.get("speed_feet", 5)) / 5.0)))
+	character.set_movement_speed_feet("climb", int(form.get("climb_speed_feet", 0)))
+	character.set_movement_speed_feet("swim", int(form.get("swim_speed_feet", 0)))
+	character.set_movement_speed_feet("fly", int(form.get("fly_speed_feet", form.get("fly_speed", 0))))
+	for feature in form.get("action_resources", []):
+		if feature is Dictionary and not str(feature.get("id", "")).is_empty():
+			ResourcePoolRules.acquire(character, feature, "wild_shape:%s:%s" % [form_id, str(feature.id)])
 	character.temp_hp = maxi(character.temp_hp, character.level)
 	return {"success": true, "form": form, "temporary_hp": character.temp_hp}
 
@@ -290,6 +284,13 @@ static func revert(character: Character) -> bool:
 		restored_scores.from_dict(original_scores)
 		character.ability_scores = restored_scores
 	character.speed = maxi(0, int(state.get("original_speed", character.speed)))
+	var original_movement: Variant = state.get("original_movement_speeds", {})
+	if original_movement is Dictionary:
+		for mode in ["climb", "swim", "fly"]:
+			character.set_movement_speed_feet(mode, int(original_movement.get(mode, 0)))
+	for source_id in character.numeric_resource_pools.keys().duplicate():
+		if str(source_id).begins_with("wild_shape:"):
+			character.numeric_resource_pools.erase(source_id)
 	character.wild_shape_state.clear()
 	return true
 
@@ -321,26 +322,49 @@ static func current_form(character: Character) -> Dictionary:
 	return form_data(str(character.wild_shape_state.get("form_id", ""))) if is_shaped(character) else {}
 
 
-static func current_attack_profile(character: Character) -> Dictionary:
+static func current_attack_profiles(character: Character) -> Array[Dictionary]:
 	var form := current_form(character)
-	var attacks: Array = form.get("attacks", [])
-	if attacks.is_empty() or not attacks[0] is Dictionary:
-		return {}
-	var attack: Dictionary = attacks[0]
-	return {
-		"id": "wild_shape_%s_%s" % [str(form.get("id", "beast")), str(attack.get("name", "attack")).to_snake_case()],
-		"name": str(attack.get("name", "Beast Attack")),
-		"type": "weapon",
-		"weapon_type": "simple",
-		"ability": str(attack.get("ability", "STR")),
-		"attack_bonus_override": int(attack.get("attack_bonus", 0)),
-		"damage": str(attack.get("damage", "1d4")),
-		"damage_type": str(attack.get("damage_type", "bludgeoning")),
-		"range": maxi(1, int(ceil(float(attack.get("range_feet", 5)) / 5.0))),
-		"fixed_damage": bool(attack.get("fixed_damage", false)),
-		"properties": [],
-		"wild_shape_attack": attack.duplicate(true)
-	}
+	var out: Array[Dictionary] = []
+	for attack in form.get("attacks", []):
+		if not attack is Dictionary: continue
+		var profile := {
+			"id": str(attack.get("id", "wild_shape_%s_%s" % [str(form.get("id", "beast")), str(attack.get("name", "attack")).to_snake_case()])),
+			"name": str(attack.get("name", "Beast Attack")),
+			"type": "weapon",
+			"weapon_type": "simple",
+			"ability": str(attack.get("ability", "STR")),
+			"attack_bonus_override": int(attack.get("attack_bonus", 0)),
+			"damage": str(attack.get("damage", "1d4")),
+			"damage_type": str(attack.get("damage_type", "bludgeoning")),
+			"range": maxi(1, int(ceil(float(attack.get("range_feet", 5)) / 5.0))),
+			"fixed_damage": bool(attack.get("fixed_damage", false)),
+			"properties": [],
+			"wild_shape_attack": attack.duplicate(true)
+		}
+		if attack.has("resource_pool_id"): profile["resource_pool_id"] = str(attack.resource_pool_id)
+		out.append(profile)
+	return out
+
+
+static func current_attack_profile(character: Character) -> Dictionary:
+	var profiles := current_attack_profiles(character)
+	return profiles[0] if not profiles.is_empty() else {}
+
+
+static func current_multiattack(character: Character) -> Dictionary:
+	var multi: Variant = current_form(character).get("multiattack", {})
+	return multi.duplicate(true) if multi is Dictionary else {}
+
+
+static func current_actions(character: Character) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for action in current_form(character).get("actions", []):
+		if action is Dictionary: out.append(action.duplicate(true))
+	return out
+
+
+static func form_action_available(character: Character, entry: Dictionary) -> bool:
+	return SharedActorAction.available(character, entry)
 
 
 static func pack_tactics_advantage(character: Character, target: Dictionary, allies: Array) -> bool:

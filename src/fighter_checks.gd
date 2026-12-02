@@ -140,6 +140,29 @@ static func run(check: Callable) -> void:
 	mind = FighterRules.tactical_mind(c, 1, 30)
 	check.call(mind["total"] == 2 and not mind["spent"] and c.feature_uses["fighter_second_wind"] == 1, "Still-failed Tactical Mind keeps its Second Wind use")
 	check.call(FighterRules.tactical_mind(c, 30, 30)["bonus"] == 0, "Tactical Mind cannot boost an already successful check")
+	c.feature_uses["fighter_second_wind"] = 0
+	check.call(FighterRules.refund_tactical_mind(c, true) and c.feature_uses["fighter_second_wind"] == 1, "CXM-11 continued-failure Tactical Mind refund restores the exact Second Wind source")
+	var ds_char := Batch031Checks._character("cxm11_ds")
+	ds_char.current_hp = 0
+	ds_char.is_alive = false
+	ds_char.add_condition("baned", 10)
+	ds_char.exhaustion_level = 5
+	ds_char.features.append({"id": "rogue_stroke_of_luck", "name": "Stroke of Luck", "max_uses": 1})
+	ds_char.feature_uses["rogue_stroke_of_luck"] = 1
+	ds_char.feature_uses["bardic_inspiration_die"] = "1d6"
+	_seed_die(20, 20)
+	var nat20_ds := ds_char.make_death_save(true, true)
+	check.call(nat20_ds.get("natural", 0) == 20 and ds_char.current_hp == 1 and ds_char.feature_uses["rogue_stroke_of_luck"] == 1 and ds_char.feature_uses.has("bardic_inspiration_die"), "CXM-11 Death Save natural 20 retains precedence without spending Stroke of Luck or Bardic Inspiration")
+	ds_char.current_hp = 0
+	ds_char.is_alive = false
+	_seed_die(20, 1)
+	var nat1_ds := ds_char.make_death_save(true, false)
+	check.call(nat1_ds.get("natural", 0) == 1 and nat1_ds.get("failures", 0) == 2 and ds_char.feature_uses.has("bardic_inspiration_die"), "CXM-11 Death Save natural 1 retains precedence without spending Bardic Inspiration")
+	var conc_char := Batch031Checks._character("cxm11_conc")
+	conc_char.features.append({"id": "cxm11_conc_adv", "name": "Conc Adv", "effects": [{"type": "concentration_save_advantage"}]})
+	conc_char.concentrating_on = {"spell_id": "bless"}
+	var conc_res := conc_char.make_saving_throw_result("CON", false, false)
+	check.call(str(conc_res.get("roll_mode", "")) == "advantage" and conc_res.get("rolls", []).size() == 2, "CXM-11 concentration_save_advantage grants advantage on concentration saves")
 	c.feature_uses["fighter_indomitable"] = 1
 	c.fighter_training["auto_indomitable"] = true
 	var save := c.saving_throw_to_dc("WIS", 100)

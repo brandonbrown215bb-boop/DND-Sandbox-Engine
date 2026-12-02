@@ -33,7 +33,10 @@ static func roll_result(actor, dex: int = -1, decisions: Dictionary = {}, surpri
 		advantage = advantage or actor.has_feature("champion_remarkable_athlete") or actor.has_feature_effect("initiative_advantage")
 	var result := RollTokenRules.resolve_d20_test(actor, "initiative", advantage, surprised or CombatAction.is_incapacitated(actor) or (actor is Character and actor.untrained_worn_armor()), decisions)
 	var exhaustion: int = actor.exhaustion_level if actor is Character else int(actor.get("exhaustion_level", actor.get("conditions", {}).get("exhaustion", 0)))
-	result["modifier"] = AbilityScores.get_modifier(dex) - exhaustion * 2
+	var base_modifier := AbilityScores.get_modifier(dex)
+	if actor is Dictionary and actor.has("initiative_bonus"):
+		base_modifier = int(actor.initiative_bonus)
+	result["modifier"] = base_modifier - exhaustion * 2
 	if actor is Character and FeatRules.initiative_benefit(actor, "proficiency"):
 		result["modifier"] += actor.proficiency_bonus
 	result["total"] = int(result.get("total", 1)) + int(result.modifier)

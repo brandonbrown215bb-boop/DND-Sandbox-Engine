@@ -206,7 +206,7 @@ static func payment_receipt(caster: Character, selection: Dictionary, slot_resul
 		source_id = str(permission.get("point_payment", {}).get("resource_id", ""))
 		amount = SpellPermissionRules.point_payment_cost(permission, int(selection.get("level", 0)))
 	if kind.is_empty() or amount <= 0: return {}
-	return {"kind":kind,"source_id":source_id,"amount":amount,"spell_id":str(selection.get("id", "")),"permission_kind":str(permission.get("kind", "")), "settled":false}
+	return {"kind":kind,"source_id":source_id,"amount":amount,"spell_id":str(selection.get("id", "")),"permission_kind":str(permission.get("kind", "")), "settled":false,"created_slot":bool(slot_result.get("created_slot", false))}
 
 
 static func refund_cast_payment(cast: SpellResolutionContext, reason: String = "") -> Dictionary:
@@ -221,7 +221,11 @@ static func refund_cast_payment(cast: SpellResolutionContext, reason: String = "
 	var refunded := false
 	match kind:
 		"slot":
-			SpellSlotRules.restore(cast.caster, source_id, amount)
+			if bool(payment.get("created_slot", false)):
+				if not SpellSlotRules.create(cast.caster, amount):
+					return {"refunded": false, "reason": "created_slot_capacity"}
+			else:
+				SpellSlotRules.restore(cast.caster, source_id, amount)
 			cast.incoming_slot_spent = false
 			if cast.spatial_host != null: cast.spatial_host.incoming_slot_spent = false
 			refunded = true

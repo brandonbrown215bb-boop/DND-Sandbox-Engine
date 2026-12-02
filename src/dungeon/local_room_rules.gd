@@ -2,6 +2,9 @@
 class_name LocalRoomRules
 extends RefCounted
 
+## Lines a Magic Mouth object just spoke; the room view reads and clears them.
+static var spoken_messages: Array[String] = []
+
 static func coord(value: Array) -> Vector2i:
 	return Vector2i(int(value[0]), int(value[1]))
 
@@ -807,6 +810,7 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 	if character == null or not character.is_alive or CombatAction.is_incapacitated(character): return failure("That character cannot interact.")
 	var origin: Vector2i = check_context.get("actor_position", coord(state.get("party_positions", {}).get(character.character_id, [-999, -999])))
 	if HexUtils.get_distance(origin, coord(object["position"])) > 1: return failure("Move next to the object first.")
+	spoken_messages.append_array(ObjectMarkRules.take_messages(object)) # Magic Mouth: touching the object sets it off.
 	if action == "strike":
 		var weapon := DataLoader.get_item(character.inventory.get_weapon())
 		if weapon.is_empty(): return failure("Equip a weapon before striking the barrier.")
@@ -1100,6 +1104,111 @@ static func purify_food_and_drink(state: Dictionary, id: String, character: Char
 	return {"success": true, "seconds": 6, "message": "Purify Food and Drink clears poison and disease from %s." % ", ".join(names)}
 
 
+## Sending (any distance): pays for the spell and says who may exchange the 25-word message.
+## The caller runs the private message exchange; nothing is stored.
+static func sending(state: Dictionary, caster: Character, target: Character, party: Array) -> Dictionary:
+	if caster == null or not caster.is_alive or CombatAction.is_incapacitated(caster) or target == null or target == caster or target not in party or not target.is_alive:
+		return failure("Choose another living party member.")
+	var spell := DataLoader.get_spell("sending")
+	var caster_error := _room_spell_caster_error(caster, spell)
+	if not caster_error.is_empty(): return failure(caster_error)
+	var spent := CombatAction.spend_spell_slot(caster, spell)
+	if not spent.get("success", false): return failure(str(spent.get("message", "No level 3 spell slot remains.")))
+	return {"success": true, "seconds": 6, "message": "%s casts Sending to %s." % [caster.character_name, target.character_name], "exchange": {"max_words": 25}}
+
+
+## Remove Curse (touch): ends a creature's curse and breaks its cursed-item attunements.
+static func remove_curse(state: Dictionary, caster: Character, target: Character, party: Array) -> Dictionary:
+	if caster == null or not caster.is_alive or CombatAction.is_incapacitated(caster) or target == null or target not in party:
+		return failure("Choose a party member in this room.")
+	var spell := DataLoader.get_spell("remove_curse")
+	var caster_error := _room_spell_caster_error(caster, spell)
+	if not caster_error.is_empty(): return failure(caster_error)
+	var positions: Dictionary = state.get("party_positions", {})
+	if not positions.has(caster.character_id) or not positions.has(target.character_id): return failure("The caster and target must be in this room.")
+	if HexUtils.get_distance(coord(positions[caster.character_id]), coord(positions[target.character_id])) > 1: return failure("Remove Curse needs a touch; move next to them.")
+	target.inventory.copies.sync(target.inventory)
+	var cursed_item := target.inventory.copies.records.values().any(func(record): return CurseRules.is_cursed(record) and str(record.state.get("attuned_to", "")) == target.character_id)
+	if not target.has_condition("cursed") and target.item_curses.is_empty() and not cursed_item:
+		return failure("There is no curse on them to remove.")
+	var spent := CombatAction.spend_spell_slot(caster, spell)
+	if not spent.get("success", false): return failure(str(spent.get("message", "No level 3 spell slot remains.")))
+	var ended := 0
+	if target.has_condition("cursed"):
+		target.remove_condition("cursed")
+		ended += 1
+	ended += target.inventory.break_cursed_item_attunements(target.character_id)
+	var declared := CurseRules.break_with(target, "remove_curse", int(spent.get("slot_level", 3)))
+	ended += declared.broken.size() + declared.lingering_ended.size()
+	var resisted: int = declared.refused.size()
+	var message := "%s casts Remove Curse on %s: %d curse effect%s end." % [caster.character_name, target.character_name, ended, "" if ended == 1 else "s"]
+	if resisted > 0: message += " %d resist this casting." % resisted
+	return {"success": true, "seconds": 6, "message": message}
+
+
+## Mending (touch, 1 minute): clears the corrosion on one party member's worn armor.
+static func mend_armor(state: Dictionary, caster: Character, target: Character, party: Array) -> Dictionary:
+	if caster == null or not caster.is_alive or CombatAction.is_incapacitated(caster) or target == null or target not in party:
+		return failure("Choose a party member in this room.")
+	var spell := DataLoader.get_spell("mending")
+	var caster_error := _room_spell_caster_error(caster, spell)
+	if not caster_error.is_empty(): return failure(caster_error)
+	var positions: Dictionary = state.get("party_positions", {})
+	if not positions.has(caster.character_id) or not positions.has(target.character_id): return failure("The caster and target must be in this room.")
+	if HexUtils.get_distance(coord(positions[caster.character_id]), coord(positions[target.character_id])) > 1: return failure("Mending needs a touch; move next to them.")
+	target.inventory.copies.sync(target.inventory)
+	var worn := str(target.inventory.copies.equipped.get(Inventory.Slot.BODY, ""))
+	if worn.is_empty(): return failure("They aren't wearing armor.")
+	var mended := ItemCorrosionRules.repair(target, worn)
+	if not mended.get("success", false): return failure(str(mended.get("message", "Nothing to mend.")))
+	return {"success": true, "seconds": 60, "message": "%s casts Mending. %s" % [caster.character_name, str(mended["message"])]}
+
+
+## 45 lb of food that spoils after 24 hours, plus 30 gallons of clean water that never does.
+static func create_food_and_water(state: Dictionary, character: Character) -> Dictionary:
+	if character == null or not character.is_alive or CombatAction.is_incapacitated(character):
+		return failure("That character cannot cast a spell.")
+	var spell := DataLoader.get_spell("create_food_and_water")
+	var caster_error := _room_spell_caster_error(character, spell)
+	if not caster_error.is_empty(): return failure(caster_error)
+	var origin_value: Variant = state.get("party_positions", {}).get(character.character_id, null)
+	if not origin_value is Array: return failure("The caster must be in the local room.")
+	if state.get("objects", []).size() > 198: return failure("This room has no object capacity.")
+	var origin := coord(origin_value)
+	var reach := CombatAction.spell_range_in_hexes(spell, character.level)
+	var taken: Dictionary = {}
+	for object in state.get("objects", []):
+		if not bool(object.get("removed", false)): taken[coord(object["position"])] = true
+	var free: Array[Vector2i] = []
+	for cell in state.get("cells", []):
+		var spot := coord(cell)
+		var gap := HexUtils.get_distance(origin, spot)
+		if gap >= 1 and gap <= reach and not taken.has(spot): free.append(spot)
+	if free.is_empty(): return failure("There is no free spot in range for the food and water.")
+	free.sort_custom(func(a, b): return HexUtils.get_distance(origin, a) < HexUtils.get_distance(origin, b))
+	var spent := CombatAction.spend_spell_slot(character, spell)
+	if not spent.get("success", false):
+		return failure(str(spent.get("message", "No level 3 spell slot remains.")))
+	var now := int(GameManager.campaign_elapsed_seconds)
+	var serial := 1
+	while not get_object(state, "conjured_food_%d" % serial).is_empty() or not get_object(state, "conjured_water_%d" % serial).is_empty(): serial += 1
+	var water_spot := free[1] if free.size() > 1 else free[0]
+	state["objects"].append({"id": "conjured_food_%d" % serial, "kind": "loose", "name": "Conjured food", "position": [free[0].x, free[0].y], "contents": [], "food_or_drink": true, "food_servings": 45, "food_spoils_at_seconds": now + 86400})
+	state["objects"].append({"id": "conjured_water_%d" % serial, "kind": "loose", "name": "Conjured water", "position": [water_spot.x, water_spot.y], "contents": [], "food_or_drink": true, "water_gallons": 30, "capacity_gallons": 30})
+	return {"success": true, "seconds": 6, "message": "%s conjures 45 lb of food, which spoils in 24 hours, and 30 gallons of clean water." % character.character_name}
+
+
+## Food past its spoil time is gone; water and unmarked food are untouched.
+static func spoil_food(state: Dictionary) -> int:
+	var now := int(GameManager.campaign_elapsed_seconds)
+	var spoiled := 0
+	for object in state.get("objects", []):
+		if object.has("food_spoils_at_seconds") and now >= int(object["food_spoils_at_seconds"]) and float(object.get("food_servings", 0.0)) > 0.0:
+			object["food_servings"] = 0
+			spoiled += 1
+	return spoiled
+
+
 static func create_or_destroy_water(state: Dictionary, id: String, mode: String, character: Character) -> Dictionary:
 	var container := get_object(state, id, character)
 	if container.is_empty() or bool(container.get("removed", false)):
@@ -1278,7 +1387,8 @@ static func eat_food(state: Dictionary, id: String, character: Character, pounds
 	if object.is_empty() or bool(object.get("removed", false)) or not bool(object.get("food_or_drink", false)) or bool(object.get("magical", false)):
 		return failure("Choose present, nonmagical food.")
 	if not object.get("contamination", []).is_empty(): return failure("The food is contaminated; purify it first.")
-	if float(object.get("food_servings", 0.0)) <= 0.0: return failure("There is no food remaining.")
+	spoil_food(state)
+	if float(object.get("food_servings", 0.0)) <= 0.0: return failure("The food has spoiled." if object.has("food_spoils_at_seconds") else "There is no food remaining.")
 	if character == null or not character.is_alive or CombatAction.is_incapacitated(character): return failure("That character cannot eat now.")
 	if HexUtils.get_distance(coord(state.get("party_positions", {}).get(character.character_id, [-999, -999])), coord(object["position"])) > 1: return failure("Move next to the food first.")
 	var consumed := minf(maxf(0.0, pounds), float(object.get("food_servings", 0.0)))
@@ -1454,8 +1564,12 @@ static func _environment_description(object: Dictionary) -> String:
 	var details: Array[String] = []
 	if object.has("water_gallons"):
 		details.append("%s gallons of water" % _quantity_text(float(object.get("water_gallons", 0.0))))
-	if object.has("food_servings"):
+	if object.has("food_spoils_at_seconds") and int(object["food_spoils_at_seconds"]) <= GameManager.campaign_elapsed_seconds:
+		details.append("spoiled food")
+	elif object.has("food_servings"):
 		details.append("%s lb of food" % _quantity_text(float(object.get("food_servings", 0.0))))
+		if object.has("food_spoils_at_seconds"):
+			details.append("spoils in %d hours" % int(ceil(float(int(object["food_spoils_at_seconds"]) - GameManager.campaign_elapsed_seconds) / 3600.0)))
 	var contamination: Array = object.get("contamination", [])
 	if not contamination.is_empty():
 		var contamination_text := ", ".join(contamination)

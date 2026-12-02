@@ -37,8 +37,10 @@ static func validate_rule(rule: Variant, legacy: bool = false) -> String:
 		if rule.has(key) and not rule[key] is bool: return "max_hp_source %s must be boolean" % key
 	if rule.has("floor") and not _int(rule["floor"], 1, 1000): return "max_hp_source floor must be 1..1000"
 	if rule.has("combine") and str(rule["combine"]) not in COMBINE: return "max_hp_source combine must be sum or highest"
+	if rule.has("upcast_amount") and (rule.amount is String or not _int(rule["upcast_amount"], 0, 100)): return "max_hp_source upcast_amount must be 0..100 with a fixed base amount"
+	if rule.has("base_slot_level") and not _int(rule["base_slot_level"], 1, 9): return "max_hp_source base_slot_level must be 1..9"
 	for key in rule:
-		if str(key) not in ["id", "kind", "amount", "accumulate", "raise_current", "floor", "cure_on", "zero_limit", "periodic", "combine"]: return "max_hp_source has unknown field '%s'" % str(key)
+		if str(key) not in ["id", "kind", "amount", "accumulate", "raise_current", "floor", "cure_on", "zero_limit", "periodic", "combine", "upcast_amount", "base_slot_level"]: return "max_hp_source has unknown field '%s'" % str(key)
 	if rule.has("cure_on") and (not rule["cure_on"] is Array or rule["cure_on"].any(func(e): return not e is String or e not in EVENTS)): return "max_hp_source cure_on events are invalid"
 	if rule.has("zero_limit"):
 		var z: Variant = rule["zero_limit"]
@@ -214,10 +216,14 @@ static func zero_limit_source(actor) -> String:
 ## Batch 071: a shared spell's cast owns one source on its recipient. The
 ## spell record carries the link so the spell's end (duration, concentration,
 ## encounter end) removes exactly this source through SpellEffects.remove.
-static func grant_from_cast(target, cast: Dictionary, rule: Dictionary) -> Dictionary:
+static func grant_from_cast(target, cast: Dictionary, rule: Dictionary, slot_level: int = 0) -> Dictionary:
 	var source := str(cast.get("source_id", ""))
 	if source.is_empty() or not (target is Character or target is Dictionary): return {"applied": false, "reason": "invalid"}
-	var receipt := apply(target, rule, source)
+	var amount_override := -1
+	if rule.has("upcast_amount") and not rule.amount is String:
+		var base := int(rule.get("base_slot_level", 1))
+		amount_override = int(rule.amount) + maxi(0, slot_level - base) * int(rule.upcast_amount)
+	var receipt := apply(target, rule, source, amount_override)
 	if not receipt.get("applied", false): return receipt
 	var record: Dictionary = SpellEffects.records(target).get(source, cast.duplicate(true))
 	# A zero-maximum death keeps its source: the spell ending later never

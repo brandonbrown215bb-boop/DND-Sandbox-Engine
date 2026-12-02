@@ -16,7 +16,9 @@ const SRD := {
 
 static func make(race: String, class_id: String, skills: Array, equipment := "equipment") -> Character:
 	var c := Character.new()
-	c.initialize("C " + class_id, race, class_id, AbilityScores.new(), equipment, {"skills": skills, "tools": [], "equipment": equipment})
+	var choices := {"skills": skills, "tools": [], "equipment": equipment}
+	for slot in DataLoader.get_character_class(class_id).get("starting_equipment_choices", []): choices[slot.key] = slot.from[0]
+	c.initialize("C " + class_id, race, class_id, AbilityScores.new(), equipment, choices)
 	return c
 
 static func run(check: Callable) -> void:

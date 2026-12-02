@@ -5,7 +5,7 @@ const SHORT_REST_SECONDS := 3600
 const LONG_REST_SECONDS := 28800
 const SUPPORTED_REST_TYPES := ["short_rest", "long_rest"]
 const SUPPORTED_TRIGGERS := ["short_rest_completed", "long_rest_completed", "spell_cast_completed"]
-const SUPPORTED_BUDGET_FORMULAS := ["half_class_level_ceil", "class_level", "flat"]
+const SUPPORTED_BUDGET_FORMULAS := ["half_class_level_ceil", "half_class_level_floor", "class_level", "flat"]
 
 static var _active_rest_choice_modal: Control = null
 static var _active_recovery_modal: Control = null
@@ -51,7 +51,7 @@ static func get_active_recovery_modal() -> Control:
 static func get_active_recovery_window() -> Dictionary:
 	if _active_recovery_window.is_empty():
 		return {}
-	return _active_recovery_window.duplicate(false)
+	return _active_recovery_window.duplicate(true)
 
 
 static func reset_windows() -> void:
@@ -387,6 +387,8 @@ static func complete_short_rest(
 			var decision: Variant = decision_provider.call(get_active_recovery_window())
 			var settled := settle_recovery_window(decision)
 			recoveries.append(settled)
+			if not settled.get("success", false):
+				settle_recovery_window({"declined":true})
 		var sync_out := {
 			"success": true,
 			"rest_type": "short_rest",
@@ -712,6 +714,8 @@ static func compute_recovery_budget(character: Character, effect: Dictionary) ->
 	match formula:
 		"half_class_level_ceil":
 			return maxi(1, int(ceil(float(cls_level) / 2.0)))
+		"half_class_level_floor":
+			return floori(float(cls_level) / 2.0)
 		"class_level":
 			return cls_level
 		"flat":
@@ -736,16 +740,14 @@ static func eligible_missing_slots(character: Character, effect: Dictionary, eve
 	var slot_pool_id := str(event.get("paid_slot_pool_id", effect.get("slot_pool", SpellSlotRules.default_pool_id(character))))
 	if bool(effect.get("lower_than_paid_slot", false)) and int(event.get("paid_slot_level", 0)) <= 1: return {}
 	if bool(effect.get("lower_than_paid_slot", false)) and str(event.get("paid_slot_pool_id", "")).is_empty(): return {}
-	var max_slots: Dictionary = SpellSlotRules.pact_maximum(character) if slot_pool_id == "pact" else SpellSlotRules.ordinary_maximum(character)
-	if max_slots.is_empty(): max_slots = character.get_max_spell_slots()
-	var slot_current: Dictionary = character.pact_spell_slots if slot_pool_id == "pact" and not character.pact_spell_slots.is_empty() else character.spell_slots
+	var max_slots := SpellSlotRules.recovery_maximum(character, slot_pool_id)
 	var missing := {}
 	for lvl in range(min_slot_level, max_slot_level + 1):
 		if lvl > budget:
 			continue
 		var key := str(lvl)
 		var max_count := int(max_slots.get(key, 0))
-		var cur_count := int(slot_current.get(key, 0))
+		var cur_count := SpellSlotRules.recovery_remaining(character, slot_pool_id, int(key))
 		var diff := max_count - cur_count
 		if diff > 0:
 			missing[key] = diff
@@ -763,7 +765,13 @@ static func eligible_missing_resource_pools(character: Character, effect: Dictio
 	var out: Dictionary = {}
 	var allowed: Array = effect.get("recoverable_pool_ids", [])
 	var excluded: Array = effect.get("excluded_resource_pool_ids", [])
-	if character == null or allowed.is_empty(): return out
+	if character == null: return out
+	var legacy_id := str(effect.get("recoverable_feature_use", ""))
+	if not legacy_id.is_empty() and character.feature_uses.has(legacy_id):
+		var maximum := character.get_feature_max_uses(legacy_id)
+		var current := int(character.feature_uses[legacy_id])
+		if current >= 0 and current < maximum:
+			out["feature-use:%s" % legacy_id] = {"definition_id":legacy_id,"current":current,"capacity":maximum,"missing":maximum-current,"feature_use":true}
 	for source_id_variant in character.numeric_resource_pools.keys():
 		var source_id := str(source_id_variant)
 		var pool: Dictionary = character.numeric_resource_pools[source_id]
@@ -787,7 +795,7 @@ static func find_rest_slot_recovery_candidates(character: Character, trigger: St
 		var pool_id := str(feature.get("resource_id", feature_id))
 		var cost := maxi(1, int(feature.get("resource_cost", 1)))
 		var remaining := int(character.feature_uses.get(pool_id, 0))
-		if remaining < cost:
+		if int(character.feature_uses.get("short_rest_recharge_used:%s" % feature_id, 0)) > 0 or remaining < cost:
 			continue
 		for effect in feature.get("effects", []):
 			if not (effect is Dictionary) or str(effect.get("type", "")) != "rest_slot_recovery":
@@ -837,7 +845,7 @@ static func open_recovery_window(character: Character, feature: Dictionary, effe
 	var feature_id := str(feature.get("id", ""))
 	var pool_id := str(feature.get("resource_id", feature_id))
 	var cost := maxi(1, int(feature.get("resource_cost", 1)))
-	if int(character.feature_uses.get(pool_id, 0)) < cost:
+	if int(character.feature_uses.get("short_rest_recharge_used:%s" % feature_id, 0)) > 0 or int(character.feature_uses.get(pool_id, 0)) < cost:
 		return {"opened": false, "reason": "no_uses_remaining"}
 	var budget := compute_recovery_budget(character, effect)
 	if budget <= 0:
@@ -875,11 +883,20 @@ static func open_recovery_window(character: Character, feature: Dictionary, effe
 		"missing_pools": missing_pools.duplicate(true),
 		"pool_before": character.numeric_resource_pools.duplicate(true),
 		"slot_pool_id": slot_pool_id,
-		"slot_counts_at_open": (character.pact_spell_slots if slot_pool_id == "pact" and not character.pact_spell_slots.is_empty() else character.spell_slots).duplicate(true),
+		"slot_counts_at_open": _slot_counts(character, slot_pool_id, missing),
+		"slot_capacity_at_open": SpellSlotRules.recovery_maximum(character, slot_pool_id),
+		"feature_at_open": feature.duplicate(true),
 		"paid_slot_level": int(event.get("paid_slot_level", 0)),
 		"settled": false,
 	}
-	return {"opened": true, "window": _active_recovery_window.duplicate(false)}
+	return {"opened": true, "window": _active_recovery_window.duplicate(true)}
+
+
+static func _slot_counts(character: Character, pool_id: String, levels: Dictionary) -> Dictionary:
+	var counts := {}
+	for key in levels:
+		counts[key] = SpellSlotRules.recovery_remaining(character, pool_id, int(key))
+	return counts
 
 
 static func _normalize_selected_slots(raw_selection: Variant) -> Dictionary:
@@ -926,11 +943,11 @@ static func validate_slot_selection(window: Dictionary, decision: Variant) -> Di
 		return {"valid": false, "error": "stale_request_id", "message": "Recovery decision request_id does not match the active window."}
 
 	var character: Character = window.get("character")
-	if character == null or character.is_dead() or character.current_hp <= 0:
-		return {"valid": false, "error": "invalid_character", "message": "Character cannot recover slots."}
+	if character == null:
+		return {"valid": false, "error": "invalid_character", "message": "The recovery owner is unavailable."}
 	if dec.has("actor") and dec.get("actor") != character:
 		return {"valid": false, "error": "wrong_actor", "message": "Only the owning character can settle this recovery window."}
-	if dec.has("owner_id") and int(dec.get("owner_id", 0)) != int(window.get("owner_id", -1)):
+	if dec.has("owner_id") and str(dec.get("owner_id", "")) != str(window.get("owner_id", -1)):
 		return {"valid": false, "error": "wrong_actor", "message": "Owner ID mismatch for recovery window."}
 	if dec.has("feature_id") and str(dec.get("feature_id", "")) != str(window.get("feature_id", "")):
 		return {"valid": false, "error": "wrong_feature", "message": "Feature ID mismatch for recovery window."}
@@ -938,8 +955,13 @@ static func validate_slot_selection(window: Dictionary, decision: Variant) -> Di
 	if bool(dec.get("declined", false)) or str(dec.get("action", "")) == "decline":
 		return {"valid": true, "declined": true, "selected_slots": {}, "budget_spent": 0}
 
+	if character.is_dead() or character.current_hp <= 0:
+		return {"valid": false, "error": "invalid_character", "message": "Character cannot recover resources."}
+
 	var pool_id := str(window.get("pool_id", ""))
 	var cost := int(window.get("resource_cost", 1))
+	if character.get_feature(str(window.get("feature_id", ""))) != window.get("feature_at_open", {}):
+		return {"valid": false, "error": "stale_feature", "message": "The recovery feature changed while the picker was open."}
 	if int(character.feature_uses.get(pool_id, 0)) < cost:
 		return {"valid": false, "error": "no_uses_remaining", "message": "No feature uses remaining."}
 
@@ -962,10 +984,10 @@ static func validate_slot_selection(window: Dictionary, decision: Variant) -> Di
 	var min_slot_level := int(window.get("min_slot_level", 1))
 	var max_slot_level := int(window.get("max_slot_level", 5))
 	var budget := int(window.get("budget", 0))
+	if compute_recovery_budget(character, window.get("effect", {})) != budget:
+		return {"valid":false,"error":"stale_budget","message":"The recovery budget changed while the picker was open."}
 	var slot_pool_id := str(window.get("slot_pool_id", "ordinary"))
-	var max_slots: Dictionary = SpellSlotRules.pact_maximum(character) if slot_pool_id == "pact" else SpellSlotRules.ordinary_maximum(character)
-	if max_slots.is_empty(): max_slots = character.get_max_spell_slots()
-	var current_slots: Dictionary = character.pact_spell_slots if slot_pool_id == "pact" and not character.pact_spell_slots.is_empty() else character.spell_slots
+	var max_slots := SpellSlotRules.recovery_maximum(character, slot_pool_id)
 	var total_level_sum := 0
 	var missing_by_level: Dictionary = window.get("missing_by_level", {})
 	var lowest_level := 0
@@ -990,7 +1012,7 @@ static func validate_slot_selection(window: Dictionary, decision: Variant) -> Di
 		if bool(window.get("effect", {}).get("lower_than_paid_slot", false)) and (paid_slot_level <= 1 or lvl >= paid_slot_level):
 			return {"valid":false,"error":"not_lower_than_paid","message":"Recovered slot must be lower than the exact paid slot."}
 		var max_for_lvl := int(max_slots.get(key, 0))
-		var cur_for_lvl := int(current_slots.get(key, 0))
+		var cur_for_lvl := SpellSlotRules.recovery_remaining(character, slot_pool_id, int(key))
 		var missing_for_lvl := maxi(0, max_for_lvl - cur_for_lvl)
 		if int(window.get("slot_counts_at_open", {}).get(key, cur_for_lvl)) != cur_for_lvl:
 			return {"valid":false,"error":"stale_slot_pool","message":"Spell-slot quantities changed while recovery was open."}
@@ -1000,6 +1022,8 @@ static func validate_slot_selection(window: Dictionary, decision: Variant) -> Di
 				"error": "slot_not_expended",
 				"message": "Cannot recover %d level-%d slot(s); only %d expended." % [req_count, lvl, missing_for_lvl],
 			}
+		if not missing_by_level.has(key) or max_for_lvl != int(window.get("slot_capacity_at_open", {}).get(key, 0)):
+			return {"valid": false, "error": "slot_not_offered", "message": "That spell slot is no longer an offered recovery option."}
 		total_level_sum += lvl * req_count
 	var offered_pools: Dictionary = window.get("missing_pools", {})
 	for source_id_variant in selected_pools:
@@ -1010,8 +1034,15 @@ static func validate_slot_selection(window: Dictionary, decision: Variant) -> Di
 		if not offered_pools.has(source_id):
 			return {"valid":false,"error":"pool_not_offered","message":"The selected exact pool is not eligible for this recovery."}
 		var offer: Dictionary = offered_pools[source_id]
-		var owned: Dictionary = character.numeric_resource_pools.get(source_id, {})
-		if owned.is_empty() or str(owned.get("owner_id", "")) != character.character_id or str(owned.get("definition_id", "")) != str(offer.definition_id) or int(owned.get("current", -1)) != int(offer.current) or int(owned.get("capacity", -1)) != int(offer.capacity):
+		if offer.get("feature_use", false):
+			if source_id_variant != source_id or str(offer.definition_id) == pool_id or int(character.feature_uses.get(offer.definition_id, -1)) != int(offer.current) or character.get_feature_max_uses(str(offer.definition_id)) != int(offer.capacity):
+				return {"valid":false,"error":"stale_pool","message":"The selected feature resource changed while recovery was open."}
+			if int(quantity_variant) > int(offer.missing):
+				return {"valid":false,"error":"pool_over_capacity","message":"Selected recovery exceeds the feature resource capacity."}
+			total_level_sum += int(quantity_variant)
+			continue
+		var owned := ResourcePoolRules._owned_pool(character, source_id)
+		if owned.is_empty() or owned.has("die_size") or source_id_variant != source_id or str(owned.get("definition_id", "")) != str(offer.definition_id) or int(owned.get("current", -1)) != int(offer.current) or int(owned.get("capacity", -1)) != int(offer.capacity):
 			return {"valid":false,"error":"stale_pool","message":"The selected exact pool changed while recovery was open."}
 		if int(quantity_variant) > int(offer.missing):
 			return {"valid":false,"error":"pool_over_capacity","message":"Selected recovery exceeds the exact pool's remaining capacity."}
@@ -1086,6 +1117,12 @@ static func settle_recovery_window(decision: Variant) -> Dictionary:
 	var pool_receipts: Array[Dictionary] = []
 	for source_id in pool_selections:
 		var offer: Dictionary = _active_recovery_window.get("missing_pools", {}).get(source_id, {})
+		if offer.get("feature_use", false):
+			var quantity := int(pool_selections[source_id])
+			character.feature_uses[offer.definition_id] = int(offer.current) + quantity
+			pool_receipts.append({"definition_id":offer.definition_id,"recovered":quantity,"current":int(character.feature_uses[offer.definition_id])})
+			summary_parts.append("%d %s" % [quantity, str(offer.definition_id).replace("_", " ")])
+			continue
 		var pool_receipt := ResourcePoolRules.recover_selected_quantity(character, str(source_id), str(offer.get("definition_id", "")), int(pool_selections[source_id]), int(offer.get("current", -1)), int(offer.get("capacity", -1)))
 		if not pool_receipt.get("success", false):
 			return {"success":false,"error":"stale_pool","message":str(pool_receipt.get("message", "Pool recovery refused."))}
@@ -1105,7 +1142,7 @@ static func settle_recovery_window(decision: Variant) -> Dictionary:
 		"restored_pools": pool_receipts,
 		"budget_spent": budget_spent,
 		"budget_max": budget,
-		"message": "%s uses %s to recover spell slots (%s; %d/%d budget)." % [
+		"message": "%s uses %s to recover %s (%d/%d budget)." % [
 			character.character_name,
 			feature_name,
 			", ".join(summary_parts),
@@ -1299,6 +1336,10 @@ static func _open_slot_recovery_modal(host_parent: Node, window: Dictionary, not
 				refresh_ui.call()
 		)
 
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(status)
+
 	var actions_hbox := HBoxContainer.new()
 	actions_hbox.add_theme_constant_override("separation", 12)
 	actions_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1317,6 +1358,8 @@ static func _open_slot_recovery_modal(host_parent: Node, window: Dictionary, not
 	host_parent.add_child(overlay)
 
 	btn_confirm.pressed.connect(func():
+		if _active_recovery_modal != overlay:
+			return
 		var res := settle_recovery_window({
 			"epoch": window.get("epoch", -1),
 			"request_id": window.get("request_id", ""),
@@ -1325,16 +1368,17 @@ static func _open_slot_recovery_modal(host_parent: Node, window: Dictionary, not
 			"selected_pools": selected_pools.duplicate(true),
 		})
 		if not bool(res.get("success", false)):
+			status.text = str(res.get("message", "Recovery is unavailable."))
 			return
 		_pending_recovery_results.append(res)
-		if _active_recovery_modal == overlay:
-			_active_recovery_modal = null
-		if is_instance_valid(overlay):
-			overlay.queue_free()
+		_active_recovery_modal = null
+		overlay.queue_free()
 		_advance_interactive_recovery_queue(notifications)
 	)
 
 	btn_decline.pressed.connect(func():
+		if _active_recovery_modal != overlay:
+			return
 		var res := settle_recovery_window({
 			"epoch": window.get("epoch", -1),
 			"request_id": window.get("request_id", ""),
@@ -1342,9 +1386,7 @@ static func _open_slot_recovery_modal(host_parent: Node, window: Dictionary, not
 			"declined": true,
 		})
 		_pending_recovery_results.append(res)
-		if _active_recovery_modal == overlay:
-			_active_recovery_modal = null
-		if is_instance_valid(overlay):
-			overlay.queue_free()
+		_active_recovery_modal = null
+		overlay.queue_free()
 		_advance_interactive_recovery_queue(notifications)
 	)

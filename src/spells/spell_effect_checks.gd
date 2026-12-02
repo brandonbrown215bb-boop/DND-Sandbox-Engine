@@ -217,6 +217,18 @@ static func run(check: Callable) -> void:
 	sanctuary_caster.concentrating_on = {"spell_id": "magic_weapon", "effect_source": magic_weapon_cast["source_id"], "targets": [magic_weapon_target]}
 	check.call(SpellSupport.is_available(magic_weapon_spell) and int(magic_weapon_spell.get("upcast", {}).get("bonus_by_slot_level", {}).get("6", 0)) == 3 and SpellEffects.grant_magic_weapon(magic_weapon_target, magic_weapon_cast, "longsword", 2), "Magic Weapon is available with slot-scaled attack and damage bonuses")
 	check.call(SpellEffects.magic_weapon_bonus(magic_weapon_target, "longsword") == 2 and SpellEffects.magic_weapon_bonus(magic_weapon_target, "shortbow") == 0, "Magic Weapon applies only to the chosen weapon")
+	var twin_wielder := _character("effects-magic-weapon-twins")
+	twin_wielder.inventory.add_item("dagger")
+	twin_wielder.inventory.add_item("dagger")
+	twin_wielder.inventory.equip(Inventory.Slot.WEAPON, "dagger")
+	twin_wielder.inventory.equip(Inventory.Slot.OFFHAND, "dagger")
+	var main_copy := twin_wielder.inventory.attacking_copy_id("dagger")
+	var off_copy := str(twin_wielder.inventory.copies.equipped.get(Inventory.Slot.OFFHAND, ""))
+	SpellEffects.grant_magic_weapon(twin_wielder, magic_weapon_cast, "dagger", 2)
+	var twin_record: Dictionary = twin_wielder.spell_effects[str(magic_weapon_cast["source_id"])]
+	var enhanced_main := SpellEffects.magic_weapon_bonus(twin_wielder, "dagger")
+	twin_record["copy_id"] = off_copy
+	check.call(not main_copy.is_empty() and main_copy != off_copy and enhanced_main == 2 and SpellEffects.magic_weapon_bonus(twin_wielder, "dagger") == 0, "Magic Weapon belongs to the one copy it was cast on, not to every identical weapon")
 	SpellEffects.prune(magic_weapon_target)
 	check.call(SpellEffects.has_spell(magic_weapon_target, "magic_weapon"), "The conditionless Magic Weapon effect survives record reconciliation")
 	var magic_weapon_dummy := {"id": "effects-magic-weapon-dummy", "name": "Magic Weapon target", "current_hp": 50, "max_hp": 50, "temp_hp": 0, "armor_class": -100, "is_alive": true, "conditions": {}, "damage_resistances": [], "damage_immunities": [], "creature_type": "humanoid"}
@@ -663,5 +675,46 @@ static func run(check: Callable) -> void:
 
 	var elf_only_rest := RestRules.complete_long_rest([elf_char], {"allow_in_test": true, "skip_campaign_time": true})
 	check.call(int(elf_only_rest.get("elapsed_seconds", 0)) == 14400, "An all-Elf party completes a Long Rest in 4 hours (14400s)")
+	_detection_and_masking_checks(check)
 
 	print("BEACON_OF_HOPE_EFFECT_CHECKS_COMPLETE")
+
+
+static func _detection_and_masking_checks(check: Callable) -> void:
+	var grid := Batch053Checks.grid()
+	var observer := _character("cxm39_observer")
+	var stone_hex := Vector2i(1, 0)
+	grid.get_tile(stone_hex).custom_properties = {"barrier_material": "stone", "barrier_thickness_inches": 6.0}
+	check.call(not DetectionRules.barrier_blocks_detection(Vector2i.ZERO, Vector2i(2, 0), grid), "CXM-39 6 inches of stone does not block detection")
+	grid.get_tile(stone_hex).custom_properties = {"barrier_material": "stone", "barrier_thickness_inches": 12.0}
+	check.call(DetectionRules.barrier_blocks_detection(Vector2i.ZERO, Vector2i(2, 0), grid), "CXM-39 1 foot of stone blocks general detection")
+	check.call(not DetectionRules.barrier_blocks_detection(Vector2i.ZERO, Vector2i(2, 0), grid, true), "CXM-39 stone does not block lead-only Locate detection")
+	grid.get_tile(stone_hex).custom_properties = {"barrier_material": "lead", "barrier_thickness_inches": 0.1}
+	check.call(DetectionRules.barrier_blocks_detection(Vector2i.ZERO, Vector2i(2, 0), grid, true), "CXM-39 thin sheet of lead blocks Locate detection")
+	grid.get_tile(stone_hex).custom_properties = {"blocks_sight": true}
+	check.call(not DetectionRules.barrier_blocks_detection(Vector2i.ZERO, Vector2i(2, 0), grid), "CXM-39 sight-blocking glass without thickness does not block detection")
+
+	var masked_fiend := {"id": "cxm39_fiend", "creature_type": "fiend", "plane": "material", "spell_effects": {"nystul_1": {"spell_id": "nystuls_magic_aura", "mask_creature_type": "humanoid"}}}
+	check.call(DetectionRules.effective_creature_type(masked_fiend) == "humanoid" and masked_fiend.creature_type == "fiend", "CXM-39 Nystul mask changes detected type without mutating real creature_type")
+	var non_magic_item := {"id": "cxm39_sword", "magical": false, "plane": "material", "false_aura": {"mode": "magical", "school": "evocation"}}
+	var aura := DetectionRules.detect_magic_aura(observer, non_magic_item, Vector2i.ZERO, Vector2i(2, 0), grid)
+	check.call(aura.get("detected", false) and aura.get("school", "") == "evocation" and not bool(non_magic_item.magical), "CXM-39 Nystul false aura reports school without making the item magical")
+
+	var nondetected_magic := {"id": "cxm39_ring", "magical": true, "school": "abjuration", "nondetected": true, "plane": "material"}
+	check.call(not DetectionRules.detect_magic_aura(observer, nondetected_magic, Vector2i.ZERO, Vector2i(2, 0), grid).get("detected", true), "CXM-39 Nondetection hides target from Detect Magic")
+	var ethereal_magic := {"id": "cxm39_ghost", "magical": true, "school": "necromancy", "plane": "ethereal"}
+	check.call(not DetectionRules.detect_magic_aura(observer, ethereal_magic, Vector2i.ZERO, Vector2i(2, 0), grid).get("detected", true), "CXM-39 other-plane target is not detected")
+
+	var traps := [{"id": "t1", "nature": "poison_dart", "hex_position": Vector2i(2, 0), "plane": "material"}]
+	var trap_res := DetectionRules.find_traps_summary(observer, traps, Vector2i.ZERO, grid)
+	check.call(trap_res.get("present", false) and trap_res.get("natures", []) == ["poison_dart"] and not trap_res.has("hex"), "CXM-39 Find Traps reports presence and nature without leaking location")
+
+	var locate_res := DetectionRules.locate_nearest(observer, [{"id": "far", "hex_position": Vector2i(4, 0)}, {"id": "near", "hex_position": Vector2i(2, 0)}], Vector2i.ZERO, grid)
+	check.call(locate_res.get("found", false) and locate_res.get("target_id", "") == "near" and int(locate_res.get("distance_feet", 0)) == 10, "CXM-39 Locate finds nearest unblocked target")
+
+	var silent_beast := {"id": "cxm39_beast", "ability_scores": {"INT": 2}, "plane": "material"}
+	check.call(not DetectionRules.detect_thoughts_probe(observer, silent_beast, Vector2i.ZERO, Vector2i(2, 0), grid).get("detected", true), "CXM-39 Detect Thoughts ignores INT <= 3 creatures")
+	var thinker := {"id": "cxm39_thinker", "ability_scores": {"INT": 12}, "languages": ["Common"], "surface_thoughts": "guarding the door", "plane": "material"}
+	var thoughts := DetectionRules.detect_thoughts_probe(observer, thinker, Vector2i.ZERO, Vector2i(2, 0), grid)
+	check.call(thoughts.get("detected", false) and thoughts.get("thoughts", "") == "guarding the door", "CXM-39 Detect Thoughts reads authored surface thoughts")
+	grid.free()

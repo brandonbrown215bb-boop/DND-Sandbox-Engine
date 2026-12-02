@@ -406,6 +406,7 @@
             "type": "rest_slot_recovery",
             "trigger": "short_rest_completed",
             "class_level_source": "wizard",
+            "slot_pool": "ordinary",
             "budget_formula": "half_class_level_ceil",
             "min_slot_level": 1,
             "max_slot_level": 5

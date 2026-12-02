@@ -135,6 +135,7 @@ static func collect_targets(cast: SpellCastContext) -> void:
 		var committed_choices := bool(cast.spell.get("_condition_choices_ready", false))
 		var spell_label := str(cast.spell.get("name", "Spell"))
 		var any_scoped := false
+		var scoped_recipients: Array = []
 		for target_hex in cast.targets:
 			if not SpellCastTargeting._has_spell_creature_at(cast, target_hex, cast.spell):
 				continue
@@ -143,7 +144,9 @@ static func collect_targets(cast: SpellCastContext) -> void:
 				continue
 			var picked_id := SpellEffects.caster_id(picked_creature) if picked_creature is Character else str(picked_creature.get("id", ""))
 			if picks.has(picked_id):
-				if CombatAction.condition_rule(str(picks[picked_id]), "attitude_indifferent"): any_scoped = true
+				if CombatAction.condition_rule(str(picks[picked_id]), "attitude_indifferent"):
+					any_scoped = true
+					scoped_recipients.append({"id": picked_id, "name": _creature_name(picked_creature)})
 				continue
 			cast.set_resolving.call(true)
 			var pick := await cast.hud.request_damage_type_choice(per_target_options, "%s: %s" % [spell_label, _creature_name(picked_creature)])
@@ -158,24 +161,29 @@ static func collect_targets(cast: SpellCastContext) -> void:
 				cast.targets.clear()
 				return
 			picks[picked_id] = pick
-			if CombatAction.condition_rule(pick, "attitude_indifferent"): any_scoped = true
+			if CombatAction.condition_rule(pick, "attitude_indifferent"):
+				any_scoped = true
+				scoped_recipients.append({"id": picked_id, "name": _creature_name(picked_creature)})
 		cast.spell["_chosen_conditions"] = picks
-		if any_scoped and not bool(cast.spell.get("_attitude_choices_ready", false)):
-			var scope_ids: Array = []
-			var scope_candidates: Array = []
-			for player_entity in cast.players:
-				var scoped: Character = player_entity.get("character")
-				if scoped == null: continue
-				scope_candidates.append({"id": SpellEffects.caster_id(scoped), "name": scoped.character_name})
-			for monster in cast.monsters:
-				if bool(monster.get("is_alive", false)):
-					scope_candidates.append({"id": str(monster.get("id", "")), "name": str(monster.get("name", "Creature"))})
-			for scoped in scope_candidates:
+		var existing_scope: Variant = cast.spell.get("_attitude_scope_ids", null)
+		if any_scoped and existing_scope is Dictionary:
+			# Separate choices were made; a late arrival still gets its own explicit choice.
+			for recipient in scoped_recipients:
+				if not existing_scope.has(recipient.id):
+					existing_scope[recipient.id] = await _ask_attitude_scope(cast, spell_label, str(recipient.id), str(recipient.name))
+		elif any_scoped and not bool(cast.spell.get("_attitude_choices_ready", false)):
+			var separate := false
+			if scoped_recipients.size() > 1:
 				cast.set_resolving.call(true)
-				var include := await cast.hud.request_reaction(cast.owner_label, "attitude_scope:%s:%s" % [str(cast.spell.get("id", "")), str(scoped.id)], "Make the affected creatures Indifferent toward %s?" % str(scoped.name), "Only creatures you choose are covered.", "Include", "%s Indifference" % spell_label)
+				separate = await cast.hud.request_reaction(cast.owner_label, "attitude_scope_separate:%s" % str(cast.spell.get("id", "")), "Choose Indifference separately for each creature?", "Otherwise one choice covers every creature you made Indifferent.", "Separately", "%s Indifference" % spell_label)
 				cast.set_resolving.call(false)
-				if include and not str(scoped.id).is_empty() and scoped.id not in scope_ids: scope_ids.append(scoped.id)
-			cast.spell["_attitude_scope_ids"] = scope_ids
+			if separate:
+				var per_recipient := {}
+				for recipient in scoped_recipients:
+					per_recipient[recipient.id] = await _ask_attitude_scope(cast, spell_label, str(recipient.id), str(recipient.name))
+				cast.spell["_attitude_scope_ids"] = per_recipient
+			else:
+				cast.spell["_attitude_scope_ids"] = await _ask_attitude_scope(cast, spell_label, "", "")
 			cast.spell["_attitude_choices_ready"] = true
 		cast.spell["_condition_choices_ready"] = true
 
@@ -226,6 +234,32 @@ static func _creature_entity_at(cast: SpellCastContext, coord: Vector2i):
 
 static func _creature_name(entity) -> String:
 	return entity.character_name if entity is Character else str(entity.get("name", "Creature"))
+
+
+## Ask which creatures the Indifference covers. With a recipient, that creature's
+## own choice (it is never offered itself); without one, a shared choice.
+static func _ask_attitude_scope(cast: SpellCastContext, spell_label: String, recipient_id: String, recipient_name: String) -> Array:
+	var candidates: Array = []
+	for player_entity in cast.players:
+		var scoped: Character = player_entity.get("character")
+		if scoped == null: continue
+		candidates.append({"id": SpellEffects.caster_id(scoped), "name": scoped.character_name})
+	for monster in cast.monsters:
+		if bool(monster.get("is_alive", false)):
+			candidates.append({"id": str(monster.get("id", "")), "name": str(monster.get("name", "Creature"))})
+	var scope_ids: Array = []
+	for scoped in candidates:
+		if str(scoped.id).is_empty() or str(scoped.id) == recipient_id: continue
+		var key := "attitude_scope:%s:%s" % [str(cast.spell.get("id", "")), str(scoped.id)]
+		var question := "Make the affected creatures Indifferent toward %s?" % str(scoped.name)
+		if not recipient_id.is_empty():
+			key = "attitude_scope:%s:%s:%s" % [str(cast.spell.get("id", "")), recipient_id, str(scoped.id)]
+			question = "Make %s Indifferent toward %s?" % [recipient_name, str(scoped.name)]
+		cast.set_resolving.call(true)
+		var include: bool = await cast.hud.request_reaction(cast.owner_label, key, question, "Only creatures you choose are covered.", "Include", "%s Indifference" % spell_label)
+		cast.set_resolving.call(false)
+		if include and scoped.id not in scope_ids: scope_ids.append(scoped.id)
+	return scope_ids
 
 
 static func _spell_target_range(cast: SpellCastContext, spell_data: Dictionary) -> int:

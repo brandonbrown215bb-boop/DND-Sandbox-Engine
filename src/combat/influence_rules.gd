@@ -152,15 +152,22 @@ static func outcome_error(state, room: Dictionary, monster: Dictionary, object: 
 static func effective_attitude(monster: Dictionary, toward_id: String = "") -> String:
 	var attitude := str(monster.get("influence", {}).get("attitude", "indifferent"))
 	if attitude != "hostile": return attitude
-	for marker in CombatAction.conditions_with_consequence(monster, "attitude_indifferent"):
+	return "indifferent" if indifferent_toward(monster, toward_id) else attitude
+
+
+## True while the entity holds an attitude_indifferent marker covering toward_id.
+## An unscoped marker (or one without a source record) covers everyone. Combat
+## AI and opportunity attacks treat covered creatures like a charmer: no attacks.
+static func indifferent_toward(entity, toward_id: String) -> bool:
+	for marker in CombatAction.conditions_with_consequence(entity, "attitude_indifferent"):
 		var recorded := false
-		for record in SpellEffects.records(monster).values():
+		for record in SpellEffects.records(entity).values():
 			if not record is Dictionary or marker not in record.get("conditions", []): continue
 			recorded = true
 			var scope: Variant = record.get("attitude_scope_ids", null)
-			if not scope is Array or toward_id in scope: return "indifferent"
-		if not recorded: return "indifferent"
-	return attitude
+			if not scope is Array or toward_id in scope: return true
+		if not recorded: return true
+	return false
 
 
 static func roll(actor: Character, monster: Dictionary, approach: Dictionary, context: Dictionary) -> Dictionary:

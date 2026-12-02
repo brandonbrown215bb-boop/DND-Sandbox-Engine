@@ -257,6 +257,7 @@ static func _apply_payloads(cast: SpellCastContext, p_target: Character = null, 
 						p_target.resistance_last_turn_serial = -1
 					if str(spell_data.get("id", "")) == "shillelagh":
 						p_target.shillelagh_weapon_id = p_target.inventory.get_weapon()
+						p_target.shillelagh_copy_id = p_target.inventory.attacking_copy_id(p_target.shillelagh_weapon_id)
 					cast.hud.add_log("[color=green]%s is now %s for %d turns![/color]" % [p_target.character_name, cond, dur])
 				elif not m_target.is_empty():
 					var immunities: Array = m_target.get("condition_immunities", [])

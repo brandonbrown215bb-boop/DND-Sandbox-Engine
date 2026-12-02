@@ -1,0 +1,135 @@
+[
+  {
+    "id": "crocodile",
+    "name": "Crocodile",
+    "hit_points": "3d10 + 3",
+    "armor_class": 12,
+    "speed": 4,
+    "ability_scores": {
+      "STR": 15,
+      "DEX": 10,
+      "CON": 13,
+      "INT": 2,
+      "WIS": 10,
+      "CHA": 5
+    },
+    "attacks": [
+      {
+        "name": "Bite",
+        "ability": "STR",
+        "attack_bonus": 4,
+        "damage": "1d8+2",
+        "range": 1,
+        "damage_type": "piercing",
+        "extra_effects": [
+          {
+            "type": "grip_on_hit",
+            "dc": 12,
+            "reach": 1,
+            "maximum_size": "medium",
+            "body_part": "mouth",
+            "restrained": true
+          }
+        ]
+      }
+    ],
+    "ai_behavior": "aggressive",
+    "size": "large",
+    "swim_speed_feet": 30
+  },
+  {
+    "id": "giant_frog",
+    "name": "Giant Frog",
+    "hit_points": "4d8",
+    "armor_class": 11,
+    "speed": 6,
+    "ability_scores": {
+      "STR": 12,
+      "DEX": 13,
+      "CON": 11,
+      "INT": 2,
+      "WIS": 10,
+      "CHA": 3
+    },
+    "attacks": [
+      {
+        "name": "Bite",
+        "ability": "STR",
+        "attack_bonus": 3,
+        "damage": "1d6+2",
+        "range": 1,
+        "damage_type": "piercing",
+        "extra_effects": [
+          {
+            "type": "grip_on_hit",
+            "dc": 11,
+            "reach": 1,
+            "maximum_size": "medium",
+            "body_part": "mouth",
+            "restrained": false
+          }
+        ]
+      }
+    ],
+    "ai_behavior": "aggressive",
+    "size": "medium",
+    "swim_speed_feet": 30
+  },
+  {
+    "id": "constrictor_snake",
+    "actions": [
+      {
+        "id": "constrict",
+        "name": "Constrict",
+        "range_feet": 5,
+        "save_dc": 12,
+        "grip": {
+          "dc": 12,
+          "reach": 1,
+          "maximum_size": "medium",
+          "body_part": "body",
+          "restrained": false
+        },
+        "steps": [
+          {
+            "id": "constrict_save",
+            "type": "save",
+            "save": "STR"
+          },
+          {
+            "id": "constrict_damage",
+            "type": "damage",
+            "damage": "3d4",
+            "damage_type": "bludgeoning",
+            "gate": "failed_save"
+          }
+        ]
+      }
+    ],
+    "name": "Constrictor Snake",
+    "hit_points": "2d10 + 2",
+    "armor_class": 12,
+    "speed": 6,
+    "ability_scores": {
+      "STR": 15,
+      "DEX": 14,
+      "CON": 12,
+      "INT": 1,
+      "WIS": 10,
+      "CHA": 3
+    },
+    "attacks": [
+      {
+        "name": "Bite",
+        "ability": "STR",
+        "attack_bonus": 4,
+        "damage": "1d8+2",
+        "range": 1,
+        "damage_type": "piercing"
+      }
+    ],
+    "ai_behavior": "aggressive",
+    "size": "large",
+    "swim_speed_feet": 30
+  }
+]

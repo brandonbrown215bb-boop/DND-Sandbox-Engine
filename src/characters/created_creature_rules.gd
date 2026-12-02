@@ -92,14 +92,14 @@ static func animate(room: Dictionary, caster: Character, party: Array, body_id: 
 	if HexUtils.get_distance(origin, position) > 2 or not LocalRoomBodies._clear_path(room, origin, position): return LocalRoomRules.failure("Move within 10 feet of the remains with an unobstructed path.")
 	var destination := _free_cell(room, position, party, body_id)
 	if destination == FamiliarRules.ABSENT: return LocalRoomRules.failure("There is no legal space for the created creature; no slot was spent.")
-	if int(caster.spell_slots.get("3", 0)) <= 0: return LocalRoomRules.failure("This Crown path needs a level 3 slot; higher-slot multi-body casting is not supported yet.")
+	if SpellSlotRules.remaining(caster, "ordinary", 3) <= 0: return LocalRoomRules.failure("This Crown path needs a level 3 slot; higher-slot multi-body casting is not supported yet.")
 	if GameManager.created_creatures.size() >= 100: return LocalRoomRules.failure("The campaign's created-creature record limit is full.")
 	var form_id := "skeleton" if remains == "bones" else "zombie"
 	var form: Dictionary = FORMS[form_id]
 	var now := int(GameManager.campaign_elapsed_seconds) + 60
 	var serial := int(GameManager.next_created_creature_id)
 	var record := {"id": "created:%d" % serial, "serial": serial, "owner_id": caster.character_id, "source_spell": "animate_dead", "body_id": body_id if body_character != null else "%s:%s" % [room["id"], body_id], "form_id": form_id, "current_hp": int(form["hp"]), "max_hp": int(form["hp"]), "created_at": now, "control_started_at": now, "control_until": now + 86400, "existence_until": -1, "dungeon_id": dungeon_id(), "room_id": str(room["id"]), "position": [destination.x, destination.y], "following": false, "order": "guard", "order_target": ""}
-	caster.spell_slots["3"] = int(caster.spell_slots["3"]) - 1
+	SpellSlotRules.spend(caster, "ordinary", 3)
 	GameManager.next_created_creature_id += 1
 	GameManager.created_creatures.append(record)
 	if body_character != null: body_character.corpse_state["recovery_restrictions"].append("transformed_undead")
@@ -119,8 +119,8 @@ static func renew(room: Dictionary, caster: Character, ids: Array[String]) -> Di
 		if record.is_empty() or record in records or not in_room(record, room) or record["owner_id"] != caster.character_id or not controlled(record, complete): return LocalRoomRules.failure("Control must still be active when the one-minute recast finishes.")
 		if HexUtils.get_distance(origin, LocalRoomRules.coord(record["position"])) > 2 or not LocalRoomBodies._clear_path(room, origin, LocalRoomRules.coord(record["position"])): return LocalRoomRules.failure("Every selected Undead must be within 10 feet with an unobstructed path.")
 		records.append(record)
-	if int(caster.spell_slots.get("3", 0)) <= 0: return LocalRoomRules.failure("No level 3 spell slot remains.")
-	caster.spell_slots["3"] = int(caster.spell_slots["3"]) - 1
+	if SpellSlotRules.remaining(caster, "ordinary", 3) <= 0: return LocalRoomRules.failure("No level 3 spell slot remains.")
+	SpellSlotRules.spend(caster, "ordinary", 3)
 	for record in records:
 		record["control_started_at"] = complete
 		record["control_until"] = complete + 86400

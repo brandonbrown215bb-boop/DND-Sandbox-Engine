@@ -66,9 +66,47 @@ static func pact_maximum(character: Character) -> Dictionary:
 		if not row.is_empty(): return {str(int(row.get("slot_level", 1))): int(row.get("slots", 0))}
 	return {}
 
+## Raw capacity and ordinary recovery exclude temporary created slots.
+static func recovery_maximum(character: Character, pool_id: String) -> Dictionary:
+	if pool_id == "pact":
+		return pact_maximum(character)
+	if pool_id != "ordinary":
+		return {}
+	var maximum := ordinary_maximum(character)
+	if maximum.is_empty() and pact_maximum(character).is_empty():
+		return character.get_max_spell_slots()
+	return maximum
+
+
+static func recovery_remaining(character: Character, pool_id: String, level: int) -> int:
+	var current := remaining(character, pool_id, level)
+	if pool_id == "ordinary":
+		current -= int(character.created_spell_slots.get(str(level), 0))
+	return maxi(0, current)
+
+
+static func can_create(character: Character, level: int, quantity: int) -> bool:
+	return character != null and level >= 1 and level <= 5 and quantity > 0 and quantity <= ResourcePoolRules.MAX_CAPACITY - int(character.created_spell_slots.get(str(level), 0))
+
+
+static func create(character: Character, level: int, quantity: int = 1) -> bool:
+	if not can_create(character, level, quantity):
+		return false
+	if uses_legacy_pact_storage(character):
+		character.pact_spell_slots = character.spell_slots
+		character.spell_slots = {}
+	var key := str(level)
+	character.spell_slots[key] = int(character.spell_slots.get(key, 0)) + quantity
+	character.created_spell_slots[key] = int(character.created_spell_slots.get(key, 0)) + quantity
+	return true
+
+
+static func uses_legacy_pact_storage(character: Character) -> bool:
+	return character.pact_spell_slots.is_empty() and not pact_maximum(character).is_empty() and ordinary_maximum(character).is_empty()
+
 static func pool_rows(character: Character) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
-	var pact_in_legacy_pool := character.pact_spell_slots.is_empty() and not pact_maximum(character).is_empty() and character.get_max_spell_slots() == pact_maximum(character)
+	var pact_in_legacy_pool := uses_legacy_pact_storage(character)
 	for key in character.spell_slots:
 		rows.append({"pool_id":"pact" if pact_in_legacy_pool else "ordinary", "level":int(key), "remaining":int(character.spell_slots[key])})
 	for key in character.pact_spell_slots:
@@ -90,11 +128,17 @@ static func spend(character: Character, pool_id: String, level: int) -> bool:
 	if pool_id == "pact" and not character.pact_spell_slots.is_empty():
 		character.pact_spell_slots[str(level)] = int(character.pact_spell_slots[str(level)]) - 1
 	else:
-		character.spell_slots[str(level)] = int(character.spell_slots[str(level)]) - 1
+		var key := str(level)
+		character.spell_slots[key] = int(character.spell_slots[key]) - 1
+		var created := int(character.created_spell_slots.get(key, 0))
+		if created == 1:
+			character.created_spell_slots.erase(key)
+		elif created > 1:
+			character.created_spell_slots[key] = created - 1
 	return true
 
 static func restore(character: Character, pool_id: String, level: int) -> void:
-	if pool_id == "pact" and not character.pact_spell_slots.is_empty():
+	if pool_id == "pact" and not uses_legacy_pact_storage(character):
 		character.pact_spell_slots[str(level)] = int(character.pact_spell_slots.get(str(level), 0)) + 1
 	else:
 		character.spell_slots[str(level)] = int(character.spell_slots.get(str(level), 0)) + 1

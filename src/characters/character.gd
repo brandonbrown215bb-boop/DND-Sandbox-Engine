@@ -319,6 +319,7 @@ var item_projections: Dictionary = {}
 var item_curses: Dictionary = {}
 ## S-168 tethers this actor holds as captor: relation_id -> relation (with parent source_id for groups).
 var tethers: Dictionary = {}
+var equipment_bindings: Dictionary = {}
 ## Actual body capacity; separate from carried inventory compartments.
 var containment: Dictionary = {}
 ## S-103 rest/activation mode selections, keyed by owning feature id.
@@ -386,6 +387,10 @@ var protection_from_energy_type: String = ""
 var protection_from_evil_and_good_sources: Dictionary = {}
 var creature_type: String = "humanoid"
 var shillelagh_weapon_id: String = ""
+## Exact weapon copy Sacred Weapon is empowering; "" when none was held.
+var sacred_weapon_copy_id: String = ""
+## Exact copy Shillelagh was cast on; "" means any copy of that weapon.
+var shillelagh_copy_id: String = ""
 
 ## Armor class (calculated from equipment + DEX).
 var base_ac: int = 10
@@ -403,6 +408,10 @@ var proficiency_bonus: int = 2
 ## Proficiencies.
 var known_languages: Array[String] = []
 var known_recollections: Dictionary = {}
+## CXM-41: Augury casts since the last Long Rest (cast id, omen, random flag).
+var divination_history: Dictionary = {}
+## CXM-41: suggestions this character was given (saved on the recipient).
+var suggestions: Array = []
 var saving_throw_proficiencies: Array[String] = []
 var skill_proficiencies: Array[String] = []
 var tool_proficiencies: Array[String] = []
@@ -442,6 +451,7 @@ var acquired_features: Dictionary = {}
 var spell_slots: Dictionary = {}
 ## Pact Magic remains its own recoverable pool alongside ordinary slots.
 var pact_spell_slots: Dictionary = {}
+var created_spell_slots: Dictionary = {}
 
 ## Currently concentrating spell info: {"spell_id": String, "targets": Array}
 var concentrating_on: Dictionary = {}
@@ -567,6 +577,8 @@ var aura_source_memberships: Array[Dictionary] = []
 var aura_of_life_sources: Array[String] = []
 var fiendish_resilience_type: String = ""
 var pact_weapon_damage_type: String = ""
+## Exact weapon copy bonded as the pact weapon; "" keeps the older any-held-melee-weapon behavior.
+var pact_weapon_copy_id: String = ""
 
 
 ## Merged projection equipment remains in inventory but is not worn.
@@ -1216,11 +1228,11 @@ func _sync_focus_points(previous_maximum: int = 0) -> void:
 
 
 func use_uncanny_metabolism() -> Dictionary:
-	if not has_feature("monk_uncanny_metabolism") or int(feature_uses.get("uncanny_metabolism_used", 0)) > 0:
+	if current_hp <= 0 or is_dead() or not has_feature("monk_uncanny_metabolism") or int(feature_uses.get("uncanny_metabolism_used", 0)) > 0:
 		return {"success": false}
 	feature_uses["uncanny_metabolism_used"] = 1
 	feature_uses["focus_points"] = get_max_focus_points()
-	var healing := mini(max_hp - current_hp, level + Dice.parse_dice_string(get_martial_arts_die()))
+	var healing := mini(max_hp - current_hp, get_class_level("monk") + Dice.parse_dice_string(get_martial_arts_die()))
 	healing = heal(healing)
 	return {"success": true, "healing": healing, "message": "%s recovers all Focus and %d HP with Uncanny Metabolism." % [character_name, healing]}
 
@@ -1290,6 +1302,9 @@ func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: A
 	for prof in racial_proficiencies:
 		if prof not in skill_proficiencies:
 			skill_proficiencies.append(str(prof))
+	for language in ["Common"] + race_data.get("languages", []) + CommunicationRules.class_secret_languages(class_id):
+		if str(language) != "Choice" and str(language) not in known_languages:
+			known_languages.append(str(language))
 	traits.clear()
 	var raw_traits: Array = race_data.get("traits", [])
 	for trait_val in raw_traits:
@@ -1556,6 +1571,13 @@ static func saved_class_levels_error(data: Dictionary) -> String:
 
 
 static func saved_pact_spell_slots_error(data: Dictionary) -> String:
+	var created: Variant = data.get("created_spell_slots", {})
+	var slots: Variant = data.get("spell_slots", {})
+	if not created is Dictionary:
+		return "Created spell slots are not an object"
+	for key in created:
+		if not slots is Dictionary or str(key) not in ["1", "2", "3", "4", "5"] or not ResourcePoolRules._integer(created[key], 1, ResourcePoolRules.MAX_CAPACITY) or not ResourcePoolRules._integer(slots.get(key), int(created[key]), 2147483647):
+			return "Created spell slot count is invalid"
 	if not data.has("pact_spell_slots"): return ""
 	var saved: Variant = data.get("pact_spell_slots")
 	if not saved is Dictionary: return "Pact spell slots are not an object"
@@ -1626,6 +1648,12 @@ func _update_spell_slots() -> void:
 		pact_spell_slots = pact_maximum
 	else:
 		pact_spell_slots = {}
+
+	if not created_spell_slots.is_empty() and pact_spell_slots.is_empty() and not pact_maximum.is_empty():
+		pact_spell_slots = spell_slots
+		spell_slots = {}
+	for key in created_spell_slots:
+		spell_slots[key] = int(spell_slots.get(key, 0)) + int(created_spell_slots[key])
 
 
 ## Seed known spells from the production class record. DataLoader supplies the
@@ -1886,6 +1914,7 @@ func get_ac() -> int:
 	if FighterRules.has_style(self, "defense") and not armor_id.is_empty():
 		ac += 1
 	ac += inventory.magic_item_saving_bonus(character_id)
+	ac -= ItemCorrosionRules.armor_penalty(self)
 	return SpellEffects.effective_ac(self, ac + SourceBenefitRules.total(self, "AC"))
 
 
@@ -2078,8 +2107,15 @@ func make_saving_throw_result(ability: String, advantage: bool = false, disadvan
 		}
 	advantage = advantage or _has_saving_throw_advantage(ability)
 	disadvantage = disadvantage or CombatAction.save_has_disadvantage(self, ability)
-	if ability.to_upper() == "CON" and not concentrating_on.is_empty() and WarlockRules.has_invocation(self, "eldritch_mind"):
-		advantage = true
+	if ability.to_upper() == "CON" and not concentrating_on.is_empty():
+		if WarlockRules.has_invocation(self, "eldritch_mind"):
+			advantage = true
+		else:
+			for feature in features:
+				for effect in _feature_effects(feature):
+					if str(effect.get("type", "")) == "concentration_save_advantage":
+						advantage = true
+						break
 	var d20_details: Dictionary = RollTokenRules.resolve_d20_test(self, "save", advantage, disadvantage, decisions)
 	var roll := int(d20_details.get("total", 1))
 
@@ -2192,7 +2228,7 @@ func make_attack_roll(ability: String = "STR", advantage: bool = false, disadvan
 		SpellEffects.consume_condition(self, "next_attack_disadvantage")
 
 	var ability_modifier := ability_scores.get_ability_modifier(ability)
-	var mod := int(weapon_data.get("attack_bonus_override", ability_modifier + proficiency_bonus))
+	var mod := int(decisions.get("_attack_bonus_override", weapon_data.get("attack_bonus_override", ability_modifier + proficiency_bonus)))
 	mod -= exhaustion_level * 2
 	var is_crit := natural_roll >= (crit_range if not weapon_data.is_empty() else 20)
 	var is_miss := natural_roll == 1
@@ -2213,10 +2249,14 @@ func make_attack_roll(ability: String = "STR", advantage: bool = false, disadvan
 	var ability_attack_modifier := get_modifier("roll", "attack:%s" % ability.to_upper())
 	total += global_attack_modifier
 	total += ability_attack_modifier
-	var activity_modifiers: Array[Dictionary] = [
-		{"label": ability.to_upper(), "value": ability_modifier},
-		{"label": "Proficiency", "value": proficiency_bonus},
-	]
+	var activity_modifiers: Array[Dictionary] = []
+	if decisions.has("_attack_bonus_override") or weapon_data.has("attack_bonus_override"):
+		activity_modifiers.append({"label": "Attack bonus", "value": int(decisions.get("_attack_bonus_override", weapon_data.get("attack_bonus_override", 0)))})
+	else:
+		activity_modifiers.append({"label": ability.to_upper(), "value": ability_modifier})
+		activity_modifiers.append({"label": "Proficiency", "value": proficiency_bonus})
+	if exhaustion_level != 0:
+		activity_modifiers.append({"label": "Exhaustion", "value": -exhaustion_level * 2})
 	if style_bonus != 0:
 		activity_modifiers.append({"label": "Fighting Style", "value": style_bonus})
 	if global_attack_modifier != 0:
@@ -2368,6 +2408,7 @@ func long_rest(recover_hit_dice: bool = false) -> void:
 	if recover_hit_dice:
 		HitDiceRules.recover_long_rest(self)
 	SpellRepertoireRules.long_rest(self)
+	divination_history.clear()
 	BardicInspirationRules.advance_time(self, 28800)
 	if exhaustion_level > 0 and exhaustion_recovery_blockers.is_empty():
 		exhaustion_level -= 1
@@ -2395,10 +2436,9 @@ func long_rest(recover_hit_dice: bool = false) -> void:
 	feature_uses.erase("barbarian_persistent_rage_recovered")
 	feature_uses.erase("barbarian_relentless_rage_attempts")
 	_restore_features_for_cadences(["short_rest", "long_rest", "rest"])
-	for feature in features:
-		for effect in _feature_effects(feature):
-			if effect.get("type", "") == "short_rest_recharge" and bool(effect.get("once_per_long_rest", false)):
-				feature_uses.erase("short_rest_recharge_used:%s" % str(feature.get("id", "")))
+	for key in feature_uses.keys():
+		if str(key).begins_with("short_rest_recharge_used:") or str(key).begins_with(CombatPoolRecovery.REST_LOCK_PREFIX):
+			feature_uses.erase(key)
 	for feature in features:
 		for effect in _feature_effects(feature):
 			if effect.get("type", "") == "spell_free_cast" and effect.get("uses_per", "long_rest") == "long_rest":
@@ -2414,6 +2454,7 @@ func long_rest(recover_hit_dice: bool = false) -> void:
 		feature_uses["cleric_divine_intervention"] = 0 if rests_left > 0 else get_feature_max_uses("cleric_divine_intervention")
 	if has_feature_effect("weapon_mastery"):
 		feature_uses["weapon_mastery_swaps"] = 1
+	created_spell_slots.clear()
 	_update_spell_slots()
 	_sync_sorcery_points()
 	if get_max_focus_points() > 0:
@@ -2460,33 +2501,31 @@ func _restore_features_for_cadences(cadences: Array[String]) -> void:
 func _restore_pact_magic_slots() -> void:
 	var maximum := SpellSlotRules.pact_maximum(self)
 	if maximum.is_empty(): return
-	if pact_spell_slots.is_empty():
-		# Existing single-class Warlock saves store Pact Magic in spell_slots.
-		if class_id == "warlock" and get_max_spell_slots() == maximum:
-			spell_slots = maximum
-		return
-	pact_spell_slots = maximum
+	if SpellSlotRules.uses_legacy_pact_storage(self):
+		spell_slots = maximum
+	else:
+		pact_spell_slots = maximum
 
 
 ## Recover up to a fraction of the Warlock's maximum Pact Magic slots.
 func recover_pact_magic_slots(fraction: float = 0.5) -> int:
 	var maxima := SpellSlotRules.pact_maximum(self)
 	if maxima.is_empty(): return 0
-	var pact_is_separate := not pact_spell_slots.is_empty()
-	var slot_level := str(maxima.keys()[0])
-	var maximum := int(maxima[slot_level])
-	var current := int((pact_spell_slots if pact_is_separate else spell_slots).get(slot_level, 0))
+	var slot_level := int(maxima.keys()[0])
+	var maximum := int(maxima[str(slot_level)])
+	var current := SpellSlotRules.remaining(self, "pact", slot_level)
 	var recovery := maxi(1, int(ceil(float(maximum) * clampf(fraction, 0.0, 1.0))))
-	var restored := mini(maximum, current + recovery) - current
-	if pact_is_separate: pact_spell_slots[slot_level] = current + restored
-	else: spell_slots[slot_level] = current + restored
+	var restored := clampi(maximum - current, 0, recovery)
+	for index in restored:
+		SpellSlotRules.restore(self, "pact", slot_level)
 	return restored
 
 
+
 func get_max_sorcery_points() -> int:
-	if class_id != "sorcerer" or not has_feature("sorcerer_sorcery_points"):
+	if not has_feature("sorcerer_sorcery_points"):
 		return 0
-	return level
+	return get_class_level("sorcerer")
 
 
 func get_sorcery_points() -> int:
@@ -2525,6 +2564,7 @@ func add_condition(condition_name: String, duration: int, source: String = "") -
 	if condition_name.is_empty():
 		return
 	if condition_name == "hidden": concealment_revision += 1
+	if condition_name == "sacred_weapon": sacred_weapon_copy_id = inventory.attacking_copy_id(inventory.get_weapon())
 	var requested_duration := -1 if duration == -1 else maxi(1, duration)
 	var remaining_duration := int(conditions.get(condition_name, 0))
 	# Reapplying an effect must not make an existing condition expire sooner.
@@ -2564,6 +2604,11 @@ func remove_condition(condition_name: String) -> void:
 	if condition_name == "exhaustion":
 		return
 	var had_condition := conditions.has(condition_name)
+	if condition_name == "restrained":
+		for source in equipment_bindings.keys():
+			var copy := TetherRules.remove_equipment(self, source)
+			if DataLoader.get_item(str(copy.get("definition_id", ""))).get("binding", {}).get("application") != "created":
+				inventory.receive_instance(copy)
 	conditions.erase(condition_name)
 	condition_sources.erase(condition_name)
 	if had_condition:
@@ -2589,6 +2634,9 @@ func tick_conditions() -> void:
 		conditions.erase(condition)
 		if condition == "shillelagh":
 			shillelagh_weapon_id = ""
+			shillelagh_copy_id = ""
+		if condition == "sacred_weapon":
+			sacred_weapon_copy_id = ""
 	if has_feature("monk_self_restoration"):
 		MonkRules.apply_self_restoration(self)
 	tick_modifiers()
@@ -2989,6 +3037,7 @@ func to_dict() -> Dictionary:
 		"item_projections": item_projections.duplicate(true),
 		"item_curses": item_curses.duplicate(true),
 		"tethers": tethers.duplicate(true),
+		"equipment_bindings": TetherRules.live_equipment_bindings(self).duplicate(true),
 		"containment": containment.duplicate(true),
 		"feature_modes": feature_modes.duplicate(true),
 		"rule_alternatives": rule_alternatives.duplicate(true),
@@ -3018,6 +3067,8 @@ func to_dict() -> Dictionary:
 		"skill_proficiencies": skill_proficiencies,
 		"known_languages": known_languages.duplicate(),
 		"known_recollections": known_recollections.duplicate(true),
+		"divination_history": divination_history.duplicate(true),
+		"suggestions": suggestions.duplicate(true),
 		"tool_proficiencies": tool_proficiencies.duplicate(),
 		"tool_proficiency_sources": tool_proficiency_sources.duplicate(true),
 		"legacy_tool_proficiencies": legacy_tool_proficiencies.duplicate(),
@@ -3064,6 +3115,7 @@ func to_dict() -> Dictionary:
 		"warlock_arcanum_replacement_available": warlock_arcanum_replacement_available,
 		"spell_slots": spell_slots.duplicate(),
 		"pact_spell_slots": pact_spell_slots.duplicate(),
+		"created_spell_slots": created_spell_slots.duplicate(),
 		"conditions": conditions.duplicate(),
 		"condition_sources": condition_sources.duplicate(true),
 		"spell_effects": spell_effects.duplicate(true),
@@ -3100,6 +3152,8 @@ func to_dict() -> Dictionary:
 		"wild_shape_state": wild_shape_state.duplicate(true),
 		"fiendish_resilience_type": fiendish_resilience_type,
 		"pact_weapon_damage_type": pact_weapon_damage_type,
+		"pact_weapon_copy_id": pact_weapon_copy_id,
+		"sacred_weapon_copy_id": sacred_weapon_copy_id,
 		"roll_tokens": RollTokenRules.serialize_tokens(roll_tokens),
 		"roll_token_generation_serial": roll_token_generation_serial,
 		"damage_wards": WardRules.serialize_wards(damage_wards),
@@ -3170,6 +3224,8 @@ func from_dict(data: Dictionary) -> void:
 	extra_attacks = int(data.get("extra_attacks", 0))
 	fiendish_resilience_type = str(data.get("fiendish_resilience_type", ""))
 	pact_weapon_damage_type = str(data.get("pact_weapon_damage_type", ""))
+	pact_weapon_copy_id = str(data.get("pact_weapon_copy_id", ""))
+	sacred_weapon_copy_id = str(data.get("sacred_weapon_copy_id", ""))
 
 	# Clear and rebuild arrays
 	saving_throw_proficiencies.clear()
@@ -3181,8 +3237,10 @@ func from_dict(data: Dictionary) -> void:
 	for language in data.get("known_languages", []):
 		known_languages.append(str(language))
 	known_recollections = data.get("known_recollections", {}).duplicate(true) if data.get("known_recollections", {}) is Dictionary else {}
+	divination_history = data.get("divination_history", {}).duplicate(true) if data.get("divination_history", {}) is Dictionary and KnowledgeRules.history_error(data).is_empty() else {}
+	suggestions = data.get("suggestions", []).duplicate(true) if data.get("suggestions", []) is Array and KnowledgeRules.suggestions_error(data).is_empty() else []
 	tool_proficiencies.assign(data.get("tool_proficiencies", []))
-	tool_proficiency_sources = data.get("tool_proficiency_sources", {}).duplicate(true) if data.get("tool_proficiency_sources", {}) is Dictionary else {}
+	tool_proficiency_sources =data.get("tool_proficiency_sources", {}).duplicate(true) if data.get("tool_proficiency_sources", {}) is Dictionary else {}
 	if not data.has("tool_proficiency_sources"):
 		legacy_tool_proficiencies = tool_proficiencies.duplicate()
 	else:
@@ -3396,17 +3454,24 @@ func from_dict(data: Dictionary) -> void:
 	for feature in features:
 		if feature.get("type", "") in ["active", "triggered", "resource", "mode_choice"]:
 			var pool := str(feature.get("resource_id", feature["id"]))
+			if not feature_uses.has(pool) and feature.get("effects", []).any(func(effect): return effect.has("recoverable_feature_use")):
+				feature_uses[pool] = 0 if int(feature_uses.get("short_rest_recharge_used:%s" % str(feature.id), 0)) > 0 else get_feature_max_uses(pool)
 			feature_uses[pool] = clampi(int(feature_uses.get(pool, 0)), 0, get_feature_max_uses(pool))
 	if get_max_focus_points() > 0:
 		feature_uses["focus_points"] = get_focus_points()
 	# Rebuild the level-appropriate default first for older saves, then restore
 	# the persisted remaining slots when the save carries them.
+	created_spell_slots.clear()
 	_update_spell_slots()
 	if data.has("spell_slots") and data.get("spell_slots") is Dictionary:
 		spell_slots.clear()
 		var raw_slots: Dictionary = data.get("spell_slots", {})
 		for slot_key in raw_slots:
 			spell_slots[str(slot_key)] = int(raw_slots[slot_key])
+	var saved_created: Variant = data.get("created_spell_slots", {})
+	if saved_created is Dictionary:
+		for slot_key in saved_created:
+			created_spell_slots[str(slot_key)] = int(saved_created[slot_key])
 	if data.has("pact_spell_slots") and data.get("pact_spell_slots") is Dictionary:
 		pact_spell_slots.clear()
 		var raw_pact_slots: Dictionary = data.get("pact_spell_slots", {})
@@ -3487,8 +3552,9 @@ func make_death_save(accepted_bardic_inspiration: bool = false, accepted_stroke_
 		bane_penalty = Dice.roll(4, self) if has_condition("baned") else 0
 		bless_bonus = Dice.roll(4, self) if has_condition("blessed") else 0
 		total = natural + level + bless_bonus - bane_penalty - exhaustion_level * 2
+	var natural_auto_revive := natural >= (18 if has_feature("champion_survivor") else 20)
 	var stroke_used := false
-	if total < 10 and accepted_stroke_of_luck:
+	if not natural_auto_revive and total < 10 and accepted_stroke_of_luck:
 		var stroke := RogueRules.apply_stroke_of_luck(self, {"natural_roll": natural, "modifier": total - natural, "total": total, "dc": 10, "success": false}, true)
 		if stroke.get("used", false):
 			total = int(stroke.get("result", {}).get("total", total))
@@ -3496,8 +3562,8 @@ func make_death_save(accepted_bardic_inspiration: bool = false, accepted_stroke_
 			stroke_used = true
 	var inspiration_used := false
 	var inspiration_bonus := 0
-	# A natural 1 retains its special two-failure result; the die remains held.
-	if natural > 1 and total < 10 and accepted_bardic_inspiration:
+	# Natural 1 and natural 20 (or 18 for Survivor) retain their special results; the die remains held.
+	if not natural_auto_revive and natural > 1 and total < 10 and accepted_bardic_inspiration:
 		var inspiration := BardicInspirationRules.apply_to_test(self, total, 10, true)
 		if inspiration.get("used", false):
 			total = int(inspiration["total"])

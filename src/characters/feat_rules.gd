@@ -45,6 +45,17 @@ static func definition_error(data: Dictionary) -> String:
 		if not features is Array or features.is_empty(): return "Feat features_any must be a non-empty list"
 		for feature_id in features:
 			if not feature_id is String or str(feature_id).is_empty(): return "Feat features_any entries must be feature ids"
+	if data.has("fighting_style") != (str(data.get("category", "")) == "fighting_style"): return "Only Fighting Style feats declare fighting_style, and they must"
+	if data.has("fighting_style") and str(data.fighting_style) not in FighterRules.STYLES: return "fighting_style must be a supported style"
+	if data.has("grip_benefits"):
+		var benefits: Variant = data.grip_benefits
+		if not benefits is Array or benefits.is_empty() or benefits.size() != DataLoader._unique_count(benefits) or benefits.any(func(benefit): return benefit not in ["unarmed_hit_grip", "grip_attack_advantage", "grip_drag_same_size_free"]):
+			return "grip_benefits contains an unsupported benefit"
+	if data.has("ability_increase"):
+		if data.get("category") != "general": return "ability_increase requires a General feat"
+		var increase: Variant = data.ability_increase
+		if not increase is Array or increase.is_empty() or data.has("repeatable_parameter_options") or bool(data.get("repeatable", false)) or increase.size() != DataLoader._unique_count(increase) or increase.any(func(ability): return ability not in AbilityScores.ABILITIES):
+			return "ability_increase must list distinct abilities for a one-time +1 choice"
 	if data.has("repeatable_parameter_options"):
 		var parameters: Variant = data.repeatable_parameter_options
 		if not bool(data.get("repeatable", false)) or not parameters is Array or parameters.is_empty(): return "repeatable_parameter_options requires a repeatable feat and a non-empty list"
@@ -381,11 +392,12 @@ static func eligibility_error(c: Character, feat_id: String, category: String, p
 	var feat := DataLoader.get_feat(feat_id)
 	if feat.is_empty(): return "Unknown feat."
 	if not category.is_empty() and str(feat.get("category", "")) != category: return "%s is not a %s feat." % [feat.get("name", feat_id), category.replace("_", " ")]
-	var parameters: Array = feat.get("repeatable_parameter_options", [])
+	var parameters: Array = feat.get("ability_increase", feat.get("repeatable_parameter_options", []))
 	if not parameters.is_empty() and parameter not in parameters: return "Choose a valid distinct option for %s." % feat.get("name", feat_id)
 	if parameters.is_empty() and not parameter.is_empty(): return "%s has no repeatable parameter." % feat.get("name", feat_id)
 	if not bool(feat.get("repeatable", false)) and feat_id in owned(c): return "You already have %s." % feat.get("name", feat_id)
 	if not parameters.is_empty() and _chosen_parameter(c, feat_id, parameter): return "You already chose that %s option." % feat.get("name", feat_id)
+	if feat.has("fighting_style") and FighterRules.has_style(c, str(feat.fighting_style)): return "You already have the %s Fighting Style." % feat.get("name", feat_id)
 	var pre: Dictionary = feat.get("prerequisite", {})
 	if c.level < int(pre.get("level", 1)): return "%s requires level %d." % [feat.get("name", feat_id), int(pre.level)]
 	for class_id in pre.get("class_levels", {}):
@@ -406,7 +418,7 @@ static func options(c: Character, category: String) -> Array[String]:
 	for id in ids:
 		var feat: Dictionary = DataLoader.get_feat(str(id))
 		if feat.get("effects_pending", false) == true: continue # CXM-04: a background can grant it, but its rules aren't built, so it isn't offered as a pick.
-		var parameters: Array = feat.get("repeatable_parameter_options", [])
+		var parameters: Array = feat.get("ability_increase", feat.get("repeatable_parameter_options", []))
 		if parameters.is_empty():
 			if eligibility_error(c, str(id), category).is_empty(): out.append(str(id))
 		else:
@@ -442,6 +454,9 @@ static func choose_level_feat(c: Character, feat_id: String, picks: Dictionary =
 	c.feature_choices[pending[0]] = [PREFIX + chosen_id + ("|" + parameter if not parameter.is_empty() else "")]
 	_grant_picks(c, chosen_id, pending[0], picks)
 	_grant_spells(c, chosen_id, parameter, pending[0], picks)
+	if parameter in DataLoader.get_feat(chosen_id).get("ability_increase", []):
+		var score := c.ability_scores.get_permanent_score(parameter)
+		if score < 20: c.ability_scores.set_score(parameter, score + 1)
 	if c.class_id == "fighter": c.fighter_training["asi_spent"] = int(c.fighter_training.get("asi_spent", 0)) + 1
 	OwnedFeatureSources.sync(c)
 	return {"success": true, "message": "%s gained." % label(feat_id)}
@@ -482,9 +497,9 @@ static func saved_error(dto: Dictionary) -> String:
 			for feature_id in pre.features_any:
 				if _saved_has_feature(dto, str(feature_id)): has_required = true
 			if not has_required: return "Chosen feat '%s' feature prerequisite is not met" % feat_id
-		var parameters: Array = feat.get("repeatable_parameter_options", [])
-		if not parameters.is_empty() and parameter not in parameters: return "Chosen feat '%s' repeat parameter is invalid" % feat_id
-		if parameters.is_empty() and not parameter.is_empty(): return "Chosen feat '%s' has an unexpected repeat parameter" % feat_id
+		var parameters: Array = feat.get("ability_increase", feat.get("repeatable_parameter_options", []))
+		if not parameters.is_empty() and parameter not in parameters: return "Chosen feat '%s' parameter is invalid" % feat_id
+		if parameters.is_empty() and not parameter.is_empty(): return "Chosen feat '%s' has an unexpected parameter" % feat_id
 		if pre.has("abilities_any"):
 			var saved_scores: Variant = dto.get("ability_scores", {})
 			if not saved_scores is Dictionary: return "Chosen feat ability scores are invalid"

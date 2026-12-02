@@ -135,6 +135,8 @@ const MARKER_RULES := {
 	"enfeebled": {"str_d20_disadvantage": true, "damage_roll_penalty_d8": true},
 	"ray_of_enfeeblement": {"str_d20_disadvantage": true, "damage_roll_penalty_d8": true},
 	"enthralled": {"perception_penalty_10": true},
+	# Pass without Trace: a flat bonus per skill (see marker_skill_bonus).
+	"veiled": {"skill_check_bonus": {"Stealth": 10}},
 	# Calm-style markers: suppress_<condition> both suppresses an existing
 	# condition and blocks new ones while the marker lasts; attitude_indifferent
 	# makes a Hostile Influence attitude read Indifferent and ends on damage.
@@ -233,7 +235,7 @@ static func marker_source_ids(entity, consequence: String) -> Array[String]:
 static func attack_disadvantage_against(attacker, target) -> bool:
 	if attacker == null or target == null: return false
 	var target_id := actor_id(target)
-	return not target_id.is_empty() and target_id in marker_source_ids(attacker, "attack_disadvantage_vs_source")
+	return TetherRules.grip_attack_disadvantage(attacker, target) or (not target_id.is_empty() and target_id in marker_source_ids(attacker, "attack_disadvantage_vs_source"))
 
 ## Disadvantage on ability checks of this ability from check_save_disadvantage markers.
 static func check_has_marker_disadvantage(entity, ability: String) -> bool:
@@ -370,6 +372,15 @@ static func perception_penalty(entity) -> int:
 
 static func condition_rule(condition: String, consequence: String) -> bool:
 	return bool(CONDITION_RULES.get(condition, MARKER_RULES.get(condition, {})).get(consequence, false))
+
+## Flat skill-check bonuses carried by markers (rules with `skill_check_bonus`).
+static func marker_skill_bonus(entity, skill: String) -> int:
+	var total := 0
+	for marker in MARKER_RULES:
+		var bonus: Variant = MARKER_RULES[marker].get("skill_check_bonus")
+		if bonus is Dictionary and has_condition(entity, str(marker)): total += int(bonus.get(skill, 0))
+	return total
+
 
 static func conditions_with_consequence(entity, consequence: String) -> Array[String]:
 	var matches: Array[String] = []
@@ -551,6 +562,14 @@ static func is_charmed_by(entity, target_actor_or_id) -> bool:
 		if not name_str.is_empty() and name_str in charmers:
 			return true
 	return false
+
+
+## A creature won't choose to attack its charmer or anyone it is currently
+## Indifferent toward (Calm Emotions' attitude marker and its chosen scope).
+static func avoids_attacking(entity, target) -> bool:
+	if is_charmed_by(entity, target): return true
+	var tid: String = str(target).strip_edges() if target is String else actor_id(target)
+	return not tid.is_empty() and InfluenceRules.indifferent_toward(entity, tid)
 
 
 static func frightened_source_ids(entity) -> Array[String]:
@@ -1161,7 +1180,12 @@ static func escape_nonmagical_restraint(target: Character) -> bool:
 	if sources.is_empty():
 		return false
 	for source in sources:
-		remove_condition_source(target, source, ["restrained"])
+		if target.equipment_bindings.has(source):
+			var copy := TetherRules.remove_equipment(target, source)
+			if DataLoader.get_item(str(copy.get("definition_id", ""))).get("binding", {}).get("application") != "created":
+				target.inventory.receive_instance(copy)
+		else:
+			remove_condition_source(target, source, ["restrained"])
 	return not target.has_condition("restrained")
 
 
@@ -1844,6 +1868,61 @@ static func weapon_range_hexes(weapon: Dictionary) -> int:
 	return maxi(int(weapon.get("range", 1)), int(weapon.get("thrown_range", 0)))
 
 
+static func attack_sequence_error(sequence: Variant, attacks: Variant) -> String:
+	if not sequence is Dictionary or not sequence.get("members") is Array or sequence.members.size() < 2 or sequence.members.size() > 20:
+		return "multiattack requires two to twenty attack member IDs"
+	for key in sequence:
+		if key not in ["members", "limits"]: return "multiattack contains an unknown field"
+	if not attacks is Array: return "multiattack requires attacks"
+	var ids := []
+	for attack in attacks:
+		if not attack is Dictionary: return "multiattack attacks must be objects"
+		var id := str(attack.get("id", ""))
+		if id.is_empty() or id in ids: return "multiattack attacks require unique IDs"
+		ids.append(id)
+	for member in sequence.members:
+		var options: Array = [member] if member is String else member if member is Array else []
+		if options.is_empty(): return "multiattack member requires attack options"
+		var seen := []
+		for option in options:
+			if not option is String or option not in ids or option in seen: return "multiattack member does not name unique attacks"
+			seen.append(option)
+	var limits: Variant = sequence.get("limits", {})
+	if not limits is Dictionary: return "multiattack limits must be an object"
+	for id in limits:
+		if id not in ids or not ResourcePoolRules._integer(limits[id], 1, sequence.members.size()): return "multiattack limit requires an attack ID and positive count"
+	if not attack_sequence_remaining_possible(sequence, ids, 0, {}):
+		return "multiattack limits cannot satisfy every member"
+	return ""
+
+
+static func attack_sequence_remaining_possible(sequence: Dictionary, ids: Array, start: int, used: Dictionary) -> bool:
+	var members: Array = sequence.members
+	var limits: Dictionary = sequence.get("limits", {})
+	var slots: Array = []
+	for id in ids:
+		for unused in maxi(0, int(limits.get(id, members.size())) - int(used.get(id, 0))):
+			slots.append(id)
+	var assigned := []
+	assigned.resize(slots.size())
+	assigned.fill(-1)
+	for index in range(start, members.size()):
+		if not _assign_attack_sequence_member(index, members, slots, assigned, {}): return false
+	return true
+
+
+static func _assign_attack_sequence_member(index: int, members: Array, slots: Array, assigned: Array, seen: Dictionary) -> bool:
+	var member: Variant = members[index]
+	var options: Array = [member] if member is String else member
+	for slot in slots.size():
+		if slots[slot] not in options or seen.has(slot): continue
+		seen[slot] = true
+		if int(assigned[slot]) < 0 or _assign_attack_sequence_member(int(assigned[slot]), members, slots, assigned, seen):
+			assigned[slot] = index
+			return true
+	return false
+
+
 static func resolve_weapon_attack(attacker: Character, target_entity, weapon_data: Dictionary, advantage: bool = false, disadvantage: bool = false, reaction_decisions: Dictionary = {}, additional_damage: Dictionary = {}) -> Dictionary:
 	if attacker == null or is_incapacitated(attacker):
 		return {"success":false, "hit":false, "refused":true, "damage":0, "message":"An Incapacitated creature cannot attack."}
@@ -1880,6 +1959,8 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 	var magic_weapon_bonus := SpellEffects.magic_weapon_bonus(attacker, str(weapon_data.get("id", "")))
 	if magic_weapon_bonus > 0:
 		weapon_data["magical"] = true
+	if attacker.has_condition("sacred_weapon") and not attacker.sacred_weapon_copy_id.is_empty() and attacker.inventory.attacking_copy_id(str(weapon_data.get("id", ""))) == attacker.sacred_weapon_copy_id:
+		weapon_data["magical"] = true
 	var item_bonus := MagicPropertyRules.weapon_copy_bonus(attacker, str(weapon_data.get("id", ""))) # Batch 080: exact copy's authored +N.
 	if not item_bonus.is_empty():
 		weapon_data["_item_weapon_bonus"] = item_bonus
@@ -1899,7 +1980,7 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 		if str(weapon_data.get("id", "")) != attacker.shillelagh_weapon_id:
 			attacker.remove_condition("shillelagh")
 			attacker.shillelagh_weapon_id = ""
-		else:
+		elif attacker.shillelagh_copy_id.is_empty() or attacker.inventory.attacking_copy_id(attacker.shillelagh_weapon_id) == attacker.shillelagh_copy_id:
 			weapon_data["ability"] = attacker.get_spellcasting_ability()
 			weapon_data["damage"] = shillelagh_damage_die(attacker.level)
 			weapon_data["damage"] += "+" + str(weapon_data["ability"])
@@ -1922,7 +2003,7 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 			var heavy_ability := "DEX" if "ranged" in properties else "STR"
 			if attacker.ability_scores.get_score(heavy_ability) < 13:
 				disadvantage = true
-	if attacker.class_id == "warlock" and WarlockRules.has_invocation(attacker, "pact_of_the_blade") and str(weapon_data.get("type", "")) == "weapon" and int(weapon_data.get("range", 1)) <= 1 and str(weapon_data.get("id", "")) in [attacker.inventory.get_weapon(), attacker.inventory.get_equipped(Inventory.Slot.OFFHAND)]:
+	if WarlockRules.is_pact_weapon(attacker, weapon_data):
 		weapon_data["ability"] = "CHA"
 	if attacker.can_use_martial_arts() and (attacker.is_monk_weapon(weapon_data) or weapon_data.get("id", "") == "unarmed_strike"):
 		if attacker.ability_scores.get_score("DEX") > attacker.ability_scores.get_score("STR") and not bool(weapon_data.get("_true_strike", false)):
@@ -1977,7 +2058,8 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 	var brutal_effects: Array[String] = []
 	# These penalties are applied by make_attack_roll too; eligibility must see
 	# them before it commits the one Brutal Strike attack, even for direct callers.
-	disadvantage = disadvantage or attacker_has_condition_disadvantage(attacker, ability, reaction_decisions) or unseen_target_disadvantage or blur_target_disadvantage
+	advantage = advantage or TetherRules.grip_advantage(attacker, target_entity)
+	disadvantage = disadvantage or attack_disadvantage_against(attacker, target_entity) or attacker_has_condition_disadvantage(attacker, ability, reaction_decisions) or unseen_target_disadvantage or blur_target_disadvantage
 	var requested_brutal: Variant = reaction_decisions.get("barbarian_brutal_strike_effects", [])
 	if requested_brutal is Array:
 		for effect in requested_brutal:
@@ -2010,6 +2092,10 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 	if magic_weapon_bonus > 0:
 		attack_result["total"] = int(attack_result.get("total", 0)) + magic_weapon_bonus
 		attack_result["activity_modifiers"].append({"label": "Magic Weapon", "value": magic_weapon_bonus})
+	if attacker.has_condition("sacred_weapon") and not attacker.sacred_weapon_copy_id.is_empty() and attacker.inventory.attacking_copy_id(str(weapon_data.get("id", ""))) == attacker.sacred_weapon_copy_id:
+		var sacred_bonus := maxi(1, attacker.ability_scores.get_ability_modifier("CHA"))
+		attack_result["total"] = int(attack_result.get("total", 0)) + sacred_bonus
+		attack_result["activity_modifiers"].append({"label": "Sacred Weapon", "value": sacred_bonus})
 	var item_attack := int(weapon_data.get("_item_weapon_bonus", {}).get("attack", 0))
 	if item_attack > 0:
 		attack_result["total"] = int(attack_result.get("total", 0)) + item_attack
@@ -2362,7 +2448,7 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 	# Roll damage
 	var damage_str: String = weapon_data.get("damage", "1d4")
 	var damage_type: String = weapon_data.get("damage_type", "bludgeoning")
-	if attacker is Character and attacker.class_id == "warlock" and WarlockRules.has_invocation(attacker, "pact_of_the_blade") and not attacker.pact_weapon_damage_type.is_empty() and not bool(weapon_data.get("_true_strike", false)):
+	if attacker is Character and WarlockRules.is_pact_weapon(attacker, weapon_data) and not attacker.pact_weapon_damage_type.is_empty() and not bool(weapon_data.get("_true_strike", false)):
 		damage_type = attacker.pact_weapon_damage_type
 	
 	var mod := attacker.ability_scores.get_ability_modifier(ability)
@@ -2440,6 +2526,10 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 	if item_damage > 0:
 		damage_roll += item_damage
 		damage_detail["modifiers"].append({"label": "Weapon bonus", "value": item_damage})
+	var corroded := ItemCorrosionRules.weapon_penalty(attacker, str(weapon_data.get("id", "")))
+	if corroded > 0:
+		damage_roll -= corroded
+		damage_detail["modifiers"].append({"label": "Corroded weapon", "value": -corroded})
 	# Batch 009: enlarged weapons deal an extra 1d4 (doubled on a crit); reduced ones 1d4 less, never below 1.
 	var size_dice := 2 if bool(attack_result.get("is_crit", false)) else 1
 	if has_marker(attacker, "weapon_damage_d4_bonus"):
@@ -2790,6 +2880,12 @@ static func resolve_monster_attack_effects(monster: Dictionary, target: Characte
 					target.add_condition("paralyzed", duration)
 					results.append({"type": effect_type, "success": false, "message": "%s is paralyzed for %d turn(s)." % [target.character_name, duration]})
 			"corrode_armor":
+				target.inventory.copies.sync(target.inventory)
+				var worn_copy := str(target.inventory.copies.equipped.get(Inventory.Slot.BODY, ""))
+				if not worn_copy.is_empty() and ItemCorrosionRules.eligible_error(target, worn_copy).is_empty():
+					var corroded_armor := ItemCorrosionRules.corrode(target, worn_copy)
+					results.append({"type": effect_type, "success": true, "message": "%s's armor: %s" % [target.character_name, str(corroded_armor.get("message", ""))]})
+					continue
 				target.add_modifier("stat", "AC", -1, int(effect.get("duration", 10)))
 				results.append({"type": effect_type, "success": true, "message": "%s's armor corrodes (-1 AC)." % target.character_name})
 			"max_hp_source":
@@ -2965,6 +3061,8 @@ static func validate_spell_target(caster: Character, target_entity, spell_data: 
 			return {"success": false, "message": "The target's location is unknown or obstructed."}
 		if bool(spell_data.get("requires_target_sight", false)) and not CombatPerception.can_see_target(observer, target_entity, here, there, grid):
 			return {"success": false, "message": "%s requires a target you can see." % spell_data.get("name", "This spell")}
+		if bool(spell_data.get("requires_target_see_or_hear", false)) and not CombatPerception.can_see_target(observer, target_entity, here, there, grid) and not CombatPerception.can_hear_target(observer, target_entity):
+			return {"success": false, "message": "%s needs a target you can see or hear." % spell_data.get("name", "This spell")}
 	elif target_type in ["single", "single_ally", "multi"] and not spell_target_is_visible_to(caster, target_entity, spell_data, distance_feet):
 		return {"success": false, "message": "%s requires a target you can see." % spell_data.get("name", "This spell")}
 	var spell_id := str(spell_data.get("id", ""))
@@ -3328,9 +3426,10 @@ static func spend_spell_slot(caster: Character, spell_data: Dictionary, requeste
 		return {"success": false, "message": "No level %d spell slots remaining!" % spell_level}
 	if ClassProgression.has_epic_boon(caster, "spell_recall") and int(slot_key) <= 4 and Dice.roll(4) == int(slot_key):
 		return {"success": true, "slot_level": int(slot_key), "slot_pool_id":pool_id, "slot_recalled": true}
+	var created_slot := pool_id == "ordinary" and int(caster.created_spell_slots.get(slot_key, 0)) > 0
 	if not SpellSlotRules.spend(caster, pool_id, int(slot_key)):
 		return {"success": false, "message": "No level %d spell slots remaining!" % spell_level}
-	return {"success": true, "slot_level": int(slot_key), "slot_pool_id":pool_id}
+	return {"success": true, "slot_level": int(slot_key), "slot_pool_id":pool_id, "created_slot":created_slot}
 
 
 static func get_spell_slot_level(caster: Character, spell_data: Dictionary) -> int:

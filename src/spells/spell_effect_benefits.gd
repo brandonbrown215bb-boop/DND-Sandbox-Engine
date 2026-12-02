@@ -150,6 +150,7 @@ static func grant_magic_weapon(target: Character, cast: Dictionary, weapon_id: S
 	var record: Dictionary = cast.duplicate(true)
 	record["spell_id"] = "magic_weapon"
 	record["weapon_id"] = weapon_id
+	record["copy_id"] = target.inventory.attacking_copy_id(weapon_id)
 	record["weapon_bonus"] = bonus
 	record["conditions"] = []
 	target.spell_effects[source] = record
@@ -217,6 +218,8 @@ static func has_enhance_ability_advantage(target, ability: String) -> bool:
 static func magic_weapon_bonus(target, weapon_id: String) -> int:
 	for record in SpellEffects.records(target).values():
 		if str(record.get("spell_id", "")) == "magic_weapon" and str(record.get("weapon_id", "")) == weapon_id:
+			var copy_id := str(record.get("copy_id", ""))
+			if not copy_id.is_empty() and target is Character and target.inventory.attacking_copy_id(weapon_id) != copy_id: continue
 			return int(record.get("weapon_bonus", 0))
 	return 0
 

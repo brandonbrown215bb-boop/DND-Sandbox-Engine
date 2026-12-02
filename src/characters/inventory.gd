@@ -231,6 +231,17 @@ func required_spell_component_item_id(spell_data: Dictionary, instance_id: Strin
 ## A carried or equipped component pouch, or a focus whose item data declares
 ## a `spellcasting_focus_kind` the class accepts. A weapon focus (a focus
 ## Quarterstaff) counts only while held; see held_spellcasting_focus.
+## True when the character carries the item or another form of it (a Holy Symbol
+## may be an Amulet, Emblem or Reliquary): the same non-empty focus kind.
+func has_focus_form(item_id: String) -> bool:
+	if has_item(item_id): return true
+	var kind := str(DataLoader.get_item(item_id).get("spellcasting_focus_kind", ""))
+	if kind.is_empty(): return false
+	var item_ids: Array = backpack.duplicate()
+	item_ids.append_array(equipped.values())
+	return item_ids.any(func(id): return str(DataLoader.get_item(str(id)).get("spellcasting_focus_kind", "")) == kind)
+
+
 func has_spellcasting_focus(class_id: String) -> bool:
 	var item_ids: Array = backpack.duplicate()
 	item_ids.append_array(equipped.values())
@@ -520,6 +531,15 @@ func is_slot_equipped(slot: Slot) -> bool:
 ## Get the weapon item ID (shortcut).
 func get_weapon() -> String:
 	return get_equipped(Slot.WEAPON)
+
+
+## The equipped copy (main or off hand) of this weapon definition; "" if none.
+func attacking_copy_id(weapon_id: String) -> String:
+	copies.sync(self)
+	for slot in [Slot.WEAPON, Slot.OFFHAND]:
+		var copy_id := str(copies.equipped.get(slot, ""))
+		if not copy_id.is_empty() and str(copies.records.get(copy_id, {}).get("definition_id", "")) == weapon_id: return copy_id
+	return ""
 
 
 ## Get the armor item ID (body slot, shortcut).

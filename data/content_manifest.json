@@ -39,6 +39,38 @@
   ],
   "overrides": [
     {
+      "type": "item",
+      "id": "net",
+      "winner": "res://data/core/items/binding_items.json#1",
+      "replaces": [
+        "res://data/core/items/imported_base_items.json#37"
+      ]
+    },
+    {
+      "type": "monster",
+      "id": "crocodile",
+      "winner": "res://data/core/monsters/grapple_monsters.json#1",
+      "replaces": [
+        "res://data/core/monsters/imported_monsters.json#93"
+      ]
+    },
+    {
+      "type": "monster",
+      "id": "giant_frog",
+      "winner": "res://data/core/monsters/grapple_monsters.json#2",
+      "replaces": [
+        "res://data/core/monsters/imported_monsters.json#169"
+      ]
+    },
+    {
+      "type": "monster",
+      "id": "constrictor_snake",
+      "winner": "res://data/core/monsters/grapple_monsters.json#3",
+      "replaces": [
+        "res://data/core/monsters/imported_monsters.json#88"
+      ]
+    },
+    {
       "type": "spell",
       "id": "charm_person",
       "winner": "res://data/core/spells/crown_sc_05_support_02.json#3",

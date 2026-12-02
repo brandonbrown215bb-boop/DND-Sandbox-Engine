@@ -251,7 +251,7 @@
       {
         "id": "warlock_magical_cunning",
         "name": "Magical Cunning",
-        "description": "After a 1-minute rite, regain expended Pact Magic slots up to half the maximum (round up), once per Long Rest. The current game exposes the shared recovery effect as a class-feature action; the 1-minute rite timing is not modeled.",
+        "description": "After a 1-minute rite, regain expended Pact Magic slots up to half the maximum (round up), once per Long Rest.",
         "type": "active",
         "effects": [
           {
@@ -264,10 +264,11 @@
           }
         ],
         "enabled": true,
-        "rules_status": "2024-partial",
+        "rules_status": "2024-supported",
         "rules_source": "dnd-2024-srd-5.2.1",
         "executor": "class_feature",
-        "action_cost": "action",
+        "action_cost": "free",
+        "activation_seconds": 60,
         "uses": 1,
         "uses_per": "long_rest"
       }
@@ -720,6 +721,16 @@
       "effects": [
         {
           "type": "pact_weapon"
+        }
+      ]
+    },
+    {
+      "id": "pact_of_the_chain",
+      "name": "Pact of the Chain",
+      "minimum_level": 1,
+      "effects": [
+        {
+          "type": "familiar_pact"
         }
       ]
     },

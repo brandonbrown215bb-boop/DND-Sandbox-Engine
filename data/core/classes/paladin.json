@@ -42,7 +42,6 @@
     "javelin",
     "javelin",
     "javelin",
-    "holy_symbol",
     "priests_pack"
   ],
   "starting_gold": 9,
@@ -798,5 +797,8 @@
     "wrathful_smite",
     "zone_of_truth"
   ],
-  "rules_status": "2024-partial"
+  "rules_status": "2024-partial",
+  "starting_equipment_choices": [
+    {"key": "holy_symbol_form", "label": "Holy Symbol", "from": ["amulet", "emblem", "reliquary"]}
+  ]
 }

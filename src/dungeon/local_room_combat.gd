@@ -44,7 +44,7 @@ static func enter_room_areas(target, from_hex: Vector2i, to_hex: Vector2i, event
 		creature_id = str(target.get("id", ""))
 	return LocalRoomAreas.enter(state, creature_id, from_hex, to_hex, int(GameManager.campaign_elapsed_seconds), PhysicalFactsRules.get_plane(target, {"plane": PhysicalFactsRules.get_plane(state)}), event_id, clocks, movement_kind, trigger_actor_id)
 
-static func capture(players: Array, ground_items: Array = []) -> void:
+static func capture(players: Array, ground_items: Array = [], monsters: Array = []) -> void:
 	var state := room()
 	if state.is_empty(): return
 	var altitudes: Dictionary = state.get("party_altitudes", {}).duplicate(true)
@@ -66,6 +66,11 @@ static func capture(players: Array, ground_items: Array = []) -> void:
 	state["party_altitudes"] = altitudes
 	state["party_altitude_modes"] = altitude_modes
 	state["created_actor_positions"] = created_positions
+	var action_pools := {}
+	for monster in monsters:
+		if monster is Dictionary and monster.has("encounter_index") and monster.get("_action_actor") is Character:
+			action_pools[str(monster.encounter_index)] = SharedActorAction.resource_snapshot(monster._action_actor)
+	if not action_pools.is_empty(): state["monster_action_pools"] = action_pools
 	GameManager.remember_dungeon()
 
 

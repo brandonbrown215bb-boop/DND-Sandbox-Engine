@@ -27,11 +27,14 @@ occur once. Extra fields and malformed values refuse at content loading.
   Replacing the option ends that occurrence. Remaining occurrences retain
   their identities; reselecting the same entitlement is not a new timed grant.
 - A shared spell declares one flat
-  `{"type":"grant_source_benefits","benefits":[...]}` effect, `target:"self"`,
-  automatic delivery and `duration_seconds` (1–86400). Both ordinary and
-  concentration casts use the existing `spell:<caster>:<serial>` source.
-  Other recipients, ordered steps, damage, attack/save delivery, gates,
-  repeat saves and additional effects are unavailable for this carrier host.
+  `{"type":"grant_source_benefits","benefits":[...]}` effect, `target` in
+  `["self", "single", "single_ally", "multi"]`, automatic delivery and
+  `duration_seconds` (1–86400). Benefits may declare `upcast_amount` and
+  `base_slot_level`, captured at cast time on the recipient's `spell_effects`
+  record. Both ordinary and concentration casts use the existing
+  `spell:<caster>:<serial>` source. Ordered steps, damage, attack/save
+  delivery, gates, repeat saves and additional effects remain unavailable for
+  this carrier host.
 
 `SourceBenefitRules.query(character)` returns separate plain receipts containing
 owner, recipient, carrier kind, exact source, definition and payload. Querying

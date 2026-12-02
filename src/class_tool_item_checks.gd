@@ -68,7 +68,7 @@ static func _choice_slot_checks(check: Callable) -> void:
 	check.call(gold_barbarian.inventory.gold == 75 and owned(gold_barbarian).is_empty(), "Barbarian option B is 75 GP and no items from class data")
 	var paladin := Character.new()
 	paladin.initialize("Paladin A", "human", "paladin", AbilityScores.new(), "equipment", ClassProgression.default_creation_choices("paladin", "human"))
-	check.call(owned(paladin) == {"chain_mail": 1, "shield": 1, "longsword": 1, "javelin": 6, "holy_symbol": 1, "priests_pack": 1} and paladin.inventory.gold == 9, "Paladin option A is the SRD kit and 9 GP (%s)" % str(owned(paladin)))
+	check.call(owned(paladin) == {"chain_mail": 1, "shield": 1, "longsword": 1, "javelin": 6, "amulet": 1, "priests_pack": 1} and paladin.inventory.gold == 9, "Paladin option A is the SRD kit and 9 GP (%s)" % str(owned(paladin)))
 	var gold_paladin := Character.new()
 	gold_paladin.initialize("Paladin B", "human", "paladin", AbilityScores.new(), "gold", ClassProgression.default_creation_choices("paladin", "human"))
 	check.call(gold_paladin.inventory.gold == 150 and owned(gold_paladin).is_empty(), "Paladin option B is 150 GP")

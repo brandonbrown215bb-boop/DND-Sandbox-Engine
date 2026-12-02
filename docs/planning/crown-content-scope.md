@@ -113,7 +113,7 @@ review in AGENTS.md.
 | Backgrounds | Acolyte, Criminal, Sage, Soldier; legal ability increases, Origin feat, two skills, tool and equipment/GP choices | Shipped (partial, CXM-04): loaded content type and creation step with all four backgrounds; see the [background boundary](vocabulary-slices.md#background-acquisition-at-creation). |
 | Origin feats | Alert, Magic Initiate (all legal parameters), Savage Attacker, Skilled | All four are loaded. Alert, Savage Attacker and Magic Initiate (CXM-60) have their rules; Skilled is loaded. |
 | General feats | Ability Score Improvement, Grappler | No production definitions. Include correct ability benefits and Grappler's actual grapple/attack/movement consumers; S-236/S-239 and existing acquisition/attack owners. |
-| Fighting Style feats | Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting | Existing class-native/choice implementations are reuse points; actual source-owned feat grants and exact eligible attacks/equipment still need conversion/proof. |
+| Fighting Style feats | Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting | Shipped as feats (CXM-60): owning one counts as the style for the existing combat effects. Class-native choices remain; the class Fighting Style feature does not yet pick from the feats. |
 
 No Epic Boon, level-19 entitlement or post-20 feat is a Crown requirement.
 Background/feat/species effects are not limited to the fields currently accepted

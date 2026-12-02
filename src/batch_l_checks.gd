@@ -155,7 +155,7 @@ static func run(check: Callable) -> void:
 	for mutation in ["target", "steps", "save", "gated", "duplicate"]:
 		var bad := spell.duplicate(true)
 		match mutation:
-			"target": bad.target = "single"
+			"target": bad.target = "area"
 			"steps": bad.steps = [{"type":"effect","effects":bad.effects}]
 			"save": bad.save = "WIS"
 			"gated": bad.effects[0].on_failed_save = true

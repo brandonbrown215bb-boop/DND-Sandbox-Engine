@@ -56,6 +56,16 @@ static func local_error(state: Variant) -> String:
 		if not is_finite(float(room_ceiling)) or float(room_ceiling) != floorf(float(room_ceiling)) or int(room_ceiling) < 5 or int(room_ceiling) > 1000 or int(room_ceiling) % 5 != 0: return "local ceiling height is invalid"
 	for monster in state["encounter_monsters"]:
 		if not monster is String or DataLoader.get_monster(monster).is_empty(): return "local encounter references unknown content"
+	if state.has("monster_action_pools"):
+		if not state.monster_action_pools is Dictionary: return "monster action pools are malformed"
+		for key in state.monster_action_pools:
+			if not key is String or not key.is_valid_int() or str(int(key)) != key or int(key) < 0 or int(key) >= state.encounter_monsters.size(): return "monster action pool owner is invalid"
+			var index := int(key)
+			var definition := DataLoader.get_monster(str(state.encounter_monsters[index]))
+			if definition.get("action_resources", []).is_empty(): return "monster action pool has no declared source"
+			var owner := SharedActorAction.resource_owner("monster_%d" % index, definition)
+			var pool_error := SharedActorAction.resource_snapshot_error(owner, state.monster_action_pools[key])
+			if not pool_error.is_empty(): return pool_error
 	var influence_error := InfluenceRules.ledger_error(state)
 	if not influence_error.is_empty(): return influence_error
 	var insight_search_error := InsightSearchRules.ledger_error(state)
@@ -314,6 +324,8 @@ static func local_error(state: Variant) -> String:
 		if not discovery_error.is_empty(): return discovery_error
 		var study_error := StudyRules.object_error(object)
 		if not study_error.is_empty(): return study_error
+		var corpse_error := KnowledgeRules.corpse_error(object)
+		if not corpse_error.is_empty(): return corpse_error
 		if object.has("tethers") and (not object["tethers"] is Dictionary or object["tethers"].size() > 32): return "object tethers are malformed"
 		objects[object["id"]] = true
 		if str(object.get("kind", "")) not in ["door", "container", "loose", "barrier", "remains"] or not coordinate(object.get("position")) or not cells.has(LocalRoomRules.coord(object["position"])): return "object location or kind is invalid"
@@ -328,6 +340,9 @@ static func local_error(state: Variant) -> String:
 			if object.has(flag) and not object[flag] is bool: return "object flag is invalid"
 		for flag in ["food_or_drink", "magical", "dirty", "flammable", "burning"]:
 			if object.has(flag) and not object[flag] is bool: return "environment object flag is invalid"
+		var mark_error := ObjectMarkRules.saved_error(object)
+		if not mark_error.is_empty(): return mark_error
+		if object.has("outlined_by") and (not object["outlined_by"] is Dictionary or str(object["outlined_by"].get("caster_id", "")).is_empty() or str(object["outlined_by"].get("source_id", "")).is_empty()): return "object outline is invalid"
 		if object.has("burning_next_tick_seconds"):
 			var burning_tick: Variant = object["burning_next_tick_seconds"]
 			if not object.get("burning", false) or (not burning_tick is int and not burning_tick is float) or not is_finite(float(burning_tick)) or float(burning_tick) != floorf(float(burning_tick)) or int(burning_tick) < 0: return "object burning timer is invalid"
@@ -388,6 +403,7 @@ static func local_error(state: Variant) -> String:
 		var stock_error := QuantityRules.room_stock_error(object)
 		if not stock_error.is_empty(): return stock_error
 		if object.has("food_servings") and not bool(object.get("food_or_drink", false)): return "food servings are attached to a non-food object"
+		if object.has("food_spoils_at_seconds") and ((not object["food_spoils_at_seconds"] is int and not object["food_spoils_at_seconds"] is float) or not is_finite(float(object["food_spoils_at_seconds"])) or float(object["food_spoils_at_seconds"]) != floorf(float(object["food_spoils_at_seconds"])) or int(object["food_spoils_at_seconds"]) < 0 or not object.has("food_servings")): return "food spoil time is invalid"
 		if bool(object.get("removed", false)) and not object["contents"].is_empty(): return "removed object retains inaccessible items"
 		for item in object["contents"]:
 			if not item is Dictionary or not item.get("instance_id") is String or str(item["instance_id"]).is_empty() or instances.has(item["instance_id"]) or not item.get("state") is Dictionary or DataLoader.get_item(str(item.get("definition_id", ""))).is_empty(): return "world item identity is invalid"

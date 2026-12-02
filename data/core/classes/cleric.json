@@ -33,7 +33,6 @@
     "chain_shirt",
     "shield",
     "mace",
-    "holy_symbol",
     "priests_pack"
   ],
   "spell_slots_by_level": {
@@ -718,5 +717,8 @@
     ]
   },
   "starting_gold": 7,
-  "starting_gold_alternative": 110
+  "starting_gold_alternative": 110,
+  "starting_equipment_choices": [
+    {"key": "holy_symbol_form", "label": "Holy Symbol", "from": ["amulet", "emblem", "reliquary"]}
+  ]
 }

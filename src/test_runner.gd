@@ -53,7 +53,7 @@ func _ready() -> void:
 	_run_group("combat", func(): Batch032Checks.run(_assert))
 	_run_group("combat", func(): Batch033Checks.run(_assert))
 	_run_group("combat", func(): Batch034Checks.run(_assert))
-	_run_group("combat", func(): Batch035Checks.run(_assert))
+	_run_group("combat", func(): await Batch035Checks.run(_assert))
 	_run_group("combat", func(): Batch085Checks.run(_assert))
 	_run_group("combat", func(): CastLifetimeChecks.run(_assert))
 	_run_group("combat", func(): Batch086Checks.run(_assert))
@@ -205,6 +205,21 @@ func _ready() -> void:
 	_run_group("classes", func(): QuickWinsChecks.run(_assert))
 	_run_group("classes", func(): QuantityChecks.run(_assert))
 	_run_group("spells", func(): Cxm10Checks.run(_assert))
+	_run_group("spells", func(): Cxm41Checks.run(_assert))
+	_run_group("spells", func(): Cxm30Checks.run(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_hearing(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_light(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_hood(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_cover(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_veil(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_languages(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_messages(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_illusions(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_chain(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_daylight(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_marks(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_dispel_object(_assert))
+	_run_group("classes", func(): Cxm60Checks.run(_assert))
 	_run_group("persistence", func(): VerificationRepairsChecks.run(_assert))
 	# Release the real per-turn attack cache before the scene harness exits.
 	CombatAction.reset_bounded_owner_turn_rider_locks()
@@ -503,7 +518,10 @@ func _test_monk_2024() -> void:
 	monk.level_up()
 	_assert(monk.level == 13 and monk.has_feature("monk_deflect_energy"), "level 13 unlocks Deflect Energy")
 	monk.reaction_available = true
-	var fire_atk := CombatAction.resolve_weapon_attack(enemy, monk, {"damage": "1", "damage_type": "fire", "attack_bonus": 50}, true, false, {"deflect_attacks": true})
+	var fire_atk := {}
+	for attempt in 20:
+		fire_atk = CombatAction.resolve_weapon_attack(enemy, monk, {"damage": "1", "damage_type": "fire", "attack_bonus_override": 50}, true, false, {"deflect_attacks": true})
+		if fire_atk.get("hit", false): break
 	_assert(fire_atk.get("deflected", false) and fire_atk.get("damage", -1) == 0, "Deflect Energy deflects non-physical damage")
 
 	# Level 14: Disciplined Survivor, Unarmored Movement +25 ft
@@ -1335,7 +1353,8 @@ func _test_combat_action() -> void:
 	_assert(not spider_rider.is_empty() and monster_rider_target.has_condition("poisoned") and monster_rider_target.current_hp < 100, "Crown monster poison riders use the shared save and condition boundary")
 	var corrode_rider := CombatAction.resolve_monster_attack_effects(_monster_inst("ooze"), monster_rider_target,
 		{"extra_effects": [{"type": "corrode_armor"}]}, {"hit": true, "damage": 1})
-	_assert(not corrode_rider.is_empty() and monster_rider_target.get_modifier("stat", "AC") == -1, "Crown monster armor riders persist as timed AC modifiers")
+	var worn_armor_penalty := ItemCorrosionRules.armor_penalty(monster_rider_target)
+	_assert(not corrode_rider.is_empty() and ((worn_armor_penalty == 1 and monster_rider_target.get_modifier("stat", "AC") == 0) or (worn_armor_penalty == 0 and monster_rider_target.get_modifier("stat", "AC") == -1)), "Crown monster armor riders corrode the worn armor copy, or give a timed AC penalty when nothing eligible is worn")
 	var monk_attack: Character = _fresh_char("Unarmed Monk", "human", "monk",
 		{"STR": 10, "DEX": 16, "CON": 12, "INT": 10, "WIS": 16, "CHA": 10})
 	var unarmed_target: Character = _fresh_char("Unarmed Target", "human", "fighter",
@@ -2700,7 +2719,7 @@ func _test_spellcasting() -> void:
 	var pact_level_two_cast := CombatAction.resolve_spell(pact_warlock, pact_target, mm, true)
 	_assert(pact_level_two_cast.get("success", false) and pact_warlock.spell_slots.get("2", 0) == 1 and int(pact_level_two_cast.get("dart_count", 0)) == 4, "Warlock can cast a lower-level spell using a higher-level pact slot and gains its extra dart")
 	var magical_cunning: Dictionary = pact_warlock.get_feature("warlock_magical_cunning")
-	_assert(magical_cunning.get("type", "") == "active" and magical_cunning.get("action_cost", "") == "action" and magical_cunning.get("uses_per", "") == "long_rest", "Warlock Magical Cunning is a once-per-long-rest action contract")
+	_assert(magical_cunning.get("type", "") == "active" and int(magical_cunning.get("activation_seconds", 0)) == 60 and magical_cunning.get("uses_per", "") == "long_rest", "Warlock Magical Cunning is a once-per-Long-Rest minute-long rite")
 	_assert(pact_warlock.use_feature("warlock_magical_cunning"), "Warlock Magical Cunning spends its available use")
 	var cunning_results := EventResolver.apply_effects(pact_warlock, magical_cunning.get("effects", []))
 	_assert(cunning_results.size() == 1 and pact_warlock.spell_slots.get("2", 0) == 2, "Warlock Magical Cunning restores up to half of the maximum pact slots")
@@ -2941,11 +2960,12 @@ func _test_spellcasting() -> void:
 	for _level in range(4):
 		restoration_sorcerer.level_up()
 	_assert(restoration_sorcerer.spend_sorcery_points(5), "Sorcerer can spend the level-5 Sorcery Point pool before recovery")
-	restoration_sorcerer.short_rest()
-	_assert(restoration_sorcerer.get_sorcery_points() == 2, "Sorcerous Restoration recovers half the Sorcerer level after a Short Rest")
+	RestRules.complete_short_rest([restoration_sorcerer], {"allow_in_test":true,"skip_campaign_time":true})
+	var restoration := RestRules.settle_recovery_window({"selected_slots":{},"selected_pools":{"feature-use:sorcery_points":2}})
+	_assert(restoration.get("success", false) and restoration_sorcerer.get_sorcery_points() == 2, "Sorcerous Restoration recovers half the Sorcerer level after a Short Rest")
 	var points_before_second_rest := restoration_sorcerer.get_sorcery_points()
-	restoration_sorcerer.short_rest()
-	_assert(restoration_sorcerer.get_sorcery_points() == points_before_second_rest, "Sorcerous Restoration cannot be used twice before a Long Rest")
+	RestRules.complete_short_rest([restoration_sorcerer], {"allow_in_test":true,"skip_campaign_time":true})
+	_assert(not RestRules.is_rest_window_open() and restoration_sorcerer.get_sorcery_points() == points_before_second_rest, "Sorcerous Restoration cannot be used twice before a Long Rest")
 	restoration_sorcerer.long_rest()
 	_assert(restoration_sorcerer.get_sorcery_points() == restoration_sorcerer.get_max_sorcery_points(), "Long Rest resets the Sorcerous Restoration use and fills Sorcery Points")
 	var short_rest_feature := {"id": "fixture_short_rest", "uses": 1, "uses_per": "short_rest"}

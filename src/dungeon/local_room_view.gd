@@ -54,6 +54,7 @@ var activate_button: Button
 var pause_button: Button
 var use_item_button: Button
 var extinguish_light_button: Button
+var hood_light_button: Button
 var refuel_button: Button
 var use_portion_button: Button
 var pour_button: Button
@@ -281,6 +282,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	pause_button = _add_button(item_action_row, "Pause", func(): _result(ActiveTimeRules.pause(actor(), _selected(items))))
 	# S-197 / CXM-09: cumulative active fuel and measured portions.
 	extinguish_light_button = _add_button(item_action_row, "Extinguish light", func(): _result(LightSourceRules.extinguish(actor().inventory, _selected(items))))
+	hood_light_button = _add_button(item_action_row, "Hood up/down", func(): _result(LightSourceRules.toggle_hood(actor().inventory, _selected(items))))
 	refuel_button = _add_button(item_action_row, "Refuel", func():
 		var light_id := _selected(items)
 		choose_exact("Refuel with which fuel?", LightSourceRules.refuel_options(actor().inventory, light_id), func(o): return LightSourceRules.refuel_from_option(actor().inventory, _selected(items), o), func(): return LightSourceRules.refuel(actor().inventory, _selected(items)), true))
@@ -352,29 +354,54 @@ func _tether_action(mode: String) -> void:
 	var serial := tether_popup_serial
 	var rescuer := actor()
 	var victim: Character = rescuer if mode == "escape" else characters[recipients.selected]
+	if rescuer == null or victim == null: return
 	var bindings := TetherRules.binding(victim, characters)
 	if mode != "escape": bindings = bindings.filter(func(b): return TetherRules.rescue_error(rescuer, victim, characters, mode, str(b.relation)).is_empty())
+	var equipment := TetherRules.live_equipment_bindings(victim)
+	for source in equipment:
+		var item := DataLoader.get_item(str(equipment[source].copy.definition_id))
+		if mode == "strike":
+			bindings.append({"relation": source, "route": "cut", "label": "Cut " + str(item.name)})
+		elif mode == "escape" or item.binding.get("rescue", false):
+			for ability in item.binding.escape:
+				bindings.append({"relation": source, "route": ability, "label": "%s against %s" % [TetherRules.ESCAPES[ability], item.name]})
 	if bindings.is_empty():
 		_result({"success": false, "message": "No eligible tether is selected."})
 		return
 	if bindings.size() == 1:
-		_tether_selected(rescuer, victim, mode, str(bindings[0].relation))
+		_tether_selected(rescuer, victim, mode, str(bindings[0].relation), str(bindings[0].get("route", "")))
 		return
 	var menu := PopupMenu.new()
 	menu.title = "Choose tether to escape" if mode == "escape" else "Choose tether to rescue"
 	for binding in bindings:
-		menu.add_item("%s (%s) · %s" % [binding.captor.character_name, DataLoader.get_spell(str(binding.tether.spell_id)).get("name", "Tether"), binding.relation])
+		if binding.has("route"):
+			menu.add_item(str(binding.label))
+		else:
+			menu.add_item("%s · %s" % [DataLoader.get_spell(str(binding.tether.spell_id)).get("name", "Tether"), binding.relation])
 	panel.add_child(menu)
 	menu.id_pressed.connect(func(index):
 		if serial == tether_popup_serial and index >= 0 and index < bindings.size():
 			tether_popup_serial += 1
-			_tether_selected(rescuer, victim, mode, str(bindings[index].relation))
+			_tether_selected(rescuer, victim, mode, str(bindings[index].relation), str(bindings[index].get("route", "")))
 		menu.queue_free())
 	menu.popup_hide.connect(func(): menu.queue_free())
 	menu.popup_centered(Vector2i(480, 180))
 
-func _tether_selected(rescuer: Character, victim: Character, mode: String, relation: String) -> void:
+func _tether_selected(rescuer: Character, victim: Character, mode: String, relation: String, route: String = "") -> void:
 	if actor() != rescuer or (mode != "escape" and characters[recipients.selected] != victim): return
+	if not route.is_empty():
+		var positions: Dictionary = state.get("party_positions", {})
+		if not positions.has(rescuer.character_id) or not positions.has(victim.character_id): return
+		var destination := LocalRoomRules.coord(positions[victim.character_id])
+		if HexUtils.get_distance(LocalRoomRules.coord(positions[rescuer.character_id]), destination) > 1:
+			_result({"success": false, "message": "The binding is out of reach."})
+			return
+		var result := TetherRules.cut_equipment(rescuer, victim, relation) if route == "cut" else TetherRules.resolve_equipment_check(rescuer, victim, relation, route)
+		var copy: Dictionary = result.get("copy", {})
+		if not copy.is_empty(): state.objects.append(LocalRoomRules.placed_item(state, copy, destination))
+		GameManager.remember_dungeon()
+		_result(result)
+		return
 	_result(TetherRules.escape(victim, characters, 0, relation) if mode == "escape" else TetherRules.rescue(rescuer, victim, characters, mode, relation))
 
 func _selected(selector: OptionButton) -> String:
@@ -443,6 +470,7 @@ func _refresh_item_actions() -> void:
 	if detach_button != null: detach_button.disabled = not can_act or AttachmentRules.attached(actor().inventory, str(record.get("instance_id", ""))).is_empty()
 	if retrieve_button != null: retrieve_button.disabled = not can_act or ContainerRules.contents(actor().inventory, str(record.get("instance_id", ""))).is_empty()
 	if extinguish_light_button != null: extinguish_light_button.disabled = not can_act or not LightSourceRules.is_lit(record)
+	if hood_light_button != null: hood_light_button.disabled = not can_act or not bool(LightSourceRules.policy(str(record.get("definition_id", ""))).get("hoodable", false))
 	if refuel_button != null: refuel_button.disabled = not can_act or not LightSourceRules.can_refuel(actor().inventory, str(record.get("instance_id", "")))
 	if use_portion_button != null: use_portion_button.disabled = not can_act or QuantityRules.portion_options(actor().inventory, str(record.get("instance_id", "")), actor()).is_empty()
 	if use_tool_button != null: use_tool_button.disabled = not can_act or ToolRules.hand_tasks(str(record.get("definition_id", ""))).is_empty()
@@ -704,6 +732,34 @@ func refresh() -> void:
 			var selected_movement_spell: String = movement_spell
 			_add_button(action_row, "Cast %s" % str(DataLoader.get_spell(selected_movement_spell).get("name", selected_movement_spell)), func():
 				_result(LocalRoomRules.cast_movement_spell(state, selected_movement_spell, actor(), characters)))
+	if WarlockRules.has_invocation(actor(), "pact_of_the_blade"):
+		_add_button(action_row, "Bond pact weapon", func():
+			var bonded := WarlockRules.bond_pact_weapon(actor())
+			_result({"success": bonded.get("success", false), "seconds": 60 if bonded.get("success", false) else 0, "message": bonded.get("message", "")}))
+	if "sending" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("sending")):
+		for send_target: Character in characters:
+			if send_target == actor(): continue
+			var selected_send_target := send_target
+			_add_button(action_row, "Send to %s" % send_target.character_name, func():
+				var sent := LocalRoomRules.sending(state, actor(), selected_send_target, characters)
+				_result(sent)
+				if sent.get("success", false):
+					var exchange: Dictionary = await hud.request_message_exchange(actor().character_name, selected_send_target.character_name, -1, int(sent.exchange.max_words))
+					if not exchange.get("success", false): hud.add_log("The message was not sent."))
+	if "remove_curse" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("remove_curse")):
+		for curse_target: Character in characters:
+			var selected_curse_target := curse_target
+			_add_button(action_row, "Remove Curse on %s" % curse_target.character_name, func():
+				_result(LocalRoomRules.remove_curse(state, actor(), selected_curse_target, characters)))
+	if "mending" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("mending")):
+		for mend_target: Character in characters:
+			if ItemCorrosionRules.armor_penalty(mend_target) > 0:
+				var selected_mend_target := mend_target
+				_add_button(action_row, "Mend %s's armor" % mend_target.character_name, func():
+					_result(LocalRoomRules.mend_armor(state, actor(), selected_mend_target, characters)))
+	if "create_food_and_water" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("create_food_and_water")):
+		_add_button(action_row, "Create Food and Water", func():
+			_result(LocalRoomRules.create_food_and_water(state, actor())))
 	if "create_or_destroy_water" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("create_or_destroy_water")):
 		_add_button(action_row, "Create Water Rain", func():
 			pending_search.clear()
@@ -717,7 +773,8 @@ func refresh() -> void:
 		for child in row.get_children():
 			row.remove_child(child)
 			child.queue_free()
-	familiar_summon_row.visible = actor().has_feature("druid_wild_companion") or "find_familiar" in actor().known_spells
+	var chain_pact := WarlockRules.has_invocation(actor(), "pact_of_the_chain")
+	familiar_summon_row.visible = actor().has_feature("druid_wild_companion") or "find_familiar" in actor().known_spells or chain_pact
 	familiar_presence_row.visible = not FamiliarRules.state(actor()).is_empty()
 	if actor().has_feature("druid_wild_companion"):
 		var familiar_forms := OptionButton.new()
@@ -731,11 +788,15 @@ func refresh() -> void:
 		var slot_summon := _add_button(familiar_summon_row, "Familiar: spell slot", func():
 			_result(LocalRoomFamiliars.summon(state, actor(), characters, _selected(familiar_forms), "spell_slot")))
 		slot_summon.disabled = not actor().spell_slots.values().any(func(value): return int(value) > 0)
-	if "find_familiar" in actor().known_spells:
+	if "find_familiar" in actor().known_spells or chain_pact:
 		var spell_forms := OptionButton.new()
 		for form in DruidRules.wild_companion_forms():
 			spell_forms.add_item(str(form.get("name", form["id"])))
 			spell_forms.set_item_metadata(spell_forms.item_count - 1, form["id"])
+		if chain_pact:
+			for chain_form in FamiliarRules.CHAIN_FORMS:
+				spell_forms.add_item(str(DataLoader.get_monster(chain_form).get("name", chain_form)))
+				spell_forms.set_item_metadata(spell_forms.item_count - 1, chain_form)
 		familiar_summon_row.add_child(spell_forms)
 		var creature_types := OptionButton.new()
 		for type in ["celestial", "fey", "fiend"]:
@@ -820,7 +881,16 @@ func refresh() -> void:
 				var object_spell := DataLoader.get_spell(str(spell_id))
 				if LocalRoomSharedSpells.object_spell(object_spell):
 					var selected_spell_id := str(spell_id)
-					_add_button(action_row, str(object_spell["name"]), func(): _result(LocalRoomSharedSpells.cast_object(state, actor(), selected_spell_id, str(object["id"]), characters, grid)))
+					var says_something: bool = object_spell.get("object_mark", {}).has("message")
+					_add_button(action_row, str(object_spell["name"]), func():
+						var extras := {}
+						if says_something:
+							var line: String = await hud.request_text(str(object_spell["name"]), "Speak the message the object will say when touched.", "Implant", int(object_spell["object_mark"]["message"]["max_words"]))
+							if line.is_empty():
+								hud.add_log("No message was implanted.")
+								return
+							extras["_message_text"] = line
+						_result(LocalRoomSharedSpells.cast_object(state, actor(), selected_spell_id, str(object["id"]), characters, grid, extras)))
 		if bool(object.get("food_or_drink", false)) and not bool(object.get("magical", false)) and not object.get("contamination", []).is_empty() and "purify_food_and_drink" in actor().known_spells:
 			_add_button(action_row, "Purify Food", func():
 				_result(LocalRoomRules.purify_food_and_drink(state, str(object["id"]), actor())))
@@ -1157,6 +1227,9 @@ func _refresh_shared_spells() -> void:
 
 func _result(result: Dictionary) -> void:
 	last_action_result = result
+	for spoken in LocalRoomRules.spoken_messages:
+		hud.add_log("[color=cyan]A mouth appears and says: \"%s\"[/color]" % spoken)
+	LocalRoomRules.spoken_messages.clear()
 	var acting_body: Character = result.get("acting_body", actor())
 	for outcome in result.get("spatial_outcomes", []) + result.get("end_turn_outcomes", []).filter(func(value): return value.get("hazard_kind", "") == "trigger_damage"):
 		hud.add_log("%s takes %d %s damage (%s)." % [acting_body.character_name, int(outcome.get("resolved", outcome.damage)), str(outcome.damage_type), str(outcome.trigger_event)])

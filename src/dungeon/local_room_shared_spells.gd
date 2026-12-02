@@ -6,7 +6,7 @@ static func party_spell(spell: Dictionary) -> bool:
 	return SharedSpell.uses(spell) and SpellSupport.is_available(spell) and spell.get("target", "single") in ["single", "self"] and (spell.has("save_exit_placement") or not spell.has("damage") or spell.has("containment_targeting")) and (not spell.has("save") or spell.has("save_exit_placement") or spell.has("containment_targeting"))
 
 static func object_spell(spell: Dictionary) -> bool:
-	return SharedSpell.uses(spell) and SpellSupport.is_available(spell) and spell.get("target", "single") == "single" and bool(spell.get("targets_objects", false)) and spell.has("damage")
+	return SharedSpell.uses(spell) and SpellSupport.is_available(spell) and spell.get("target", "single") == "single" and bool(spell.get("targets_objects", false)) and (spell.has("damage") or spell.has("projectiles") or spell.has("object_mark") or SharedSpell.has_effect(spell, "end_spells"))
 
 static func cast(state: Dictionary, caster: Character, spell_id: String, target: Character, party: Array, grid: HexGrid) -> Dictionary:
 	var spell := DataLoader.get_spell(spell_id).duplicate(true)
@@ -38,13 +38,16 @@ static func cast_creation(state: Dictionary, caster: Character, spell: Dictionar
 		return LocalRoomRules.failure("Choose a self-targeted shared spell with a supported creature factory.")
 	return _cast(state, caster, spell, caster, caster.character_id, party, grid)
 
-static func cast_object(state: Dictionary, caster: Character, spell_id: String, object_id: String, party: Array, grid: HexGrid) -> Dictionary:
+static func cast_object(state: Dictionary, caster: Character, spell_id: String, object_id: String, party: Array, grid: HexGrid, extras: Dictionary = {}) -> Dictionary:
 	var spell := DataLoader.get_spell(spell_id).duplicate(true)
+	spell.merge(extras, true)
 	var object := LocalRoomRules.get_object(state, object_id, caster)
 	var boundary_error := ContainmentRules.target_error(caster, object, spell, state, party)
 	if not boundary_error.is_empty(): return LocalRoomRules.failure(boundary_error)
 	if not object_spell(spell) or not CombatObjectRules.can_take_spell_damage(object, true):
 		return LocalRoomRules.failure("Choose a shared object spell and an eligible object.")
+	if spell.get("object_mark", {}).has("message") and str(spell.get("_message_text", "")).strip_edges().is_empty():
+		return LocalRoomRules.failure("There is no message to implant.") # Checked before any slot or component is spent.
 	var target := CombatObjectRules.make_resolution_target(object)
 	# Room object transactions own defenses, damage thresholds and broken locks.
 	target["damage_immunities"] = []
@@ -52,8 +55,15 @@ static func cast_object(state: Dictionary, caster: Character, spell_id: String, 
 	target["damage_vulnerabilities"] = []
 	var result := _cast(state, caster, spell, target, object_id, party, grid, object)
 	if result.get("success", false):
+		if spell.has("object_mark"):
+			var marked := ObjectMarkRules.apply(object, caster, spell, int(result.get("slot_level_used", spell.get("level", 0))))
+			if not marked.get("success", false): return LocalRoomRules.failure(str(marked.get("message", "The object can't hold the spell.")))
+			result["message"] = str(marked.message)
+			if str(spell.get("id", "")) == "magic_mouth": result["seconds"] = 60 # Its real casting time is one minute.
+			return result
+		if not spell.has("damage_type"): return result # e.g. Dispel Magic: no damage to apply
 		result["damage"] = CombatObjectRules.apply_damage(object, int(result.get("damage", 0)), str(spell["damage_type"]), true)
-		if result.get("hit", false) and bool(spell.get("ignites_objects", false)):
+		if result.get("hit", false) and CombatObjectRules.spell_ignites(spell):
 			result["ignited"] = CombatObjectRules.ignite(object)
 	return result
 

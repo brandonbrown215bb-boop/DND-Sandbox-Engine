@@ -41,11 +41,11 @@
     "id": "lantern_hooded",
     "weight": 2,
     "name": "Hooded Lantern",
-    "description": "A Hooded Lantern burns one flask of oil for 6 hours, casting Bright Light in a 30-foot radius and Dim Light for an additional 30 feet.",
+    "description": "A Hooded Lantern burns one flask of oil for 6 hours, casting Bright Light in a 30-foot radius and Dim Light for an additional 30 feet. As a Bonus Action you can lower the hood, leaving only Dim Light in a 5-foot radius, or raise it again.",
     "type": "consumable",
     "action_cost": "bonus_action",
     "effects": [],
-    "light_source": {"bright_radius_feet": 30, "dim_radius_feet": 60, "duration_seconds": 21600, "fuel_item_id": "oil_flask"},
+    "light_source": {"bright_radius_feet": 30, "dim_radius_feet": 60, "duration_seconds": 21600, "fuel_item_id": "oil_flask", "hoodable": true},
     "value": 5
   },
   {

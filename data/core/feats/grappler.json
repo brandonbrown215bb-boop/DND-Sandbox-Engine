@@ -1,0 +1,23 @@
+{
+  "id": "grappler",
+  "name": "Grappler",
+  "description": "Increase Strength or Dexterity by 1. Once per turn, try to Grapple a creature after hitting it with an Unarmed Strike in your Attack action. You have Advantage against creatures you grapple and can drag creatures your size or smaller without an extra movement cost.",
+  "category": "general",
+  "features": [],
+  "prerequisite": {
+    "level": 4,
+    "abilities_any": {
+      "STR": 13,
+      "DEX": 13
+    }
+  },
+  "ability_increase": [
+    "STR",
+    "DEX"
+  ],
+  "grip_benefits": [
+    "unarmed_hit_grip",
+    "grip_attack_advantage",
+    "grip_drag_same_size_free"
+  ]
+}

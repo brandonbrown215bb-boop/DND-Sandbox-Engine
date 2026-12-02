@@ -835,7 +835,10 @@
       "M"
     ],
     "material": "a focus worth 100+ GP, either a jeweled horn for hearing or a glass eye for seeing",
-    "material_component_item_ids": ["clairvoyance_jeweled_horn_100gp", "clairvoyance_glass_eye_100gp"],
+    "material_component_item_ids": [
+      "clairvoyance_jeweled_horn_100gp",
+      "clairvoyance_glass_eye_100gp"
+    ],
     "material_component_cost": 100,
     "duration": "Concentration, up to 10 minutes",
     "concentration": true
@@ -962,7 +965,15 @@
     ],
     "material": "a pinch of soot and salt",
     "duration": "1 hour",
-    "concentration": false
+    "duration_seconds": 3600,
+    "concentration": false,
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "comprehending"
+      }
+    ],
+    "execution": "shared"
   },
   {
     "id": "conjure_animals",
@@ -1009,7 +1020,9 @@
     "school": "evocation",
     "casting_time": "action",
     "range": 1,
+    "range_kind": "touch",
     "target": "single",
+    "targets_objects": true,
     "attack_type": "none",
     "classes": [
       "cleric",
@@ -1026,7 +1039,16 @@
     "material_component_cost": 50,
     "material_component_consumed": true,
     "duration": "Until dispelled",
-    "concentration": false
+    "concentration": false,
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "object_mark": {
+      "light": {
+        "bright_feet": 20,
+        "dim_feet": 40
+      }
+    },
+    "execution": "shared"
   },
   {
     "id": "cordon_of_arrows",
@@ -1255,13 +1277,17 @@
   {
     "id": "daylight",
     "name": "Daylight",
-    "description": "A 60-foot-radius sphere of light spreads out from a point you choose within range. The sphere is bright light and sheds dim light for an additional 60 feet. If you chose a point on an object you are holding or one that isn't being worn or carried, the light shines from the object and moves with it. ...",
+    "description": "A 60-foot-radius Sphere of light spreads out from a point you choose within range. The Sphere is Bright Light and sheds Dim Light for an additional 60 feet. If you chose a point on an object you are holding or one that isn't being worn or carried, the light shines from the object and moves with it. If any of this spell's area overlaps with an area of Darkness created by a spell of level 3 or lower, the spell that created the Darkness is dispelled.",
     "level": 3,
     "school": "evocation",
     "casting_time": "action",
     "range": 12,
     "target": "area",
+    "area_radius": 12,
     "attack_type": "none",
+    "duration": "1 hour",
+    "duration_seconds": 3600,
+    "concentration": false,
     "classes": [
       "cleric",
       "druid",
@@ -1273,8 +1299,23 @@
       "V",
       "S"
     ],
-    "duration": "1 hour",
-    "concentration": false
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 12
+      }
+    ],
+    "zone": {
+      "light": {
+        "bright_feet": 60,
+        "dim_feet": 120
+      },
+      "dispels_darkness": true
+    },
+    "execution": "shared"
   },
   {
     "id": "detect_evil_and_good",
@@ -3115,7 +3156,7 @@
     "description": "You implant a message within an object in range, a message that is uttered when a trigger condition is met. Choose an object that you can see and that isn't being worn or carried by another creature. Then speak the message, which must be 25 words or less, though it can be delivered over as long as 1...",
     "level": 2,
     "school": "illusion",
-    "casting_time": "minute",
+    "casting_time": "action",
     "range": 6,
     "target": "single",
     "attack_type": "none",
@@ -3133,7 +3174,14 @@
     "material_component_cost": 10,
     "material_component_consumed": true,
     "duration": "Until dispelled",
-    "concentration": false
+    "concentration": false,
+    "targets_objects": true,
+    "object_mark": {
+      "message": {
+        "max_words": 25
+      }
+    },
+    "execution": "shared"
   },
   {
     "id": "magic_weapon",
@@ -3467,13 +3515,16 @@
   {
     "id": "pass_without_trace",
     "name": "Pass without Trace",
-    "description": "A veil of shadows and silence radiates from you, masking you and your companions from detection. For the duration, each creature you choose within 30 feet of you (including you) has a +10 bonus to Dexterity ({@skill Stealth}) checks and can't be tracked except by magical means. A creature that recei...",
+    "description": "A veil of shadows and silence radiates from you, masking you and your companions from detection. For the duration, each creature you choose within 30 feet of you (including you) has a +10 bonus to Dexterity (Stealth) checks and can't be tracked except by magical means.",
     "level": 2,
     "school": "abjuration",
     "casting_time": "action",
-    "range": 0,
-    "target": "self",
+    "range": 6,
+    "target": "single",
+    "base_targets": 8,
     "attack_type": "none",
+    "duration_seconds": 3600,
+    "concentration": true,
     "classes": [
       "druid",
       "ranger"
@@ -3484,8 +3535,15 @@
       "M"
     ],
     "material": "ashes from burned mistletoe",
-    "duration": "Concentration, up to 1 hour",
-    "concentration": true
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "veiled"
+      }
+    ],
+    "execution": "shared"
   },
   {
     "id": "phantasmal_force",
@@ -4157,7 +4215,7 @@
     "level": 3,
     "school": "evocation",
     "casting_time": "action",
-    "range": 1,
+    "range": 99,
     "target": "single",
     "attack_type": "none",
     "classes": [
@@ -4272,7 +4330,10 @@
       "M"
     ],
     "material": "mistletoe",
-    "required_weapon_kinds": ["club", "quarterstaff"],
+    "required_weapon_kinds": [
+      "club",
+      "quarterstaff"
+    ],
     "duration": "1 minute",
     "duration_seconds": 60,
     "effects": [
@@ -4848,7 +4909,16 @@
     ],
     "material": "a miniature ziggurat",
     "duration": "1 hour",
-    "concentration": false
+    "duration_seconds": 3600,
+    "concentration": false,
+    "range_kind": "touch",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "tongues"
+      }
+    ],
+    "execution": "shared"
   },
   {
     "id": "true_strike",

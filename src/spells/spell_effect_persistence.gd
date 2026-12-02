@@ -16,13 +16,15 @@ static func saved_state_error(dto: Dictionary) -> String:
 	var concentration: Variant = dto.get("spell_concentration", {})
 	if not state is Dictionary or not sources is Dictionary or not concentration is Dictionary:
 		return "invalid saved spell effect state"
+	var equipment_error := TetherRules.saved_equipment_error(dto)
+	if not equipment_error.is_empty(): return equipment_error
 	for condition in sources:
 		if not condition is String or not sources[condition] is Dictionary:
 			return "invalid saved condition sources"
 		for source in sources[condition]:
 			var value: Variant = sources[condition][source]
 			var permanent_sight_rot: bool = condition == "blinded" and str(source) == "disease:sight_rot" and (value is int or value is float) and float(value) == -1.0
-			if not source is String or not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)) or (int(value) <= 0 and not permanent_sight_rot and not _until_dispelled_source(state, source, value)):
+			if not source is String or not (value is int or value is float) or not is_finite(float(value)) or float(value) != floor(float(value)) or (int(value) <= 0 and not permanent_sight_rot and not (condition == "restrained" and int(value) == -1 and dto.get("equipment_bindings", {}).has(source)) and not _until_dispelled_source(state, source, value)):
 				return "invalid saved condition source duration"
 	var serial: Variant = dto.get("spell_cast_serial", 0)
 	if not (serial is int or serial is float) or not is_finite(float(serial)) or float(serial) != floor(float(serial)) or int(serial) < 0:

@@ -82,7 +82,7 @@ static func availability(actor: Character, feature: Dictionary, budget: CombatTu
 	if error.is_empty() and (budget != null and not budget.can_spend(str(feature.action_cost))): error = "Allocator action is unavailable."
 	if error.is_empty() and not _payment_available(actor, feature, source): error = "No uses remain for %s." % str(feature.get("name", "this feature")) if _pays_feature_resource(feature) else "Exact allocation source is unavailable."
 	if error.is_empty() and not _pays_feature_resource(feature) and not str(feature.get("source_instance_id", source)).is_empty() and str(feature.get("source_instance_id", source)) != source: error = "Allocation belongs to another source."
-	if error.is_empty() and feature.allocation.has("requires_item") and not actor.inventory.has_item(str(feature.allocation.requires_item)): error = "%s requires a %s." % [str(feature.get("name", "This feature")), str(DataLoader.get_item(str(feature.allocation.requires_item)).get("name", feature.allocation.requires_item))]
+	if error.is_empty() and feature.allocation.has("requires_item") and not actor.inventory.has_focus_form(str(feature.allocation.requires_item)): error = "%s requires a %s." % [str(feature.get("name", "This feature")), str(DataLoader.get_item(str(feature.allocation.requires_item)).get("name", feature.allocation.requires_item))]
 	if error.is_empty() and feature.allocation.mode == "fixed_total":
 		var total := SharedStepExecutor.evaluate_actor_formula(feature.allocation.total_formula, actor)
 		if not total.get("success", false) or not ResourcePoolRules._integer(total.get("value"), 1, 100): error = "Allocation total is unavailable."

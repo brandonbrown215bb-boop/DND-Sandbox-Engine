@@ -5,6 +5,11 @@ extends RefCounted
 const STATE_KEY := "druid_wild_companion_state"
 const FORM_KEY := "druid_wild_companion_form"
 const ABSENT := Vector2i(9999, 9999)
+## Extra familiar forms a Pact of the Chain warlock may choose; each keeps its own creature type.
+const CHAIN_FORMS := ["imp", "pseudodragon", "quasit", "skeleton", "sprite"]
+
+static func form_known(form_id: String) -> bool:
+	return form_id in DruidRules.WILD_COMPANION_FORMS or form_id in CHAIN_FORMS
 
 static func state(owner: Character) -> Dictionary:
 	if owner == null: return {}
@@ -43,7 +48,7 @@ static func skill_help_available(owner: Character, check_data: Dictionary) -> bo
 static func restore_legacy(owner: Character) -> void:
 	if owner.feature_uses.has(STATE_KEY): return
 	var form_id := str(owner.feature_uses.get(FORM_KEY, ""))
-	if form_id not in DruidRules.WILD_COMPANION_FORMS: return
+	if not form_known(form_id): return
 	var form := DataLoader.get_monster(form_id)
 	if form.is_empty(): return
 	var formula := str(form.get("hit_points", "1"))
@@ -138,7 +143,7 @@ static func saved_error(data: Dictionary) -> String:
 	if not uses is Dictionary: return "character feature state is malformed"
 	var form_value: Variant = uses.get(FORM_KEY, "")
 	if not form_value is String: return "familiar form is malformed"
-	if not str(form_value).is_empty() and str(form_value) not in DruidRules.WILD_COMPANION_FORMS: return "familiar form is unsupported"
+	if not str(form_value).is_empty() and not form_known(str(form_value)): return "familiar form is unsupported"
 	if not uses.has(STATE_KEY):
 		return "familiar form is unsupported" if not str(form_value).is_empty() and str(data.get("class_id", "")) != "druid" else ""
 	var record: Variant = uses[STATE_KEY]
@@ -148,7 +153,7 @@ static func saved_error(data: Dictionary) -> String:
 	if str(form_value).is_empty() or record.get("form_id") != form_value: return "familiar form does not match its owner record"
 	var origin := str(record.get("origin", "wild_companion"))
 	if origin not in ["wild_companion", "find_familiar"] or (origin == "wild_companion" and str(data.get("class_id", "")) != "druid"): return "familiar origin is invalid"
-	if str(record.get("creature_type", "fey")) not in ["celestial", "fey", "fiend"] or (origin == "wild_companion" and str(record.get("creature_type", "fey")) != "fey"): return "familiar creature type is invalid"
+	if str(record.get("creature_type", "fey")) not in ["celestial", "fey", "fiend", "dragon", "undead"] or (origin == "wild_companion" and str(record.get("creature_type", "fey")) != "fey"): return "familiar creature type is invalid"
 	var lifetime := "until_owner_long_rest" if origin == "wild_companion" else "until_dismissed"
 	if record.get("lifetime") != lifetime or not record.get("pocket") is bool: return "familiar lifetime or presence is invalid"
 	for key in ["max_hp", "current_hp"]:

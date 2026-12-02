@@ -10,7 +10,7 @@ class_name SharedZones
 extends RefCounted
 
 const EVENTS := ["enter", "start_turn", "end_turn"]
-const KEYS := ["difficult_terrain", "obscured", "conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas", "escape_check", "triggers", "move"]
+const KEYS := ["light", "dispels_darkness", "difficult_terrain", "obscured", "conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas", "escape_check", "triggers", "move"]
 const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push"]
 const LASTS := ["while_inside", "turn_end"]
 
@@ -43,7 +43,10 @@ static func zone_error(spell: Dictionary) -> String:
 	if not z is Dictionary or z.keys().any(func(k): return str(k) not in KEYS): return "zone accepts only %s." % ", ".join(KEYS)
 	if str(spell.get("target", "")) not in ["area", "cone"] or not SharedSpell.has_effect(spell, "area_selection"): return "A zone needs an area spell with area_selection."
 	if not bool(spell.get("concentration", false)) and not spell.has("duration_seconds"): return "A zone needs Concentration or duration_seconds."
-	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas"]:
+	if z.has("light"):
+		var light: Variant = z.light
+		if not light is Dictionary or light.keys().any(func(k): return str(k) not in ["bright_feet", "dim_feet"]) or not SharedSpell._integer(light.get("bright_feet"), 0, 1000) or not SharedSpell._integer(light.get("dim_feet"), 1, 1000) or int(light.dim_feet) < int(light.bright_feet): return "zone light needs bright_feet and a dim_feet (total radius) at least as large."
+	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness"]:
 		if z.has(flag) and not z[flag] is bool: return "zone %s must be a boolean." % flag
 	if z.has("obscured") and str(z.obscured) != "heavy": return "zone obscured supports only heavy."
 	for list_key in ["conditions_inside", "damage_immunities_inside"]:
@@ -91,6 +94,9 @@ static func create(cast: SpellCastContext) -> String:
 	if bool(cast.caster.concentrating_on.get("spell_id", "") == cast.spell.id): cast.caster.concentrating_on["%s_source_id" % str(cast.spell.id)] = source_id
 	_apply_area_flags(zones, zone)
 	if bool(z.get("disperses_gas", false)): _disperse_gas(zones, zone)
+	if bool(z.get("dispels_darkness", false)):
+		var dispelled := SpellZoneTerrain.dispel_darkness_in_area(zones, cast.targets)
+		if dispelled > 0: zones.hud.add_log("%s dispels %d magical Darkness area%s." % [str(cast.spell.get("name", "The light")), dispelled, "" if dispelled == 1 else "s"])
 	refresh_inside(zones)
 	zones.hud.add_log("[color=olive]%s fills its area.[/color]" % str(cast.spell.get("name", "The spell")))
 	zones.refresh_grid.call()
@@ -119,6 +125,14 @@ static func _disperse_gas(zones: CombatSpellZones, zone: Dictionary) -> void:
 			var caster := zones._spell_zone_caster(other)
 			if caster != null and str(caster.concentrating_on.get("spell_id", "")) == str(other.spell_id): zones.end_concentration.call(caster)
 			else: zones._remove_spell_zone(str(other_id))
+
+
+## Light a shared zone sheds from its center, as {bright, dim} radii in hexes.
+static func light_hexes(zone: Dictionary) -> Dictionary:
+	if not bool(zone.get("shared_zone", false)): return {}
+	var light: Variant = rule(DataLoader.get_spell(str(zone.get("spell_id", "")))).get("light")
+	if not light is Dictionary: return {}
+	return {"bright": int(ceil(int(light.bright_feet) / 5.0)), "dim": int(ceil(int(light.dim_feet) / 5.0))}
 
 
 ## Cleanup when the zone ends: its granted conditions end with it.

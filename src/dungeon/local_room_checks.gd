@@ -214,6 +214,67 @@ static func run(check: Callable) -> void:
 	check.call(created_water.get("success", false) and LocalRoomRules.get_object(state, "cistern").get("water_gallons", 0) == 20 and purifier.spell_slots["1"] == 1, "Create Water adds ten gallons to an open authored container")
 	var destroyed_water := LocalRoomRules.create_or_destroy_water(state, "cistern", "destroy", purifier)
 	check.call(destroyed_water.get("success", false) and LocalRoomRules.get_object(state, "cistern").get("water_gallons", 0) == 10 and purifier.spell_slots["1"] == 0, "Destroy Water removes up to ten gallons from the same container")
+	purifier.known_spells.append("create_food_and_water")
+	var no_slot_feast := LocalRoomRules.create_food_and_water(state, purifier)
+	purifier.spell_slots["3"] = 1
+	var feast_start: int = GameManager.campaign_elapsed_seconds
+	var feast := LocalRoomRules.create_food_and_water(state, purifier)
+	var feast_food := LocalRoomRules.get_object(state, "conjured_food_1")
+	var feast_water := LocalRoomRules.get_object(state, "conjured_water_1")
+	check.call(not no_slot_feast.get("success", true) and feast.get("success", false) and purifier.spell_slots["3"] == 0 and float(feast_food.get("food_servings", 0)) == 45.0 and float(feast_water.get("water_gallons", 0)) == 30.0 and int(feast_food.get("food_spoils_at_seconds", 0)) == feast_start + 86400 and not feast_water.has("food_spoils_at_seconds") and DungeonPersistence.local_error(JSON.parse_string(JSON.stringify(state))).is_empty(), "Create Food and Water needs a level 3 slot and conjures 45 lb of food that spoils in a day plus 30 gallons of water that never does")
+	state["party_positions"][purifier.character_id] = [feast_food["position"][0], feast_food["position"][1]]
+	var fresh_meal := LocalRoomRules.eat_food(state, "conjured_food_1", purifier, 1.0)
+	GameManager.campaign_elapsed_seconds = feast_start + 86400
+	var rotten_meal := LocalRoomRules.eat_food(state, "conjured_food_1", purifier, 1.0)
+	var water_after := LocalRoomRules.get_object(state, "conjured_water_1")
+	GameManager.campaign_elapsed_seconds = feast_start
+	state["party_positions"][purifier.character_id] = [1, 1]
+	purifier.food_eaten_today_pounds = 0.0 # the later portion check counts from zero
+	purifier.nourishment_until_seconds = 0
+	var smith := Character.new()
+	smith.initialize("Smith", "human", "wizard", AbilityScores.new())
+	smith.character_id = "corrosion_smith"
+	smith.known_spells.append("mending")
+	smith.inventory.add_item("component_pouch")
+	var armored := Character.new()
+	armored.initialize("Armored", "human", "fighter", AbilityScores.new())
+	armored.character_id = "corrosion_armored"
+	armored.inventory.add_item("chain_mail")
+	armored.inventory.equip(Inventory.Slot.BODY, "chain_mail")
+	armored.inventory.add_item("dagger")
+	armored.inventory.add_item("dagger")
+	armored.inventory.equip(Inventory.Slot.WEAPON, "dagger")
+	armored.inventory.equip(Inventory.Slot.OFFHAND, "dagger")
+	var ac_before := armored.get_ac()
+	var armor_copy := str(armored.inventory.copies.equipped.get(Inventory.Slot.BODY, ""))
+	var main_dagger := armored.inventory.attacking_copy_id("dagger")
+	var off_dagger := str(armored.inventory.copies.equipped.get(Inventory.Slot.OFFHAND, ""))
+	var first_hit := ItemCorrosionRules.corrode(armored, armor_copy)
+	var second_hit := ItemCorrosionRules.corrode(armored, armor_copy)
+	var ac_corroded := armored.get_ac()
+	ItemCorrosionRules.corrode(armored, main_dagger)
+	var dagger_points := [ItemCorrosionRules.points(armored, main_dagger), ItemCorrosionRules.points(armored, off_dagger), ItemCorrosionRules.weapon_penalty(armored, "dagger")]
+	state["party_positions"][smith.character_id] = [1, 1]
+	state["party_positions"][armored.character_id] = [1, 1]
+	var mend_party: Array = [smith, armored]
+	var mended := LocalRoomRules.mend_armor(state, smith, armored, mend_party)
+	var mended_again := LocalRoomRules.mend_armor(state, smith, armored, mend_party)
+	smith.known_spells.append("remove_curse")
+	armored.add_condition("cursed", 100)
+	var no_slot_curse := LocalRoomRules.remove_curse(state, smith, armored, mend_party)
+	smith.spell_slots["3"] = 1
+	var lifted := LocalRoomRules.remove_curse(state, smith, armored, mend_party)
+	var lifted_again := LocalRoomRules.remove_curse(state, smith, armored, mend_party)
+	check.call(not no_slot_curse.get("success", true) and lifted.get("success", false) and not armored.has_condition("cursed") and smith.spell_slots["3"] == 0 and not lifted_again.get("success", true), "Remove Curse in a room needs a touch and a level 3 slot, ends the creature's curse, and refuses when there is none")
+	state["party_positions"].erase(smith.character_id)
+	state["party_positions"].erase(armored.character_id)
+	var reloaded_armored := Character.new()
+	reloaded_armored.from_dict(armored.to_dict())
+	check.call(first_hit.get("success", false) and second_hit.get("level", 0) == 2 and ac_corroded == ac_before - 2 and dagger_points == [1, 0, 1] and mended.get("success", false) and mended.get("seconds", 0) == 60 and armored.get_ac() == ac_before and not mended_again.get("success", true) and ItemCorrosionRules.points(armored, main_dagger) == 1 and ItemCorrosionRules.points(reloaded_armored, main_dagger) == 1, "Acid corrodes only the exact armor or weapon copy hit, stacks, Mending clears armor but not weapon damage, and it saves")
+	var breaking := ItemCorrosionRules.corrode(armored, main_dagger)
+	for i in 3: breaking = ItemCorrosionRules.corrode(armored, main_dagger)
+	check.call(breaking.get("destroyed", false) and armored.inventory.get_instance(main_dagger).is_empty() and not armored.inventory.get_instance(off_dagger).is_empty(), "Five points of corrosion destroy that one copy and leave its twin")
+	check.call(fresh_meal.get("success", false) and not rotten_meal.get("success", true) and float(feast_food.get("food_servings", 1)) == 0.0 and float(water_after.get("water_gallons", 0)) == 30.0, "Conjured food can be eaten while fresh, is gone after 24 hours, and the conjured water is still there")
 	purifier.spell_slots["1"] = 3
 	var far_area := LocalRoomRules.create_or_destroy_water_area(state, "rain", Vector2i(999, 999), purifier, [purifier])
 	check.call(not far_area.get("success", true) and purifier.spell_slots["1"] == 3, "Create or Destroy Water refuses an out-of-room area without spending a slot")

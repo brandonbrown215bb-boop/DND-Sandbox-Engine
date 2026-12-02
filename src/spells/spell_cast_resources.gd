@@ -200,6 +200,7 @@ static func commit_spell_resource(cast: SpellCastContext) -> bool:
 			cast.hud.add_log("The %s expended its last charge (roll %d)." % [item_name, int(receipt.roll)])
 		else:
 			cast.hud.add_log("The %s expended its last charge." % item_name)
+	var created_slot_paid := false
 	var selected_item_payment := str(cast.spell.get("_spell_payment_kind", "")) == "item_charges"
 	if selected_item_payment:
 		var permission := SpellPermissionRules.selected_permission(cast.caster, cast.spell)
@@ -272,6 +273,7 @@ static func commit_spell_resource(cast: SpellCastContext) -> bool:
 			cast.slot_level_used = int(slot_result.get("slot_level", cast.spell_level))
 			cast.incoming_slot_spent = not bool(slot_result.get("slot_recalled", false))
 			cast.incoming_slot_pool_id = str(slot_result.get("slot_pool_id", "ordinary"))
+			created_slot_paid = bool(slot_result.get("created_slot", false))
 			if slot_result.get("slot_recalled", false):
 				cast.hud.add_log("[color=cyan]%s's Boon of Spell Recall preserves the level %d slot.[/color]" % [cast.caster.character_name, int(slot_result.get("slot_level", cast.spell_level))])
 			else:
@@ -291,7 +293,7 @@ static func commit_spell_resource(cast: SpellCastContext) -> bool:
 		SorcererRules.mark_spell_cast_this_turn(cast.caster, cast.spell)
 	if bool(cast.spell.get("_metamagic_quickened", false)):
 		cast.caster.feature_uses["sorcerer_quickened_spell_cast_this_turn"] = true
-	cast.payment_receipt = CastInterruptionRules.payment_receipt(cast.caster, cast.spell, {"slot_level":cast.slot_level_used,"slot_pool_id":cast.incoming_slot_pool_id,"slot_recalled":not cast.incoming_slot_spent} if cast.incoming_slot_spent or cast.spell.get("_spell_payment_kind", "") == "slot" else {}, payment_permission)
+	cast.payment_receipt = CastInterruptionRules.payment_receipt(cast.caster, cast.spell, {"slot_level":cast.slot_level_used,"slot_pool_id":cast.incoming_slot_pool_id,"slot_recalled":not cast.incoming_slot_spent,"created_slot":created_slot_paid} if cast.incoming_slot_spent or cast.spell.get("_spell_payment_kind", "") == "slot" else {}, payment_permission)
 	if "V" in cast.spell.get("components", []): CombatAction.reveal_hidden_attacker(cast.caster)
 	FamiliarSpellDelivery.commit(cast)
 	# Slow-style: a spell with a Somatic component fails 25% of the time; its slot and action are still spent.

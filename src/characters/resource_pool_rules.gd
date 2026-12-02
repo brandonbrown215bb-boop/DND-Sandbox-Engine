@@ -57,6 +57,7 @@ static func definition_error(definition: Dictionary) -> String:
 		if trigger in CombatPoolRecovery.TRIGGERS:
 			var combat_error := CombatPoolRecovery.policy_error(recovery[trigger])
 			if not combat_error.is_empty(): return combat_error
+			if recovery[trigger].get("mode") == "recharge_roll" and trigger != "turn_started": return "Recharge rolls require the actor's turn start."
 			if pool.has("die_size"): return "Combat-event recovery currently requires a numeric pool."
 			continue
 		if trigger in CAMPAIGN_RECOVERY_TRIGGERS:
@@ -312,6 +313,21 @@ static func _reserved_quantity(character: Character, source_instance_id: String)
 static func exchange(character: Character, payment_source_id: String, restoration_source_id: String, payment_definition_id: String, payment_amount: int, restoration_definition_id: String, restoration_amount: int, commit: bool = true, allow_party_recipient: bool = false) -> Dictionary:
 	if character == null or payment_source_id.strip_edges().is_empty() or restoration_source_id.strip_edges().is_empty():
 		return {"success": false, "message": "An exchange requires exact payment and restoration sources."}
+	if restoration_definition_id == "spell_slots:created":
+		var slot := _slot_exchange_source(restoration_source_id)
+		var level := int(slot.get("level", 0))
+		var payment := _owned_pool(character, payment_source_id)
+		if allow_party_recipient or slot.get("pool_id") != "ordinary" or payment.is_empty() or payment.has("die_size") or payment.get("definition_id") != payment_definition_id:
+			return {"success": false, "message": "Choose an owned numeric payment and an ordinary created-slot destination."}
+		if not _integer(payment_amount, 1, MAX_CAPACITY) or int(availability(character, payment_source_id).get("spendable", 0)) < payment_amount or not SpellSlotRules.can_create(character, level, restoration_amount):
+			return {"success": false, "message": "The selected payment is insufficient or the created slots would exceed capacity."}
+		if commit:
+			var paid := spend(character, payment_source_id, payment_amount)
+			if not paid.get("success", false):
+				return paid
+			SpellSlotRules.create(character, level, restoration_amount)
+		return {"success": true, "payment_current": int(payment.current) - payment_amount, "restoration_current": SpellSlotRules.remaining(character, "ordinary", level) + (0 if commit else restoration_amount), "payment_source_instance_id": payment_source_id, "restoration_source_instance_id": restoration_source_id, "restoration_character_id": character.character_id, "captured_dice_spent": [], "inventory_copies_spent": []}
+
 	var slot_payment := _slot_exchange_source(payment_source_id)
 	var using_slot := not slot_payment.is_empty()
 	var inventory_payment := _inventory_exchange_source(payment_source_id)
@@ -383,6 +399,13 @@ static func exchange(character: Character, payment_source_id: String, restoratio
 static func exchange_restoration_sources(character: Character, payment_source_id: String, exchange_definition: Dictionary) -> Array[String]:
 	var result: Array[String] = []
 	var allow_party := str(exchange_definition.get("restoration_recipient", "self")) == "party_member"
+	if exchange_definition.get("restoration_pool_id") == "spell_slots:created":
+		var token := _slot_exchange_token("ordinary", int(exchange_definition.get("restoration_slot_level", 0)))
+		var check := exchange(character, payment_source_id, token, str(exchange_definition.get("payment_pool_id", "")), int(exchange_definition.get("payment_quantity", 0)), "spell_slots:created", int(exchange_definition.get("restoration_quantity", 0)), false, allow_party)
+		if check.get("success", false):
+			result.append(token)
+		return result
+
 	for recipient in _exchange_recipients(character, allow_party):
 		for source_id in source_instance_ids(recipient, str(exchange_definition.get("restoration_pool_id", ""))):
 			var choice_id := source_id if recipient == character else _party_pool_token(recipient.character_id, source_id)
@@ -419,6 +442,9 @@ static func exchange_payment_sources(character: Character, exchange_definition: 
 
 
 static func exchange_restoration_label(character: Character, source_id: String) -> String:
+	var slot := _slot_exchange_source(source_id)
+	if not slot.is_empty():
+		return "Create level %d spell slot" % int(slot.level)
 	var destination := _party_pool_destination(source_id)
 	if destination.is_empty(): return "Restore to %s" % source_id
 	var recipient: Character = PartyManager.characters.get(str(destination.character_id)) as Character

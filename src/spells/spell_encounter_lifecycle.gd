@@ -134,6 +134,8 @@ static func _end_concentration(cast: SpellCastContext, caster: Character) -> voi
 	var spell_id := str(caster.concentrating_on.get("spell_id", ""))
 	if cast != null and cast.areas != null:
 		cast.areas.end_area_concentration(caster)
+	if spell_id in ["silent_image", "major_image"] and cast != null and cast.minor_illusion_markers != null:
+		cast.minor_illusion_markers.erase(caster.character_id)
 	if spell_id == "dancing_lights":
 		if cast != null and cast.dancing_light_sets != null:
 			cast.dancing_light_sets.erase(caster.character_id)
@@ -231,6 +233,7 @@ static func _check_concentration_save(cast: SpellCastContext, character: Charact
 	var save_decisions: Dictionary = {}
 	if cast != null and cast.collect_roll_token_decision.is_valid():
 		save_decisions.merge(await cast.collect_roll_token_decision.call(character, "save", "CON concentration save"), true)
+		if character.concentrating_on.is_empty() or not character.is_alive or character.current_hp <= 0: return
 	var save_test := character.saving_throw_test_to_dc("CON", dc, bool(character.concentrating_on.get("extended_spell", false)), false, save_decisions)
 	var roll := int(save_test.get("total", 0))
 	var success: bool = roll >= dc
@@ -241,6 +244,7 @@ static func _check_concentration_save(cast: SpellCastContext, character: Charact
 		if cast != null and cast.hud != null and cast.owner_label_for_character.is_valid():
 			var owner_label: String = cast.owner_label_for_character.call(character)
 			accepted = await cast.hud.request_reaction(owner_label, "stroke_of_luck", "If this concentration save fails, turn its d20 into a 20?", "Use Stroke of Luck on this save?", "Turn the d20 into 20", "Stroke of Luck — %s" % owner_label)
+			if character.concentrating_on.is_empty() or not character.is_alive or character.current_hp <= 0: return
 			has_decision = true
 		elif cast != null and cast.decisions != null:
 			var dec = SpellDamageRolls.get_concentration_decision(cast.decisions, character, "stroke_of_luck", cast.caster)
@@ -261,6 +265,7 @@ static func _check_concentration_save(cast: SpellCastContext, character: Charact
 			var die := str(character.feature_uses.get("bardic_inspiration_die", "1d6"))
 			var owner_label: String = cast.owner_label_for_character.call(character)
 			accepted = await cast.hud.request_reaction(owner_label, "bardic_inspiration", "If your concentration save still fails, add %s to the roll?" % die, "Save Bardic Inspiration for this save?", "Use Inspiration", "Bardic Inspiration — %s" % owner_label)
+			if character.concentrating_on.is_empty() or not character.is_alive or character.current_hp <= 0: return
 			has_decision = true
 		elif cast != null and cast.decisions != null:
 			var dec = SpellDamageRolls.get_concentration_decision(cast.decisions, character, "bardic_inspiration", cast.caster)

@@ -222,8 +222,16 @@ off-list, duplicate or over-level picks. Free casts use source
 (including Pact Magic) can pay instead. A non-Cleric can't use a Holy Symbol
 as the focus for these spells.
 
-Limits: Book topics and the Holy Symbol form are not represented. A Fighter
-cannot swap a training skill onto a background skill.
+Holy Symbol form (CXM-03): Cleric and Paladin pick Amulet, Emblem or Reliquary
+through the generic `holy_symbol_form` starting-item slot (default Amulet; the GP
+option grants none). `Inventory.has_focus_form(item_id)` accepts the item or any
+item sharing its `spellcasting_focus_kind`, so Channel Divinity and Preserve Life's
+`requires_item: holy_symbol` accept any form. Saves written before the slot existed
+have no pick; checking them fills in the default, so they stay valid. The Warlock's
+Book (occult lore) is its own catalog item, so no separate topic is stored.
+
+Limits: A Fighter cannot swap a training skill onto a background skill. Background
+packages belong to CXM-04.
 
 ## Feature choices
 

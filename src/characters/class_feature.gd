@@ -32,12 +32,18 @@ static func content_error(feature: Dictionary) -> String:
 		if not exchange is Dictionary:
 			return "A resource exchange must be an object."
 		for field in exchange:
-			if field not in ["payment_pool_id", "payment_quantity", "restoration_pool_id", "restoration_quantity", "restoration_recipient"]:
+			if field not in ["payment_pool_id", "payment_quantity", "restoration_pool_id", "restoration_quantity", "restoration_recipient", "restoration_slot_level"]:
 				return "Resource exchange contains an unsupported field."
 		if str(exchange.get("restoration_recipient", "self")) not in ["self", "party_member"]:
 			return "Resource exchange recipient must be self or an active party member."
 		var payment_id := str(exchange.get("payment_pool_id", "")).strip_edges()
 		var slot_payment := payment_id in ["spell_slots:ordinary", "spell_slots:pact"]
+		if exchange.get("restoration_pool_id") == "spell_slots:created":
+			if slot_payment or payment_id.begins_with("inventory:") or exchange.get("restoration_recipient", "self") != "self" or not ResourcePoolRules._integer(exchange.get("restoration_slot_level"), 1, 5):
+				return "Created-slot exchanges require a numeric payment, self recipient and a level from 1 to 5."
+		elif exchange.has("restoration_slot_level"):
+			return "Only created-slot exchanges declare a destination level."
+
 		# Classes load before items. Resolve item existence when offering/committing.
 		if payment_id.begins_with("inventory:") and (payment_id.trim_prefix("inventory:").strip_edges().is_empty() or not ResourcePoolRules._integer(exchange.get("payment_quantity", null), 1, Inventory.MAX_BACKPACK_SIZE)):
 			return "Inventory exchange requires an item ID and a backpack quantity from 1 to 40."
@@ -54,6 +60,8 @@ static func content_error(feature: Dictionary) -> String:
 		for field in ["resource_id", "uses", "uses_by_level", "uses_ability", "uses_per", "minimum_uses", "short_rest_recovery"]:
 			if feature.has(field):
 				return "A resource-pool activation cannot also declare legacy resource field '%s'." % field
+	if feature.has("activation_seconds") and (has_exchange or feature.get("action_cost") != "free" or not ResourcePoolRules._integer(feature.activation_seconds, 1, 3600)):
+		return "A timed activation requires a duration from 1 to 3600 seconds and no combat action cost."
 	if feature.has("requires_no_heavy_armor") and not feature["requires_no_heavy_armor"] is bool:
 		return "Armor requirements must be boolean"
 	if feature.get("action_cost", "") not in ["action", "magic_action", "bonus_action", "free"]:
@@ -428,10 +436,17 @@ static func availability(character: Character, feature: Dictionary, budget: Comb
 	if str(owned.get("id", "")) == "barbarian_rage" and character.has_condition("raging"):
 		cost = 0
 	var action := str(owned.get("action_cost", "action"))
+	if error.is_empty() and owned.has("activation_seconds") and (budget != null or GameManager.current_state == GameManager.GameState.COMBAT or character.current_hp <= 0 or character.is_dead() or CombatAction.is_incapacitated(character)):
+		error = "This feature requires uninterrupted time outside combat."
 	if error.is_empty() and owned.has("resource_pool") and exact_source_id.is_empty():
 		error = "Activation requires its exact source-instance identity."
 	if error.is_empty():
 		for effect in owned.get("effects", []):
+			if str(effect.get("type", "")) == "pact_magic_recovery":
+				var maximum := SpellSlotRules.pact_maximum(character)
+				if maximum.is_empty() or not maximum.keys().any(func(key): return SpellSlotRules.remaining(character, "pact", int(key)) < int(maximum[key])):
+					error = "No expended Pact Magic slots."
+					break
 			if str(effect.get("type", "")) == "timed_protection":
 				error=ProtectionRules.activation_error(character,owned,exact_source_id,effect)
 				if not error.is_empty(): break
@@ -507,6 +522,8 @@ static func execute(character: Character, feature: Dictionary, target = null, bu
 			var payment_source_id := str(feature.get("selected_payment_source_instance_id", ""))
 			var restoration_source_id := str(feature.get("selected_restoration_source_instance_id", ""))
 			var exchange: Dictionary = feature["resource_exchange"]
+			if restoration_source_id not in ResourcePoolRules.exchange_restoration_sources(character, payment_source_id, exchange):
+				return {"success": false, "message": "The selected exchange is no longer available."}
 			var exchanged := ResourcePoolRules.exchange(character, payment_source_id, restoration_source_id, str(exchange["payment_pool_id"]), int(exchange["payment_quantity"]), str(exchange["restoration_pool_id"]), int(exchange["restoration_quantity"]), true, str(exchange.get("restoration_recipient", "self")) == "party_member")
 			if not exchanged.get("success", false):
 				return exchanged
@@ -520,6 +537,12 @@ static func execute(character: Character, feature: Dictionary, target = null, bu
 			budget.spend("bonus_action")
 		BarbarianRules.maintain_rage(character)
 		return {"success": true, "rage_extended": true, "results": [{"message": "%s extends Rage." % character.character_name}]}
+
+	if feature.has("activation_seconds"):
+		GameManager.advance_campaign_time(int(feature.activation_seconds))
+		var completed := availability(character, feature, null, exact_source_id, selected_pool_quantity)
+		if not completed.get("available", false):
+			return {"success": false, "message": completed.reason}
 
 	# Check if the character has uses remaining
 	if sorcery_incarnate_reactivation and budget != null and not budget.can_spend(str(feature.get("action_cost", "action"))):

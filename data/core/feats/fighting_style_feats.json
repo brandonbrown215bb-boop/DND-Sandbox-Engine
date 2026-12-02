@@ -1,0 +1,70 @@
+[
+  {
+    "id": "archery",
+    "name": "Archery",
+    "category": "fighting_style",
+    "description": "You gain a +2 bonus to attack rolls you make with ranged weapons.",
+    "fighting_style": "archery",
+    "prerequisite": {
+      "features_any": [
+        "fighter_fighting_style",
+        "paladin_fighting_style",
+        "ranger_fighting_style"
+      ]
+    },
+    "source": "SRD 5.2.1 p.87-88 Fighting Style Feats: Archery",
+    "source_note": "The style's combat effect already exists; owning this feat counts as having the style.",
+    "features": []
+  },
+  {
+    "id": "defense",
+    "name": "Defense",
+    "category": "fighting_style",
+    "description": "While you are wearing Light, Medium or Heavy armor, you gain a +1 bonus to Armor Class.",
+    "fighting_style": "defense",
+    "prerequisite": {
+      "features_any": [
+        "fighter_fighting_style",
+        "paladin_fighting_style",
+        "ranger_fighting_style"
+      ]
+    },
+    "source": "SRD 5.2.1 p.87-88 Fighting Style Feats: Defense",
+    "source_note": "The style's combat effect already exists; owning this feat counts as having the style.",
+    "features": []
+  },
+  {
+    "id": "great_weapon_fighting",
+    "name": "Great Weapon Fighting",
+    "category": "fighting_style",
+    "description": "When you roll a 1 or 2 on a damage die for an attack with a Two-Handed or Versatile melee weapon in two hands, you can treat the roll as a 3.",
+    "fighting_style": "great_weapon_fighting",
+    "prerequisite": {
+      "features_any": [
+        "fighter_fighting_style",
+        "paladin_fighting_style",
+        "ranger_fighting_style"
+      ]
+    },
+    "source": "SRD 5.2.1 p.87-88 Fighting Style Feats: Great Weapon Fighting",
+    "source_note": "The style's combat effect already exists; owning this feat counts as having the style.",
+    "features": []
+  },
+  {
+    "id": "two_weapon_fighting",
+    "name": "Two-Weapon Fighting",
+    "category": "fighting_style",
+    "description": "When you make an extra attack with a Light weapon, you can add your ability modifier to the damage of that attack.",
+    "fighting_style": "two_weapon_fighting",
+    "prerequisite": {
+      "features_any": [
+        "fighter_fighting_style",
+        "paladin_fighting_style",
+        "ranger_fighting_style"
+      ]
+    },
+    "source": "SRD 5.2.1 p.87-88 Fighting Style Feats: Two-Weapon Fighting",
+    "source_note": "The style's combat effect already exists; owning this feat counts as having the style.",
+    "features": []
+  }
+]

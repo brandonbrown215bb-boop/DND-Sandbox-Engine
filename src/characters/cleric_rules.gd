@@ -153,7 +153,7 @@ static func can_receive_spark(target) -> bool:
 static func channel_divinity_error(cleric: Character) -> String:
 	if cleric == null or not cleric.is_alive or CombatAction.is_incapacitated(cleric):
 		return "Channel Divinity requires a conscious Cleric able to act."
-	if not cleric.inventory.has_item("holy_symbol"):
+	if not cleric.inventory.has_focus_form("holy_symbol"):
 		return "Channel Divinity requires a Holy Symbol."
 	if int(cleric.feature_uses.get("cleric_channel_divinity", 0)) <= 0:
 		return "No Channel Divinity uses remain."

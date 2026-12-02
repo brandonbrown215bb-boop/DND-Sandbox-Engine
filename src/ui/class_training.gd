@@ -78,6 +78,23 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 		_build_wizard_mastery_choices(c, refresh)
 		_build_wizard_signature_choices(c, refresh)
 		_build_wizard_spell_copy(c, refresh)
+	for feature in c.features:
+		if not feature.has("activation_seconds"):
+			continue
+		var timed_feature: Dictionary = feature
+		var activate := Button.new()
+		activate.text = "%s (%d seconds)" % [str(feature.name), int(feature.activation_seconds)]
+		var availability := ClassFeature.availability(c, feature)
+		activate.disabled = not availability.available
+		activate.tooltip_text = str(feature.get("description", "")) if availability.available else str(availability.reason)
+		activate.pressed.connect(func():
+			var result := ClassFeature.execute(c, timed_feature)
+			if result.get("success", false):
+				var results: Array = result.get("results", [])
+				ritual_completed.emit(str(results[0].get("message", result.message)) if not results.is_empty() else str(result.message))
+				refresh.call()
+		)
+		add_child(activate)
 	_build_rituals(c, refresh, ritual_message)
 	if c.class_id == "warlock":
 		_build_warlock_invocations(c, refresh)
@@ -895,17 +912,17 @@ func _build_sorcerer_font_of_magic(c: Character, refresh: Callable) -> void:
 	var conversion_row := HBoxContainer.new()
 	add_child(conversion_row)
 	var slot_selector := OptionButton.new()
-	for key in c.spell_slots:
-		if int(c.spell_slots[key]) > 0:
-			slot_selector.add_item("Level %s (%d slots)" % [key, int(c.spell_slots[key])])
-			slot_selector.set_item_metadata(slot_selector.item_count - 1, int(key))
+	for slot in SorcererRules.available_slot_conversions(c):
+		slot_selector.add_item("%s level %d (%d remaining)" % ["Pact" if slot.pool_id == "pact" else "Ordinary", int(slot.level), int(slot.remaining)])
+		slot_selector.set_item_metadata(slot_selector.item_count - 1, slot)
 	conversion_row.add_child(slot_selector)
 	var convert := Button.new()
 	convert.text = "Convert slot to points"
 	convert.disabled = slot_selector.item_count == 0 or c.get_sorcery_points() >= c.get_max_sorcery_points()
 	convert.pressed.connect(func():
 		if slot_selector.selected >= 0:
-			var result := SorcererRules.convert_slot_to_points(c, int(slot_selector.get_item_metadata(slot_selector.selected)))
+			var slot: Dictionary = slot_selector.get_item_metadata(slot_selector.selected)
+			var result := SorcererRules.convert_slot_to_points(c, int(slot.level), str(slot.pool_id))
 			if result.get("success", false):
 				refresh.call()
 	)
@@ -913,10 +930,9 @@ func _build_sorcerer_font_of_magic(c: Character, refresh: Callable) -> void:
 	var creation_row := HBoxContainer.new()
 	add_child(creation_row)
 	var create_selector := OptionButton.new()
-	for slot_level in SorcererRules.SLOT_POINT_COSTS:
-		if c.level >= int(SorcererRules.SLOT_MINIMUM_LEVELS[slot_level]) and slot_level <= c.get_max_spell_slot_level():
-			create_selector.add_item("Level %d slot (%d points)" % [slot_level, int(SorcererRules.SLOT_POINT_COSTS[slot_level])])
-			create_selector.set_item_metadata(create_selector.item_count - 1, slot_level)
+	for slot_level in SorcererRules.available_created_slot_levels(c):
+		create_selector.add_item("Level %d slot (%d points)" % [slot_level, int(SorcererRules.SLOT_POINT_COSTS[slot_level])])
+		create_selector.set_item_metadata(create_selector.item_count - 1, slot_level)
 	creation_row.add_child(create_selector)
 	var create := Button.new()
 	create.text = "Create spell slot"

@@ -330,8 +330,8 @@ func _perform_roll(check_data: Dictionary, option_or_event: Dictionary, authored
 		if not _is_current_roll(roll_generation, roll_owner):
 			return
 		if decision["accepted"]:
-			var tactical := FighterRules.tactical_mind(roll_owner, int(result["total"])-int(result.get("authored_floor_adjustment",0)), result["dc"])
-			result["total"] = int(tactical["total"])+int(result.get("authored_floor_adjustment",0))
+			var tactical := FighterRules.tactical_mind(roll_owner, int(result["total"]), result["dc"], true)
+			result["total"] = int(tactical["total"])
 			result["modifier"] += tactical["bonus"]
 			result["check_bonus_dice"].append({"source": "fighter_tactical_mind", "label": "Tactical Mind", "sides": 10, "value": int(tactical["bonus"]), "roll": tactical.get("roll_details", {}).duplicate(true), "included_in_modifier": true, "applied_before_total_floor": false, "payment_already_settled": bool(tactical.get("spent", false))})
 			result["success"] = result["total"] >= result["dc"]
@@ -408,6 +408,16 @@ func _perform_roll(check_data: Dictionary, option_or_event: Dictionary, authored
 	if not _is_current_roll(roll_generation, roll_owner):
 		return
 	CheckFloorRules.finish(result)
+	if bool(result.get("success", false)):
+		for bonus in result.get("check_bonus_dice", []):
+			if bonus is Dictionary and str(bonus.get("source", "")) == "fighter_tactical_mind" and int(bonus.get("value", 0)) > 0:
+				bonus["payment_already_settled"] = roll_owner.use_feature("fighter_second_wind")
+				if not bonus.payment_already_settled:
+					result["total"] -= int(bonus.value)
+					result["modifier"] -= int(bonus.value)
+					result["check_bonus_dice"].erase(bonus)
+					CheckFloorRules.finish(result)
+				break
 	last_skill_check_result = result.duplicate(true)
 	roll_result_lbl.text = "Rolled: %d + %d%s%s = %d!%s" % [result["natural_roll"], result["modifier"], inspiration_note, post_roll_note, result["total"], stroke_note]
 	if not result.get("floor_sources", []).is_empty():

@@ -2,7 +2,7 @@
 class_name LightSourceRules
 extends RefCounted
 
-const KEYS := ["bright_radius_feet", "dim_radius_feet", "duration_seconds", "fuel_item_id", "fuel_kind", "enclosed"]
+const KEYS := ["bright_radius_feet", "dim_radius_feet", "duration_seconds", "fuel_item_id", "fuel_kind", "enclosed", "hoodable"]
 
 
 static func _whole(value: Variant, minimum: int = 0, maximum: int = 31536000) -> bool:
@@ -46,6 +46,8 @@ static func definition_error(item: Dictionary) -> String:
 		return "light_source fuel_kind must be a nonempty string"
 	if ls.has("enclosed") and not ls.get("enclosed") is bool:
 		return "light_source enclosed must be a boolean"
+	if ls.has("hoodable") and not ls.get("hoodable") is bool:
+		return "light_source hoodable must be a boolean"
 	return ""
 
 
@@ -57,13 +59,15 @@ static func record_error(record: Variant) -> String:
 	if not state_var is Dictionary:
 		return "light source state is malformed"
 	var state: Dictionary = state_var
-	if not state.has("light_source_lit") and not state.has("light_source_remaining_seconds"):
+	if not state.has("light_source_lit") and not state.has("light_source_remaining_seconds") and not state.has("light_source_hooded"):
 		return ""
 	var ls := policy(str(rec.get("definition_id", "")))
 	if ls.is_empty():
 		return "light source state is saved on an item without a light_source policy"
 	if state.has("light_source_lit") and not state.get("light_source_lit") is bool:
 		return "light_source_lit must be a boolean"
+	if state.has("light_source_hooded") and (not state.get("light_source_hooded") is bool or not bool(ls.get("hoodable", false))):
+		return "light_source_hooded must be a boolean on a hoodable light"
 	var max_seconds := int(ls.get("duration_seconds", 0))
 	if state.has("light_source_remaining_seconds"):
 		if not _whole(state.get("light_source_remaining_seconds"), 0, max_seconds):
@@ -77,6 +81,11 @@ static func record_error(record: Variant) -> String:
 static func is_lit(record: Dictionary) -> bool:
 	var state: Dictionary = record.get("state", {})
 	return bool(state.get("light_source_lit", false)) and int(state.get("light_source_remaining_seconds", 0)) > 0
+
+
+## A hoodable lantern with its hood down gives only Dim Light in 5 feet.
+static func is_hooded(record: Dictionary) -> bool:
+	return bool(record.get("state", {}).get("light_source_hooded", false)) and bool(policy(str(record.get("definition_id", ""))).get("hoodable", false))
 
 
 static func remaining_seconds(record: Dictionary) -> int:
@@ -94,7 +103,7 @@ static func describe(record: Dictionary) -> String:
 	if ls.is_empty():
 		return ""
 	var rem := remaining_seconds(record)
-	return "Light: %s (%d/%d s)." % ["lit" if is_lit(record) else "unlit", rem, int(ls.get("duration_seconds", 0))]
+	return "Light: %s%s (%d/%d s)." % ["lit" if is_lit(record) else "unlit", ", hood down" if is_hooded(record) else "", rem, int(ls.get("duration_seconds", 0))]
 
 
 static func bright_radius_hexes(record: Dictionary) -> int:
@@ -109,6 +118,8 @@ static func _radius_hexes(record: Dictionary, radius_key: String) -> int:
 	if not is_lit(record):
 		return 0
 	var light_source := policy(str(record.get("definition_id", "")))
+	if is_hooded(record):
+		return 0 if radius_key == "bright_radius_feet" else 1
 	var feet := maxi(0, int(light_source.get(radius_key, 0)))
 	return int(ceil(float(feet) / 5.0))
 
@@ -361,6 +372,23 @@ static func light(inventory: Inventory, id: String, fuel_id: String = "") -> Dic
 		"message": msg,
 		"results": [{"message": msg}]
 	}
+
+
+## Lower or raise the hood (a Bonus Action; the caller spends it).
+static func toggle_hood(inventory: Inventory, id: String) -> Dictionary:
+	if inventory == null: return {"success": false, "message": "No inventory is available."}
+	if _owner_unable(inventory): return {"success": false, "message": "That character cannot handle a light source now."}
+	var record := inventory.get_instance(id)
+	var definition := str(record.get("definition_id", ""))
+	var name := str(DataLoader.get_item(definition).get("name", definition))
+	if record.is_empty() or not bool(policy(definition).get("hoodable", false)):
+		return {"success": false, "message": "%s has no hood." % name}
+	var state: Dictionary = record.get("state", {}).duplicate(true)
+	var lowered := not bool(state.get("light_source_hooded", false))
+	state["light_source_hooded"] = lowered
+	record["state"] = state
+	inventory.update_instance(record)
+	return {"success": true, "hooded": lowered, "message": "%s's hood is %s." % [name, "lowered (Dim Light in 5 feet only)" if lowered else "raised"]}
 
 
 static func extinguish(inventory: Inventory, id: String) -> Dictionary:

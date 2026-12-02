@@ -1,0 +1,27 @@
+[
+  {
+    "id": "net",
+    "name": "Net",
+    "binding": {
+      "application": "throw",
+      "range": 3,
+      "escape": {
+        "STR": 10
+      },
+      "rescue": true,
+      "hp": 5,
+      "ac": 10,
+      "damage_immunities": [
+        "bludgeoning",
+        "poison",
+        "psychic"
+      ]
+    },
+    "attack_unit_substitution": {
+      "units": 1
+    },
+    "description": "Replace one Attack with a throw at a visible creature within 15 feet. On a failed Dexterity save, the Net restrains a Large or smaller target. A DC 10 Athletics check or destroying the Net frees it.",
+    "type": "tool",
+    "value": 1
+  }
+]

@@ -1,0 +1,308 @@
+## CXM-30 checks: single-target cantrips against exact room objects.
+class_name Cxm30Checks
+extends RefCounted
+
+static func _room(caster: Character) -> Dictionary:
+	var objects := [
+		{"id": "crate_a", "name": "Crate A", "kind": "loose", "position": [2, 0], "hp": 40, "max_hp": 40, "contents": []},
+		{"id": "crate_b", "name": "Crate B", "kind": "loose", "position": [2, 0], "hp": 40, "max_hp": 40, "contents": []},
+		{"id": "magic_crate", "name": "Magic crate", "kind": "loose", "position": [2, 0], "hp": 40, "max_hp": 40, "contents": [], "magical": true},
+		{"id": "worn_cloak", "name": "Worn cloak", "kind": "loose", "position": [2, 0], "hp": 40, "max_hp": 40, "contents": [], "worn": true}]
+	return {"id": "cxm30:room", "cells": [[0, 0], [1, 0], [2, 0], [3, 0]], "walls": [], "party_positions": {caster.character_id: [0, 0]}, "objects": objects}
+
+
+static func _hero(klass: String, level: int, spell: String) -> Character:
+	var c := Character.new()
+	c.initialize("CXM30 " + klass, "human", klass, AbilityScores.new(), "gold", {})
+	while c.level < level: c.level_up()
+	c.character_id = "cxm30:" + klass
+	c.known_spells.assign([spell])
+	c.ability_scores.charisma = 30
+	return c
+
+
+static func run(check: Callable) -> void:
+	for pair in [["sorcerer", 1, "sorcerous_burst"], ["warlock", 5, "eldritch_blast"]]:
+		var spell_id: String = pair[2]
+		var spell := DataLoader.get_spell(spell_id)
+		check.call(LocalRoomSharedSpells.object_spell(spell), "CXM-30 %s can target room objects" % spell_id)
+		var caster := _hero(pair[0], pair[1], spell_id)
+		var room := _room(caster)
+		var grid := PerceptionChecks.grid()
+		var party := [caster]
+		check.call(not LocalRoomSharedSpells.cast_object(room, caster, spell_id, "magic_crate", party, grid).get("success", false), "CXM-30 %s refuses a magical object" % spell_id)
+		check.call(not LocalRoomSharedSpells.cast_object(room, caster, spell_id, "worn_cloak", party, grid).get("success", false), "CXM-30 %s refuses a worn object" % spell_id)
+		var hurt := false
+		var attempts := 0
+		while attempts < 40 and not hurt:
+			attempts += 1
+			LocalRoomSharedSpells.cast_object(room, caster, spell_id, "crate_a", party, grid)
+			hurt = int(LocalRoomRules.get_object(room, "crate_a").hp) < 40
+		check.call(hurt, "CXM-30 %s eventually damages the chosen object (%d casts)" % [spell_id, attempts])
+		check.call(int(LocalRoomRules.get_object(room, "crate_b").hp) == 40 and int(LocalRoomRules.get_object(room, "magic_crate").hp) == 40, "CXM-30 %s leaves the other objects in the same cell untouched" % spell_id)
+		grid.free()
+	var fire := DataLoader.get_spell("sorcerous_burst").duplicate(true)
+	check.call(not CombatObjectRules.spell_ignites(fire), "CXM-30 Sorcerous Burst on its default acid doesn't light anything")
+	fire["damage_type"] = "fire"
+	check.call(CombatObjectRules.spell_ignites(fire), "CXM-30 Sorcerous Burst set to fire lights flammable objects")
+	var brazier := {"id": "wood_box", "name": "Wood box", "kind": "loose", "material": "wood", "hp": 20, "max_hp": 20, "contents": []}
+	check.call(CombatObjectRules.ignite(brazier) and brazier.burning, "CXM-30 a wooden object catches fire")
+	check.call(not CombatObjectRules.ignite({"id": "worn", "material": "wood", "hp": 5, "max_hp": 5, "worn": true}), "CXM-30 a worn wooden object doesn't")
+
+
+## CXM-36: Vicious Mockery needs a target you can see OR hear.
+static func run_hearing(check: Callable) -> void:
+	var mockery := DataLoader.get_spell("vicious_mockery")
+	check.call(bool(mockery.get("requires_target_see_or_hear", false)) and SharedSpell.content_error(mockery).is_empty(), "CXM-36 Vicious Mockery is data-marked see-or-hear and still validates")
+	var bard := _hero("bard", 1, "vicious_mockery")
+	var goblin := Character.new()
+	goblin.initialize("CXM36 Goblin", "human", "fighter", AbilityScores.new(), "gold", {})
+	var grid := PerceptionChecks.grid()
+	var decisions := {"spell_visibility": {"grid": grid, "caster_position": Vector2i(0, 0), "target_position": Vector2i(2, 0)}}
+	check.call(CombatAction.validate_spell_target(bard, goblin, mockery, 10, decisions).get("success", false), "CXM-36 Mockery works on a target in plain view")
+	bard.add_condition("blinded", 10)
+	check.call(CombatAction.validate_spell_target(bard, goblin, mockery, 10, decisions).get("success", false), "CXM-36 a blinded bard can still hear the target and mock it")
+	bard.add_condition("deafened", 10)
+	check.call(not CombatAction.validate_spell_target(bard, goblin, mockery, 10, decisions).get("success", true), "CXM-36 a blinded and deafened bard can't")
+	bard.remove_condition("blinded")
+	check.call(CombatAction.validate_spell_target(bard, goblin, mockery, 10, decisions).get("success", false), "CXM-36 a deafened bard who can see the target can still mock it")
+	grid.free()
+
+
+## CXM-36: Starry Wisp glow and Faerie Fire outlining objects.
+static func run_light(check: Callable) -> void:
+	check.call(CombatPerception.condition_dim_light_radius_hexes({"conditions": {"starry_wisp": 2}}) == 2 and CombatPerception.condition_dim_light_radius_hexes({"conditions": {}}) == 0, "CXM-36 a Starry Wisp mark sheds Dim Light in a 10-foot radius")
+	var caster := _hero("bard", 1, "faerie_fire")
+	caster.concentrating_on = {"spell_id": "faerie_fire", "effect_source": "ff:1", "targets": []}
+	PartyManager.characters["cxm36:bard"] = caster
+	var crate := {"id": "ff_crate", "name": "Crate", "kind": "loose", "position": [2, 0], "hp": 20, "max_hp": 20, "contents": []}
+	var worn := {"id": "ff_worn", "name": "Cloak", "kind": "loose", "position": [2, 0], "hp": 20, "max_hp": 20, "contents": [], "worn": true}
+	check.call(CombatObjectRules.outline(crate, caster, "ff:1") and not CombatObjectRules.outline(worn, caster, "ff:1"), "CXM-36 Faerie Fire outlines an unattended object but not a worn one")
+	check.call(CombatObjectRules.is_outlined(crate) and CombatObjectRules.make_resolution_target(crate).conditions.has("outlined"), "CXM-36 an outlined object counts as outlined while the caster concentrates")
+	check.call(CombatAction.is_outlined_for(CombatObjectRules.make_resolution_target(crate), caster) and not CombatAction.is_outlined_for(CombatObjectRules.make_resolution_target(worn), caster), "CXM-36 attacks on an outlined object get Advantage; others don't")
+	var grid := PerceptionChecks.grid()
+	CombatPerception.configure_ambient_light(grid, "dark")
+	grid.entities.append({"hex_position": Vector2i(2, 0), "world_object": crate})
+	check.call(CombatPerception.illumination_level_at(grid, Vector2i(3, 0)) == "dim" and CombatPerception.illumination_level_at(grid, Vector2i(6, 0)) == "dark", "CXM-36 an outlined object sheds Dim Light 10 feet and no farther")
+	caster.concentrating_on = {}
+	check.call(not CombatObjectRules.is_outlined(crate) and not CombatObjectRules.make_resolution_target(crate).conditions.has("outlined") and CombatPerception.illumination_level_at(grid, Vector2i(3, 0)) == "dark", "CXM-36 ending concentration ends the outline and its light")
+	PartyManager.characters.erase("cxm36:bard")
+	grid.free()
+
+
+
+## CXM-36: the hooded lantern's hood.
+static func run_hood(check: Callable) -> void:
+	var scout := Character.new()
+	scout.initialize("CXM36 Scout", "human", "fighter", AbilityScores.new(), "gold", {})
+	var lamp := Batch041Checks.add_copy(scout, "lantern_hooded")
+	var torch := Batch041Checks.add_copy(scout, "torch")
+	Batch041Checks.add_copy(scout, "oil_flask")
+	scout.inventory.consume_instance(lamp, scout)
+	var open := scout.inventory.get_instance(lamp)
+	check.call(LightSourceRules.bright_radius_hexes(open) == 6 and LightSourceRules.dim_radius_hexes(open) == 12, "CXM-36 an open hooded lantern is Bright 30 ft and Dim 60 ft")
+	var lowered := LightSourceRules.toggle_hood(scout.inventory, lamp)
+	var dark := scout.inventory.get_instance(lamp)
+	check.call(lowered.success and lowered.hooded and LightSourceRules.is_hooded(dark) and LightSourceRules.bright_radius_hexes(dark) == 0 and LightSourceRules.dim_radius_hexes(dark) == 1 and LightSourceRules.is_lit(dark), "CXM-36 lowering the hood leaves only Dim Light in 5 feet and the lantern stays lit")
+	check.call(LightSourceRules.record_error(dark).is_empty(), "CXM-36 a hooded lantern saves cleanly")
+	var raised := LightSourceRules.toggle_hood(scout.inventory, lamp)
+	check.call(raised.success and not raised.hooded and LightSourceRules.bright_radius_hexes(scout.inventory.get_instance(lamp)) == 6, "CXM-36 raising the hood restores the full light")
+	check.call(not LightSourceRules.toggle_hood(scout.inventory, torch).success, "CXM-36 a torch has no hood")
+
+
+## CXM-36: covering the Light cantrip's object.
+static func run_cover(check: Callable) -> void:
+	var marker := LightRules.create_marker(Vector2i(2, 0), "c", "Caster")
+	check.call(LightRules.bright_hexes(marker) == 4 and LightRules.dim_hexes(marker) == 8, "CXM-36 an uncovered Light sheds Bright 20 ft and Dim 20 ft more")
+	check.call(LightRules.toggle_cover(marker) and LightRules.bright_hexes(marker) == 0 and LightRules.dim_hexes(marker) == 0, "CXM-36 covering the object blocks all of its light")
+	check.call(not LightRules.toggle_cover(marker) and LightRules.bright_hexes(marker) == 4, "CXM-36 uncovering it restores the light")
+	var grid := PerceptionChecks.grid()
+	CombatPerception.configure_ambient_light(grid, "dark")
+	marker["covered"] = true
+	grid.add_entity({"hex_position": Vector2i(2, 0), "bright_light_radius_hexes": LightRules.bright_hexes(marker), "dim_light_radius_hexes": LightRules.dim_hexes(marker)})
+	check.call(CombatPerception.illumination_level_at(grid, Vector2i(3, 0)) == "dark", "CXM-36 a covered Light leaves the room dark")
+	grid.free()
+
+
+## CXM-40: Comprehend Languages and Tongues widen who can understand whom.
+static func run_languages(check: Callable) -> void:
+	for spell_id in ["comprehend_languages", "tongues"]:
+		var spell := DataLoader.get_spell(spell_id)
+		check.call(SharedSpell.uses(spell) and SharedSpell.content_error(spell).is_empty() and SpellSupport.is_available(spell), "CXM-40 %s is available shared data" % spell_id)
+	var elf := _hero("wizard", 1, "comprehend_languages")
+	var druid := _hero("druid", 1, "tongues")
+	var rogue := _hero("rogue", 1, "tongues")
+	var human := Character.new()
+	human.initialize("Plain human", "human", "fighter", AbilityScores.new())
+	var tiefling := Character.new()
+	tiefling.initialize("Plain tiefling", "tiefling", "fighter", AbilityScores.new())
+	check.call("Common" in human.known_languages and not ("Choice" in human.known_languages) and "Druidic" in druid.known_languages and "Thieves' Cant" in rogue.known_languages and not ("Druidic" in human.known_languages), "CXM-40 new characters start with Common, their species languages and their class's secret language")
+	var elvish := Character.new()
+	elvish.initialize("Plain elf", "elf", "fighter", AbilityScores.new())
+	check.call("Elvish" in elvish.known_languages, "CXM-40 an elf starts knowing Elvish")
+	var foreigner := {"languages": ["Abyssal"]}
+	check.call(CommunicationRules.shared_language(foreigner, human).is_empty() and CommunicationRules.shared_language(human, foreigner).is_empty(), "CXM-40 without magic nobody shares a language with an Abyssal speaker")
+	human.add_condition("comprehending", 600)
+	check.call(CommunicationRules.shared_language(foreigner, human) == "Abyssal" and CommunicationRules.shared_language(human, foreigner).is_empty(), "CXM-40 Comprehend Languages lets the caster understand but not answer")
+	human.remove_condition("comprehending")
+	human.add_condition("tongues", 600)
+	check.call(CommunicationRules.shared_language(foreigner, human) == "Abyssal" and not CommunicationRules.shared_language(human, {"languages": ["Abyssal"]}).is_empty() , "CXM-40 Tongues lets the target understand and be understood")
+	var mute := {"languages": []}
+	check.call(CommunicationRules.shared_language(human, mute).is_empty(), "CXM-40 Tongues does not reach a creature that knows no language")
+
+
+## CXM-40: Magic Mouth stores a message on one object; Sending is paid for and capped at 25 words.
+static func run_messages(check: Callable) -> void:
+	var mouth := DataLoader.get_spell("magic_mouth")
+	check.call(SharedSpell.uses(mouth) and SharedSpell.content_error(mouth).is_empty() and SpellSupport.is_available(mouth) and LocalRoomSharedSpells.object_spell(mouth), "CXM-40 Magic Mouth is available shared object data")
+	var wizard := _hero("wizard", 1, "magic_mouth")
+	wizard.spell_slots = {"2": 1}
+	wizard.known_spells.append("sending")
+	Batch041Checks.add_copy(wizard, "jade_dust_10gp")
+	wizard.inventory.add_item("component_pouch")
+	var room := _room(wizard)
+	room["party_positions"][wizard.character_id] = [1, 0]
+	var grid := PerceptionChecks.grid()
+	var party := [wizard]
+	var long_line := " ".join(range(1, 31).map(func(n): return "w%d" % n))
+	var blank := LocalRoomSharedSpells.cast_object(room, wizard, "magic_mouth", "crate_a", party, grid)
+	check.call(not blank.get("success", true) or ObjectMarkRules.marks(LocalRoomRules.get_object(room, "crate_a")).is_empty(), "CXM-40 Magic Mouth with no message implants nothing")
+	wizard.spell_slots = {"2": 1}
+	var cast := LocalRoomSharedSpells.cast_object(room, wizard, "magic_mouth", "crate_a", party, grid, {"_message_text": long_line})
+	var crate := LocalRoomRules.get_object(room, "crate_a")
+	var stored := str(ObjectMarkRules.marks(crate)[0].get("message", "")) if not ObjectMarkRules.marks(crate).is_empty() else ""
+	check.call(cast.get("success", false) and stored.split(" ").size() == 25 and ObjectMarkRules.marks(LocalRoomRules.get_object(room, "crate_b")).is_empty() and ObjectMarkRules.saved_error(crate).is_empty(), "CXM-40 Magic Mouth keeps 25 words on that one crate (%s)" % str(cast.get("message", "")))
+	LocalRoomRules.spoken_messages.clear()
+	LocalRoomRules.interact(room, "crate_b", "inspect", wizard)
+	var quiet := LocalRoomRules.spoken_messages.size()
+	LocalRoomRules.interact(room, "crate_a", "inspect", wizard)
+	var spoke := LocalRoomRules.spoken_messages.duplicate()
+	LocalRoomRules.spoken_messages.clear()
+	LocalRoomRules.interact(room, "crate_a", "inspect", wizard)
+	check.call(quiet == 0 and spoke == [stored] and LocalRoomRules.spoken_messages.is_empty() and ObjectMarkRules.marks(LocalRoomRules.get_object(room, "crate_a")).is_empty(), "CXM-40 touching the crate makes it speak once, and other objects stay quiet")
+	var friend := _hero("fighter", 1, "")
+	friend.character_id = "sending_friend"
+	var no_slot := LocalRoomRules.sending(room, wizard, friend, [wizard, friend])
+	wizard.spell_slots = {"3": 1}
+	var sent := LocalRoomRules.sending(room, wizard, friend, [wizard, friend])
+	var to_self := LocalRoomRules.sending(room, wizard, wizard, [wizard, friend])
+	check.call(not no_slot.get("success", true) and sent.get("success", false) and int(sent.exchange.max_words) == 25 and wizard.spell_slots["3"] == 0 and not to_self.get("success", true), "CXM-40 Sending costs a level 3 slot, is capped at 25 words and needs someone else")
+	grid.free()
+
+## CXM-42: image illusions are seen through one observer at a time.
+static func run_illusions(check: Callable) -> void:
+	for spell_id in ["minor_illusion", "silent_image", "major_image"]:
+		check.call(SpellSupport.is_available(DataLoader.get_spell(spell_id)) and MinorIllusionRules.TIMED.has(spell_id), "CXM-42 %s is available as a located illusion" % spell_id)
+	var image := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "image", "A knight", 1, "silent_image", 14)
+	var no_sound := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "sound", "A growl", 1, "silent_image", 14)
+	var minor_sound := MinorIllusionRules.create_illusion(Vector2i(2, 0), "caster", "Caster", "sound", "A growl", 1, "minor_illusion", 12)
+	check.call(not image.is_empty() and no_sound.is_empty() and not minor_sound.is_empty() and int(image.rounds_remaining) == 100 and int(minor_sound.rounds_remaining) == 10, "CXM-42 Silent Image is image-only and lasts 10 minutes; Minor Illusion allows sound and lasts 1")
+	var failed := MinorIllusionRules.investigate(image, "alice", 13)
+	var passed := MinorIllusionRules.investigate(image, "bob", 14)
+	check.call(not failed and passed and not MinorIllusionRules.seen_through_by(image, "alice") and MinorIllusionRules.seen_through_by(image, "bob"), "CXM-42 one observer seeing through does not help anyone else")
+	var touched := MinorIllusionRules.touch(image, "alice")
+	check.call(touched and MinorIllusionRules.seen_through_by(image, "alice") and not MinorIllusionRules.touch(minor_sound, "alice"), "CXM-42 touching an image shows it is not there, but a sound can't be touched")
+	var ticks := MinorIllusionRules.tick(minor_sound)
+	check.call(ticks.active and int(ticks.illusion.rounds_remaining) == 9 and MinorIllusionRules.seen_through_by(ticks.illusion, "alice") == false, "CXM-42 time passes without changing who has seen through it")
+
+## CXM-54: Pact of the Chain teaches Find Familiar for free and lends the familiar one attack.
+static func run_chain(check: Callable) -> void:
+	var warlock := _hero("warlock", 1, "")
+	warlock.known_spells.clear()
+	check.call(WarlockRules.choose_invocations(warlock, ["pact_of_the_chain"]) and WarlockRules.has_invocation(warlock, "pact_of_the_chain"), "CXM-54 a level 1 warlock can take Pact of the Chain")
+	warlock.spell_slots = {}
+	Batch041Checks.add_copy(warlock, "incense_10gp")
+	warlock.inventory.add_item("component_pouch")
+	var room := _room(warlock)
+	room["party_positions"][warlock.character_id] = [0, 0]
+	var party := [warlock]
+	var normal := LocalRoomFamiliars.cast_find_familiar(room, warlock, party, "imp", "fiend", false)
+	var familiar_state := FamiliarRules.state(warlock)
+	check.call(normal.get("success", false) and "find_familiar" in warlock.known_spells and str(familiar_state.get("form_id", "")) == "imp" and str(familiar_state.get("creature_type", "")) == "fiend" and FamiliarRules.saved_error(warlock.to_dict()).is_empty(), "CXM-54 Chain casts Find Familiar with no spell slot and may pick the Imp (%s)" % str(normal.get("message", "")))
+	var plain := _hero("wizard", 1, "find_familiar")
+	plain.spell_slots = {"1": 1}
+	Batch041Checks.add_copy(plain, "incense_10gp")
+	plain.inventory.add_item("component_pouch")
+	var plain_room := _room(plain)
+	plain_room["party_positions"][plain.character_id] = [0, 0]
+	var refused := LocalRoomFamiliars.cast_find_familiar(plain_room, plain, [plain], "imp", "fiend", false)
+	check.call(not refused.get("success", true), "CXM-54 without Pact of the Chain the special forms stay locked")
+	var imp_attack := FamiliarChainRules.profile("imp")
+	var cat_attack := FamiliarChainRules.profile("cat")
+	check.call(not imp_attack.is_empty() and not cat_attack.is_empty() and bool(cat_attack.get("fixed_damage", false)) and int(cat_attack.get("attack_bonus_override", 0)) == 4, "CXM-54 the familiar's own attack becomes a weapon profile")
+	var ready := {"reaction_available": true, "character": FamiliarRules.character(warlock), "familiar_form_id": "imp"}
+	var spent := {"reaction_available": false, "character": FamiliarRules.character(warlock), "familiar_form_id": "imp"}
+	check.call(FamiliarChainRules.error(warlock, ready, 1).is_empty() and not FamiliarChainRules.error(warlock, ready, 0).is_empty() and not FamiliarChainRules.error(warlock, spent, 1).is_empty() and not FamiliarChainRules.error(plain, ready, 1).is_empty(), "CXM-54 the borrowed attack needs the Attack action, an unspent Reaction and the pact")
+
+## CXM-37: Pass without Trace is a shared spell granting a flat Stealth bonus.
+static func run_veil(check: Callable) -> void:
+	var spell := DataLoader.get_spell("pass_without_trace")
+	check.call(SharedSpell.uses(spell) and SharedSpell.content_error(spell).is_empty() and SpellSupport.is_available(spell), "CXM-37 Pass without Trace is available shared data")
+	var rogue := _hero("rogue", 1, "pass_without_trace")
+	var plain := EventResolver.resolve_skill_check(rogue, {"ability": "DEX", "skill": "Stealth", "dc": 15})
+	rogue.add_condition("veiled", 600)
+	var veiled := EventResolver.resolve_skill_check(rogue, {"ability": "DEX", "skill": "Stealth", "dc": 15})
+	check.call(int(veiled.base_modifier) - int(plain.base_modifier) == 10, "CXM-37 a veiled creature adds +10 to Stealth checks")
+	var other := EventResolver.resolve_skill_check(rogue, {"ability": "WIS", "skill": "Perception", "dc": 10})
+	rogue.remove_condition("veiled")
+	var other_plain := EventResolver.resolve_skill_check(rogue, {"ability": "WIS", "skill": "Perception", "dc": 10})
+	check.call(int(other.base_modifier) == int(other_plain.base_modifier), "CXM-37 the bonus applies to Stealth only")
+
+
+## CXM-44: Daylight is a shared zone that sheds light and dispels Darkness.
+static func run_daylight(check: Callable) -> void:
+	var spell := DataLoader.get_spell("daylight")
+	check.call(SharedSpell.uses(spell) and SharedSpell.content_error(spell).is_empty() and SpellSupport.is_available(spell), "CXM-44 Daylight is available shared data")
+	var lit := SharedZones.light_hexes({"shared_zone": true, "spell_id": "daylight"})
+	check.call(lit.get("bright", 0) == 12 and lit.get("dim", 0) == 24, "CXM-44 Daylight is Bright 60 ft and Dim to 120 ft")
+	check.call(SharedZones.light_hexes({"spell_id": "daylight"}).is_empty() and SharedZones.light_hexes({"shared_zone": true, "spell_id": "fireball"}).is_empty(), "CXM-44 only a live shared light zone sheds light")
+
+
+## CXM-44/51: Continual Flame marks an exact object, which then sheds light.
+static func run_marks(check: Callable) -> void:
+	var spell := DataLoader.get_spell("continual_flame")
+	check.call(SharedSpell.uses(spell) and SharedSpell.content_error(spell).is_empty() and SpellSupport.is_available(spell) and LocalRoomSharedSpells.object_spell(spell), "CXM-44 Continual Flame is available shared object data")
+	var wizard := _hero("wizard", 1, "continual_flame")
+	wizard.spell_slots = {"2": 1}
+	var dust := Batch041Checks.add_copy(wizard, "ruby_dust_50gp")
+	var room := _room(wizard)
+	room["party_positions"][wizard.character_id] = [1, 0] # touch range
+	var grid := PerceptionChecks.grid()
+	var party := [wizard]
+	var cast := LocalRoomSharedSpells.cast_object(room, wizard, "continual_flame", "crate_a", party, grid)
+	var crate := LocalRoomRules.get_object(room, "crate_a")
+	check.call(cast.get("success", false) and ObjectMarkRules.marks(crate).size() == 1 and wizard.spell_slots["2"] == 0, "CXM-44 casting marks the chosen crate and spends the slot (%s)" % str(cast.get("message", "")))
+	check.call(wizard.inventory.get_instance(dust).is_empty(), "CXM-44 the ruby dust is consumed")
+	check.call(ObjectMarkRules.marks(LocalRoomRules.get_object(room, "crate_b")).is_empty(), "CXM-44 other objects in the cell are untouched")
+	check.call(ObjectMarkRules.light_hexes(crate) == {"bright": 4, "dim": 8}, "CXM-44 the marked object sheds torch light (Bright 20 ft, Dim 40 ft)")
+	check.call(ObjectMarkRules.saved_error(crate).is_empty() and not ObjectMarkRules.saved_error({"spell_marks": [{"spell_id": "x"}]}).is_empty(), "CXM-44 the mark is validated when saved")
+	CombatPerception.configure_ambient_light(grid, "dark")
+	grid.entities.append({"hex_position": Vector2i(-3, 0), "world_object": crate})
+	check.call(CombatPerception.illumination_level_at(grid, Vector2i(0, 0)) == "bright" and CombatPerception.illumination_level_at(grid, Vector2i(4, 0)) == "dim" and CombatPerception.illumination_level_at(grid, Vector2i(8, 0)) == "dark", "CXM-44 the room is bright near the flame, dim farther, dark beyond 40 feet")
+	var failed := ObjectMarkRules.dispel(crate.duplicate(true), 1, func(): return 1)
+	check.call(failed.is_empty(), "CXM-44 a level-1 Dispel can't end a level-2 flame without a good check")
+	var kept := crate.duplicate(true)
+	check.call(ObjectMarkRules.dispel(kept, 1, func(): return 12).size() == 1 and ObjectMarkRules.marks(kept).is_empty(), "CXM-44 a check of 10 + level ends it")
+	check.call(ObjectMarkRules.dispel(crate, 2, func(): return 1).size() == 1 and ObjectMarkRules.light_hexes(crate).is_empty(), "CXM-44 a slot of the flame's level ends it outright and the light goes")
+	grid.free()
+
+
+## CXM-44: Dispel Magic can pick an exact marked object in a room.
+static func run_dispel_object(check: Callable) -> void:
+	var dispel := DataLoader.get_spell("dispel_magic")
+	check.call(SharedSpell.content_error(dispel).is_empty() and LocalRoomSharedSpells.object_spell(dispel), "CXM-44 Dispel Magic still validates and can target room objects")
+	var wizard := _hero("wizard", 1, "dispel_magic")
+	wizard.spell_slots = {"3": 1}
+	var room := _room(wizard)
+	room["party_positions"][wizard.character_id] = [1, 0]
+	var flame := DataLoader.get_spell("continual_flame")
+	var crate := LocalRoomRules.get_object(room, "crate_a")
+	var other := LocalRoomRules.get_object(room, "crate_b")
+	ObjectMarkRules.apply(crate, wizard, flame, 2)
+	ObjectMarkRules.apply(other, wizard, flame, 2)
+	var grid := PerceptionChecks.grid()
+	var cast := LocalRoomSharedSpells.cast_object(room, wizard, "dispel_magic", "crate_a", [wizard], grid)
+	check.call(cast.get("success", false) and ObjectMarkRules.marks(crate).is_empty() and wizard.spell_slots["3"] == 0, "CXM-44 Dispel Magic ends the flame on the chosen object and spends the slot (%s)" % str(cast.get("message", "")))
+	check.call(ObjectMarkRules.marks(other).size() == 1, "CXM-44 the other crate in the cell keeps its flame")
+	check.call(ObjectMarkRules.light_hexes(crate).is_empty() and not ObjectMarkRules.light_hexes(other).is_empty(), "CXM-44 only the dispelled object loses its light")
+	grid.free()

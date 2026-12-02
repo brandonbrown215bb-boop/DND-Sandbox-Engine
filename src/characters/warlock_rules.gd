@@ -288,6 +288,27 @@ static func recharge_hurl_through_hell_with_slot(c: Character) -> bool:
 	return false
 
 
+## Pact of the Blade: bond the melee weapon in the main hand as the pact weapon.
+static func bond_pact_weapon(c: Character) -> Dictionary:
+	if c == null or not has_invocation(c, "pact_of_the_blade"): return {"success": false, "message": "Only a Pact of the Blade warlock can bond a pact weapon."}
+	var weapon_id := c.inventory.get_weapon()
+	var weapon := DataLoader.get_item(weapon_id)
+	if weapon_id.is_empty() or str(weapon.get("type", "")) != "weapon" or int(weapon.get("range", 1)) > 1:
+		return {"success": false, "message": "Hold a melee weapon in your main hand to bond it."}
+	c.pact_weapon_copy_id = c.inventory.attacking_copy_id(weapon_id)
+	return {"success": true, "message": "%s bonds %s as their pact weapon." % [c.character_name, str(weapon.get("name", weapon_id))]}
+
+
+## The weapon being used is the pact weapon: the bonded copy, or any held melee weapon if nothing is bonded.
+static func is_pact_weapon(c: Character, weapon_data: Dictionary) -> bool:
+	if c == null or c.class_id != "warlock" or not has_invocation(c, "pact_of_the_blade"): return false
+	if str(weapon_data.get("type", "")) != "weapon" or int(weapon_data.get("range", 1)) > 1: return false
+	var weapon_id := str(weapon_data.get("id", ""))
+	if c.pact_weapon_copy_id.is_empty():
+		return weapon_id in [c.inventory.get_weapon(), c.inventory.get_equipped(Inventory.Slot.OFFHAND)]
+	return c.inventory.attacking_copy_id(weapon_id) == c.pact_weapon_copy_id
+
+
 ## Pact of the Blade damage type selection: normal (empty), necrotic, psychic, or radiant.
 static func choose_pact_weapon_damage_type(c: Character, damage_type: String) -> bool:
 	if c == null or not has_invocation(c, "pact_of_the_blade"):

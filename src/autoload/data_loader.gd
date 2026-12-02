@@ -491,8 +491,13 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 		if not negation_error.is_empty():
 			_load_errors.append("Item in %s: %s" % [source, negation_error])
 			return false
+	if content_type == "item" and data.has("binding"):
+		var binding_error := TetherRules.equipment_policy_error(data.binding)
+		if not binding_error.is_empty():
+			_load_errors.append("%s in %s" % [binding_error, source])
+			return false
 	if content_type == "item" and data.has("attack_unit_substitution"):
-		if CombatChildActions.units(data) == 0 or data.get("type") != "consumable" or data.get("action_cost", "action") != "action":
+		if CombatChildActions.units(data) == 0 or (data.get("type") != "consumable" and data.get("binding", {}).get("application") != "throw") or data.get("action_cost", "action") != "action":
 			_load_errors.append("Invalid item strike substitution: " + str(data.get("id", "")))
 			return false
 	if content_type == "item" and str(data.get("type", "")) not in ["weapon", "armor", "shield", "ring", "wand", "staff", "rod", "wondrous", "consumable", "tool", "currency", "spell_component", "ammunition"]:
@@ -782,9 +787,73 @@ func _validate_semantics(data: Dictionary, content_type: String, source: String)
 			_load_errors.append("%s in %s" % [aftermath_error, source])
 			valid = false
 	if content_type == "monster" and data.get("attacks") is Array:
+		var monster_pool_ids := []
+		var monster_feature_ids := []
+		if data.has("action_resources"):
+			if not data.action_resources is Array:
+				_load_errors.append("Monster action_resources must be an array in %s" % source)
+				valid = false
+			else:
+				for feature in data.action_resources:
+					if not feature is Dictionary:
+						_load_errors.append("Monster action resource must be an object in %s" % source)
+						valid = false
+						continue
+					var pool_error := ResourcePoolRules.definition_error(feature)
+					var feature_id := str(feature.get("id", ""))
+					var pool: Variant = feature.get("resource_pool", {})
+					var pool_id := str(pool.get("id", "")) if pool is Dictionary else ""
+					var recovery: Variant = pool.get("recovery", {}) if pool is Dictionary else {}
+					if pool is Dictionary and (pool.has("die_size") or (recovery is Dictionary and recovery.keys().any(func(trigger): return trigger not in ["turn_started", "short_rest_completed", "long_rest_completed"]))):
+						pool_error = "monster action resources support numeric pools and turn/rest recovery only"
+					if not pool_error.is_empty() or feature_id.is_empty() or feature_id in monster_feature_ids or pool_id in monster_pool_ids:
+						_load_errors.append("Invalid monster action resource in %s: %s" % [source, pool_error])
+						valid = false
+					else:
+						monster_feature_ids.append(feature_id)
+						monster_pool_ids.append(pool_id)
+				if monster_feature_ids.size() == data.action_resources.size():
+					var owner := SharedActorAction.resource_owner("validation", data)
+					if owner.numeric_resource_pools.size() != monster_feature_ids.size():
+						_load_errors.append("Monster action resource capacity is unavailable in %s" % source)
+						valid = false
+		if data.has("actions"):
+			if not data.actions is Array:
+				_load_errors.append("Monster actions must be an array in %s" % source)
+				valid = false
+			else:
+				var action_ids := []
+				for action in data.actions:
+					var action_error := SharedActorAction.action_error(action)
+					if not action_error.is_empty() or not action is Dictionary or str(action.get("id", "")) in action_ids or (action.has("resource_pool_id") and str(action.resource_pool_id) not in monster_pool_ids):
+						_load_errors.append("Invalid monster action in %s: %s" % [source, action_error])
+						valid = false
+					else:
+						action_ids.append(str(action.id))
+		if data.has("multiattack"):
+			var sequence_error := CombatAction.attack_sequence_error(data.multiattack, data.attacks + (data.get("actions", []) if data.get("actions", []) is Array else []))
+			if not sequence_error.is_empty():
+				_load_errors.append("%s in %s" % [sequence_error, source])
+				valid = false
+		if data.get("spells") is Array:
+			for spell_entry in data.spells:
+				if not spell_entry is Dictionary: continue
+				if spell_entry.has("resource_pool_id") and (not spell_entry.resource_pool_id is String or str(spell_entry.resource_pool_id) not in monster_pool_ids):
+					_load_errors.append("Monster spell resource does not name a declared pool in %s" % source)
+					valid = false
+				if spell_entry.has("components") and not spell_entry.components is Array:
+					_load_errors.append("Monster spell components must be an array in %s" % source)
+					valid = false
 		for attack in data["attacks"]:
+			if attack is Dictionary and attack.has("resource_pool_id") and (not attack.resource_pool_id is String or str(attack.resource_pool_id) not in monster_pool_ids):
+				_load_errors.append("Monster attack resource does not name a declared pool in %s" % source)
+				valid = false
 			if attack is Dictionary and attack.get("extra_effects") is Array:
 				for effect in attack["extra_effects"]:
+					if effect is Dictionary and str(effect.get("type", "")) == "grip_on_hit":
+						if not TetherRules.monster_grip_policy_error(effect).is_empty():
+							_load_errors.append("Attack '%s' has an invalid grip_on_hit in %s" % [attack.get("name", ""), source])
+							valid = false
 					if effect is Dictionary and str(effect.get("type", "")) == "max_hp_source":
 						var source_error := MaxHpSourceRules.validate_rule(effect.get("rule", null))
 						if not source_error.is_empty():
@@ -1053,7 +1122,7 @@ func _feature_content_error(feature: Dictionary) -> String:
 	supported.append("check_floor")
 	supported.append("avoided_spell_damage")
 	supported.append_array(["max_hp_per_level", "spellbook_school_grant"])
-	supported.append_array(["warlock_invocations", "warlock_mystic_arcanum", "concentration_save_advantage", "dark_ones_blessing", "dark_ones_own_luck", "fiendish_resilience", "hurl_through_hell", "roll_token_pool", "roll_token_pool_upgrade", "damage_ward_pool", "damage_ward_projection", "rest_slot_recovery", "failed_save_numeric_bonus", "failed_save_outcome_override", "roll_outcome_override", "weapon_attack_numeric_bonus", "attack_total_adjustment", "defending_ac_adjustment", "ability_check_numeric_bonus", "ability_check_mandatory_reroll", "ability_check_roll_mode", "ability_check_roll_mode_policy", "recipient_damage_map", "incoming_spell_negation", "spell_healing_bonus", "reveal_target_traits", "action_cost_substitution", "speed_equals", "ability_substitution"])
+	supported.append_array(["warlock_invocations", "warlock_mystic_arcanum", "concentration_save_advantage", "dark_ones_blessing", "dark_ones_own_luck", "fiendish_resilience", "hurl_through_hell", "roll_token_pool", "roll_token_pool_upgrade", "damage_ward_pool", "damage_ward_projection", "rest_slot_recovery", "failed_save_numeric_bonus", "failed_save_outcome_override", "roll_outcome_override", "weapon_attack_numeric_bonus", "attack_total_adjustment", "defending_ac_adjustment", "ability_check_numeric_bonus", "ability_check_mandatory_reroll", "ability_check_roll_mode", "ability_check_roll_mode_policy", "recipient_damage_map", "incoming_spell_negation", "spell_healing_bonus", "reveal_target_traits", "action_cost_substitution", "speed_equals", "ability_substitution", "unarmed_hit_grip", "grip_attack_advantage", "grip_drag_same_size_free"])
 	var effects: Array = feature.get("effects", []).duplicate()
 	effects.append_array(feature.get("passive_effects", []))
 	if effects.filter(func(e): return e is Dictionary and e.get("type", "") == "source_benefits").size() > 1: return "One source benefits payload per feature."
@@ -1770,7 +1839,7 @@ func _feature_content_error(feature: Dictionary) -> String:
 				return "Damage ward projection requires a supported target_predicate"
 		if effect.get("type", "") == "rest_slot_recovery":
 			for field in effect:
-				if field not in ["type", "trigger", "class_level_source", "budget_formula", "flat_budget", "min_slot_level", "max_slot_level", "slot_pool", "recoverable_pool_ids", "excluded_resource_pool_ids", "lowest_eligible_slot", "lower_than_paid_slot"]:
+				if field not in ["type", "trigger", "class_level_source", "budget_formula", "flat_budget", "min_slot_level", "max_slot_level", "slot_pool", "recoverable_pool_ids", "excluded_resource_pool_ids", "recoverable_feature_use", "lowest_eligible_slot", "lower_than_paid_slot"]:
 					return "Rest slot recovery contains unsupported field '%s'" % str(field)
 			if feature.get("type", "") not in ["triggered", "active"]:
 				return "Rest slot recovery requires a triggered or active feature"
@@ -1794,7 +1863,9 @@ func _feature_content_error(feature: Dictionary) -> String:
 				var flat_val: Variant = effect.get("flat_budget", 0)
 				if typeof(flat_val) == TYPE_BOOL or not (flat_val is int or flat_val is float) or float(flat_val) != float(int(flat_val)) or int(flat_val) < 1 or int(flat_val) > 20:
 					return "Rest slot recovery flat_budget must be an integer from 1-20"
-			if str(effect.get("slot_pool", "ordinary")) not in ["ordinary", "pact"]: return "Rest slot recovery slot_pool must be ordinary or pact"
+			if str(effect.get("slot_pool", "ordinary")) not in ["ordinary", "pact", "none"]: return "Rest slot recovery slot_pool must be ordinary, pact or none"
+			if effect.has("recoverable_feature_use") and (not effect.recoverable_feature_use is String or str(effect.recoverable_feature_use).strip_edges().is_empty() or effect.recoverable_feature_use == feature.get("resource_id", feature.get("id"))):
+				return "Rest recovery requires a distinct named feature-use destination."
 			if typeof(min_lvl) == TYPE_BOOL or not (min_lvl is int or min_lvl is float) or float(min_lvl) != float(int(min_lvl)) or int(min_lvl) < 1 or int(min_lvl) > 9:
 				return "Rest slot recovery min_slot_level must be an integer from 1-9"
 			if typeof(max_lvl) == TYPE_BOOL or not (max_lvl is int or max_lvl is float) or float(max_lvl) != float(int(max_lvl)) or int(max_lvl) < int(min_lvl) or int(max_lvl) > 9:

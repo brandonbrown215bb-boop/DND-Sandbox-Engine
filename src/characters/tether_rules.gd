@@ -414,6 +414,7 @@ static func enforce_range(captors: Array, positions: Dictionary, victims: Dictio
 
 static func restore(actor: Character, data: Dictionary) -> void:
 	actor.tethers = data.get("tethers", {}).duplicate(true) if data.get("tethers", {}) is Dictionary else {}
+	actor.equipment_bindings = data.get("equipment_bindings", {}).duplicate(true) if data.get("equipment_bindings", {}) is Dictionary else {}
 
 static func saved_error(dto: Dictionary) -> String:
 	var tethers: Variant = dto.get("tethers", {})
@@ -501,3 +502,211 @@ static func saved_party_error(characters: Dictionary, save_data: Dictionary = {}
 			for source in victim.get("spell_effects", {}):
 				if str(source).begins_with("object_tether:") and not linked_conditions.has(JSON.stringify([str(victim.get("character_id", "")), source])): return "saved object tether source lacks its exact anchor relation"
 	return ""
+
+
+## Physical grips are encounter relations. The condition source identifies the
+## same grip on the victim, independently of spell and object tethers.
+static func grip_source(captor) -> String:
+	return "grip:%s:%s" % ["character" if captor is Character else "monster", victim_id(captor)]
+
+
+static func grip_size(actor) -> int:
+	return int(PhysicalFactsRules.SIZE_RANKS.get(PhysicalFactsRules.get_size(actor), 3))
+
+
+static func unarmed_control_error(actor, target, choice: String, held_count: int) -> String:
+	if grip_size(target) > grip_size(actor) + 1:
+		return "That creature is too large."
+	if choice == "grapple":
+		if CombatAction.is_immune_to_condition(target, "grappled"):
+			return "That creature cannot be Grappled."
+		if has_source(target, grip_source(actor)):
+			return "You already have a grip on that creature."
+		if PhysicalFactsRules.get_free_hands(actor) <= held_count:
+			return "Grappling requires a free hand."
+	return ""
+
+
+static func grip_save_dc(actor: Character) -> int:
+	var modifier := actor.ability_scores.get_ability_modifier("STR")
+	if actor.can_use_martial_arts():
+		modifier = maxi(modifier, actor.ability_scores.get_ability_modifier("DEX"))
+	return 8 + actor.proficiency_bonus + modifier
+
+
+static func bind_grip(captor, target, dc: int, reach: int = 1, also_restrained: bool = false) -> Dictionary:
+	var source := grip_source(captor)
+	CombatAction.apply_condition(target, "grappled", -1, source)
+	if not has_source(target, source):
+		return {}
+	if also_restrained:
+		CombatAction.apply_condition(target, "restrained", -1, source)
+	return {"source": source, "captor": captor, "victim": target, "dc": dc, "reach": reach}
+
+
+static func release_grip(grip: Dictionary) -> void:
+	var victim = grip.victim
+	var conditions: Dictionary = victim.condition_sources if victim is Character else victim.get("condition_sources", {})
+	var granted := ["grappled", "restrained"].filter(func(condition): return conditions.get(condition, {}).has(grip.source))
+	CombatAction.remove_condition_source(victim, grip.source, granted)
+
+
+static func grip_advantage(attacker, target) -> bool:
+	return attacker is Character and grip_benefit(attacker, "grip_attack_advantage") and has_source(target, grip_source(attacker))
+
+
+static func grip_attack_disadvantage(attacker, target) -> bool:
+	var conditions: Dictionary = attacker.condition_sources if attacker is Character else attacker.get("condition_sources", {}) if attacker is Dictionary else {}
+	var against := grip_source(target)
+	var sources: Dictionary = conditions.get("grappled", {})
+	return not sources.has(against) and sources.keys().any(func(source): return str(source).begins_with("grip:"))
+
+static func escape_grip(grip: Dictionary, ability: String, context: Dictionary) -> Dictionary:
+	var victim = grip.victim
+	var skill: String = ESCAPES[ability]
+	var dc: int = grip.dc
+	var check := EventResolver.resolve_skill_check(victim, {"ability": ability, "skill": skill, "dc": dc, "use_primal_knowledge": false}, {}, context) if victim is Character else EventResolver.resolve_monster_ability_check(victim, ability, skill, dc, 0, {}, context)
+	if int(check.get("total", 0)) >= dc:
+		release_grip(grip)
+	return check
+
+
+static func live_equipment_bindings(victim) -> Dictionary:
+	var records: Dictionary = victim.equipment_bindings if victim is Character else victim.get("equipment_bindings", {})
+	var grants: Dictionary = victim.condition_sources if victim is Character else victim.get("condition_sources", {})
+	return records.keys().reduce(func(out: Dictionary, key):
+		if grants.get("restrained", {}).has(key): out[key] = records[key]
+		return out, {})
+
+
+static func bind_equipment(victim, copy: Dictionary, policy: Dictionary) -> bool:
+	var source := "binding:" + str(copy.instance_id)
+	CombatAction.apply_condition(victim, "restrained", -1, source)
+	if not has_source(victim, source): return false
+	var record := {"copy": copy, "hp": int(policy.hp)}
+	if victim is Character:
+		victim.equipment_bindings[source] = record
+	else:
+		if not victim.has("equipment_bindings"): victim["equipment_bindings"] = {}
+		victim.equipment_bindings[source] = record
+	return true
+
+
+static func remove_equipment(victim, source: String, destroyed: bool = false) -> Dictionary:
+	var records: Dictionary = victim.equipment_bindings if victim is Character else victim.get("equipment_bindings", {})
+	var record: Dictionary = records.get(source, {})
+	if record.is_empty(): return {}
+	records.erase(source)
+	if has_source(victim, source):
+		CombatAction.remove_condition_source(victim, source, ["restrained"])
+	return {} if destroyed else record.copy
+
+
+static func saved_equipment_error(dto: Dictionary) -> String:
+	var records: Variant = dto.get("equipment_bindings", {})
+	if not records is Dictionary or records.size() > 32: return "invalid equipment bindings"
+	var grants: Variant = dto.get("condition_sources", {}).get("restrained", {})
+	if not grants is Dictionary: return "invalid equipment binding condition sources"
+	for source in records:
+		var record: Variant = records[source]
+		if not record is Dictionary or not record.get("copy") is Dictionary: return "invalid bound item copy"
+		var item: Dictionary = record.copy
+		if not item.get("instance_id") is String or str(item.instance_id).is_empty() or not item.get("state") is Dictionary or source != "binding:" + str(item.instance_id) or not ResourcePoolRules._integer(grants.get(source), -1, -1): return "equipment binding lacks its exact condition source"
+		var policy: Dictionary = DataLoader.get_item(str(item.get("definition_id", ""))).get("binding", {})
+		if policy.is_empty() or not ResourcePoolRules._integer(record.get("hp"), 1, int(policy.hp)) or not InventoryCopies.record_state_error(item).is_empty(): return "invalid bound equipment state"
+	for source in grants:
+		if str(source).begins_with("binding:") and not records.has(source): return "equipment condition lacks its exact item binding"
+	return ""
+
+
+static func bound_copy_ids(dto: Dictionary) -> Array:
+	var records: Variant = dto.get("equipment_bindings", {})
+	var ids: Array = []
+	if records is Dictionary:
+		for record in records.values():
+			if record is Dictionary and record.get("copy") is Dictionary and record.copy.get("instance_id") is String:
+				ids.append(record.copy.instance_id)
+	return ids
+
+
+static func grip_benefit(actor: Character, benefit: String) -> bool:
+	return actor.has_feature_effect(benefit) or FeatRules.owned(actor).any(func(id): return benefit in DataLoader.get_feat(str(id)).get("grip_benefits", []))
+
+
+static func monster_grip_policy_error(policy: Variant) -> String:
+	if not policy is Dictionary or not ResourcePoolRules._integer(policy.get("dc"), 1, 30) or not ResourcePoolRules._integer(policy.get("reach", 1), 1, 6) or policy.get("maximum_size", "medium") not in PhysicalFactsRules.VALID_SIZES or not policy.get("body_part", "grip") is String or str(policy.get("body_part", "grip")).is_empty() or not policy.get("restrained", false) is bool:
+		return "invalid grip policy"
+	return ""
+
+
+static func monster_grip_available(monster: Dictionary, policy: Dictionary, victim) -> bool:
+	var occupied: Dictionary = monster.get("grip_parts", {})
+	var holding := str(occupied.get(str(policy.get("body_part", "grip")), ""))
+	return holding.is_empty() or holding == victim_id(victim)
+
+
+static func resolve_equipment_check(actor, victim, source: String, ability: String, context: Dictionary = {}) -> Dictionary:
+	var record: Dictionary = live_equipment_bindings(victim).get(source, {})
+	if record.is_empty() or CombatAction.is_incapacitated(actor): return {"success": false, "message": "That binding is unavailable."}
+	var policy: Dictionary = DataLoader.get_item(str(record.copy.definition_id)).binding
+	if not policy.escape.has(ability) or (actor != victim and not policy.get("rescue", false)):
+		return {"success": false, "message": "That check cannot free this binding."}
+	var dc := int(policy.escape[ability])
+	var skill: String = ESCAPES[ability]
+	var check := EventResolver.resolve_skill_check(actor, {"ability": ability, "skill": skill, "dc": dc}, {}, context) if actor is Character else EventResolver.resolve_monster_ability_check(actor, ability, skill, dc, 0, {}, context)
+	var success := int(check.get("total", 0)) >= dc
+	var destroyed: bool = ability in policy.get("break_on", [])
+	var copy := remove_equipment(victim, source, destroyed) if success else {}
+	return {"success": success, "copy": copy, "message": "%s %s the binding (%d vs DC %d)." % [_name(actor), "breaks" if success else "fails to free", int(check.get("total", 0)), dc]}
+
+
+static func binding_weapon(actor: Character) -> Dictionary:
+	var weapon := DataLoader.get_item(actor.inventory.get_weapon())
+	var properties: Array = weapon.get("properties", [])
+	return weapon if weapon.get("type") == "weapon" and not ("ranged" in properties or "ammunition" in properties) and not str(weapon.get("damage", "")).is_empty() else {}
+
+
+static func cut_equipment(actor: Character, victim, source: String) -> Dictionary:
+	var record: Dictionary = live_equipment_bindings(victim).get(source, {})
+	var weapon := binding_weapon(actor)
+	if record.is_empty() or CombatAction.is_incapacitated(actor) or weapon.is_empty():
+		return {"success": false, "message": "Equip a melee weapon to cut a binding."}
+	var policy: Dictionary = DataLoader.get_item(str(record.copy.definition_id)).binding
+	var damage_type := str(weapon.get("damage_type", "bludgeoning"))
+	if damage_type in policy.get("damage_immunities", []):
+		return {"success": false, "message": "That weapon deals no damage to the binding."}
+	var ability := str(weapon.get("ability", "STR"))
+	var result := actor.make_attack_roll(ability, false, CombatAction.attacker_has_condition_disadvantage(actor, ability) or CombatAction.attack_disadvantage_against(actor, victim), weapon)
+	var natural := int(result.get("natural", 0))
+	if natural == 1 or (natural != 20 and int(result.get("total", 0)) < int(policy.ac)):
+		return {"success": false, "message": "The attack misses the binding."}
+	var damage := maxi(0, Dice.parse_dice_string(str(weapon.damage), actor.ability_scores.get_all_modifiers(), actor))
+	if damage_type in policy.get("damage_vulnerabilities", []): damage *= 2
+	record.hp = int(record.hp) - damage
+	if int(record.hp) > 0:
+		return {"success": false, "message": "The binding takes %d damage." % damage}
+	remove_equipment(victim, source, true)
+	return {"success": true, "message": "The binding breaks."}
+
+
+static func equipment_policy_error(policy: Variant) -> String:
+	if not policy is Dictionary or policy.get("application") not in ["knot", "throw", "created"] or not ResourcePoolRules._integer(policy.get("range"), 1, 30) or not ResourcePoolRules._integer(policy.get("hp"), 1, 100) or not ResourcePoolRules._integer(policy.get("ac"), 1, 30) or not policy.get("escape") is Dictionary or not policy.get("rescue", false) is bool:
+		return "invalid item binding policy"
+	for ability in policy.escape:
+		if not ESCAPES.has(ability) or not ResourcePoolRules._integer(policy.escape[ability], 1, 30):
+			return "invalid item binding check"
+	var break_on: Variant = policy.get("break_on", [])
+	if not break_on is Array or break_on.any(func(ability): return not policy.escape.has(ability)):
+		return "invalid item binding break route"
+	for field in ["damage_immunities", "damage_vulnerabilities"]:
+		if not policy.get(field, []) is Array: return "invalid item binding damage types"
+	return ""
+
+
+static func can_bind_unwilling(victim) -> bool:
+	return CombatAction.is_incapacitated(victim) or CombatAction.has_condition(victim, "grappled") or CombatAction.has_condition(victim, "restrained")
+
+
+static func tie_knot(actor: Character, context: Dictionary = {}) -> bool:
+	var check := EventResolver.resolve_skill_check(actor, {"ability": "DEX", "skill": "Sleight of Hand", "dc": 10}, {}, context)
+	return int(check.get("total", 0)) >= 10

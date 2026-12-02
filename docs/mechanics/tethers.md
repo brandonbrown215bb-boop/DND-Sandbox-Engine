@@ -86,3 +86,62 @@ multi-recipient casting control is the combat host. Object anchors use the
 existing room object movement and damage controls.
 The [slice registry](../planning/vocabulary-slices.md#character-tether-groups)
 owns the verified boundary and checks.
+
+
+## Physical grips in combat
+
+The Attack chooser offers Unarmed Damage, Grapple, Shove Prone and Shove 5 feet
+against an adjacent enemy. Grapple and Shove replace one strike and force a
+Strength or Dexterity save against 8 + proficiency + the attacker's Strength
+modifier. Martial Arts can use Dexterity. Grapple requires a free hand and
+counts hands already holding grips. Both controls cap targets at one size
+larger.
+
+Each captor grants Grappled under its own source. The victim has Speed 0 and
+rolls attacks against other creatures with Disadvantage. The captor can
+release a grip from its own hex. A victim can spend its Action on a chosen
+grip, using Athletics or Acrobatics against the original DC. Incapacity,
+separation and encounter exit release the affected grips. On ordinary movement
+a captor can pull an adjacent victim into its vacated space when placement
+allows. Movement costs one extra foot per foot unless the victim is Tiny or
+at least two sizes smaller.
+
+Authored monster hit riders can declare a `grip_on_hit` effect with `dc`,
+`reach` in hexes, `maximum_size`, `body_part` and optional `restrained`.
+Save-only actor actions can declare the same fields in `grip`. An occupied
+body part can act against its current victim. Releasing the grip frees the
+body part and removes any associated Restrained condition. Giant Frog and
+Crocodile use hit riders. Constrictor Snake uses a save-only action.
+
+Martial Arts and Flurry of Blows choose separately for each Unarmed Strike.
+Grappler is available to qualifying level-four characters with a Strength
+or Dexterity increase. It can offer Grapple after an Unarmed hit in the
+owner's Attack action once per turn, grants Advantage against the creature
+the character holds and removes the drag surcharge for targets of the same
+size or smaller. The feat declares these benefits as `grip_benefits`.
+
+## Equipment bindings
+
+Use Rope or Net from the combat feature picker and select a creature.
+Rope takes a Utilize Action and a DC 10 Dexterity (Sleight of Hand) check
+to knot it. An unwilling creature needs to be Grappled, Incapacitated or
+Restrained. An allied player can agree to be bound. The victim can use
+DC 15 Dexterity (Acrobatics) to escape or DC 20 Strength (Athletics) to
+break the Rope.
+
+A Net replaces one strike in the Attack action against a visible creature
+within 15 feet. The target makes a Dexterity save against 8 + the thrower's
+Dexterity modifier + proficiency. Huge or larger creatures automatically
+succeed. The victim or an adjacent helper can use an Action and a DC 10
+Strength (Athletics) check to free the victim. An attack can destroy the Net
+at AC 10 and 5 HP. It is immune to bludgeoning, poison and psychic damage.
+Giant Spider Web uses its Dexterity save and recharge pool to create a
+destructible restraint with its own damage immunities and fire vulnerability.
+
+Click the victim's hex with no attack selected to open the binding's escape,
+rescue or cut choices. Room controls offer the same checks after combat. A
+released, undamaged item drops at the victim. The item copy and its remaining
+HP travel with the restrained character until release or destruction. Allowed
+checkpoints verify the exact item and condition in both directions and reject
+duplicate copy ownership. Combat grips end at encounter exit. The existing
+save rules permit saves at safe checkpoints outside active combat.

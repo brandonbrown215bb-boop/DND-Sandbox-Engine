@@ -51,6 +51,7 @@ static func run(check: Callable) -> void:
 	for id in ["heroism", "magic_missile"]:
 		check.call(not AttackProfileRules.cast_error(caster, AttackProfileRules.apply_cast(caster, Batch085Checks.invocation(id))).is_empty(), "S-141 unsupported lifetime host %s refuses explicitly" % id)
 	_native_concentration_lifetimes(check)
+	_recipient_benefits(check)
 
 
 # CXM-21: native concentration owners take their lifetime from the actual cast.
@@ -90,3 +91,38 @@ static func _native_concentration_lifetimes(check: Callable) -> void:
 	tracker.current_round = 11
 	SpellEncounterLifecycle._tick_concentration_duration(cast, caster)
 	check.call(same_round_kept and held_through_round_10 and caster.concentrating_on.is_empty(), "CXM-21 one generic tick ends a 1-minute native concentration at the caster's turn ten rounds later, not on the cast round")
+
+
+static func _recipient_benefits(check: Callable) -> void:
+	var caster := Batch031Checks._character("benefit_caster")
+	var ally := Batch031Checks._character("benefit_ally")
+	var ally_base_ac := ally.get_ac()
+	var ally_base_speed := ally.get_speed()
+	var ally_spell := {
+		"id": "fixture:ally_benefit", "name": "Ally Benefit", "level": 1, "range": 6,
+		"target": "single_ally", "casting_time": "action", "duration_seconds": 3600,
+		"concentration": false, "execution": "shared",
+		"effects": [{"type": "grant_source_benefits", "benefits": [{"stat": "AC", "amount": 2, "upcast_amount": 1, "base_slot_level": 1}, {"stat": "speed", "amount": 2}]}]
+	}
+	check.call(SharedSpell.content_error(ally_spell).is_empty(), "CXM-20 nonself grant_source_benefits with upcast scaling validates")
+	DataLoader.spells["fixture:ally_benefit"] = ally_spell
+	var result := CombatAction.resolve_spell(caster, ally, ally_spell, false, {}, [], 3)
+	var source_id := str(result.get("effect_cast", {}).get("source_id", ""))
+	var queried := SourceBenefitRules.query(ally)
+	check.call(result.get("success", false) and ally.get_ac() == ally_base_ac + 4 and ally.get_speed() == ally_base_speed + 2 and queried.size() == 1 and queried[0].owner_id == caster.character_id and queried[0].recipient_id == ally.character_id, "CXM-20 nonself grant_source_benefits applies upcast AC and speed to ally with exact owner/recipient")
+	var ally_dto := ally.to_dict()
+	check.call(SourceBenefitRules.saved_cast_error(ally_dto).is_empty(), "CXM-20 nonself grant_source_benefits passes checkpoint validation")
+	var forged_dto := ally_dto.duplicate(true)
+	forged_dto.spell_effects[source_id].source_benefits[0].amount = 9
+	check.call(not SourceBenefitRules.saved_cast_error(forged_dto).is_empty(), "CXM-20 forged nonself source benefits fail checkpoint validation")
+	DataLoader.spells.erase("fixture:ally_benefit")
+
+	var aid_rule := {"id": "fixture:aid_upcast", "kind": "increase", "amount": 5, "upcast_amount": 5, "base_slot_level": 2, "raise_current": true, "combine": "highest"}
+	check.call(MaxHpSourceRules.validate_rule(aid_rule).is_empty(), "CXM-20 upcast max_hp_source rule validates")
+	var hp_before := ally.max_hp
+	var cur_before := ally.current_hp
+	var aid_cast := {"source_id": "spell:%s:99" % caster.character_id, "caster_id": caster.character_id, "spell_id": "aid", "remaining_seconds": 28800, "concentration": false, "conditions": []}
+	var aid_receipt := MaxHpSourceRules.grant_from_cast(ally, aid_cast, aid_rule, 3)
+	check.call(aid_receipt.get("applied", false) and ally.max_hp == hp_before + 10 and ally.current_hp == cur_before + 10, "CXM-20 slot-3 Aid-style max_hp_source grants +10 max and current HP")
+	MaxHpSourceRules.remove(ally, aid_cast.source_id)
+	check.call(ally.max_hp == hp_before, "CXM-20 removing upcast max_hp_source reverts only its own delta")

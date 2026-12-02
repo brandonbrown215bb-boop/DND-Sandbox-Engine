@@ -58,3 +58,7 @@ records remain unavailable through the familiar path.
 Other created creatures and control expiry independent of existence are still
 open Wave 4 work. Bodies/forms and authored NPC/illusion foundations also remain
 open in [the acceptance checklist](spell-foundations.md#wave-4--creatures-bodies-forms-and-social-interaction).
+
+## Pact of the Chain
+
+The `pact_of_the_chain` invocation teaches Find Familiar and lets it be cast with no spell slot (incense is still consumed, one hour in a room). Extra forms (`FamiliarRules.CHAIN_FORMS`): Imp, Pseudodragon, Quasit, Skeleton, Sprite, each keeping its own creature type. In combat, "Chain: Familiar Attacks" lets the owner spend one of their attacks during the Attack action so the familiar makes one melee attack with its Reaction (`FamiliarChainRules`). Their special traits (Imp invisibility, Quasit shapechange, and so on) are not modeled. Not built: Venomous Snake and Sphinx of Wonder, Investment of the Chain Master, ranged familiar attacks.

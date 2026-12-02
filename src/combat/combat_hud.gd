@@ -55,6 +55,11 @@ var spells_registered: Array[Dictionary] = []
 var features_registered: Array[Dictionary] = []
 var turn_budget: CombatTurnBudget = null
 var light_marker_active := false
+## Caster ids of illusions the active character has not yet seen through.
+var illusions_to_investigate: Array = []
+## True while a Pact of the Chain owner may lend one attack to the familiar.
+var chain_attack_available := false
+var light_marker_covered := false
 var mage_hand_active := false
 var movement_mode_picker: OptionButton
 var flight_altitude_label: Label
@@ -746,9 +751,17 @@ func _show_feature_selection() -> void:
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, berry_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "A party member can eat one magically created berry to regain 1 Hit Point.")
 		features_registered.append({"id": "goodberry_eat", "name": "Eat Goodberry", "type": "active", "action_cost": "bonus_action"})
+	if chain_attack_available:
+		feature_list.add_item("Chain: Familiar Attacks (forgo one attack, Reaction)")
+		features_registered.append({"id": "chain_familiar_attack", "name": "Chain: Familiar Attack", "type": "active", "action_cost": "free"})
+	for illusion_caster in illusions_to_investigate:
+		feature_list.add_item("Investigate Illusion (Action)")
+		features_registered.append({"id": "investigate_illusion", "name": "Investigate Illusion", "type": "active", "action_cost": "action", "caster_id": str(illusion_caster)})
 	if light_marker_active:
 		feature_list.add_item("Dismiss Light (Action)")
 		features_registered.append({"id": "dismiss_light", "name": "Dismiss Light", "type": "active", "action_cost": "action"})
+		feature_list.add_item("%s Light (free)" % ("Uncover" if light_marker_covered else "Cover"))
+		features_registered.append({"id": "cover_light", "name": "Cover Light", "type": "active", "action_cost": "free"})
 	if SpellEffects.has_spell(active_character, "detect_magic"):
 		var detect_disabled := turn_budget != null and not turn_budget.can_spend("magic_action")
 		feature_list.add_item("Inspect Magic Auras (Magic Action)" + (" [Unavailable]" if detect_disabled else ""))
@@ -824,6 +837,11 @@ func _show_feature_selection() -> void:
 		var item := DataLoader.get_item(str(copy.definition_id))
 		var copy_id := str(copy.instance_id)
 		var item_name := str(item.get("name", copy.definition_id))
+		if bool(LightSourceRules.policy(str(copy.definition_id)).get("hoodable", false)):
+			var hood_disabled := CombatAction.is_incapacitated(active_character) or (turn_budget != null and not turn_budget.can_spend("bonus_action"))
+			feature_list.add_item("%s hood on %s [%s] (Bonus Action)%s" % ["Raise" if LightSourceRules.is_hooded(copy) else "Lower", item_name, copy_id, " [Unavailable]" if hood_disabled else ""])
+			feature_list.set_item_disabled(feature_list.item_count - 1, hood_disabled)
+			features_registered.append({"id": "hood_light_copy", "instance_id": copy_id})
 		if LightSourceRules.is_lit(copy):
 			var ext_disabled := turn_budget != null and not turn_budget.can_spend("action")
 			feature_list.add_item("Extinguish %s [%s] (Action)%s" % [item_name, copy_id, " [Unavailable]" if ext_disabled else ""])
@@ -838,7 +856,7 @@ func _show_feature_selection() -> void:
 			feature_list.set_item_disabled(feature_list.item_count - 1, light_disabled)
 			features_registered.append({"id": "consume_copy", "item_id": copy.definition_id, "instance_id": copy_id})
 			continue
-		if item.get("type") != "consumable" or CombatChildActions.units(item) == 0: continue
+		if not item.has("binding") and (item.get("type") != "consumable" or CombatChildActions.units(item) == 0): continue
 		feature_list.add_item("Use %s [%s]" % [item_name, copy_id])
 		features_registered.append({"id":"consume_copy", "item_id":copy.definition_id, "instance_id":copy_id})
 	for offer in ItemLifecycleControls.offers(active_character):
@@ -906,7 +924,7 @@ func _show_feature_selection() -> void:
 				ward_slot_effect = effect
 			elif effect.get("type", "") == "rest_slot_recovery":
 				has_rest_slot_recovery = true
-		if has_rest_slot_recovery:
+		if has_rest_slot_recovery or f.has("activation_seconds"):
 			continue
 		if f.get("type", "") != "active" and f.get("id", "") != "druid_wild_companion" and resource_slot_effect.is_empty() and ward_slot_effect.is_empty(): continue
 
@@ -940,11 +958,7 @@ func _show_feature_selection() -> void:
 			var resource_id := str(resource_slot_effect.get("resource_id", ""))
 			var current := int(active_character.feature_uses.get(resource_id, 0))
 			var maximum := active_character.get_feature_max_uses(resource_id)
-			var has_slot := false
-			for remaining in active_character.spell_slots.values():
-				if int(remaining) > 0:
-					has_slot = true
-					break
+			var has_slot := SpellSlotRules.available(active_character, 1)
 			var disabled := current >= maximum or not has_slot
 			feature_list.add_item("%s (Free; %d/%d Inspiration)" % [f.get("name", f_id), current, maximum])
 			var font_index := feature_list.get_item_count() - 1
@@ -996,7 +1010,7 @@ func _show_feature_selection() -> void:
 		if f_id in ["cleric_divine_spark", "cleric_turn_undead"]:
 			disabled = disabled or not ClericRules.channel_divinity_error(active_character).is_empty()
 		if f_id == "druid_wild_resurgence":
-			disabled = disabled or DruidRules.wild_resurgence_state(active_character).is_empty()
+			disabled = DruidRules.wild_resurgence_state(active_character).is_empty()
 		if turn_budget != null and f.has("action_cost"):
 			disabled = disabled or not turn_budget.can_spend(str(f.get("action_cost", "action")))
 		if str(f_id).begins_with("monk_"):
@@ -1123,6 +1137,9 @@ func _on_feature_selected(index: int) -> void:
 	if str(feature.get("id", "")) == "consume_copy":
 		if active_character == feature_owner: action_selected.emit("use_item", {"item":{"id":feature.item_id, "instance_id":feature.instance_id}})
 		return
+	if str(feature.get("id", "")) == "hood_light_copy":
+		if active_character == feature_owner: action_selected.emit("hood_light", {"instance_id": str(feature.instance_id)})
+		return
 	if str(feature.get("id", "")) == "extinguish_light_copy":
 		if active_character == feature_owner: action_selected.emit("extinguish_light", {"instance_id": str(feature.instance_id)})
 		return
@@ -1201,6 +1218,18 @@ func _on_feature_selected(index: int) -> void:
 		if active_character == feature_owner:
 			action_selected.emit("conjure_woodland_beings_disengage", {})
 		return
+	if str(feature.get("id", "")) == "chain_familiar_attack":
+		if active_character == feature_owner:
+			action_selected.emit("chain_familiar_attack", {})
+		return
+	if str(feature.get("id", "")) == "investigate_illusion":
+		if active_character == feature_owner:
+			action_selected.emit("investigate_illusion", {"caster_id": str(feature.get("caster_id", ""))})
+		return
+	if str(feature.get("id", "")) == "cover_light":
+		if active_character == feature_owner:
+			action_selected.emit("cover_light", {})
+		return
 	if str(feature.get("id", "")) == "dismiss_light":
 		if active_character == feature_owner:
 			action_selected.emit("dismiss_light", {})
@@ -1218,10 +1247,14 @@ func _on_feature_selected(index: int) -> void:
 			action_selected.emit("dismiss_mage_hand", {})
 		return
 	if str(feature.get("id", "")) in ["sorcerer_font_of_magic_convert", "sorcerer_font_of_magic_create"]:
-		var create_slot := str(feature.get("id", "")) == "sorcerer_font_of_magic_create"
-		var slot_level := await request_sorcerer_font_slot_level(feature_owner, create_slot)
-		if active_character == feature_owner and slot_level > 0:
-			action_selected.emit("font_of_magic_create" if create_slot else "font_of_magic_convert", {"slot_level": slot_level})
+		if str(feature.get("id", "")) == "sorcerer_font_of_magic_create":
+			var slot_level := await request_sorcerer_font_slot_level(feature_owner, true)
+			if active_character == feature_owner and feature_turn == CombatAction.active_turn_serial and slot_level > 0:
+				action_selected.emit("font_of_magic_create", {"slot_level": slot_level})
+		else:
+			var slot := await request_slot_source(SorcererRules.available_slot_conversions(feature_owner))
+			if active_character == feature_owner and feature_turn == CombatAction.active_turn_serial and not slot.is_empty():
+				action_selected.emit("font_of_magic_convert", {"slot_level": int(slot.level), "slot_pool_id": str(slot.pool_id)})
 		return
 	if str(feature.get("id", "")) == "druid_wild_companion":
 		var choice := await request_wild_companion_choice(active_character)
@@ -1281,11 +1314,18 @@ func _on_feature_selected(index: int) -> void:
 		elif effect.get("type", "") == "damage_ward_pool" and bool(effect.get("bonus_action_slot_recharge", false)):
 			ward_slot_effect = effect
 	if not resource_slot_effect.is_empty() or not ward_slot_effect.is_empty():
-		var selected_slot := await request_spell_slot(active_character)
-		if selected_slot <= 0:
-			return
 		feature = feature.duplicate(true)
-		feature["selected_spell_slot_level"] = selected_slot
+		if not resource_slot_effect.is_empty():
+			var slot := await request_slot_source(SpellSlotRules.pool_rows(feature_owner).filter(func(row): return int(row.remaining) > 0))
+			if slot.is_empty():
+				return
+			feature["selected_spell_slot_level"] = int(slot.level)
+			feature["selected_spell_slot_pool_id"] = str(slot.pool_id)
+		else:
+			var selected_slot := await request_spell_slot(feature_owner)
+			if selected_slot <= 0:
+				return
+			feature["selected_spell_slot_level"] = selected_slot
 	elif feature.get("id", "") in ["monk_patient_defense", "monk_step_of_the_wind"]:
 		var selected_option := await request_monk_bonus_action(str(feature["id"]))
 		if selected_option.is_empty():
@@ -1300,6 +1340,22 @@ func _on_feature_selected(index: int) -> void:
 		feature["selected_action"] = selected_action
 	if active_character == feature_owner and feature_turn == CombatAction.active_turn_serial:
 		action_selected.emit("use_feature", {"feature": feature})
+
+
+func request_slot_source(rows: Array[Dictionary]) -> Dictionary:
+	if rows.is_empty():
+		return {}
+	if GameManager.test_mode:
+		return rows[0]
+	var choices: Array[String] = []
+	var labels := {}
+	for index in rows.size():
+		var row := rows[index]
+		var choice := str(index)
+		choices.append(choice)
+		labels[choice] = "%s level %d (%d remaining)" % ["Pact" if row.pool_id == "pact" else "Ordinary", int(row.level), int(row.remaining)]
+	var selected := await _request_popup_choice("Choose a spell slot", choices, labels)
+	return {} if selected.is_empty() else rows[int(selected)]
 
 
 func request_spell_slot(character: Character, minimum_level: int = 1, pool_id: String = "ordinary") -> int:
@@ -2121,113 +2177,6 @@ func request_animal_messenger_order(visited_locations: Array[Dictionary]) -> Dic
 	return decision["order"]
 
 
-func request_message_exchange(caster_name: String, target_name: String, target_owner_index: int) -> Dictionary:
-	if GameManager.test_mode:
-		return {"success": true, "message": "A test whisper.", "reply": ""}
-	var seat_label := "Seat %d" % (target_owner_index + 1) if target_owner_index >= 0 else "the receiving player"
-	var composer := ConfirmationDialog.new()
-	composer.title = "Message · %s" % caster_name
-	composer.dialog_text = "Write the whisper for %s. It will not appear in the Chronicle." % target_name
-	composer.ok_button_text = "Send Whisper"
-	composer.cancel_button_text = "Cancel"
-	var message_input := TextEdit.new()
-	message_input.custom_minimum_size = Vector2(440, 120)
-	message_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	composer.add_child(message_input)
-	add_child(composer)
-	ModalSurface.watch_window(composer)
-	var message_decision := {"done": false, "sent": false}
-	composer.confirmed.connect(func():
-		message_decision["sent"] = true
-		message_decision["done"] = true
-	)
-	composer.canceled.connect(func(): message_decision["done"] = true)
-	composer.close_requested.connect(func(): message_decision["done"] = true)
-	composer.popup_centered(Vector2i(500, 270))
-	while not message_decision["done"]:
-		await get_tree().process_frame
-	var message := str(message_input.text).strip_edges()
-	composer.queue_free()
-	if not bool(message_decision["sent"]):
-		return {"success": false}
-
-	var handoff_to_target := ConfirmationDialog.new()
-	handoff_to_target.title = "Pass to %s" % seat_label
-	handoff_to_target.dialog_text = "Pass the screen to %s. Continue only when they are ready to read the whisper." % seat_label
-	handoff_to_target.ok_button_text = "Continue"
-	handoff_to_target.cancel_button_text = "Cancel Cast"
-	add_child(handoff_to_target)
-	ModalSurface.watch_window(handoff_to_target)
-	var target_ready := {"done": false, "accepted": false}
-	handoff_to_target.confirmed.connect(func():
-		target_ready["accepted"] = true
-		target_ready["done"] = true
-	)
-	handoff_to_target.canceled.connect(func(): target_ready["done"] = true)
-	handoff_to_target.close_requested.connect(func(): target_ready["done"] = true)
-	handoff_to_target.popup_centered(Vector2i(440, 180))
-	while not target_ready["done"]:
-		await get_tree().process_frame
-	handoff_to_target.queue_free()
-	if not bool(target_ready["accepted"]):
-		return {"success": false}
-
-	var recipient_dialog := ConfirmationDialog.new()
-	recipient_dialog.title = "Private Message for %s" % target_name
-	recipient_dialog.dialog_text = message
-	recipient_dialog.ok_button_text = "Reply"
-	recipient_dialog.cancel_button_text = "No Reply"
-	var reply_input := TextEdit.new()
-	reply_input.placeholder_text = "Optional whisper reply"
-	reply_input.custom_minimum_size = Vector2(440, 100)
-	reply_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	recipient_dialog.add_child(reply_input)
-	add_child(recipient_dialog)
-	ModalSurface.watch_window(recipient_dialog)
-	var recipient_decision := {"done": false, "replied": false}
-	recipient_dialog.confirmed.connect(func():
-		recipient_decision["replied"] = true
-		recipient_decision["done"] = true
-	)
-	recipient_dialog.canceled.connect(func(): recipient_decision["done"] = true)
-	recipient_dialog.close_requested.connect(func(): recipient_decision["done"] = true)
-	recipient_dialog.popup_centered(Vector2i(500, 280))
-	while not recipient_decision["done"]:
-		await get_tree().process_frame
-	var reply := str(reply_input.text).strip_edges() if recipient_decision["replied"] else ""
-	recipient_dialog.queue_free()
-	if reply.is_empty():
-		return {"success": true, "message": message, "reply": ""}
-
-	var handoff_to_caster := ConfirmationDialog.new()
-	handoff_to_caster.title = "Pass back to %s" % caster_name
-	handoff_to_caster.dialog_text = "Pass the screen back to %s to deliver the reply." % caster_name
-	handoff_to_caster.ok_button_text = "Continue"
-	add_child(handoff_to_caster)
-	ModalSurface.watch_window(handoff_to_caster)
-	var caster_ready := {"done": false}
-	handoff_to_caster.confirmed.connect(func(): caster_ready["done"] = true)
-	handoff_to_caster.canceled.connect(func(): caster_ready["done"] = true)
-	handoff_to_caster.close_requested.connect(func(): caster_ready["done"] = true)
-	handoff_to_caster.popup_centered(Vector2i(440, 170))
-	while not caster_ready["done"]:
-		await get_tree().process_frame
-	handoff_to_caster.queue_free()
-	var reply_dialog := AcceptDialog.new()
-	reply_dialog.title = "Whisper Reply for %s" % caster_name
-	reply_dialog.dialog_text = "%s replies:\n\n%s" % [target_name, reply]
-	add_child(reply_dialog)
-	ModalSurface.watch_window(reply_dialog)
-	var reply_read := {"done": false}
-	reply_dialog.confirmed.connect(func(): reply_read["done"] = true)
-	reply_dialog.close_requested.connect(func(): reply_read["done"] = true)
-	reply_dialog.popup_centered(Vector2i(440, 220))
-	while not reply_read["done"]:
-		await get_tree().process_frame
-	reply_dialog.queue_free()
-	return {"success": true, "message": message, "reply": reply}
-
-
 func request_dancing_lights_form() -> Dictionary:
 	if GameManager.test_mode:
 		return {"success": true, "humanoid_form": false, "light_count": 4}
@@ -2276,21 +2225,21 @@ func request_dancing_lights_form() -> Dictionary:
 	return decision
 
 
-func request_minor_illusion() -> Dictionary:
+func request_minor_illusion(spell_id: String = "minor_illusion") -> Dictionary:
 	if GameManager.test_mode:
-		return {"success": true, "form": "sound", "description": "A test whisper"}
+		return {"success": true, "form": str(MinorIllusionRules.TIMED[spell_id]["forms"][0]), "description": "A test whisper"}
 	var dialog := ConfirmationDialog.new()
-	dialog.title = "Minor Illusion"
-	dialog.dialog_text = "Create one sound or one object image within range. Images fit in a 5-foot Cube."
+	dialog.title = str(DataLoader.get_spell(spell_id).get("name", "Illusion"))
+	dialog.dialog_text = "Create one sound or one object image within range. Images fit in a 5-foot Cube." if spell_id == "minor_illusion" else "Describe the image%s. Each creature can look into it to see through it." % (" and its sound" if spell_id == "major_image" else "")
 	dialog.ok_button_text = "Create Illusion"
 	dialog.cancel_button_text = "Cancel"
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 8)
 	var form_picker := OptionButton.new()
-	form_picker.add_item("Sound")
-	form_picker.set_item_metadata(0, "sound")
-	form_picker.add_item("Object image")
-	form_picker.set_item_metadata(1, "image")
+	var form_labels := {"sound": "Sound", "image": "Object image", "image_and_sound": "Image with sound"}
+	for form_id in MinorIllusionRules.TIMED[spell_id]["forms"]:
+		form_picker.add_item(str(form_labels[form_id]))
+		form_picker.set_item_metadata(form_picker.item_count - 1, form_id)
 	content.add_child(form_picker)
 	var description_input := TextEdit.new()
 	description_input.placeholder_text = "Describe the sound or object image"
@@ -2699,7 +2648,7 @@ func request_pool_recovery(request: Dictionary) -> String:
 		var amount := "fill to %d" % int(offer.capacity)
 		if offer.mode == "restore_fixed": amount = "regain %d" % int(offer.amount)
 		elif offer.mode == "restore_to_floor": amount = "recover up to %d" % mini(int(offer.capacity), int(offer.amount))
-		labels[id] = "%s: %s (%d/%d)" % [str(offer.label), amount, int(offer.current), int(offer.capacity)]
+		labels[id] = "%s: %s (%d/%d)%s" % [str(offer.label), amount, int(offer.current), int(offer.capacity), " and regain HP" if offer.get("healing", false) else ""]
 	return await _request_popup_choice("Pool recovery: choose one or decline", choices, labels)
 
 func _substitution_available(definition: Dictionary) -> bool:

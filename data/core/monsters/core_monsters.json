@@ -163,6 +163,8 @@
   },
   {
     "id": "giant_spider",
+    "actions": [{"id": "web", "name": "Web", "range_feet": 60, "save_dc": 13, "binding_item": "spider_web_binding", "resource_pool_id": "web_recharge", "steps": [{"id": "web_save", "type": "save", "save": "DEX"}]}],
+    "action_resources": [{"id": "web_recharge", "name": "Web", "resource_pool": {"id": "web_recharge", "capacity_formula": 1, "initial_quantity": 1, "recovery": {"turn_started": {"mode": "recharge_roll", "minimum_roll": 5}}}}],
     "name": "Giant Spider",
     "description": "A monstrous arachnid that lurks in dark places.",
     "size": "large",
@@ -171,10 +173,7 @@
     "armor_class": 14,
     "speed": 6,
     "ability_scores": {"STR": 14, "DEX": 16, "CON": 12, "INT": 2, "WIS": 11, "CHA": 4},
-    "attacks": [
-      {"name": "Bite", "ability": "DEX", "damage": "1d8 + 2", "damage_type": "piercing", "range": 1, "extra_effects": [{"type": "poison_save", "dc": 11, "damage": "2d8", "damage_type": "poison"}]},
-      {"name": "Web", "ability": "DEX", "damage": "0", "damage_type": "none", "range": 4, "extra_effects": [{"type": "restrain", "save": "STR", "dc": 12}]}
-    ],
+    "attacks": [{"name": "Bite", "ability": "DEX", "damage": "1d8 + 2", "damage_type": "piercing", "range": 1, "extra_effects": [{"type": "poison_save", "dc": 11, "damage": "2d8", "damage_type": "poison"}]}],
     "ai_behavior": "aggressive",
     "special_abilities": [
       {"id": "spider_climb", "name": "Spider Climb", "description": "Can climb difficult surfaces without needing to make an ability check."},

@@ -41,7 +41,11 @@ static func summon(state: Dictionary, owner: Character, party: Array, form_id: S
 static func cast_find_familiar(state: Dictionary, owner: Character, party: Array, form_id: String, creature_type: String, ritual: bool = false) -> Dictionary:
 	if owner == null or not owner.is_alive or CombatAction.is_incapacitated(owner): return LocalRoomRules.failure("That character cannot cast a spell.")
 	if GameManager.current_state == GameManager.GameState.COMBAT: return LocalRoomRules.failure("An hour-long cast is unavailable during combat.")
-	if form_id not in DruidRules.WILD_COMPANION_FORMS or creature_type not in ["celestial", "fey", "fiend"]: return LocalRoomRules.failure("Choose a supported familiar form and creature type.")
+	var chain := WarlockRules.has_invocation(owner, "pact_of_the_chain")
+	var chain_form := chain and form_id in FamiliarRules.CHAIN_FORMS
+	if chain_form: creature_type = str(DataLoader.get_monster(form_id).get("creature_type", "fiend"))
+	if not (form_id in DruidRules.WILD_COMPANION_FORMS or chain_form) or creature_type not in ["celestial", "fey", "fiend", "dragon", "undead"] or (not chain_form and creature_type not in ["celestial", "fey", "fiend"]): return LocalRoomRules.failure("Choose a supported familiar form and creature type.")
+	if chain and "find_familiar" not in owner.known_spells: owner.known_spells.append("find_familiar") # Pact of the Chain teaches the spell.
 	var spell := DataLoader.get_spell("find_familiar")
 	var caster_error := LocalRoomRules._room_spell_caster_error(owner, spell)
 	if not caster_error.is_empty(): return LocalRoomRules.failure(caster_error)
@@ -50,7 +54,7 @@ static func cast_find_familiar(state: Dictionary, owner: Character, party: Array
 	if destination == FamiliarRules.ABSENT: return LocalRoomRules.failure("No unoccupied floor space is available; no component or slot was spent.")
 	var component_id := owner.inventory.required_spell_component_instance(spell)
 	if component_id.is_empty(): return LocalRoomRules.failure("Find Familiar consumes incense worth 10 GP, even as a ritual.")
-	if not ritual:
+	if not ritual and not chain:
 		var spent := CombatAction.spend_spell_slot(owner, spell)
 		if not bool(spent.get("success", false)): return LocalRoomRules.failure(str(spent.get("message", "No spell slot remains.")))
 	owner.inventory.destroy_instance(component_id)

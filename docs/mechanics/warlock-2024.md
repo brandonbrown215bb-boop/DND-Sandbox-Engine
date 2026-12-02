@@ -17,7 +17,8 @@ via DataLoader to `data/core/subclasses/fiend_patron.json`.
 - **Pact Magic:** Uses shared spellcasting capacity, spell choice, slot casting,
   Short Rest/Long Rest recovery, and level-keyed slot tables.
 - **Magical Cunning & Eldritch Master:** Magical Cunning uses shared Pact Magic
-  slot recovery with once per Long Rest feature use (recovers half max slots, rounded up).
+  slot recovery once per Long Rest. Complete the one-minute rite outside combat
+  from the Class Progression panel to recover up to half the Pact maximum, rounded up.
   At level 20, Eldritch Master scales this recovery to all 4 Pact Magic slots.
 - **Contact Patron (Level 9):** `contact_other_plane` is always prepared,
   grants 1 free cast per Long Rest, and automatically succeeds on the DC 15
@@ -80,7 +81,7 @@ SRD subclass: **Fiend Patron** — present as `fiend_patron`.
 |---|---:|---|---|---|---|---|---|---|
 | class | 1 | Eldritch Invocations | p.70 | `warlock_eldritch_invocations` | mechanics-backed / 2024-partial | — | unassigned | Unreviewed |
 | class | 1 | Pact Magic | p.71 | `warlock_pact_magic` | mechanics-backed / 2024-partial | — | unassigned | Unreviewed |
-| class | 2 | Magical Cunning | p.72 | `warlock_magical_cunning` | mechanics-backed / 2024-partial | — | unassigned | Unreviewed |
+| class | 2 | Magical Cunning | p.72 | `warlock_magical_cunning` | mechanics-backed / 2024-supported | — | unassigned | Unreviewed |
 | class | 3 | Warlock Subclass | p.72 | (subclass choice) | repo uses `subclass_level` = 3 | — | unassigned | Unreviewed |
 | class | 4 | Ability Score Improvement | p.72 | `warlock_ability_improvement_4`, `warlock_ability_improvement_8`, `warlock_ability_improvement_12`, `warlock_ability_improvement_16` | mechanics-backed / 2024-supported | — | S-049/S-050/S-084/S-085/S-103/S-104 (fixture-only Origin/ASI feat acquisition; feat content, prerequisites, ability benefits, Fighting Style grants, level-19 feat path open) | Unreviewed |
 | class | 9 | Contact Patron | p.72 | `warlock_contact_patron` | mechanics-backed / 2024-supported | — | unassigned | Unreviewed |

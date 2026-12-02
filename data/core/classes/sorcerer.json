@@ -541,24 +541,19 @@
       {
         "id": "sorcerer_sorcerous_restoration",
         "name": "Sorcerous Restoration",
-        "type": "passive",
-        "description": "Once per Long Rest, after a Short Rest regain Sorcery Points up to half your Sorcerer level (rounded down). Uses shared bounded Short Rest resource recovery.",
+        "type": "triggered",
+        "description": "When you finish a Short Rest, you can regain expended Sorcery Points up to half your Sorcerer level (rounded down), once per Long Rest.",
+        "uses": 1,
+        "uses_per": "long_rest",
         "effects": [
           {
-            "type": "short_rest_recharge",
-            "resource_id": "sorcery_points",
-            "amount_by_level": {
-              "5": 2,
-              "7": 3,
-              "9": 4,
-              "11": 5,
-              "13": 6,
-              "15": 7,
-              "17": 8,
-              "19": 9,
-              "20": 10
-            },
-            "once_per_long_rest": true
+            "type": "rest_slot_recovery",
+            "trigger": "short_rest_completed",
+            "class_level_source": "sorcerer",
+            "budget_formula": "half_class_level_floor",
+            "max_slot_level": 5,
+            "slot_pool": "none",
+            "recoverable_feature_use": "sorcery_points"
           }
         ],
         "rules_source": "dnd-2024-srd-5.2.1",

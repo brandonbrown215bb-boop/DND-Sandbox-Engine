@@ -133,6 +133,9 @@ static func has_style(c: Character, style: String) -> bool:
 		return false
 	if c.class_id == "fighter" and style in c.fighter_training.get("styles", []):
 		return true
+	for feat_id in FeatRules.owned(c):
+		if str(DataLoader.get_feat(feat_id).get("fighting_style", "")) == style:
+			return true
 	for effect in ClassProgression.selected_feature_effects_of_type(c, "fighting_style"):
 		if str(effect.get("style", "")) == style:
 			return true
@@ -142,7 +145,7 @@ static func choose_style(c: Character, style: String, replace_index: int = -1) -
 	if c.class_id != "fighter" or style not in STYLES:
 		return false
 	var styles: Array = c.fighter_training.get("styles", []).duplicate()
-	if style in styles:
+	if style in styles or has_style(c, style):
 		return false
 	if replace_index >= 0:
 		if replace_index >= styles.size() or not c.fighter_training.get("style_swap", false):
@@ -240,15 +243,24 @@ static func mastery(c: Character, weapon: Dictionary) -> String:
 		return selected
 	return own
 
-static func tactical_mind(c: Character, total: int, dc: int) -> Dictionary:
+static func tactical_mind(c: Character, total: int, dc: int, defer_payment: bool = false) -> Dictionary:
 	if total >= dc or not c.has_feature("fighter_tactical_mind") or int(c.feature_uses.get("fighter_second_wind", 0)) <= 0:
 		return {"total": total, "bonus": 0, "spent": false}
 	var roll_details: Dictionary = Dice.roll_single_details(10, c)
 	var bonus := int(roll_details.get("total", 0))
-	var spent := total + bonus >= dc
-	if spent:
-		c.use_feature("fighter_second_wind")
+	var spent := not defer_payment and total + bonus >= dc and c.use_feature("fighter_second_wind")
 	return {"total": total + bonus, "bonus": bonus, "roll_details": roll_details, "spent": spent}
+
+static func refund_tactical_mind(c: Character, settled_payment: bool = true) -> bool:
+	if not settled_payment or c == null or not c.has_feature("fighter_tactical_mind"):
+		return false
+	var second_wind := c.get_feature("fighter_second_wind")
+	var cap := int(second_wind.get("max_uses", 4)) if not second_wind.is_empty() else 4
+	var current := int(c.feature_uses.get("fighter_second_wind", 0))
+	if current >= cap:
+		return false
+	c.feature_uses["fighter_second_wind"] = current + 1
+	return true
 
 static func start_turn(c: Character) -> int:
 	c.feature_uses.erase("fighter_action_surge_used")

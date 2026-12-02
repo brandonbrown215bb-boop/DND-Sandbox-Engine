@@ -1,0 +1,8 @@
+{
+  "id": "spider_web_binding",
+  "name": "Spider Web",
+  "type": "tool",
+  "value": 0,
+  "weight": 0,
+  "binding": {"application": "created", "range": 1, "escape": {}, "hp": 5, "ac": 10, "damage_immunities": ["poison", "psychic"], "damage_vulnerabilities": ["fire"]}
+}

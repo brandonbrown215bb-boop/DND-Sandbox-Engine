@@ -27,6 +27,10 @@ static func illumination_level_at(grid: HexGrid, position: Vector2i) -> String:
 		var distance := HexUtils.get_distance(source.get("hex_position", Vector2i.ZERO), position)
 		var bright_radius := int(source.get("bright_light_radius_hexes", 0))
 		var dim_radius := maxi(int(source.get("dim_light_radius_hexes", 0)), condition_dim_light_radius_hexes(source))
+		if source.get("world_object") is Dictionary:
+			var marked := ObjectMarkRules.light_hexes(source["world_object"])
+			bright_radius = maxi(bright_radius, int(marked.get("bright", 0)))
+			dim_radius = maxi(dim_radius, int(marked.get("dim", 0)))
 		if not Targeting.has_line_of_sight(source.get("hex_position", Vector2i.ZERO), position, grid):
 			continue
 		if bright_radius > 0 and distance <= bright_radius:
@@ -37,9 +41,10 @@ static func illumination_level_at(grid: HexGrid, position: Vector2i) -> String:
 
 
 ## Conditions that make a creature shed light (Faerie Fire's Outlined: Dim Light in a 10-foot radius).
-const CONDITION_DIM_LIGHT_HEXES := {"outlined": 2}
+const CONDITION_DIM_LIGHT_HEXES := {"outlined": 2, "starry_wisp": 2}
 
 static func condition_dim_light_radius_hexes(entity: Dictionary) -> int:
+	if entity.get("world_object") is Dictionary and CombatObjectRules.is_outlined(entity["world_object"]): return 2
 	var creature = entity.get("character", entity.get("monster", entity))
 	var radius := 0
 	for condition in CONDITION_DIM_LIGHT_HEXES:
@@ -146,6 +151,14 @@ static func can_locate_target(observer, target, origin: Vector2i, destination: V
 		return true
 	var known: Dictionary = grid.observer_locations.get(CombatAction.actor_id(observer), {}).get(CombatAction.actor_id(target), {})
 	return known.get("position") == destination and known.get("revision", -1) == _concealment_revision(target)
+
+
+## Hearing: the observer isn't Deafened or Silenced and the target isn't
+## Silenced. Where the target is comes from can_locate_target; this adds no
+## sound-propagation model.
+static func can_hear_target(observer, target) -> bool:
+	if observer == null or target == null: return false
+	return not (_has_condition(observer, "deafened") or _has_condition(observer, "silenced") or _has_condition(target, "silenced"))
 
 
 static func invalidate_hidden_location(target) -> void:

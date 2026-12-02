@@ -1,0 +1,69 @@
+[
+  {
+    "id": "fixture:srd_ape",
+    "name": "Ape",
+    "rules_source": "SRD 5.2.1 p.344",
+    "size": "medium",
+    "creature_type": "beast",
+    "hit_points": "19",
+    "armor_class": 12,
+    "initiative_bonus": 2,
+    "speed": 6,
+    "climb_speed_feet": 30,
+    "ability_scores": {"STR": 16, "DEX": 14, "CON": 14, "INT": 6, "WIS": 12, "CHA": 7},
+    "attacks": [
+      {"id": "fist", "name": "Fist", "ability": "STR", "attack_bonus": 5, "damage": "1d4 + 3", "damage_type": "bludgeoning", "range": 1},
+      {"id": "rock", "name": "Rock", "ability": "STR", "attack_bonus": 5, "damage": "2d6 + 3", "damage_type": "bludgeoning", "range": 10, "normal_range_feet": 25, "long_range_feet": 50, "resource_pool_id": "fixture:rock_pool"}
+    ],
+    "multiattack": {"members": ["fist", "fist"]},
+    "action_resources": [{"id": "fixture:rock", "name": "Rock", "resource_pool": {"id": "fixture:rock_pool", "capacity_formula": 1, "initial_quantity": 1, "recovery": {"turn_started": {"mode": "recharge_roll", "minimum_roll": 6}}}}],
+    "ai_behavior": "aggressive"
+  },
+  {
+    "id": "fixture:srd_black_bear",
+    "name": "Black Bear",
+    "rules_source": "SRD 5.2.1 p.345",
+    "size": "medium",
+    "creature_type": "beast",
+    "hit_points": "19",
+    "armor_class": 11,
+    "initiative_bonus": 1,
+    "speed": 6,
+    "climb_speed_feet": 30,
+    "swim_speed_feet": 30,
+    "senses": {"darkvision": 60},
+    "saving_throw_bonuses": {"STR": 2, "DEX": 1, "CON": 2, "INT": -4, "WIS": 1, "CHA": -2},
+    "ability_scores": {"STR": 15, "DEX": 12, "CON": 14, "INT": 2, "WIS": 12, "CHA": 7},
+    "attacks": [{"id": "rend", "name": "Rend", "ability": "STR", "attack_bonus": 4, "damage": "1d6 + 2", "damage_type": "slashing", "range": 1}],
+    "multiattack": {"members": ["rend", "rend"]},
+    "ai_behavior": "aggressive"
+  },
+  {
+    "id": "fixture:renamed_bear",
+    "name": "Renamed Bear",
+    "size": "medium",
+    "creature_type": "beast",
+    "hit_points": "19",
+    "armor_class": 11,
+    "initiative_bonus": 1,
+    "speed": 6,
+    "ability_scores": {"STR": 15, "DEX": 12, "CON": 14, "INT": 2, "WIS": 12, "CHA": 7},
+    "attacks": [{"id": "other_strike", "name": "Other Strike", "ability": "STR", "attack_bonus": 4, "damage": "1d6 + 2", "damage_type": "slashing", "range": 1}],
+    "multiattack": {"members": ["other_strike", "other_strike"]},
+    "ai_behavior": "aggressive"
+  },
+  {
+    "id": "fixture:save_actor",
+    "name": "Save Actor",
+    "size": "medium",
+    "creature_type": "construct",
+    "hit_points": "10",
+    "armor_class": 10,
+    "speed": 6,
+    "ability_scores": {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 10},
+    "attacks": [],
+    "action_resources": [{"id": "fixture:daily_burst", "name": "Daily Burst", "resource_pool": {"id": "fixture:daily_pool", "capacity_formula": 1, "initial_quantity": 1, "recovery": {"long_rest_completed": {"mode": "restore_to_capacity"}}}}],
+    "actions": [{"id": "burst", "name": "Burst", "range_feet": 20, "save_dc": 14, "resource_pool_id": "fixture:daily_pool", "steps": [{"id": "save", "type": "save", "save": "STR"}, {"id": "damage", "type": "damage", "damage": "4", "damage_type": "force", "gate": "failed_save", "gate_step": "save"}]}],
+    "ai_behavior": "aggressive"
+  }
+]

@@ -59,8 +59,8 @@ trigger/occurrence, before/recovered/current quantities and capacity. Only the
 existing pool quantities persist at allowed checkpoints; requests and event
 locks remain encounter-local. No save boundary or DTO field was added.
 
-This slice excludes dice-pool combat recovery, cross-actor restoration,
-additional payments/effects on a recovery option, native resource conversion,
+VS-62 initially excluded dice-pool combat recovery, cross-actor restoration,
+additional payments or effects on a recovery option, native resource conversion,
 random/time recovery and catalog conversion. Existing native Initiative
 features retain their current routes. Neutral and renamed fixtures are in
 `data/fixtures/batch_n_recovery.json`; production evidence and review handoff
@@ -853,3 +853,26 @@ fresh-process probe checks recovery and malformed full saves. This is not a
 general subscription system, every roll domain, every active-effect carrier,
 slot/Action replacement, dice-pool free use or content-catalog certification.
 Combat and pending choices remain unsaveable.
+
+## CXM-48 exchange and recovery
+
+A shared `resource_exchange` can use `restoration_pool_id: "spell_slots:created"`
+with an integer `restoration_slot_level` from 1 to 5. The destination is the
+user's created slot count for that level. Payment must be an exact owned
+numeric pool with enough unreserved uses. The picker and command resolve the
+authored level and check room for the entire quantity before spending. The
+existing 100-unit resource bound applies to each level's created slots.
+
+Completed-rest recovery checks the selected slot pool and the offered
+quantities before consuming the feature use. A mixed selection validates all
+of its exact numeric sources first. `slot_pool: "none"` allows pool-only
+recovery. `recoverable_feature_use` names an existing feature-use counter
+distinct from the activation cost. Each selected unit costs one budget point.
+Sorcerous Restoration uses that option with `half_class_level_floor`.
+
+A chosen combat recovery policy can also declare `healing` with an actor-only
+`amount_formula` and one supported `die_size` (literal or progression). Hurt,
+conscious actors can choose the option while their pool is full. A policy
+with `once_per_long_rest: true` records a lock for its exact source and
+trigger when the choice commits. The lock survives a checkpoint and clears
+on Long Rest. Decline neither rolls nor sets a lock.

@@ -81,3 +81,16 @@ general native multiclass feature acquisition, converted catalog sources,
 multiple editable Wizard books, every class's ritual features or every spell's
 component interactions. Existing feature authoring still controls which
 classes and spells actually expose these permissions.
+
+## Created slots and Arcane Recovery
+
+Font of Magic and Wild Resurgence can add a slot above the normal preparation
+table. A per-level created count travels with the ordinary casting total.
+Casting spends a created slot of the selected level first. An interrupted cast
+refunds the same kind of slot. An eligible checkpoint retains both quantities
+and a Long Rest clears the created count. Pact Magic uses its own quantities.
+
+Arcane Recovery opens after a completed Short Rest. It offers expended ordinary
+slots through level 5, with a combined budget of half the Wizard's class level
+rounded up. Created slots do not hide normal deficits. Confirming uses the
+feature once per Long Rest; declining leaves the use available.

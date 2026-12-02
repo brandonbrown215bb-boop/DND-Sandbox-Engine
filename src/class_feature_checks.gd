@@ -20,6 +20,7 @@ static func run(check: Callable) -> void:
 	_shared_timed_temporary_hp(check)
 	_shared_next_matching_hit_grant(check)
 	_shared_numeric_pool_exchange(check)
+	_cxm48_pool_controls(check)
 	_shared_combat_use_limits(check)
 	_audit_defect_repairs(check)
 	_shared_rules_regressions(check)
@@ -681,7 +682,7 @@ static func _weapon_attack_numeric_bonus(check: Callable) -> void:
 	resurgence_druid.feature_uses["druid_wild_shape_uses"] = 0
 	resurgence_druid.spell_slots = {"1": 4, "2": 3, "3": 2}
 	var slot_recovery := DruidRules.use_wild_resurgence(resurgence_druid, 2)
-	check.call(slot_recovery.get("success", false) and int(resurgence_druid.feature_uses["druid_wild_shape_uses"]) == 1 and int(resurgence_druid.spell_slots["2"]) == 2 and int(resurgence_druid.feature_uses["druid_wild_resurgence"]) == 0 and DruidRules.wild_resurgence_state(resurgence_druid).is_empty(), "Wild Resurgence restores one empty Wild Shape pool use by spending a chosen slot, once on that turn")
+	check.call(slot_recovery.get("success", false) and int(resurgence_druid.feature_uses["druid_wild_shape_uses"]) == 1 and int(resurgence_druid.spell_slots["2"]) == 2 and int(resurgence_druid.feature_uses["druid_wild_resurgence"]) == 0 and DruidRules.wild_resurgence_state(resurgence_druid).get("mode") == "wild_shape_to_slot", "Wild Resurgence restores one empty Wild Shape pool use by spending a chosen slot, once on that turn")
 	resurgence_druid.feature_uses["druid_wild_resurgence"] = 1
 	resurgence_druid.spell_slots["1"] = 3
 	var slot_exchange := DruidRules.use_wild_resurgence(resurgence_druid)
@@ -764,6 +765,39 @@ static func _warlock_rules(check: Callable) -> void:
 	check.call(WarlockRules.available_invocation_selections(warlock).has("pact_of_the_blade") and not WarlockRules.available_invocation_selections(warlock).has("thirsting_blade"), "Warlock level 1 can take Pact of the Blade but cannot take Thirsting Blade")
 	check.call(WarlockRules.choose_invocations(warlock, ["pact_of_the_blade"]), "Warlock selects Pact of the Blade at level 1")
 	check.call(not WarlockRules.choose_invocations(warlock, ["pact_of_the_blade", "armor_of_shadows"]), "Warlock cannot exceed invocation capacity")
+	var devotee := Character.new()
+	devotee.initialize("Devotee", "human", "paladin", AbilityScores.new())
+	devotee.ability_scores.set_score("CHA", 16)
+	while devotee.level < 3: devotee.level_up()
+	var devotion_chosen := ClassProgression.choose_subclass(devotee, "oath_of_devotion")
+	devotee.inventory.add_item("dagger")
+	devotee.inventory.add_item("dagger")
+	devotee.inventory.equip(Inventory.Slot.WEAPON, "dagger")
+	devotee.inventory.equip(Inventory.Slot.OFFHAND, "dagger")
+	var sacred_feature := devotee.get_feature("oath_of_devotion_sacred_weapon")
+	var sacred_use := ClassFeature.execute(devotee, sacred_feature) if not sacred_feature.is_empty() else {}
+	var sacred_copy := devotee.sacred_weapon_copy_id
+	var sacred_roundtrip := Character.new()
+	sacred_roundtrip.from_dict(devotee.to_dict())
+	check.call(devotion_chosen and not sacred_feature.is_empty() and sacred_use.get("success", false) and devotee.has_condition("sacred_weapon") and not sacred_copy.is_empty() and sacred_roundtrip.sacred_weapon_copy_id == sacred_copy and devotee.inventory.attacking_copy_id("dagger") == sacred_copy, "Oath of Devotion's Sacred Weapon binds the exact weapon held, spends Channel Divinity, and saves")
+	var blade_pair := Character.new()
+	blade_pair.initialize("Blade pair", "human", "warlock", AbilityScores.new())
+	blade_pair.inventory.add_item("dagger")
+	blade_pair.inventory.add_item("dagger")
+	blade_pair.inventory.equip(Inventory.Slot.WEAPON, "dagger")
+	blade_pair.inventory.equip(Inventory.Slot.OFFHAND, "dagger")
+	WarlockRules.choose_invocations(blade_pair, ["pact_of_the_blade"])
+	var dagger_profile := DataLoader.get_item("dagger").duplicate(true)
+	var unbonded_pact := WarlockRules.is_pact_weapon(blade_pair, dagger_profile)
+	var bond_result := WarlockRules.bond_pact_weapon(blade_pair)
+	var bonded_pact := WarlockRules.is_pact_weapon(blade_pair, dagger_profile)
+	var bonded_copy := blade_pair.pact_weapon_copy_id
+	blade_pair.pact_weapon_copy_id = str(blade_pair.inventory.copies.equipped.get(Inventory.Slot.OFFHAND, ""))
+	var other_copy_pact := WarlockRules.is_pact_weapon(blade_pair, dagger_profile)
+	blade_pair.pact_weapon_copy_id = bonded_copy
+	var blade_reloaded := Character.new()
+	blade_reloaded.from_dict(blade_pair.to_dict())
+	check.call(unbonded_pact and bond_result.get("success", false) and bonded_pact and not bonded_copy.is_empty() and not other_copy_pact and blade_reloaded.pact_weapon_copy_id == bonded_copy, "A bonded pact weapon is one exact copy, not every identical weapon, and the bond saves")
 
 	# Level 2: Invocations capacity 3, Pact slots 2, free at-will casts
 	warlock.level_up()
@@ -2379,3 +2413,104 @@ static func _crown_class_metadata(check: Callable) -> void:
 	for id in crown_subclasses:
 		var subs := DataLoader.get_subclasses_for_class(id)
 		check.call(subs.any(func(s): return str(s.get("id", "")) == crown_subclasses[id]), "Crown subclass %s is loaded for %s" % [crown_subclasses[id], id])
+
+
+static func _cxm48_pool_controls(check: Callable) -> void:
+	var sorcerer := _character("sorcerer", 5)
+	sorcerer.character_id = "fixture_hero"
+	var clock := GameManager.campaign_elapsed_seconds
+	var baseline := int(sorcerer.spell_slots["1"])
+	var bonus := CombatTurnBudget.new()
+	var created := SorcererRules.create_spell_slot(sorcerer, 1, bonus)
+	check.call(created.get("success", false) and not bonus.bonus_action_available and int(sorcerer.spell_slots["1"]) == baseline + 1 and not SorcererRules.create_spell_slot(sorcerer, 6).get("success", true), "CXM-48: Font creates an extra slot for a Bonus Action, excludes level 6, and leaves baseline recovery untouched")
+	var payment := CombatAction.spend_spell_slot(sorcerer, {"id":"magic_missile","level":1}, 1)
+	var cast := SpellResolutionContext.new()
+	cast.caster = sorcerer
+	cast.decisions["cast_payment_receipt"] = CastInterruptionRules.payment_receipt(sorcerer, {"id":"magic_missile","level":1}, payment)
+	check.call(payment.get("created_slot", false) and CastInterruptionRules.refund_cast_payment(cast).get("refunded", false) and not CastInterruptionRules.refund_cast_payment(cast).get("refunded", true) and int(sorcerer.created_spell_slots.get("1", 0)) == 1, "CXM-48: cast refund restores the exact created slot once")
+	var saved := sorcerer.to_dict()
+	var restored := Character.new()
+	restored.from_dict(saved)
+	var save_error := SaveManager._validate_save_data(BatchKChecks.full_save(sorcerer))
+	check.call(save_error.is_empty() and restored.created_spell_slots == sorcerer.created_spell_slots and restored.spell_slots == sorcerer.spell_slots, "CXM-48: created-slot checkpoint retains the paid result without replay " + save_error)
+	restored.long_rest()
+	check.call(restored.created_spell_slots.is_empty() and int(restored.spell_slots["1"]) == baseline, "CXM-48: Long Rest removes created slots while refilling baseline")
+
+	var pool_definition := {"id":"renamed_supply","resource_pool":{"id":"renamed_points","capacity_formula":3,"initial_quantity":2}}
+	var exchange_feature := {"id":"renamed_exchange","type":"active","executor":"class_feature","action_cost":"free","effects":[],"resource_exchange":{"payment_pool_id":"renamed_points","payment_quantity":2,"restoration_pool_id":"spell_slots:created","restoration_slot_level":1,"restoration_quantity":1}}
+	sorcerer.features.append(exchange_feature)
+	ResourcePoolRules.acquire(sorcerer, pool_definition, "exact_points")
+	var intent := {"id":"renamed_exchange","selected_payment_source_instance_id":"exact_points","selected_restoration_source_instance_id":"spell-slot/ordinary/5"}
+	var wrong := CombatCommand.from_hud_for_character("use_feature", {"feature":intent}, sorcerer)
+	intent.selected_restoration_source_instance_id = "spell-slot/ordinary/1"
+	var command := CombatCommand.from_hud_for_character("use_feature", {"feature":intent}, sorcerer)
+	var exchanged := ClassFeature.execute(sorcerer, command.payload.feature) if command != null else {}
+	check.call(wrong == null and exchanged.get("success", false) and int(sorcerer.created_spell_slots["1"]) == 2 and int(ResourcePoolRules.availability(sorcerer,"exact_points").current) == 0, "CXM-48: a renamed feature exchanges an exact pool for its authored slot level and refuses a forged level")
+
+	sorcerer.numeric_resource_pools["exact_points"].current = 2
+	var reservation := ResourcePoolRules.reserve_payment(sorcerer, "exact_points", 1)
+	check.call(reservation.get("success", false) and CombatCommand.from_hud_for_character("use_feature", {"feature":intent}, sorcerer) == null, "CXM-48: a reserved payment cannot fund a created slot")
+	if reservation.get("success", false):
+		ResourcePoolRules.settle_payment_reservation(str(reservation.reservation.reservation_id), false)
+	SpellSlotRules.create(sorcerer, 1, ResourcePoolRules.MAX_CAPACITY - 2)
+	check.call(CombatCommand.from_hud_for_character("use_feature", {"feature":intent}, sorcerer) == null and int(ResourcePoolRules.availability(sorcerer,"exact_points").current) == 2, "CXM-48: a full created destination refuses without spending the source")
+
+	var mixed := _character("sorcerer", 5)
+	mixed.class_levels = {"sorcerer":3,"warlock":2}
+	mixed.spell_slots = {"1":4,"2":2}
+	mixed.pact_spell_slots = {"1":2}
+	mixed.feature_uses["sorcery_points"] = 1
+	var converted := SorcererRules.convert_slot_to_points(mixed, 1, "pact")
+	check.call(converted.get("success", false) and int(mixed.pact_spell_slots["1"]) == 1 and int(mixed.spell_slots["1"]) == 4 and mixed.get_sorcery_points() == 2, "CXM-48: a selected Pact slot pays Font without touching ordinary slots")
+
+	var wizard := _character("wizard", 5)
+	wizard.character_id = "fixture_wizard"
+	wizard.spell_slots["1"] = 3
+	SpellSlotRules.create(wizard, 1)
+	var recovery_definition := {"id":"fixture_recovery","resource_pool":{"id":"fixture_resource","capacity_formula":3,"initial_quantity":0}}
+	var source := "fixture_resource_owner"
+	ResourcePoolRules.acquire(wizard, recovery_definition, source)
+	var feature := wizard.get_feature("wizard_arcane_recovery")
+	feature.effects[0]["recoverable_pool_ids"] = ["fixture_resource"]
+	var host := Control.new()
+	RestRules.complete_short_rest([wizard], {"allow_in_test":true,"skip_campaign_time":true}, host)
+	var modal := RestRules.get_active_recovery_modal()
+	check.call(modal != null and modal.has_meta("btn_add_pool_fixture_resource_owner") and RestRules.get_active_recovery_window().missing_by_level.get("1", 0) == 1, "CXM-48: real Short Rest picker offers expended ordinary slots even with a created slot")
+	if modal != null and modal.has_meta("btn_add_pool_fixture_resource_owner"):
+		var confirm: Button = modal.get_meta("btn_confirm")
+		var decline: Button = modal.get_meta("btn_decline")
+		modal.get_meta("btn_add_level_1").pressed.emit()
+		modal.get_meta("btn_add_pool_fixture_resource_owner").pressed.emit()
+		wizard.numeric_resource_pools[source]["source_instance_id"] = "stale_source"
+		confirm.pressed.emit()
+		check.call(int(wizard.spell_slots["1"]) == 4 and int(wizard.feature_uses[feature.id]) == 1 and RestRules.get_active_recovery_modal() == modal, "CXM-48: real confirm refuses a stale destination before spending a use or restoring a slot")
+		decline.pressed.emit()
+		confirm.pressed.emit()
+		check.call(int(wizard.spell_slots["1"]) == 4 and not RestRules.is_rest_window_open(), "CXM-48: real decline and a stale confirm leave slots and use alone")
+	host.free()
+	RestRules.reset_windows()
+
+	var druid := _character("druid", 5)
+	var druid_baseline := int(druid.spell_slots["1"])
+	druid.feature_uses["druid_wild_shape_uses"] = 0
+	var from_slot := DruidRules.use_wild_resurgence(druid, 1)
+	var to_slot := DruidRules.use_wild_resurgence(druid)
+	check.call(from_slot.get("success", false) and to_slot.get("success", false) and int(druid.spell_slots["1"]) == druid_baseline and int(druid.created_spell_slots.get("1", 0)) == 1 and not DruidRules.use_wild_resurgence(druid, 1).get("success", true), "CXM-48: Wild Resurgence has independent same-turn and Long Rest locks")
+
+	var warlock := _character("warlock", 2)
+	warlock.spell_slots["1"] = 0
+	var cunning := warlock.get_feature("warlock_magical_cunning")
+	var budget := CombatTurnBudget.new()
+	check.call(not ClassFeature.execute(warlock, cunning, null, budget).get("success", true) and int(warlock.spell_slots["1"]) == 0 and GameManager.campaign_elapsed_seconds == clock, "CXM-48: Magical Cunning cannot spend a combat Action or refill early")
+	var training := ClassTraining.new()
+	training.configure(warlock, func(): pass)
+	var rite: Button
+	for control in training.get_children():
+		if control is Button and control.text.begins_with("Magical Cunning"):
+			rite = control
+			break
+	if rite != null and not rite.disabled:
+		rite.pressed.emit()
+	check.call(rite != null and GameManager.campaign_elapsed_seconds == clock + 60 and int(warlock.spell_slots["1"]) == 1, "CXM-48: the actual Class Progression button completes one campaign minute and restores only its Pact allowance")
+	training.free()
+	GameManager.campaign_elapsed_seconds = clock

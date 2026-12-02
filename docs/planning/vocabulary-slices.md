@@ -1,5 +1,182 @@
 # Vocabulary delivery slices
 
+**CXM-48:** Exact-source exchanges can create temporary slots. Spell payments
+and refunds preserve created and Pact quantities through allowed checkpoints.
+The Short Rest picker supports Arcane Recovery and optional Sorcerous
+Restoration, with mixed selections checked before payment. Combat recovery
+can heal and use a source-owned Long Rest lock. Wild Resurgence keeps its
+two limits separate, Tactical Mind settles the Second Wind use against the
+final check, and Magical Cunning runs its minute-long rite from Class
+Progression. The named class paths retain their existing native adapters
+where they already work. Owner playtest pending. See
+[resource pools](../mechanics/shared-resource-pools.md) and
+[spell slots](../mechanics/spell-slots-and-ritual-casting.md).
+
+**CXM-24:** Ordinary and Monk Unarmed Strikes offer Grapple and Shove. Exact actor grips handle release, escape, drag, and monster hit or save actions. Rope, Net, and Web retain their own item and condition through allowed checkpoints. Grappler is available through the General feat chooser. See [tethers](../mechanics/tethers.md).
+
+**CXM-60 Fighting Style feats (2026-11-30):** Archery, Defense, Great Weapon Fighting
+and Two-Weapon Fighting are real feats (`data/core/feats/fighting_style_feats.json`,
+category `fighting_style`, with a `fighting_style` field). They require a Fighter,
+Paladin or Ranger Fighting Style feature, can be taken with a level-4+ improvement,
+and `FighterRules.has_style` counts an owned one, so every existing style effect
+(Archery to-hit, Defense AC, Great Weapon Fighting, Two-Weapon Fighting) applies
+unchanged. The class-native style choices stay. The Fighter's level-up style swap keeps its native list; it and the feats refuse each
+other's duplicates. Warlock invocation and Sorcerer Metamagic replacement were
+verified (no replacement without the level-up opportunity, one at a time, a required
+invocation like Pact of the Blade can't be dropped while others need it, forged saves
+fail preflight, the opportunity survives save/load) and needed no code change. Not
+done: Circle of the Land (no Druid subclass exists), and
+CXM-03 kit packages. Checks: `Cxm60Checks`.
+
+**CXM-30 object damage and ignition (2026-11-30, done with limits):** Sorcerous Burst and
+Eldritch Blast declare `targets_objects`, so the room's object-spell buttons offer them (the
+gate also accepts a spell with `projectiles`). Each damages only the chosen object when
+several share a cell and refuses magical and worn objects. Sorcerous Burst set to Fire now
+lights flammable objects, in rooms and combat (`CombatObjectRules.spell_ignites`). Limits:
+Eldritch Blast beam-by-beam object assignment in *combat* is unproven; Starry Wisp (native
+spell) and Faerie Fire against objects are light effects and wait for CXM-36; Heat Metal and
+Enlarge exact-object targets wait for those spells' own conversion. The room has no
+damage-type picker, so Sorcerous Burst there is always acid. Checks: `Cxm30Checks`.
+
+**CXM-36 hearing-only targeting, first piece (2026-11-30):** a spell can declare
+`requires_target_see_or_hear` (shared spells allow it). `validate_spell_target` then accepts
+a target the caster sees, or hears: not Deafened or Silenced, target not Silenced
+(`CombatPerception.can_hear_target`; where the target is still comes from the known-location
+rule). Vicious Mockery uses it, so a Blinded bard can still jeer but a Blinded and Deafened
+one can't. Checks: `Cxm30Checks.run_hearing`.
+
+**CXM-36 Starry Wisp glow and Faerie Fire objects (2026-11-30):** a creature carrying the
+Starry Wisp mark sheds Dim Light 10 feet (same table as Outlined). Faerie Fire (`outlines_objects`)
+outlines every unattended, non-worn object in the Cube: it sheds Dim Light 10 feet and attacks
+against it have Advantage for an attacker who isn't Blinded. The outline is saved on the object
+(`outlined_by`: caster and cast source) and counts only while that caster still concentrates on
+that cast, so no cleanup hook is needed. Limits: this is proven by rule-level checks
+(`Cxm30Checks.run_light`), not a played combat cast; Starry Wisp against an *object* isn't
+wired (native spell); colour choice and covering an outlined object aren't represented.
+Still open in CXM-36: fuel cones, and tying Light to an exact object.
+
+**CXM-44/51 object marks (2026-11-30):** a shared spell can declare `object_mark` (today: `light`) on a
+single-target `targets_objects` spell with no damage, save or attack. Casting stamps a record (spell, caster,
+level, light) into the exact object's `spell_marks`, saved with the object and validated on load
+(`ObjectMarkRules`). A marked object sheds its light in `illumination_level_at`. Continual Flame uses it
+(slot, touch range and consumed 50 GP ruby dust all checked in a real room cast). `ObjectMarkRules.dispel`
+ends marks at or below a slot level and rolls 10 + level for higher ones. Limits: the combat cast path is
+wired in `_resolve_object_target` but only the room path has a real-cast check; Dispel Magic can now pick an
+exact room object and end its marks (`Cxm30Checks.run_dispel_object`; the combat path is wired, not played);
+covering a flame; Arcane Lock, Glyph of Warding, Magic Mouth and Nystul's Magic Aura need their
+own mark kinds (lock, trigger, message, aura) and aren't started. Checks: `Cxm30Checks.run_marks`.
+
+**CXM-44 Daylight (2026-11-30):** shared zones can now declare `light` (`bright_feet`, `dim_feet` total radius)
+and `dispels_darkness`. A live shared zone with `light` adds a light source at its center each time the board
+is rebuilt (`SharedZones.light_hexes`); `dispels_darkness` ends overlapping Darkness through the same call
+Sunburst uses. Daylight uses both. Limits: combat only; checked at rule level (`Cxm30Checks.run_daylight`), not
+a played cast; no attach-to-object (Continual Flame, which needs one, is still unavailable); Dispel Magic still
+ends one creature's spells only, not areas or objects.
+
+**CXM-37 Pass without Trace, first piece (2026-11-30):** converted to a shared spell: up to eight
+chosen creatures within 30 feet get +10 on Stealth checks while the caster concentrates (1 hour).
+This adds a generic marker bonus (`MARKER_RULES.skill_check_bonus`, `CombatAction.marker_skill_bonus`)
+that every skill check reads, so another spell can grant a flat skill bonus with data plus one marker
+row. Limits: no tracking/travel consumer for "can't be tracked"; not an aura that follows the caster;
+checks are rule-level (`Cxm30Checks.run_veil`). Other step-16 spells (Moonbeam, Conjure Animals, Spirit
+Guardians, Web, Entangle, Grease, Spike Growth, Sleet Storm, Stinking Cloud, Call Lightning, Gust,
+Plant Growth) were already playable slices; converting them off per-spell code is still open.
+
+**CXM-36 Light and Dancing Lights (2026-11-30):** both already lit combat hexes (Light Bright 20/Dim 20
+more; each Dancing Light Dim 10 ft, movable as a Bonus Action); the old "no illumination" note was
+stale. New: Light can be covered or uncovered (free, no action tracking) and a covered Light sheds
+nothing (`LightRules.toggle_cover`). Limits: Light sits on the touched hex rather than an exact
+object, so it doesn't move with it; no hostile-held-object Dexterity save; combat only.
+Checks: `Cxm30Checks.run_cover`.
+
+**CXM-36 light-source controls (2026-11-30):** lighting, extinguishing, refuelling/rekindling
+and burn time already existed (CXM-09). New: a light can declare `hoodable` (the Hooded
+Lantern does). Lowering or raising the hood is a Bonus Action; hood down means no Bright Light
+and Dim Light in 5 feet only, while the lantern stays lit and keeps burning fuel
+(`LightSourceRules.toggle_hood`, saved as `light_source_hooded`). Available in the room item
+row ("Hood up/down") and the combat feature list. Limits: no bullseye cone or other
+directional light, no covering other lights (a torch has no hood), no moving a flame;
+checks are rule-level (`Cxm30Checks.run_hood`), not a played run.
+
+**CXM-03 Holy Symbol forms (2026-11-30):** Cleric and Paladin choose Amulet, Emblem or
+Reliquary at creation, and any form works for Channel Divinity and Preserve Life. See
+[progression choices](../mechanics/progression-choices.md). Step 13's kit work is done
+apart from background packages (CXM-04). Checks: `Cxm60Checks.run_kits`.
+
+**CXM-41 engine pieces (2026-11-30, no spell hooked up yet):** `KnowledgeRules`
+(`src/combat/knowledge_rules.gd`) holds the authored-answer rules. Anything not
+authored returns explicit unknown. Augury needs an authored course (<= 30 min)
+and keeps its casts on `Character.divination_history`: the first cast is real,
+each later cast has a cumulative 25% chance of a random omen, a replayed cast ID
+returns the saved omen without rerolling, and a Long Rest clears the history. It
+is saved with the character and malformed saves fail preflight. Speak with Dead
+refuses undead and mouthless corpses and anything questioned in the last 10
+days, allows five questions in 10 minutes, and gives only authored answers.
+Plant past-day facts and 24-hour forecasts come from authored timestamps.
+Suggestion refuses over 25 words, harmful or impossible tasks; an award goes only
+to the suggested recipient for the suggested task after its child is finished,
+and damage ends it. The corpse's 10-day mark lives on the corpse (remains) object and a
+Suggestion is saved on the creature told; both are checked on load. Limits: no
+spell JSON loads these yet, only party characters keep Suggestions (monsters
+aren't saved), no UI, and attitudes,
+Charm aftermath and the Guard/Ghost/Hermit/Quest Board consumers are not done.
+**Speak with Dead is playable in rooms:** with the spell known, a `Speak with Dead`
+button appears for recorded remains (10 ft, clear path, a level 3 slot, six
+seconds). Remains list their authored questions as `knowledge: {id: {question,
+answer}}`; the session (caster, start, questions asked) and the 10-day mark are saved
+on the remains object. Five questions in 10 minutes, only the caster can ask,
+repeating an answered question is free, unauthored questions say unknown, and
+undead remains are refused. Combat doesn't offer it. No Crown remains carry
+questions yet, so nothing in the shipped dungeons answers today. Checks: `Cxm41Checks`.
+
+**CXM-39 complete (2026-11-29):** `DetectionRules` centralizes plane matching,
+material/lead barrier thresholds (`stone`/`dirt`/`wood` >= 12 in, `metal` >= 1 in,
+any `lead`, separate from `blocks_sight`), `Nondetection`, and `Nystul's Magic Aura`
+(`Mask` and `False Aura` without mutating true `creature_type` or item magic).
+`SpellEncounterPerception` and `DetectPoisonRules` enforce barriers, planes,
+Nondetection, and masked creature types, and `DetectionRules` provides fact-limited
+`Detect Magic`, `Find Traps` (presence/nature only, no location), `Locate`, and
+`Detect Thoughts` queries (returning `unknown` when unauthored).
+
+**CXM-11 complete (2026-11-29):** Death Saves preserve natural 1/20
+precedence over Stroke of Luck and Bardic Inspiration (`Character.make_death_save`)
+and recheck turn ownership after awaited prompts (`CombatState._start_combat_turn`).
+Concentration saves recheck live concentration and HP after each awaited prompt
+(`SpellEncounterLifecycle._check_concentration_save`), and `Character.make_saving_throw_result`
+supports data-driven `concentration_save_advantage`. `FighterRules.refund_tactical_mind`
+and `EventDialog._perform_roll` refund settled `fighter_second_wind` uses if a
+rerolled check still fails.
+
+**CXM-20 complete (2026-11-29):** `grant_source_benefits` now supports
+nonself and multi-target recipients (`single`, `single_ally`, `multi`) and
+upcast scaling (`upcast_amount`, `base_slot_level`), preserving `owner_id`
+and `recipient_id` through `SourceBenefitRules` and checkpoint validation.
+`MaxHpSourceRules` also supports `upcast_amount` and `base_slot_level` via
+`grant_from_cast` so Aid-style upcast max/current HP increases settle and
+revert only their own delta. See
+[source benefit carriers](../mechanics/source-benefit-carriers.md).
+
+**CXM-68 policy resolved (2026-11-29):** Monster `loot_table` metadata does not pay out (SRD monsters have no loot tables; rewards stay on dungeon chests, dungeon clears, and bounties). Replacement of `data/core/monsters/core_monsters.json` with SRD blocks is queued in CXM-70.
+
+**CXM-53 complete (2026-11-29):** Ordinary hostile-monster attacks honor
+authored `attack_bonus`, preserve printed numeric damage, and use authored
+`initiative_bonus`, while retaining ability-token damage for created creatures.
+See [attack profiles](../mechanics/attack-profiles.md).
+Authored Multiattack sequences and attack/action member alternatives use the
+shared extra-attack / hostile-monster action path.
+Save-only actions (`SharedActorAction`) use `SharedStepExecutor` for single-target
+and area (`sphere`, `cone`, `line`, `cube`) `save`, `damage` (`half_on_save`),
+and `effect` steps.
+Ordinary monster attack, action, and spell entries support `action_resources`
+(`recharge_roll` at turn start, Short/Long Rest recovery, and local-room balance
+snapshots), as well as `at_will` and `components`/`save_dc`/`attack_bonus`/`source`
+overrides on monster spell entries without mutating the catalog.
+`DruidRules` excludes held swarms, preserves/restores movement speeds and form
+`action_resources`, and routes form Multiattack through `_attack_action_swings`.
+Material limits: full 39/46 Wild Shape catalog expansion and retained-equipment
+policies belong to CXM-55 (FORM), and custom Crown encounter stat blocks remain
+separate from SRD blocks.
+
 This registry owns slice IDs, requirements, prerequisites, completion status and
 verified boundaries. The [vocabulary checklist](../reviews/dnd-code-vocabulary-gap-checklist.md)
 owns broader V-series requirements and source gaps. The [roadmap](../../roadmap.md)
@@ -1758,7 +1935,7 @@ the existing modules instead of rebuilding these bounded hosts.
 | S-132 — Redirect original incoming spell target | Planned | V-097 | Propose a legal alternate recipient for only the permitted original spell/step; retain original slot/parameters and settled earlier recipients, with no recast. | S-116, S-144 |
 | S-133 — Reflection with declared caster policy | Planned | V-097 | Reflect using stated original-versus-reflector attack/DC/ownership, preserving causal identity and limits; redirected origin/recipient alone cannot choose new stats. | S-132, S-114 |
 | S-235 — SRD condition consequence table | Accepted 2026-10-29 ([verified boundary](#srd-condition-and-roll-host-spine)) | V-100, V-012, V-013 | One shared table drives each SRD 5.2.1 condition's attack/save/check/speed/turn/concentration consequences for Characters and monsters on the same production path; audit deviations (Poisoned turn damage, missing auto-fails, Prone/Unconscious) resolved explicitly. See [core-rules status](../mechanics/core-rules-status.md). | S-072, S-074 |
-| S-236 — Grappled condition and Grapple/Shove | Planned | V-064 | Apply source-bound Grappled (Speed 0, Disadvantage vs others, drag cost, escape, ends on Incapacitated/out of reach) and Unarmed Strike Grapple/Shove; reuse S-168 tethers without duplicating them. | S-168, S-235 |
+| S-236 — Grappled condition and Grapple/Shove | Implemented | V-064 | Apply source-bound Grappled (Speed 0, Disadvantage vs others, drag cost, escape, ends on Incapacitated/out of reach) and Unarmed Strike Grapple/Shove; reuse S-168 tethers without duplicating them. | S-168, S-235 |
 
 ## P5 — Casting and action composition
 

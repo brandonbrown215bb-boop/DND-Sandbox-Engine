@@ -4,19 +4,24 @@ extends RefCounted
 
 const RANGE_HEXES := 6
 
-static func sensed_hazards(origin: Vector2i, players: Array, monsters: Array) -> Dictionary:
+static func sensed_hazards(origin: Vector2i, players: Array, monsters: Array, hex_grid: HexGrid = null, detector = null) -> Dictionary:
 	var sensed: Dictionary = {}
 	for entry in players:
 		var character: Character = entry.get("character")
-		if character == null or not character.is_alive or HexUtils.get_distance(origin, entry.get("hex_position", Vector2i.ZERO)) > RANGE_HEXES:
+		var target_hex: Vector2i = entry.get("hex_position", Vector2i.ZERO)
+		if character == null or not character.is_alive or HexUtils.get_distance(origin, target_hex) > RANGE_HEXES:
+			continue
+		if not DetectionRules.same_plane(detector, character) or DetectionRules.is_nondetected(character) or DetectionRules.barrier_blocks_detection(origin, target_hex, hex_grid):
 			continue
 		var target_id := character.character_id if not character.character_id.is_empty() else "runtime_%d" % character.get_instance_id()
-		_add_condition_hazards(sensed, target_id, character.character_name, character.conditions, entry.get("hex_position", Vector2i.ZERO))
+		_add_condition_hazards(sensed, target_id, character.character_name, character.conditions, target_hex)
 	for monster in monsters:
 		if not bool(monster.get("is_alive", false)):
 			continue
 		var position: Vector2i = monster.get("hex_position", Vector2i.ZERO)
 		if HexUtils.get_distance(origin, position) > RANGE_HEXES:
+			continue
+		if not DetectionRules.same_plane(detector, monster) or DetectionRules.is_nondetected(monster) or DetectionRules.barrier_blocks_detection(origin, position, hex_grid):
 			continue
 		var target_id := str(monster.get("id", monster.get("monster_id", "")))
 		if target_id.is_empty():

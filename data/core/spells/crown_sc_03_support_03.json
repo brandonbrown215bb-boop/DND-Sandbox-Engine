@@ -69,6 +69,7 @@
     "id": "eldritch_blast",
     "name": "Eldritch Blast",
     "description": "You hurl a beam of crackling energy. Make a ranged spell attack against one creature or object in range. On a hit, the target takes 1d10 Force damage. The spell creates two beams at character level 5, three at level 11, and four at level 17. You can direct the beams at the same target or different ones, making a separate attack roll for each beam.",
+    "targets_objects": true,
     "execution": "shared",
     "level": 0,
     "school": "evocation",

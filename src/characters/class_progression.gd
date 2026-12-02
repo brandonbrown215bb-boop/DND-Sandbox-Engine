@@ -210,7 +210,12 @@ static func saved_creation_error(dto: Dictionary) -> String:
 	# remain optional in saves that only acquired the generation receipt.
 	if choices.size() == 1 and choices.has("ability_generation") and str(dto.get("class_id", "")) not in ["bard", "cleric"]:
 		return ""
-	var error := creation_choices_error(str(dto.get("class_id", "")), str(dto.get("race_id", "")), choices)
+	# A save written before a class gained a starting-item slot has no pick for it;
+	# its items were already granted, so the missing key is filled with the default.
+	var checked: Dictionary = choices.duplicate()
+	for slot in DataLoader.get_character_class(str(dto.get("class_id", ""))).get("starting_equipment_choices", []):
+		if not checked.has(slot.key): checked[slot.key] = slot.from[0]
+	var error := creation_choices_error(str(dto.get("class_id", "")), str(dto.get("race_id", "")), checked)
 	if not error.is_empty():
 		return error
 	if not dto.get("skill_proficiencies", []) is Array:
@@ -1204,7 +1209,7 @@ static func choose_subclass(c: Character, id: String) -> bool:
 	c._append_always_prepared_spells()
 	return true
 
-static func restore_resource_from_spell_slot(c: Character, resource_id: String, slot_level: int, amount: int = 1) -> Dictionary:
+static func restore_resource_from_spell_slot(c: Character, resource_id: String, slot_level: int, amount: int = 1, slot_pool_id: String = "ordinary") -> Dictionary:
 	if c == null or resource_id.is_empty() or slot_level < 1 or amount < 1:
 		return {"success": false, "message": "Choose a valid spell slot and resource."}
 	var owned_conversion := false
@@ -1212,24 +1217,16 @@ static func restore_resource_from_spell_slot(c: Character, resource_id: String, 
 		for effect in c._feature_effects(feature):
 			if effect.get("type", "") == "resource_from_spell_slot" and str(effect.get("resource_id", "")) == resource_id and int(effect.get("amount", 1)) == amount:
 				owned_conversion = true
-	# Wild Resurgence owns its eligibility in the existing Druid resolver.
-	# Preserve that caller without allowing an unearned Font conversion.
-	if not owned_conversion and resource_id == "druid_wild_shape_uses" and amount == 1:
-		var resurgence := DruidRules.wild_resurgence_state(c)
-		owned_conversion = resurgence.get("mode", "") == "slot_to_wild_shape" and slot_level in resurgence.get("spell_slots", [])
 	if not owned_conversion:
 		return {"success": false, "message": "This spell-slot conversion is not owned."}
 	var maximum := c.get_feature_max_uses(resource_id)
 	var current := int(c.feature_uses.get(resource_id, maximum))
-	if maximum < 0 or current >= maximum:
+	if maximum < 0 or amount > maximum - current:
 		return {"success": false, "message": "That resource is already full."}
-	var slot_key := str(slot_level)
-	if int(c.spell_slots.get(slot_key, 0)) <= 0:
-		return {"success": false, "message": "No level %d spell slot remains." % slot_level}
-	var restored := mini(amount, maximum - current)
-	c.spell_slots[slot_key] = int(c.spell_slots[slot_key]) - 1
-	c.feature_uses[resource_id] = current + restored
-	return {"success": true, "restored": restored, "resource_id": resource_id, "slot_level": slot_level}
+	if not SpellSlotRules.spend(c, slot_pool_id, slot_level):
+		return {"success": false, "message": "No selected level %d spell slot remains." % slot_level}
+	c.feature_uses[resource_id] = current + amount
+	return {"success": true, "restored": amount, "resource_id": resource_id, "slot_level": slot_level}
 
 static func restore_legacy_choices(c: Character, dto: Dictionary) -> void:
 	if dto.has("feature_choices") or c.class_id != "fighter":

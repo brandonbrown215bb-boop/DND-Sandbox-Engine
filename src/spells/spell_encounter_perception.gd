@@ -19,18 +19,22 @@ static func _refresh_detect_evil_and_good_senses(cast: SpellCastContext) -> void
 			var target: Character = target_entry.get("character")
 			if target == null or not target.is_alive or target == detector:
 				continue
-			var creature_type := target.creature_type.to_lower()
+			if not DetectionRules.same_plane(detector, target) or DetectionRules.is_nondetected(target):
+				continue
+			var creature_type := DetectionRules.effective_creature_type(target)
 			var target_id := target.character_id if not target.character_id.is_empty() else "runtime_%d" % target.get_instance_id()
 			var target_hex: Vector2i = target_entry.get("hex_position", Vector2i.ZERO)
-			if HexUtils.get_distance(origin, target_hex) <= 6 and creature_type in detectable_types:
+			if HexUtils.get_distance(origin, target_hex) <= 6 and creature_type in detectable_types and not DetectionRules.barrier_blocks_detection(origin, target_hex, cast.hex_grid):
 				current[target_id] = {"name": target.character_name, "creature_type": creature_type, "hex": target_hex}
 		for target in cast.monsters:
 			if not bool(target.get("is_alive", false)):
 				continue
-			var creature_type := str(target.get("creature_type", "")).to_lower()
+			if not DetectionRules.same_plane(detector, target) or DetectionRules.is_nondetected(target):
+				continue
+			var creature_type := DetectionRules.effective_creature_type(target)
 			var target_id := str(target.get("id", target.get("monster_id", "")))
 			var target_hex: Vector2i = target.get("hex_position", Vector2i.ZERO)
-			if target_id.is_empty() or HexUtils.get_distance(origin, target_hex) > 6 or creature_type not in detectable_types:
+			if target_id.is_empty() or HexUtils.get_distance(origin, target_hex) > 6 or creature_type not in detectable_types or DetectionRules.barrier_blocks_detection(origin, target_hex, cast.hex_grid):
 				continue
 			current[target_id] = {"name": str(target.get("name", "Creature")), "creature_type": creature_type, "hex": target_hex}
 		for zone_source in cast.areas.active_spell_zones:
@@ -64,7 +68,7 @@ static func _refresh_detect_poison_and_disease_senses(cast: SpellCastContext) ->
 		active_detectors[detector_id] = true
 		var origin: Vector2i = detector_entry.get("hex_position", Vector2i.ZERO)
 		var previous: Dictionary = cast.detected_hazards.get(detector_id, {})
-		var current: Dictionary = DetectPoisonRules.sensed_hazards(origin, cast.players, cast.monsters)
+		var current: Dictionary = DetectPoisonRules.sensed_hazards(origin, cast.players, cast.monsters, cast.hex_grid, detector)
 		for hazard_id in current:
 			var hazard: Dictionary = current[hazard_id]
 			var location: Vector2i = hazard["hex"]

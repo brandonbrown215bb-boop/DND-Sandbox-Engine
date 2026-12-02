@@ -3,7 +3,7 @@
 class_name SharedSpell
 extends RefCounted
 
-const CONDITIONS := ["blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling", "guided", "empowered_weapons"]
+const CONDITIONS := ["blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "veiled", "comprehending", "tongues", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling", "guided", "empowered_weapons"]
 ## Conditions whose consumer reads an authored magnitude (hexes) from the source record.
 const AMOUNT_CONDITIONS := {"speed_reduced": [1, 12]}
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
@@ -22,7 +22,7 @@ const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition",
 const STEP_FIELDS := ["id", "type", "gate", "gate_step", "target", "shape", "radius", "size", "attack_type", "damage", "damage_type", "damage_components", "component_id", "scaling", "upcast", "save", "half_on_save", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "effects", "incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"]
 const STEP_TYPES := ["attack", "save", "damage", "effect"]
 const STEP_GATES := ["always", "hit", "miss", "failed_save", "successful_save"]
-const FIELDS := ["containment_targeting", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "required_weapon_kinds", "ritual", "rules_source", "rules_status", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "after_hit", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
+const FIELDS := ["containment_targeting", "object_mark", "requires_target_see_or_hear", "outlines_objects", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "required_weapon_kinds", "ritual", "rules_source", "rules_status", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "after_hit", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
 
 static func damage_dice_policy_error(value: Variant) -> String:
 	if not value is Dictionary or value.is_empty():
@@ -434,7 +434,10 @@ static func content_error(spell: Dictionary) -> String:
 	if spell.has("containment_targeting"):
 		var containment_error := ContainmentRules.targeting_error(spell.containment_targeting)
 		if not containment_error.is_empty(): return containment_error
-	if has_effect(spell, "grant_source_benefits") or has_effect(spell, "create_actor") or has_effect(spell, "actor_projection") or has_effect(spell, "suppress_item_magic"):
+	if has_effect(spell, "grant_source_benefits"):
+		if spell.has("steps") or spell.has("repeat_save") or str(spell.get("target", "")) not in ["self", "single", "single_ally", "multi"] or spell.has("save") or spell.get("attack_type", "none") != "none" or spell.has("damage") or spell.get("effects", []).size() != 1:
+			return "Source benefit carriers require a flat automatic cast with one grant effect."
+	if has_effect(spell, "create_actor") or has_effect(spell, "actor_projection") or has_effect(spell, "suppress_item_magic"):
 		if spell.has("steps") or spell.has("repeat_save") or spell.get("target", "") != "self" or spell.has("save") or spell.get("attack_type", "none") != "none" or spell.has("damage") or spell.get("effects", []).size() != 1:
 			return "Source carriers require a flat automatic self-cast with one grant effect."
 	if spell.get("execution", "") != "shared":
@@ -602,7 +605,7 @@ static func content_error(spell: Dictionary) -> String:
 		for trait_id in traits:
 			if str(trait_id) not in SAVE_AUTO_SUCCESS_TRAITS: return "Unsupported save auto-success trait '%s'." % str(trait_id)
 	if (spell.get("area_creature_choice", false) is bool and spell.get("area_creature_choice", false) or spell.get("area_save_requires_sight", false) is bool and spell.get("area_save_requires_sight", false)) and str(spell.get("target", "")) != "area": return "Area creature choice and area sight gates require an area spell."
-	for key in ["concentration", "half_on_save", "requires_target_sight", "targets_objects", "ignites_objects", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "ritual", "material_component_consumed", "material_component_exact", "ignore_cover_on_save", "save_advantage_if_fighting_target", "area_creature_choice", "end_on_shake_action", "area_save_requires_sight", "damage_ability_bonus", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp"]:
+	for key in ["concentration", "half_on_save", "requires_target_sight", "requires_target_see_or_hear", "outlines_objects", "targets_objects", "ignites_objects", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "ritual", "material_component_consumed", "material_component_exact", "ignore_cover_on_save", "save_advantage_if_fighting_target", "area_creature_choice", "end_on_shake_action", "area_save_requires_sight", "damage_ability_bonus", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp"]:
 		if spell.has(key) and not spell[key] is bool:
 			return "Shared '%s' must be Boolean." % key
 	if spell.has("duration_seconds") and not _integer(spell["duration_seconds"], 1, 86400):
@@ -611,6 +614,8 @@ static func content_error(spell: Dictionary) -> String:
 	if not retarget_rule_error.is_empty(): return retarget_rule_error
 	var granted_rule_error := SpellGrantedActions.rule_error(spell)
 	if not granted_rule_error.is_empty(): return granted_rule_error
+	var mark_error := ObjectMarkRules.error(spell)
+	if not mark_error.is_empty(): return mark_error
 	var zone_rule_error := SharedZones.zone_error(spell)
 	if not zone_rule_error.is_empty(): return zone_rule_error
 	var after_hit_rule_error := after_hit_error(spell)
@@ -707,7 +712,7 @@ static func content_error(spell: Dictionary) -> String:
 		if bool(effect.get("on_spell_hit", false)) and spell.get("attack_type", "none") == "none" and not spell.has("steps"): return "on_spell_hit requires attack delivery."
 		if bool(effect.get("on_failed_save", false)) and not spell.has("save") and not spell.has("steps"): return "on_failed_save requires save delivery."
 	# A granted_action spell may only establish Concentration; its action carries the payload.
-	if not has_payload and not spell.has("granted_action") and not spell.has("zone"): return "Shared spells require an executable payload."
+	if not has_payload and not spell.has("granted_action") and not spell.has("zone") and not spell.has("object_mark"): return "Shared spells require an executable payload."
 	if areas > 1 or (areas > 0 and spell.get("target", "single") not in ["area", "cone"]):
 		return "Shared area geometry requires one area/cone selector."
 	if spell.get("target", "single") in ["area", "cone"] and not has_effect(spell, "area_selection"):
@@ -1148,7 +1153,8 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 					result["healing"] = int(result.get("healing", 0)) + healed
 					messages.append("%s regains %d Hit Points." % [target_name, healed])
 			"grant_source_benefits":
-				if target is Character and SourceBenefitRules.grant(target, result.get("effect_cast", {}), effect.benefits):
+				var resolved := SourceBenefitRules.resolved_benefits(effect.benefits, slot_level, int(spell.get("level", 1)))
+				if target is Character and SourceBenefitRules.grant(target, result.get("effect_cast", {}), resolved, slot_level):
 					messages.append("%s gains source-owned benefits." % target_name)
 			"create_actor":
 				if target is Character and target == caster:
@@ -1182,7 +1188,7 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 					if muted.get("applied", false): messages.append("%s's magic is %s on %d item%s." % [target_name, "destroyed" if muted.mode == "destroy" else "suppressed", muted.copies.size(), "" if muted.copies.size() == 1 else "s"])
 					else: messages.append("%s: %s" % [target_name, str(muted.get("reason", ""))])
 			"max_hp_source":
-				var changed := MaxHpSourceRules.grant_from_cast(target, result.get("effect_cast", {}), effect.rule)
+				var changed := MaxHpSourceRules.grant_from_cast(target, result.get("effect_cast", {}), effect.rule, slot_level)
 				result["max_hp_source"] = changed
 				var conc_targets: Variant = caster.concentrating_on.get("targets", null)
 				if changed.get("applied", false) and conc_targets is Array and str(caster.concentrating_on.get("effect_source", "")) == str(result.get("effect_cast", {}).get("source_id", "")) and not conc_targets.has(target):
@@ -1273,7 +1279,11 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 						if effect.has("check_advantage_to_find"): marked_record["find_advantage_skills"] = effect["check_advantage_to_find"].duplicate()
 						if bool(effect.get("caster_knows_location", false)): marked_record["caster_knows_location"] = true
 				# "Indifferent about creatures of your choice": the caster's chosen ids ride on the source record.
+				# A Dictionary scope holds a separate choice per affected creature; an Array is one shared choice.
 				var scope: Variant = spell.get("_attitude_scope_ids", null)
+				if scope is Dictionary:
+					var scope_target_id := str(target.character_id) if target is Character else (str(target.get("id", "")) if target is Dictionary else "")
+					scope = scope.get(scope_target_id, [])
 				if scope is Array and CombatAction.condition_rule(granted_condition, "attitude_indifferent"):
 					var scoped_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
 					if not scoped_record.is_empty(): scoped_record["attitude_scope_ids"] = scope.duplicate()
@@ -1307,6 +1317,18 @@ static func end_spells_on(caster: Character, target, slot_level: int, spell: Dic
 	var lines: Array[String] = []
 	if target == null: return lines
 	var target_name: String = target.character_name if target is Character else str(target.get("name", "The target"))
+	if target is Dictionary and bool(target.get("is_object", false)) and target.get("world_object") is Dictionary:
+		# Dispel Magic on an exact object ends its spell marks (Continual Flame, ...).
+		var object: Dictionary = target["world_object"]
+		var object_ability := str(spell.get("_spellcasting_ability", caster.get_spellcasting_ability() if caster != null else "INT"))
+		var object_modifier := AbilityScores.get_modifier(caster.ability_scores.get_score(object_ability)) if caster != null else 0
+		var before := ObjectMarkRules.marks(object).duplicate(true)
+		var gone := ObjectMarkRules.dispel(object, slot_level, func(): return Dice.roll(20, caster) + object_modifier if check_above_slot else -99)
+		for record in before:
+			var mark_name := str(DataLoader.get_spell(str(record.get("spell_id", ""))).get("name", record.get("spell_id", "A spell")))
+			lines.append("%s %s on %s." % [mark_name, "ends" if gone.has(record) else "resists the ending", target_name])
+		if before.is_empty(): lines.append("No spell on %s ends." % target_name)
+		return lines
 	var own_source := str(spell.get("_effect_cast", {}).get("source_id", ""))
 	var ability := str(spell.get("_spellcasting_ability", caster.get_spellcasting_ability() if caster != null else "INT"))
 	var modifier := AbilityScores.get_modifier(caster.ability_scores.get_score(ability)) if caster != null else 0

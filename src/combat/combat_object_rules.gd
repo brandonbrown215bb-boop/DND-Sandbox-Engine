@@ -144,6 +144,7 @@ static func make_resolution_target(object: Dictionary) -> Dictionary:
 	target["max_hp"] = int(object.get("max_hp", object.get("hp", 1)))
 	target["is_alive"] = true
 	target["conditions"] = target.get("conditions", {}).duplicate(true)
+	if is_outlined(object): target["conditions"]["outlined"] = 99
 	target["damage_resistances"] = target.get("damage_resistances", []).duplicate()
 	target["damage_immunities"] = target.get("damage_immunities", []).duplicate()
 	return target
@@ -252,6 +253,29 @@ static func is_flammable(object: Dictionary) -> bool:
 	if object.has("flammable"):
 		return bool(object["flammable"])
 	return str(object.get("material", "")).to_lower() in ["wood", "paper", "cloth", "plant", "leather"]
+
+
+## A spell lights flammable objects if it says so, or if the fire type was
+## picked (Sorcerous Burst's chosen damage type is written into damage_type).
+## Faerie Fire outlines objects too. The outline is saved on the object and
+## counts only while its caster still concentrates on that same cast.
+static func is_outlined(object: Dictionary) -> bool:
+	var by: Variant = object.get("outlined_by")
+	if not by is Dictionary or str(by.get("source_id", "")).is_empty(): return false
+	for member in PartyManager.characters.values():
+		if member.character_id == str(by.get("caster_id", "")):
+			return member.is_alive and str(member.concentrating_on.get("effect_source", "")) == str(by["source_id"])
+	return false
+
+
+static func outline(object: Dictionary, caster: Character, source_id: String) -> bool:
+	if not can_target(object) or source_id.is_empty() or bool(object.get("worn", false)) or bool(object.get("carried", false)): return false
+	object["outlined_by"] = {"caster_id": caster.character_id, "source_id": source_id}
+	return true
+
+
+static func spell_ignites(spell: Dictionary) -> bool:
+	return bool(spell.get("ignites_objects", false)) or (bool(spell.get("targets_objects", false)) and spell.has("damage_type_options") and str(spell.get("damage_type", "")) == "fire")
 
 
 static func ignite(object: Dictionary) -> bool:

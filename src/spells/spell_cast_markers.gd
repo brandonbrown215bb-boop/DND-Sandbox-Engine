@@ -7,9 +7,9 @@ static func _resolve_spell_cast_markers(cast: SpellCastContext) -> bool:
 		return await _cast_prestidigitation(cast)
 	if str(cast.spell.get("id", "")) == "produce_flame" and bool(cast.spell.get("_produce_flame_create", false)):
 		return await _cast_produce_flame(cast)
-	if str(cast.spell.get("id", "")) == "minor_illusion":
+	if MinorIllusionRules.TIMED.has(str(cast.spell.get("id", ""))):
 		return await _cast_minor_illusion(cast)
-	if str(cast.spell.get("id", "")) == "message":
+	if str(cast.spell.get("id", "")) in ["message", "sending"]:
 		return await _cast_message(cast)
 	if str(cast.spell.get("id", "")) == "mage_hand":
 		return await _cast_mage_hand(cast)
@@ -75,13 +75,20 @@ static func _cast_minor_illusion(cast: SpellCastContext) -> bool:
 			cast.caster.character_name,
 			str(cast.spell.get("_minor_illusion_form", "")),
 			str(cast.spell.get("_minor_illusion_description", "")),
-			cast.tracker.current_round
+			cast.tracker.current_round,
+			str(cast.spell.get("id", "minor_illusion")),
+			cast.caster.get_spell_save_dc()
 		)
 		if not illusion.is_empty():
+			var spell_id := str(cast.spell.get("id", "minor_illusion"))
+			if bool(MinorIllusionRules.TIMED[spell_id]["concentration"]):
+				if not cast.caster.concentrating_on.is_empty():
+					cast.end_concentration.call(cast.caster)
+				cast.caster.concentrating_on = {"spell_id": spell_id, "effects": [], "targets": []}
 			cast.minor_illusion_markers[cast.caster.character_id] = illusion
-			cast.hud.add_log("[color=violet]Minor Illusion creates a %s: %s[/color]" % [illusion["form"], illusion["description"]])
+			cast.hud.add_log("[color=violet]%s creates a %s: %s[/color]" % [str(cast.spell.get("name", "The illusion")), str(illusion["form"]).replace("_", " "), illusion["description"]])
 		else:
-			cast.hud.add_log("[color=orange]Minor Illusion needs a sound or image description.[/color]")
+			cast.hud.add_log("[color=orange]%s needs a description.[/color]" % str(cast.spell.get("name", "The illusion")))
 	else:
 		cast.hud.add_log(str(illusion_cast.get("message", "Minor Illusion fails to resolve.")))
 	cast.spend_action_cost.call("bonus_action" if bool(cast.spell.get("_metamagic_quickened", false)) else "magic_action")
@@ -110,7 +117,8 @@ static func _cast_message(cast: SpellCastContext) -> bool:
 			var exchange: Dictionary = await cast.hud.request_message_exchange(
 				cast.caster.character_name,
 				message_target.character_name,
-				int(cast.spell.get("_message_target_owner", -1))
+				int(cast.spell.get("_message_target_owner", -1)),
+				25 if str(cast.spell.get("id", "")) == "sending" else 0
 			)
 			if exchange.get("success", false):
 				cast.hud.add_log(MessageRules.activity_summary(cast.caster.character_name, message_target.character_name))

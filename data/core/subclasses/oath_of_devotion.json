@@ -1,0 +1,49 @@
+{
+  "id": "oath_of_devotion",
+  "name": "Oath of Devotion",
+  "class_id": "paladin",
+  "description": "The Oath of Devotion binds a Paladin to the loftiest ideals of justice, virtue and order.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "oath_of_devotion_spells",
+        "name": "Oath of Devotion Spells",
+        "description": "You always have Protection from Evil and Good and Shield of Faith prepared.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "always_prepared_spells",
+            "spells": [
+              "protection_from_evil_and_good",
+              "shield_of_faith"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      },
+      {
+        "id": "oath_of_devotion_sacred_weapon",
+        "name": "Channel Divinity: Sacred Weapon",
+        "description": "As a Bonus Action, expend a use of Channel Divinity to imbue the weapon you hold for 10 minutes: you add your Charisma modifier (minimum +1) to its attack rolls and it counts as magical. Only that exact weapon is affected.",
+        "type": "active",
+        "executor": "class_feature",
+        "target": "self",
+        "action_cost": "bonus_action",
+        "resource_id": "paladin_channel_divinity",
+        "resource_cost": 1,
+        "effects": [
+          {
+            "type": "grant_condition",
+            "condition": "sacred_weapon",
+            "duration": 100
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-partial"
+      }
+    ]
+  }
+}

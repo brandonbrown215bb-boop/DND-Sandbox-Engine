@@ -74,4 +74,4 @@ Room objects support either `water_gallons` / `capacity_gallons` or generic `mea
 - **Local room HUD**: offers `Use` (light/rekindle), `Extinguish light`, `Refuel`, `Use portion`, `Pour`, and room-object `Fill container` / `Pour into` through `LocalRoomView.choose_exact` (gated on live, non-incapacitated actors and revalidated against current selection).
 
 ## Exclusions
-- Catalog promotion of `waterskin`, `healers_kit`, `parchment`, and `oil_flask` measured schemas, Healer's Kit creature stabilization targeting (`CXM-33`), thrown Oil dousing / burning-ground hazards (`CXM-33` / `CXM-35`), Hooded Lantern hood-lowering (`CXM-36`), and spoilage/deprivation schedules (`CXM-49`) remain separate assignments.
+- Catalog promotion of `waterskin`, `healers_kit`, `parchment`, and `oil_flask` measured schemas, Healer's Kit creature stabilization targeting (`CXM-33`), thrown Oil dousing / burning-ground hazards (`CXM-33` / `CXM-35`), Hooded Lantern hood-lowering (`CXM-36`), and carried-ration spoilage (`CXM-49`) remain separate assignments.

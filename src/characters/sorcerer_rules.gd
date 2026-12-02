@@ -204,22 +204,26 @@ static func apply_transmuted_damage_type(spell_data: Dictionary, selected_type: 
 
 static func available_slot_conversion_levels(c: Character) -> Array[int]:
 	var levels: Array[int] = []
-	if c == null or c.class_id != "sorcerer" or not c.has_feature("sorcerer_sorcery_points"):
-		return levels
-	for key in c.spell_slots:
-		var level := int(key)
-		if level > 0 and int(c.spell_slots[key]) > 0 and c.get_sorcery_points() + level <= c.get_max_sorcery_points():
-			levels.append(level)
+	for row in available_slot_conversions(c):
+		if int(row.level) not in levels:
+			levels.append(int(row.level))
 	levels.sort()
 	return levels
 
 
+static func available_slot_conversions(c: Character) -> Array[Dictionary]:
+	if c == null or not c.has_feature("sorcerer_sorcery_points"):
+		return []
+	var room := c.get_max_sorcery_points() - c.get_sorcery_points()
+	return SpellSlotRules.pool_rows(c).filter(func(row): return int(row.remaining) > 0 and int(row.level) <= room)
+
+
 static func available_created_slot_levels(c: Character) -> Array[int]:
 	var levels: Array[int] = []
-	if c == null or c.class_id != "sorcerer" or not c.has_feature("sorcerer_sorcery_points"):
+	if c == null or not c.has_feature("sorcerer_sorcery_points"):
 		return levels
 	for level in SLOT_POINT_COSTS:
-		if c.level >= int(SLOT_MINIMUM_LEVELS[level]) and c.get_sorcery_points() >= int(SLOT_POINT_COSTS[level]):
+		if c.get_class_level("sorcerer") >= int(SLOT_MINIMUM_LEVELS[level]) and c.get_sorcery_points() >= int(SLOT_POINT_COSTS[level]) and SpellSlotRules.can_create(c, int(level), 1):
 			levels.append(int(level))
 	levels.sort()
 	return levels
@@ -234,30 +238,31 @@ static func spend_metamagic_cost(c: Character, point_cost: int, decisions: Dicti
 	return c.spend_sorcery_points(point_cost)
 
 
-static func convert_slot_to_points(c: Character, slot_level: int) -> Dictionary:
-	if c == null or c.class_id != "sorcerer" or not c.has_feature("sorcerer_sorcery_points"):
+static func convert_slot_to_points(c: Character, slot_level: int, pool_id: String = "ordinary") -> Dictionary:
+	if c == null or not c.has_feature("sorcerer_sorcery_points"):
 		return {"success": false, "message": "Font of Magic requires a Sorcerer with Sorcery Points."}
-	if slot_level < 1 or int(c.spell_slots.get(str(slot_level), 0)) <= 0:
+	if slot_level < 1 or SpellSlotRules.remaining(c, pool_id, slot_level) <= 0:
 		return {"success": false, "message": "No spell slot of that level is available."}
 	if c.get_sorcery_points() + slot_level > c.get_max_sorcery_points():
 		return {"success": false, "message": "Converting that slot would exceed your Sorcery Point maximum."}
-	c.spell_slots[str(slot_level)] = int(c.spell_slots[str(slot_level)]) - 1
+	SpellSlotRules.spend(c, pool_id, slot_level)
 	c.feature_uses["sorcery_points"] = c.get_sorcery_points() + slot_level
 	return {"success": true, "points": slot_level, "message": "Convert a level %d spell slot into %d Sorcery Point%s." % [slot_level, slot_level, "" if slot_level == 1 else "s"]}
 
 
 static func create_spell_slot(c: Character, slot_level: int, budget: CombatTurnBudget = null) -> Dictionary:
-	if c == null or c.class_id != "sorcerer" or not c.has_feature("sorcerer_sorcery_points"):
+	if c == null or not c.has_feature("sorcerer_sorcery_points"):
 		return {"success": false, "message": "Font of Magic requires a Sorcerer with Sorcery Points."}
-	if not SLOT_POINT_COSTS.has(slot_level) or c.level < int(SLOT_MINIMUM_LEVELS.get(slot_level, 99)):
+	if not SLOT_POINT_COSTS.has(slot_level) or c.get_class_level("sorcerer") < int(SLOT_MINIMUM_LEVELS.get(slot_level, 99)):
 		return {"success": false, "message": "Your Sorcerer level cannot create a slot of that level."}
 	if c.get_sorcery_points() < int(SLOT_POINT_COSTS[slot_level]):
 		return {"success": false, "message": "Creating a level %d slot costs %d Sorcery Points." % [slot_level, int(SLOT_POINT_COSTS[slot_level])]}
 	if budget != null and not budget.can_spend("bonus_action"):
 		return {"success": false, "message": "Creating a spell slot requires your Bonus Action."}
+	if not SpellSlotRules.can_create(c, slot_level, 1):
+		return {"success": false, "message": "No room for another created slot of that level."}
 	c.spend_sorcery_points(int(SLOT_POINT_COSTS[slot_level]))
-	var key := str(slot_level)
-	c.spell_slots[key] = int(c.spell_slots.get(key, 0)) + 1
+	SpellSlotRules.create(c, slot_level)
 	if budget != null:
 		budget.spend("bonus_action")
 	return {"success": true, "slot_level": slot_level, "message": "Create one level %d spell slot for %d Sorcery Points. It disappears after a Long Rest." % [slot_level, int(SLOT_POINT_COSTS[slot_level])]}

@@ -15,6 +15,14 @@ static func known_languages(actor: Variant) -> Array:
 	return []
 
 
+## Languages a class teaches at level 1 (secret languages, never granted by species).
+static func class_secret_languages(class_id: String) -> Array:
+	match class_id:
+		"druid": return ["Druidic"]
+		"rogue": return ["Thieves' Cant"]
+	return []
+
+
 static func saved_languages_error(data: Dictionary) -> String:
 	if not data.has("known_languages"):
 		return ""
@@ -45,9 +53,16 @@ static func definition_languages_error(data: Dictionary) -> String:
 
 static func shared_language(speaker: Variant, listener: Variant) -> String:
 	var listener_languages: Array = known_languages(listener)
-	for language in known_languages(speaker):
+	var spoken: Array = known_languages(speaker)
+	for language in spoken:
 		if language in listener_languages:
 			return str(language)
+	# Comprehend Languages / Tongues: the listener understands any language it hears.
+	if not spoken.is_empty() and (_condition(listener, "comprehending") or _condition(listener, "tongues")):
+		return str(spoken[0])
+	# Tongues on the speaker: anyone who knows at least one language understands them.
+	if _condition(speaker, "tongues") and not listener_languages.is_empty():
+		return str(listener_languages[0])
 	return ""
 
 

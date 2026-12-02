@@ -386,6 +386,8 @@ func _validate_save_data(data: Dictionary) -> String:
 			if not language_error.is_empty(): return language_error
 			var recollection_error := StudyRules.saved_recollections_error(character_data)
 			if not recollection_error.is_empty(): return recollection_error
+			var knowledge_error := KnowledgeRules.saved_error(character_data)
+			if not knowledge_error.is_empty(): return knowledge_error
 			var familiar_error := FamiliarRules.saved_error(character_data)
 			if not familiar_error.is_empty(): return familiar_error
 			var steed_error := PaladinRules.saved_steed_error(character_data)
@@ -602,6 +604,8 @@ func _validate_party_data(data: Dictionary, campaign_seconds: int = 0) -> String
 		if not language_error.is_empty(): return language_error
 		var recollection_error := StudyRules.saved_recollections_error(character_data)
 		if not recollection_error.is_empty(): return recollection_error
+		var knowledge_error := KnowledgeRules.saved_error(character_data)
+		if not knowledge_error.is_empty(): return knowledge_error
 		var familiar_error := FamiliarRules.saved_error(character_data)
 		if not familiar_error.is_empty(): return familiar_error
 		var steed_error := PaladinRules.saved_steed_error(character_data)

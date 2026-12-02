@@ -4,7 +4,7 @@
 class_name AICommand
 extends RefCounted
 
-const TYPES := ["attack", "move", "move_attack", "cast_spell", "cast_area_spell", "none"]
+const TYPES := ["attack", "move", "move_attack", "cast_spell", "cast_area_spell", "actor_action", "none"]
 
 var action_type: String
 var payload: Dictionary
@@ -25,14 +25,27 @@ static func from_decision(decision: Dictionary, monster: Dictionary, players: Ar
 	return command
 
 
-func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidates: Array = []) -> bool:
+func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidates: Array = [], ignore_attack_resource: bool = false) -> bool:
 	var all_candidates := fear_candidates if not fear_candidates.is_empty() else players
 	if action_type == "none":
 		return true
 	if monster.is_empty() or grid == null or not bool(monster.get("is_alive", true)) or int(monster.get("current_hp", 1)) <= 0:
 		return false
-	if action_type in ["attack", "move_attack", "cast_spell"] and CombatAction.is_incapacitated(monster):
+	if action_type in ["attack", "move_attack", "cast_spell", "actor_action"] and CombatAction.is_incapacitated(monster):
 		return false
+	if action_type == "actor_action":
+		var target_id_val := str(payload.get("target_id", ""))
+		var target_char := _target_character(target_id_val, players)
+		var target_pos: Variant = _target_position(target_id_val, players)
+		var index := int(payload.get("action_idx", -1))
+		var actions: Array = monster.get("actions", [])
+		if target_char == null or not target_pos is Vector2i or CombatAction.is_charmed_by(monster, target_char) or index < 0 or index >= actions.size(): return false
+		var action: Dictionary = actions[index]
+		var origin: Vector2i = monster.get("hex_position", Vector2i.ZERO)
+		if action.has("grip"):
+			if TetherRules.grip_size(target_char) > int(PhysicalFactsRules.SIZE_RANKS.get(action.grip.get("maximum_size", "medium"), 3)) or not TetherRules.monster_grip_available(monster, action.grip, target_char): return false
+		if (action.has("grip") or action.has("binding_item")) and not CombatPerception.can_see_target(monster, target_char, origin, target_pos, grid): return false
+		if not SharedActorAction.action_error(action).is_empty() or not SharedActorAction.available(monster.get("_action_actor"), action) or not SharedActorAction.in_range(action, origin, target_pos) or not Targeting.has_line_of_effect(origin, target_pos, grid) or not CombatAction.can_locate_target(monster, target_char, origin, target_pos, grid): return false
 	if action_type in ["attack", "move_attack"]:
 		var target_id_val := str(payload.get("target_id", ""))
 		if target_id_val.is_empty() or not _has_living_target(target_id_val, players):
@@ -47,8 +60,11 @@ func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidate
 		var attacks: Array = monster.get("attacks", [])
 		if attack_idx_val < 0 or attack_idx_val >= attacks.size():
 			return false
+		if not ignore_attack_resource and not SharedActorAction.available(monster.get("_action_actor"), attacks[attack_idx_val]): return false
+		for effect in attacks[attack_idx_val].get("extra_effects", []):
+			if effect.get("type") == "grip_on_hit" and not TetherRules.monster_grip_available(monster, effect, target_char): return false
 		var attack_origin: Vector2i = payload.get("move_to", monster.get("hex_position", Vector2i.ZERO)) if action_type == "move_attack" else monster.get("hex_position", Vector2i.ZERO)
-		if not Targeting.has_line_of_sight(attack_origin, target_pos, grid) or HexUtils.get_distance(attack_origin, target_pos) > CombatAction.weapon_range_hexes(attacks[attack_idx_val]):
+		if not Targeting.has_line_of_effect(attack_origin, target_pos, grid) or not Targeting.has_line_of_sight(attack_origin, target_pos, grid) or HexUtils.get_distance(attack_origin, target_pos) > CombatAction.weapon_range_hexes(attacks[attack_idx_val]):
 			return false
 	if action_type == "cast_spell":
 		var target_id_val := str(payload.get("target_id", ""))
@@ -66,15 +82,8 @@ func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidate
 			return false
 		if str(spell_data.get("target", "single")) not in ["single", "multi"]:
 			return false
-		var known_spell := false
-		for known in monster.get("spells", []):
-			if str(known.get("id", "")) == spell_id_val:
-				known_spell = true
-				break
-		if not known_spell:
-			return false
-		var spell_level := int(spell_data.get("level", 0))
-		if spell_level > 0 and int(monster.get("spell_slots", {}).get(str(spell_level), 0)) <= 0:
+		var known_entry := SharedActorAction.spell_entry(monster, spell_id_val)
+		if not SharedActorAction.spell_available(monster, known_entry, spell_data):
 			return false
 		var target_position: Variant = _target_position(target_id_val, players)
 		if target_position == null or not target_position is Vector2i:
@@ -91,10 +100,8 @@ func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidate
 		var spell_data: Dictionary = DataLoader.get_spell(spell_id_val)
 		if spell_data.is_empty() or not SharedSpell.uses(spell_data) or not spell_data.has("effect_noise") or str(spell_data.get("casting_time", "action")) == "reaction": return false
 		if str(spell_data.get("target", "")) != "area": return false
-		var known_area_spell: bool = monster.get("spells", []).any(func(known): return str(known.get("id", "")) == spell_id_val)
-		if not known_area_spell: return false
-		var level := int(spell_data.get("level", 0))
-		if level > 0 and int(monster.get("spell_slots", {}).get(str(level), 0)) <= 0: return false
+		var known_area_entry := SharedActorAction.spell_entry(monster, spell_id_val)
+		if not SharedActorAction.spell_available(monster, known_area_entry, spell_data): return false
 		var center_val: Variant = payload.get("target_coord", null)
 		var origin: Vector2i = monster.get("hex_position", Vector2i.ZERO)
 		if not center_val is Vector2i or not grid.has_tile(center_val): return false
@@ -160,7 +167,7 @@ func can_execute_attack(monster: Dictionary, players: Array, grid: HexGrid, atta
 		return false
 	var attacks: Array = monster.get("attacks", [])
 	var index := attack_idx()
-	return Targeting.has_line_of_sight(attack_origin, target_pos, grid) and index >= 0 and index < attacks.size() and HexUtils.get_distance(attack_origin, target_pos) <= CombatAction.weapon_range_hexes(attacks[index])
+	return Targeting.has_line_of_effect(attack_origin, target_pos, grid) and Targeting.has_line_of_sight(attack_origin, target_pos, grid) and index >= 0 and index < attacks.size() and SharedActorAction.available(monster.get("_action_actor"), attacks[index]) and HexUtils.get_distance(attack_origin, target_pos) <= CombatAction.weapon_range_hexes(attacks[index])
 
 
 static func _has_living_target(target_id_value: String, players: Array) -> bool:

@@ -258,8 +258,9 @@ static func _life_domain_rules(check: Callable) -> void:
 	check.call(bool(ok_pl.get("success", false)) and downed_ally.current_hp == 10 and downed_ally.is_alive and not downed_ally.has_condition("unconscious") and downed_ally.death_save_failures == 0 and bloodied_ally.current_hp == 11 and int(pl_cleric.feature_uses.get("cleric_channel_divinity", 0)) == 1, "Preserve Life restores split HP up to half max HP, revives a 0-HP ally, and spends 1 Channel Divinity (res=%s)" % str(ok_pl))
 
 	# Missing Holy Symbol blocks Preserve Life.
-	while pl_cleric.inventory.has_item("holy_symbol"):
-		pl_cleric.inventory.remove_item("holy_symbol")
+	for symbol in ["holy_symbol", "amulet", "emblem", "reliquary"]:
+		while pl_cleric.inventory.has_item(symbol):
+			pl_cleric.inventory.remove_item(symbol)
 	check.call(not bool(ClassFeature.availability(pl_cleric, pl_feature, CombatTurnBudget.new()).get("available", true)), "Preserve Life requires a Holy Symbol in inventory")
 
 

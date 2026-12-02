@@ -1,5 +1,51 @@
 # Attack profiles and weapon damage-type choices
 
+## Monster stat-block attacks and shared actor actions (CXM-53)
+
+The ordinary hostile-monster attack path copies the chosen attack before
+resolution. An authored `attack_bonus` supplies its printed attack modifier;
+an explicit `attack_bonus_override` takes precedence. Numeric damage formulas
+are treated as already including the printed modifier, including entries marked
+as weapons, including Opportunity Attacks. Formulas containing an ability token retain their existing ability
+calculation, as used by created creatures that become hostile. Attacks without
+a printed bonus retain the previous ability-plus-proficiency calculation.
+An ordinary monster's optional `initiative_bonus` supplies its printed roll
+modifier; without it, initiative continues to use Dexterity.
+An ordinary monster can declare `multiattack: {"members": ["rend", "rend"]}`
+using IDs from its `attacks` or supported `actions`. A member may instead be an
+array of alternative IDs; `limits` maps an ID to its maximum uses in that action. The AI
+executes the sequence when its selected attack is a first-member option. It
+prefers that attack while legal and below its limit. It uses the shared
+remaining-strike counter and rechecks each
+attack, including retargeting if the prior target is no longer legal. An
+Opportunity Attack still makes one strike.
+
+An ordinary hostile monster can also declare an `actions` entry with a fixed
+`save_dc`, `range_feet`, and ordered `steps` (`save`, `damage`, `effect`, with
+optional `half_on_save`), targeting either a single creature (`"target"`) or an
+area (`"area"` with `shape` in `sphere`/`cone`/`line`/`cube` and `radius` or
+`size` in 5-foot increments) via `SharedActorAction` and `SharedStepExecutor`;
+the loader rejects unsupported fields and step types. AI selects it when a
+target is in range, and the host rechecks targets after save choices.
+
+An ordinary monster's `action_resources` can declare source-owned numeric
+resource pools, and an attack, action, or spell entry can name one using
+`resource_pool_id`. The selected use is spent once at commitment; AI will not
+choose an empty pool. Monster `spells` entries may also declare `at_will: true`,
+`components` overrides, `save_dc`, `attack_bonus`, and `source` without mutating
+the spell catalog.
+The shared combat-recovery policy `{"mode":"recharge_roll","minimum_roll":6}`
+rolls a d6 once at that actor's actual turn start, even while Incapacitated,
+and fills an expended pool on success. A pool may instead declare the existing
+Short or Long Rest recovery. Local-room checkpoints retain the exact balances
+for encounter actors and reject malformed or mismatched pool snapshots.
+
+Wild Shape forms in `DruidRules` exclude held swarms, preserve and restore
+climb/swim/fly speeds and form `action_resources`, expose `current_attack_profiles`,
+`current_multiattack`, and `current_actions`, and route form multiattack swings
+through the shared `_attack_action_swings` counter. Full Wild Shape form
+catalog expansion and retained-equipment policies remain in CXM-55.
+
 ## Whole weapon damage rolls (CXM-06)
 
 An Origin feat may declare `weapon_damage_roll_choice` with two rolls and
@@ -250,3 +296,15 @@ this does not migrate native Metamagic or certify its complete player flow.
 S-141 remains partial: source-benefit carriers and other lifetime owners,
 created-actor parameters, resource-paid profiles and additional casting hosts
 are separate continuations. No catalog spell or feature conversion is claimed.
+
+## Exact-copy spells
+
+Magic Weapon records and Shillelagh remember the exact weapon copy they were cast on (`Inventory.attacking_copy_id`), so a second identical weapon is not enhanced. Older saved casts without a copy id still apply to any copy of that weapon.
+
+## Acid corrosion
+
+An acid hit corrodes one exact nonmagical armor, weapon or ammunition copy (`ItemCorrosionRules`, state key `corrosion`). Each point is -1 AC (armor) or -1 damage (weapon); five points destroy the copy, ammunition is destroyed at once. Magic items are exempt. Mending clears armor corrosion; weapon damage stays. The `corrode_armor` monster rider hits the worn armor copy, or gives the old timed -1 AC when nothing eligible is worn. A weapon that hits an ooze does not corrode yet.
+
+## Pact weapon and Sacred Weapon
+
+Pact of the Blade: `WarlockRules.bond_pact_weapon` bonds the main-hand melee copy (room button "Bond pact weapon"); CHA and the chosen damage type then apply only to that copy. With nothing bonded, any held melee weapon still counts. Oath of Devotion Sacred Weapon (Channel Divinity, bonus action, 10 minutes) binds the weapon held at activation: +CHA (minimum +1) to its attack rolls and it counts as magical. No light and no radiant-damage option yet.

@@ -18,7 +18,7 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	var spell_attack_hexes := _attack_distance_hexes(cast)
 	var perception := CombatPerception.attack_visibility(cast.caster, cast.target, spell_attack_distance, cast.decisions)
 	cast.decisions["perception_handles_blindness"] = true
-	var spell_attack_advantage := FighterRules.attack_advantage(cast.caster, cast.target) or CombatAction.attack_target_grants_advantage(cast.target, spell_attack_hexes, true) or CombatAction.is_outlined_for(cast.target, cast.caster) or cast.caster.has_condition("innate_sorcery") or bool(perception.advantage)
+	var spell_attack_advantage := TetherRules.grip_advantage(cast.caster, cast.target) or FighterRules.attack_advantage(cast.caster, cast.target) or CombatAction.attack_target_grants_advantage(cast.target, spell_attack_hexes, true) or CombatAction.is_outlined_for(cast.target, cast.caster) or cast.caster.has_condition("innate_sorcery") or bool(perception.advantage)
 	spell_attack_advantage = spell_attack_advantage or CombatAction.has_condition(cast.target, "reckless_attack")
 	var spell_attack_disadvantage := bool(perception.disadvantage) or CombatAction.is_blurred_against(cast.target, cast.caster, spell_attack_distance) or CombatAction.attack_target_imposes_disadvantage(cast.target, spell_attack_hexes, bool(perception.target_sees_attacker)) or CombatAction.attacker_has_condition_disadvantage(cast.caster, spell_stat, cast.decisions) or CombatAction.attack_disadvantage_against(cast.caster, cast.target)
 	if cast.caster.get_creature_type() in CombatAction.protected_creature_types_for_target(cast.target):
@@ -29,7 +29,9 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	spell_attack_advantage = spell_attack_advantage or helped_attack
 	if cast.target is Character and cast.target.has_feature("rogue_elusive") and not CombatAction.is_incapacitated(cast.target):
 		spell_attack_advantage = false
-	var attack_result := cast.caster.make_attack_roll(spell_stat, spell_attack_advantage, spell_attack_disadvantage, {}, cast.decisions)
+	var attack_decisions := cast.decisions.duplicate()
+	if cast.spell.has("_spell_attack_bonus_override"): attack_decisions["_attack_bonus_override"] = int(cast.spell._spell_attack_bonus_override)
+	var attack_result := cast.caster.make_attack_roll(spell_stat, spell_attack_advantage, spell_attack_disadvantage, {}, attack_decisions)
 	CombatAction.reveal_hidden_attacker(cast.caster)
 	
 	var target_ac := 10
@@ -48,7 +50,7 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 		var seeking_cost_decisions := {"metamagic:arcane_apotheosis": bool(cast.decisions.get("metamagic:arcane_apotheosis", false))}
 		if SorcererRules.spend_metamagic_cost(cast.caster, 1, seeking_cost_decisions):
 			seeking_spell_used = true
-			attack_result = cast.caster.make_attack_roll(spell_stat, spell_attack_advantage, spell_attack_disadvantage, {}, cast.decisions)
+			attack_result = cast.caster.make_attack_roll(spell_stat, spell_attack_advantage, spell_attack_disadvantage, {}, attack_decisions)
 			CombatAction.apply_blade_ward_attack_penalty(cast.target, cast.caster, attack_result)
 			is_crit = bool(attack_result["is_crit"])
 			is_hit = is_crit or (not attack_result["is_miss"] and attack_result["total"] >= target_ac)

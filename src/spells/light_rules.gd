@@ -16,6 +16,20 @@ static func create_marker(position: Vector2i, caster_id: String, caster_name: St
 		"rounds_remaining": DURATION_ROUNDS,
 	}
 
+## Completely covering the object with something opaque blocks the light.
+static func bright_hexes(marker: Dictionary) -> int:
+	return 0 if bool(marker.get("covered", false)) else BRIGHT_RADIUS_HEXES
+
+
+static func dim_hexes(marker: Dictionary) -> int:
+	return 0 if bool(marker.get("covered", false)) else DIM_RADIUS_HEXES
+
+
+static func toggle_cover(marker: Dictionary) -> bool:
+	marker["covered"] = not bool(marker.get("covered", false))
+	return bool(marker["covered"])
+
+
 static func tick(marker: Dictionary) -> Dictionary:
 	var updated := marker.duplicate(true)
 	updated["rounds_remaining"] = maxi(0, int(updated.get("rounds_remaining", 0)) - 1)

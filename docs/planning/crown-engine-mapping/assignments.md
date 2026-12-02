@@ -822,7 +822,7 @@ Reuse: Numeric pools, slot-to-numeric/dice/inventory exchange and result recover
 
 Deliver: Pool-to-created-slot, no-action/empty/per-turn/rest exceptions, secondary recovery effects and shared Second Wind/Mind/Shift pool. Numeric recovery alone does not supply Metabolism healing.
 
-Source check (2026-11-09): Created slots (src/characters/sorcerer_rules.gd:217), Wild Resurgence (src/characters/druid_rules.gd:180), Tactical Mind (src/characters/fighter_rules.gd:241) and the shared exchange (src/characters/resource_pool_rules.gd:312) exist. Arcane Recovery is the new piece.
+Delivery and playtest status: [CXM-48 slice boundary](../../../docs/planning/vocabulary-slices.md).
 
 Acceptance: Real controls cancel/stale/insufficient/overcap and mixed pools: validate both sides first. Generated slots/caps/level6 exclusion, exact rest/turn/floor/locks; failure refund same source. Checkpoint retains remaining source quantities without replay.
 
@@ -1190,7 +1190,7 @@ Consumers: All unique indexed candidates plus multiclass; every pointed rule/ope
 
 Reuse: Written full rules/drafts, DataLoader and conversion register; accepted fixtures reusable.
 
-Deliver: Only ready cohort actual definitions/controls without ID handlers. Partial stays nonloaded/refused/native until covered. No whole-engine/parent gate. This convergence list is not a prerequisite for earlier narrow promotion.
+Deliver: Only ready cohort actual definitions/controls without ID handlers. Partial stays nonloaded/refused/native until covered. No whole-engine/parent gate. This convergence list is not a prerequisite for earlier narrow promotion. Replace the ten proof-of-concept monsters in `data/core/monsters/core_monsters.json` with SRD stat blocks (and update Crown encounter/boss references) when promoting the catalog.
 
 Acceptance: Windows production loader/ordinary controls with neutral renamed then actual source consumer, cancel/stale/payment/cleanup/recovery. Check every pointed clause/blocker, not just schema. Update relevant slice boundary/content readiness; no enable with required clause missing.
 

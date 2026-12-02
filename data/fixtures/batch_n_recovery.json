@@ -114,7 +114,9 @@
               "initiative_rolled": {
                 "mode": "restore_fixed",
                 "amount_formula": 2,
-                "choice_group": "boundary"
+                "choice_group": "boundary",
+                "once_per_long_rest": true,
+                "healing": {"amount_formula": 2, "die_size": 6}
               },
               "turn_started": {
                 "mode": "restore_fixed",

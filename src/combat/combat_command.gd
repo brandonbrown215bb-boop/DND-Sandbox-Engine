@@ -4,7 +4,7 @@
 class_name CombatCommand
 extends RefCounted
 
-const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "retarget_spell", "use_granted_spell", "move_shared_zone", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
+const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "retarget_spell", "use_granted_spell", "move_shared_zone", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "cover_light", "investigate_illusion", "chain_familiar_attack", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
 
 var action_type: String
 var payload: Dictionary
@@ -156,13 +156,13 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 					return null
 				var payment_source_id := str(feature.get("selected_payment_source_instance_id", ""))
 				var restoration_source_id := str(feature.get("selected_restoration_source_instance_id", ""))
-				var exchange_state := ResourcePoolRules.exchange(character, payment_source_id, restoration_source_id, str(exchange.get("payment_pool_id", "")), int(exchange.get("payment_quantity", 0)), str(exchange.get("restoration_pool_id", "")), int(exchange.get("restoration_quantity", 0)), false, str(exchange.get("restoration_recipient", "self")) == "party_member")
-				if not exchange_state.get("success", false):
+				if restoration_source_id not in ResourcePoolRules.exchange_restoration_sources(character, payment_source_id, exchange):
 					return null
 				owned_feature["selected_payment_source_instance_id"] = payment_source_id
 				owned_feature["selected_restoration_source_instance_id"] = restoration_source_id
 			if has_slot_recovery:
 				owned_feature["selected_spell_slot_level"] = selected_spell_slot_level
+				owned_feature["selected_spell_slot_pool_id"] = str(feature.get("selected_spell_slot_pool_id", "ordinary"))
 			if feature.has("selected_action"):
 				var allowed: Array = owned_feature.get("options", ["dash", "disengage", "hide"] if owned_feature.get("id", "") == "rogue_cunning_action" else [])
 				if str(feature["selected_action"]) not in allowed:

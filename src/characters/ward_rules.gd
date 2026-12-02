@@ -426,11 +426,8 @@ static func recharge_ward_from_slot_bonus_action(character: Character, pool_id: 
 		return {"success": false, "message": "%s is already at full Hit Points (%d/%d)." % [feature_name, before, max_hp]}
 	if slot_level < 1:
 		return {"success": false, "message": "Choose a level 1 or higher spell slot to recharge %s." % feature_name}
-	var slot_key := str(slot_level)
-	var available_slots := int(character.spell_slots.get(slot_key, 0))
-	if available_slots <= 0:
+	if not SpellSlotRules.spend(character, "ordinary", slot_level):
 		return {"success": false, "message": "No level %d spell slots remaining to recharge %s." % [slot_level, feature_name]}
-	character.spell_slots[slot_key] = available_slots - 1
 	var gain := maxi(0, int(def.get("recharge_slot_multiplier", 2)) * slot_level)
 	var after := mini(max_hp, before + gain)
 	var restored := maxi(0, after - before)

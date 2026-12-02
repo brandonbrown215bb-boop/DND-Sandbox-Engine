@@ -78,12 +78,13 @@ static func choose_spirit_guardians(cast: SpellCastContext) -> bool:
 
 
 static func choose_utility_options(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "minor_illusion":
-		if not cast.grid.has_tile(cast.target_coord) or not Targeting.is_in_range(cast.spell_origin, cast.target_coord, MinorIllusionRules.RANGE_HEXES):
-			cast.hud.add_log("[color=orange]Choose a point within 30 feet for Minor Illusion.[/color]")
+	if MinorIllusionRules.TIMED.has(str(cast.spell.get("id", ""))):
+		var illusion_spell_id := str(cast.spell.get("id", ""))
+		if not cast.grid.has_tile(cast.target_coord) or not Targeting.is_in_range(cast.spell_origin, cast.target_coord, int(MinorIllusionRules.TIMED[illusion_spell_id]["range_hexes"])):
+			cast.hud.add_log("[color=orange]Choose a point within range for %s.[/color]" % str(cast.spell.get("name", "the illusion")))
 			cast.highlight_reachable.call()
 			return false
-		var illusion_choice: Dictionary = await cast.hud.request_minor_illusion()
+		var illusion_choice: Dictionary = await cast.hud.request_minor_illusion(illusion_spell_id)
 		if not illusion_choice.get("success", false):
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 			cast.clear_pending(SpellCastContext.CLEAR_SPELL)
@@ -169,7 +170,7 @@ static func choose_orders_and_types(cast: SpellCastContext) -> bool:
 				cast.highlight_reachable.call()
 				return false
 			cast.spell["_animal_messenger_order"] = order_validation
-	if str(cast.spell.get("id", "")) == "message":
+	if str(cast.spell.get("id", "")) in ["message", "sending"]:
 		var message_target: Character = null
 		var message_target_owner := -1
 		for player in cast.players:

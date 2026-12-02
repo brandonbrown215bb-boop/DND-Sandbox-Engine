@@ -1,10 +1,32 @@
 class_name Batch035Checks
 extends RefCounted
 
+class SequenceHud extends CombatHUD:
+	func add_log(_message: String, _publish_activity: bool = true) -> void:
+		pass
+
+class SequenceHost extends CombatState:
+	var hits: Array = []
+	var drop_first := false
+	var stop_after_first := false
+	func _flash_hex(_coord: Vector2i, _color: Color) -> void:
+		pass
+	func _execute_monster_attack(monster: Dictionary, target_name: String, attack_idx: int) -> void:
+		var target := AICommand._target_character(target_name, player_entities)
+		last_monster_weapon_attack_result = {}
+		await super._execute_monster_attack(monster, target_name, attack_idx)
+		hits.append({"target": target_name, "attack_idx": attack_idx, "result": last_monster_weapon_attack_result.duplicate(true)})
+		if drop_first and hits.size() == 1:
+			target.current_hp = 0
+			target.is_alive = false
+		if stop_after_first and hits.size() == 1:
+			monster.is_alive = false
+
 static func load_fixtures() -> void:
 	if not DataLoader.get_monster("fixture:b035_drainer").is_empty(): return
 	DataLoader._load_json_file("res://data/fixtures/batch_035/classes/profile.json", "class")
 	DataLoader._load_json_file("res://data/fixtures/batch_035/monsters/drainer.json", "monster")
+	DataLoader._load_json_file("res://data/fixtures/batch_035/monsters/printed_bear.json", "monster")
 
 static func feature(index: int) -> Dictionary:
 	return DataLoader.get_character_class("fixture:b035_class").features_by_level["1"][index].duplicate(true)
@@ -17,7 +39,246 @@ static func run(check: Callable) -> void:
 	check.call(DataLoader.get_load_errors().is_empty(), "035 neutral profile class and max-HP creature load: %s" % str(DataLoader.get_load_errors()))
 	_max_hp(check)
 	_profiles(check)
+	_monster_printed_attack(check)
+	_physical_grips(check)
+	_equipment_grips(check)
+	_actor_save_action(check)
+	_monster_spell_stats(check)
+	_druid_form_controls(check)
+	await _actor_save_host(check)
+	await _monster_binding_host(check)
+	await _monster_multiattack(check)
+	await _monster_recharge(check)
 	review_stress(check)
+
+static func _monster_spell_stats(check: Callable) -> void:
+	var monster := {"id": "fixture:caster", "name": "Caster", "current_hp": 20, "max_hp": 20, "is_alive": true, "ability_scores": {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 16}, "spellcasting_ability": "CHA", "spell_save_dc": 17, "spell_attack_bonus": 11, "spells": []}
+	var host := CombatState.new()
+	var caster := host._make_monster_spellcaster(monster)
+	var original := DataLoader.get_spell("fire_bolt")
+	var spell := CombatState._monster_spell_profile(monster, original)
+	check.call(caster.get_spellcasting_ability() == "CHA" and SpellPermissionRules.save_dc(caster, spell) == 17 and not original.has("_save_dc_override"), "CXM-53 monster spell profile preserves printed casting ability and DC without mutating the catalog")
+	var rolls := []
+	var listener := func(details: Dictionary):
+		if int(details.get("sides", 0)) == 20: rolls.append(int(details.get("total", 0)))
+	Dice.dice_rolled.connect(listener)
+	var cast := SpellResolutionContext.new()
+	cast.caster = caster
+	cast.target = {"id": "fixture:spell_dummy", "name": "Dummy", "armor_class": 1000, "current_hp": 100, "max_hp": 100, "is_alive": true, "conditions": {}}
+	cast.spell = spell
+	cast.distance_feet = 5
+	var result := SpellAttackResolver.resolve(cast)
+	Dice.dice_rolled.disconnect(listener)
+	check.call(not rolls.is_empty() and int(result.get("attack_roll", -1000)) - int(rolls[0]) == 11, "CXM-53 printed spell attack bonus reaches the shared spell attack resolver")
+	var innate_monster := {
+		"id": "fixture:innate_caster", "name": "Innate", "current_hp": 20, "max_hp": 20, "is_alive": true,
+		"ability_scores": {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 14, "CHA": 10},
+		"action_resources": [{"id": "fixture:daily_bolt", "name": "Daily Fireball", "resource_pool": {"id": "fixture:daily_spell_pool", "capacity_formula": 1, "initial_quantity": 1, "recovery": {"long_rest_completed": {"mode": "restore_to_capacity"}}}}],
+		"spells": [
+			{"id": "fireball", "at_will": false, "resource_pool_id": "fixture:daily_spell_pool", "components": ["V", "S"], "save_dc": 15},
+			{"id": "magic_missile", "at_will": true, "components": ["V", "S"]}
+		],
+		"spell_slots": {}
+	}
+	var fb_entry := SharedActorAction.spell_entry(innate_monster, "fireball")
+	var fb_base := DataLoader.get_spell("fireball")
+	var fb_prof := CombatState._monster_spell_profile(innate_monster, fb_base, fb_entry)
+	check.call(fb_prof.components == ["V", "S"] and fb_base.components != ["V", "S"] and int(fb_prof.get("_save_dc_override", 0)) == 15, "CXM-53 monster spell entry overrides components and DC without mutating the catalog")
+	var owner := CombatState._monster_action_actor(innate_monster)
+	check.call(SharedActorAction.spell_available(innate_monster, fb_entry, fb_base), "CXM-53 daily monster spell is available before spending its pool")
+	var paid := CombatState._spend_monster_spell_cost(innate_monster, caster, fb_base, fb_entry)
+	check.call(paid.get("success", false) and not SharedActorAction.spell_available(innate_monster, fb_entry, fb_base), "CXM-53 daily monster spell spends its exact pool once")
+	var mm_entry := SharedActorAction.spell_entry(innate_monster, "magic_missile")
+	check.call(SharedActorAction.spell_available(innate_monster, mm_entry, DataLoader.get_spell("magic_missile")), "CXM-53 at-will monster spell is available without spell slots")
+	host.free()
+
+static func _druid_form_controls(check: Callable) -> void:
+	var druid := Batch031Checks._character("fixture:b035_druid", 24)
+	druid.class_id = "druid"
+	druid.level = 4
+	druid.features.append({"id": "druid_wild_shape", "name": "Wild Shape", "resource_id": "druid_wild_shape_uses"})
+	druid.feature_uses["druid_wild_shape_uses"] = 2
+	check.call(not DruidRules.is_eligible_form(druid, {"id": "swarm_of_rats", "creature_type": "swarm", "challenge_rating": 0.25}), "CXM-53 held swarms are never offered as Wild Shape forms")
+	var wolf_ok := DruidRules.learn_form(druid, "wolf")
+	check.call(wolf_ok, "CXM-53 Druid learns a legal Wild Shape form")
+	var shaped := DruidRules.transform(druid, "wolf")
+	check.call(shaped.get("success", false) and druid.get_creature_size() == "medium" and DruidRules.current_attack_profiles(druid).size() >= 1, "CXM-53 Wild Shape form exposes shared attack profiles and size")
+	var reverted := DruidRules.revert(druid)
+	check.call(reverted and not DruidRules.is_shaped(druid), "CXM-53 Wild Shape revert restores normal form")
+	var host := CombatState.new()
+	druid.wild_shape_state = {"form_id": "wolf"}
+	# Verify _attack_action_swings uses form multiattack when present (or 1 when absent).
+	check.call(host._attack_action_swings(druid) == 1, "CXM-53 shaped Druid uses shared extra-attack swing count")
+	druid.wild_shape_state.clear()
+	host.free()
+
+static func _actor_save_action(check: Callable) -> void:
+	var action := {"id": "fixture:burst", "name": "Burst", "range_feet": 20, "save_dc": 14, "steps": [{"id": "save", "type": "save", "save": "STR"}, {"id": "damage", "type": "damage", "damage": "4", "damage_type": "force", "gate": "failed_save", "gate_step": "save"}]}
+	var attacker := Batch031Checks._character("fixture:action_actor", 30)
+	var target := Batch031Checks._character("fixture:action_target", 30)
+	target.add_condition("paralyzed", 1)
+	var result := SharedActorAction.execute(attacker, target, action)
+	check.call(result.get("success", false) and not result.get("saved", true) and target.current_hp == 26 and int(result.get("damage", 0)) == 4, "CXM-53 save-only actor action uses the shared ordered save and damage executor")
+	var renamed := action.duplicate(true)
+	renamed.id = "fixture:renamed_action"
+	check.call(SharedActorAction.action_error(renamed).is_empty(), "CXM-53 renamed save action requires no registration")
+	renamed.steps.append({"id": "unknown", "type": "effect", "effects": []})
+	check.call(not SharedActorAction.action_error(renamed).is_empty(), "CXM-53 unsupported actor action step refuses before execution")
+	var half_and_effect := {
+		"id": "fixture:breath", "name": "Poison Breath", "range_feet": 15, "save_dc": 14,
+		"target": "area", "shape": "cone", "size": 15,
+		"steps": [
+			{"id": "save", "type": "save", "save": "CON"},
+			{"id": "damage", "type": "damage", "damage": "6", "damage_type": "poison", "half_on_save": true},
+			{"id": "cond", "type": "effect", "gate": "failed_save", "gate_step": "save", "effects": [{"type": "grant_condition", "condition": "poisoned"}]}
+		]
+	}
+	check.call(SharedActorAction.action_error(half_and_effect).is_empty(), "CXM-53 area save action with half_on_save and effect step validates")
+	var saved_target := Batch031Checks._character("fixture:saved_target", 30)
+	saved_target.ability_scores.set_score("CON", 30)
+	saved_target.add_modifier("roll", "save:CON", 20, 10)
+	var failed_target := Batch031Checks._character("fixture:failed_target", 30)
+	failed_target.add_modifier("roll", "save:CON", -30, 10)
+	var area_res := SharedActorAction.execute(attacker, [saved_target, failed_target], half_and_effect)
+	check.call(area_res.get("success", false) and saved_target.current_hp == 27 and not saved_target.has_condition("poisoned") and failed_target.current_hp == 24 and failed_target.has_condition("poisoned"), "CXM-53 area save action halves damage on save and applies condition on fail")
+
+static func _actor_save_host(check: Callable) -> void:
+	var block := DataLoader.get_monster("fixture:save_actor").duplicate(true)
+	block.merge({"id": "fixture:save_actor_instance", "is_alive": true, "current_hp": 10, "hex_position": Vector2i.ZERO, "conditions": {}}, true)
+	var target := Batch031Checks._character("fixture:host_target", 30)
+	target.add_condition("paralyzed", 1)
+	var host := SequenceHost.new()
+	var hud := SequenceHud.new()
+	host.hud = hud
+	host.hex_grid = Batch053Checks.grid()
+	host.player_entities = [{"character": target, "hex_position": Vector2i(1, 0)}]
+	host.monster_entities = [block]
+	host.active_combatant = {"entity": block, "is_player": false}
+	var owner := CombatState._monster_action_actor(block)
+	var intent := AIController.get_monster_action(block, Vector2i.ZERO, host.hex_grid, host.player_entities)
+	var command := AICommand.from_decision(intent, block, host.player_entities, host.hex_grid)
+	check.call(command != null and command.action_type == "actor_action", "CXM-53 loaded save-only action is selected and validated by ordinary monster AI")
+	await host._execute_monster_actor_action(block, target.character_name, 0)
+	check.call(target.current_hp == 26, "CXM-53 ordinary monster action host executes the loaded save and damage")
+	check.call(not SharedActorAction.available(owner, block.actions[0]), "CXM-53 daily action spends its exact source once")
+	await host._execute_monster_actor_action(block, target.character_name, 0)
+	check.call(target.current_hp == 26, "CXM-53 spent daily action cannot execute again")
+	var source := SharedActorAction.resource_source(owner, block.actions[0])
+	ResourcePoolRules.recover(owner, owner.features[0], source, "long_rest_completed")
+	check.call(SharedActorAction.available(owner, block.actions[0]), "CXM-53 declared Long Rest restores the daily action source")
+	var grid := host.hex_grid
+	hud.free()
+	host.free()
+	grid.free()
+
+static func _monster_recharge(check: Callable) -> void:
+	var block := DataLoader.get_monster("fixture:srd_ape").duplicate(true)
+	block.merge({"id": "fixture:ape_instance", "is_alive": true, "current_hp": 19, "max_hp": 19, "hex_position": Vector2i.ZERO, "conditions": {}}, true)
+	var host := SequenceHost.new()
+	var hud := SequenceHud.new()
+	host.hud = hud
+	host.hex_grid = Batch053Checks.grid()
+	var target := Batch031Checks._character("fixture:ape_target", 100)
+	host.player_entities = [{"character": target, "hex_position": Vector2i(2, 0)}]
+	host.monster_entities = [block]
+	host.active_combatant = {"entity": block, "is_player": false}
+	var owner := CombatState._monster_action_actor(block)
+	var source := SharedActorAction.resource_source(owner, block.attacks[1])
+	await host._execute_monster_attack(block, target.character_name, 1)
+	check.call(host.hits[0].result.has("attack_roll") and not SharedActorAction.available(owner, block.attacks[1]), "CXM-53 Ape Rock spends its exact source after a real attack")
+	var saved := SharedActorAction.resource_snapshot(owner)
+	var restored := SharedActorAction.resource_owner("monster_0", block)
+	check.call(SharedActorAction.restore_resources(restored, saved) and not SharedActorAction.available(restored, block.attacks[1]), "CXM-53 actor-owned spent uses survive reconstruction")
+	var room_definition: Dictionary = DataLoader.get_campaign("the_lost_crown").dungeons.ruins_of_ashvale.tactical_rooms["1"]
+	var room := LocalRoomRules.create(room_definition, [target])
+	room.encounter_monsters = ["fixture:srd_ape"]
+	room["monster_action_pools"] = {"0": saved}
+	check.call(DungeonPersistence.local_error(room).is_empty(), "CXM-53 room checkpoint validates the saved exact actor pool")
+	var corrupt := room.duplicate(true)
+	corrupt.monster_action_pools["0"]["fixture:rock"] = 2
+	check.call(not DungeonPersistence.local_error(corrupt).is_empty(), "CXM-53 room checkpoint rejects an impossible pool balance")
+	var stale := AICommand.new("attack", {"target_id": target.character_name, "attack_idx": 1})
+	check.call(not stale.is_valid(block, host.player_entities, host.hex_grid), "CXM-53 spent Rock is unavailable to monster AI")
+	host.pool_recovery.begin(owner, "turn_started", 1, [5])
+	check.call(not SharedActorAction.available(owner, block.attacks[1]), "CXM-53 Ape Rock remains unavailable on a failed recharge")
+	host.pool_recovery.begin(owner, "turn_started", 2, [6])
+	check.call(SharedActorAction.available(owner, block.attacks[1]), "CXM-53 Ape Rock returns on its printed recharge roll")
+	var grid := host.hex_grid
+	hud.free()
+	host.free()
+	grid.free()
+
+static func _monster_multiattack(check: Callable) -> void:
+	for id in ["fixture:srd_black_bear", "fixture:renamed_bear"]:
+		var block := DataLoader.get_monster(id).duplicate(true)
+		block.merge({"id": id + ":instance", "is_alive": true, "current_hp": 19, "hex_position": Vector2i.ZERO, "conditions": {}}, true)
+		var first := Batch031Checks._character(id + ":first", 100)
+		var second := Batch031Checks._character(id + ":second", 100)
+		var host := SequenceHost.new()
+		var hud := SequenceHud.new()
+		host.hud = hud
+		host.hex_grid = Batch053Checks.grid()
+		host.player_entities = [{"character": first, "hex_position": Vector2i(1, 0)}, {"character": second, "hex_position": Vector2i(0, 1)}]
+		host.monster_entities = [block]
+		host.active_combatant = {"entity": block, "is_player": false}
+		host.drop_first = true
+		await host._execute_monster_action_sequence(block, first.character_name, "attack", 0)
+		check.call(host.hits.size() == 2 and host.hits[0].target == first.character_name and host.hits[1].target == second.character_name and host.hits[0].result.has("attack_roll") and host.hits[1].result.has("attack_roll") and host.remaining_attack_swings == 0, "CXM-53 Multiattack resolves two attacks and retargets after a creature falls")
+		host.hits.clear()
+		host.drop_first = false
+		host.stop_after_first = true
+		await host._execute_monster_action_sequence(block, second.character_name, "attack", 0)
+		check.call(host.hits.size() == 1, "CXM-53 Multiattack stops when its actor is removed during the first strike")
+		block.is_alive = true
+		host.stop_after_first = false
+		host.hits.clear()
+		var alternate: Dictionary = block.attacks[0].duplicate(true)
+		alternate.id = "alternate"
+		block.attacks.append(alternate)
+		var primary := str(block.attacks[0].id)
+		block.multiattack = {"members": [[primary, "alternate"], [primary, "alternate"]], "limits": {primary: 1}}
+		check.call(CombatAction.attack_sequence_error(block.multiattack, block.attacks).is_empty(), "CXM-53 Multiattack validates alternative members and per-action limits")
+		await host._execute_monster_action_sequence(block, second.character_name, "attack", 0)
+		check.call(host.hits.size() == 2 and host.hits[0].attack_idx == 0 and host.hits[1].attack_idx == 1, "CXM-53 Multiattack chooses another permitted member after reaching a limit")
+		host.hits.clear()
+		block.actions = [{"id": "burst", "name": "Burst", "range_feet": 5, "save_dc": 14, "steps": [{"id": "save", "type": "save", "save": "STR"}, {"id": "damage", "type": "damage", "damage": "4", "damage_type": "force", "gate": "failed_save", "gate_step": "save"}]}]
+		block.multiattack = {"members": [primary, "burst"]}
+		second.add_condition("paralyzed", 2)
+		var before := second.current_hp
+		await host._execute_monster_action_sequence(block, second.character_name, "attack", 0)
+		check.call(host.hits.size() == 1 and before - second.current_hp == 4 + int(host.hits[0].result.get("damage", 0)), "CXM-53 one attack and one save-only member share the same action sequence")
+		var grid := host.hex_grid
+		hud.free()
+		host.free()
+		grid.free()
+
+static func _monster_printed_attack(check: Callable) -> void:
+	var source := {"name": "Renamed strike", "type": "weapon", "ability": "STR", "attack_bonus": 9, "damage": "1d4 + 3", "damage_type": "slashing", "range": 1}
+	var profile := CombatState._monster_attack_profile(source)
+	var attacker := CombatState._make_temp_monster_character({"id": "fixture:renamed", "name": "Renamed", "ability_scores": {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 10}})
+	var roll := attacker.make_attack_roll("STR", false, false, profile)
+	check.call(roll.total - roll.natural == 9 and roll.activity_modifiers == [{"label": "Attack bonus", "value": 9}], "CXM-53 printed attack bonus controls the roll and its breakdown")
+	check.call(profile.fixed_damage and profile.damage == "1d4 + 3" and not source.has("fixed_damage") and not source.has("attack_bonus_override"), "CXM-53 stat-block damage stays fixed without mutating source data")
+	var fallback := CombatState._monster_attack_profile({"damage": "1d4"})
+	check.call(not fallback.has("attack_bonus_override"), "CXM-53 attacks without a printed bonus retain their existing calculation")
+	var created := CombatState._monster_attack_profile({"type": "weapon", "damage": "1d6+DEX"})
+	check.call(not created.has("fixed_damage"), "CXM-53 created-creature ability damage remains enabled if control ends")
+	var uncontrolled := CreatedCreatureRules.monster({"form_id": "skeleton", "id": "fixture:skeleton", "serial": 1, "max_hp": 13, "current_hp": 13, "position": [0, 0]})
+	var skeleton := CombatState._make_temp_monster_character(uncontrolled)
+	var dummy := {"id": "fixture:dummy", "name": "Dummy", "armor_class": -100, "current_hp": 1000, "max_hp": 1000, "is_alive": true, "conditions": {}}
+	var hit := {}
+	for attempt in 20:
+		hit = CombatAction.resolve_weapon_attack(skeleton, dummy, CombatState._monster_attack_profile(uncontrolled.attacks[0]))
+		if hit.get("hit", false): break
+	check.call(hit.get("hit", false) and hit.get("activity_damage", {}).get("modifiers", []).has({"label": "DEX", "value": 3}), "CXM-53 uncontrolled skeleton's actual attack retains its Dexterity damage")
+	var initiative := InitiativeTracker.roll_result({"ability_scores": {"DEX": 10}, "initiative_bonus": 7, "conditions": {}})
+	check.call(initiative.modifier == 7 and initiative.total - int(initiative.get("rolls", [initiative.total])[0]) == 7, "CXM-53 printed monster initiative modifier is used")
+	for id in ["fixture:srd_black_bear", "fixture:renamed_bear"]:
+		var block := DataLoader.get_monster(id)
+		check.call(not block.is_empty() and CombatAction.attack_sequence_error(block.get("multiattack"), block.get("attacks")).is_empty() and block.multiattack.members.size() == 2, "CXM-53 source and renamed Multiattack members load")
+	check.call(not CombatAction.attack_sequence_error({"members": ["missing", "missing"]}, [{"id": "rend"}]).is_empty(), "CXM-53 rejects unknown Multiattack members")
+	check.call(not CombatAction.attack_sequence_error({"members": ["rend", "rend"], "limits": {"rend": 1}}, [{"id": "rend"}]).is_empty(), "CXM-53 rejects limits that cannot satisfy the sequence")
+	check.call(not CombatAction.attack_sequence_remaining_possible({"members": [["a", "b"], "a"], "limits": {"a": 1}}, ["a", "b"], 1, {"a": 1}), "CXM-53 preserves a limited member needed by a later strike")
 
 static func _max_hp(check: Callable) -> void:
 	var rule := drain_rule()
@@ -211,3 +472,89 @@ static func review_stress(check: Callable) -> void:
 	var prof := AttackProfileRules.apply_weapon(p, sword)
 	var q := Batch031Checks._character("rv_q", 20)
 	check.call(prof.get("damage_type") == "fire" and AttackProfileRules.apply_weapon(q, sword).get("damage_type") == "slashing" and sword.damage_type == "slashing", "035 review ST9 profile is scoped to its owner and never mutates the catalog")
+
+
+static func _physical_grips(check: Callable) -> void:
+	var first := {"id": "fixture:grip_a", "size": "medium", "current_hp": 10, "is_alive": true, "hex_position": Vector2i(0, 0)}
+	var second := {"id": "fixture:grip_b", "size": "medium", "current_hp": 10, "is_alive": true, "hex_position": Vector2i(0, 1)}
+	var victim := {"id": "fixture:grip_victim", "size": "medium", "current_hp": 10, "is_alive": true, "hex_position": Vector2i(1, 0)}
+	var host := CombatState.new()
+	host.combat_grips.append(TetherRules.bind_grip(first, victim, 12, 1, true))
+	host.combat_grips.append(TetherRules.bind_grip(second, victim, 14))
+	check.call(CombatAction.has_condition(victim, "grappled") and CombatAction.has_condition(victim, "restrained") and is_equal_approx(host._grip_drag_cost(first), 1.0), "CXM-24 each grip applies its condition and the normal drag surcharge")
+	check.call(not CombatAction.attack_disadvantage_against(victim, first) and not CombatAction.attack_disadvantage_against(victim, second), "CXM-24 either live grappler is exempt from the grapple disadvantage")
+	victim.size = "tiny"
+	check.call(is_zero_approx(host._grip_drag_cost(first)), "CXM-24 a Tiny victim adds no drag surcharge")
+	victim.size = "medium"
+	first.hex_position = Vector2i(8, 8)
+	host._enforce_grip_range()
+	check.call(host.combat_grips.size() == 1 and CombatAction.has_condition(victim, "grappled") and not CombatAction.has_condition(victim, "restrained"), "CXM-24 out-of-reach only releases the matching grip's conditions")
+	check.call(not CombatAction.attack_disadvantage_against(victim, second) and CombatAction.attack_disadvantage_against(victim, first), "CXM-24 a victim attacks its remaining grappler normally and has Disadvantage against another creature")
+	CombatAction.apply_condition(victim, "restrained", -1)
+	CombatAction.apply_condition(second, "incapacitated", 1)
+	host._enforce_grip_range()
+	check.call(host.combat_grips.is_empty() and not CombatAction.has_condition(victim, "grappled") and CombatAction.has_condition(victim, "restrained"), "CXM-24 incapacity releases the remaining grip and preserves unrelated restraint")
+	var shielded := {"id": "fixture:no_hands", "free_hands": 0, "size": "medium"}
+	check.call(not TetherRules.unarmed_control_error(shielded, victim, "grapple", 0).is_empty() and TetherRules.unarmed_control_error(shielded, victim, "shove_prone", 0).is_empty(), "CXM-24 free hands gate Grapple and still permit Shove")
+	host.free()
+
+
+static func _equipment_grips(check: Callable) -> void:
+	var actor := Character.new()
+	actor.character_id = "fixture:binding_victim"
+	var net := DataLoader.get_item("net")
+	var rope := DataLoader.get_item("rope")
+	var net_copy := InventoryCopies.make_world_record("fixture:net_copy", "net")
+	var rope_copy := InventoryCopies.make_world_record("fixture:rope_copy", "rope")
+	check.call(TetherRules.bind_equipment(actor, net_copy, net.binding) and TetherRules.bind_equipment(actor, rope_copy, rope.binding), "CXM-24 net and rope bind their exact copies")
+	var dto := actor.to_dict()
+	check.call(TetherRules.saved_equipment_error(dto).is_empty() and SpellEffectPersistence.saved_state_error(dto).is_empty(), "CXM-24 equipment source and exact copy pass checkpoint validation")
+	var broken := dto.duplicate(true)
+	broken.equipment_bindings.erase("binding:fixture:net_copy")
+	check.call(not TetherRules.saved_equipment_error(broken).is_empty(), "CXM-24 checkpoint rejects the missing bound net")
+	broken = dto.duplicate(true)
+	broken.condition_sources.restrained.erase("binding:fixture:rope_copy")
+	check.call(not TetherRules.saved_equipment_error(broken).is_empty(), "CXM-24 checkpoint rejects the missing rope condition")
+	var restored := Character.new()
+	restored.from_dict(dto)
+	check.call(TetherRules.live_equipment_bindings(restored).size() == 2 and TetherRules.remove_equipment(restored, "binding:fixture:net_copy") == net_copy and restored.has_condition("restrained") and TetherRules.live_equipment_bindings(restored).size() == 1, "CXM-24 restore keeps distinct equipment bindings and releases only the selected copy")
+	check.call(not DataLoader.get_feat("grappler").is_empty() and FeatRules.definition_error(DataLoader.get_feat("grappler")).is_empty(), "CXM-24 Grappler definition is present and valid")
+	var wrestler := Batch031Checks._character("fixture:grappler_pick")
+	while wrestler.level < 4: wrestler.level_up()
+	var previous := wrestler.ability_scores.get_permanent_score("DEX")
+	var selected := FeatRules.choose_level_feat(wrestler, "grappler|DEX")
+	check.call(selected.success and wrestler.ability_scores.get_permanent_score("DEX") == previous + 1 and not FeatRules.choose_level_feat(wrestler, "grappler|STR").success and TetherRules.grip_benefit(wrestler, "unarmed_hit_grip"), "CXM-24 the ordinary feat chooser grants the selected ability and exact Grappler benefits once")
+	var wrestler_save := wrestler.to_dict()
+	var wrestler_restore := Character.new()
+	wrestler_restore.from_dict(wrestler_save)
+	check.call(FeatRules.saved_error(wrestler_save).is_empty() and wrestler_restore.ability_scores.get_permanent_score("DEX") == previous + 1 and TetherRules.grip_benefit(wrestler_restore, "grip_drag_same_size_free"), "CXM-24 Grappler restores the benefit and the selected ability without granting it again")
+	check.call(not DataLoader.get_monster("constrictor_snake").get("actions", []).is_empty() and not DataLoader.get_monster("giant_spider").get("actions", []).is_empty(), "CXM-24 Constrict and Web load as actor actions")
+
+
+static func _monster_binding_host(check: Callable) -> void:
+	for id in ["constrictor_snake", "giant_spider"]:
+		var block := DataLoader.get_monster(id).duplicate(true)
+		if block.get("actions", []).is_empty(): continue
+		block.merge({"id": "fixture:" + id, "is_alive": true, "current_hp": 20, "hex_position": Vector2i.ZERO, "conditions": {}}, true)
+		var host := SequenceHost.new()
+		var hud := SequenceHud.new()
+		var grid := Batch053Checks.grid()
+		var victim := Batch031Checks._character("fixture:" + id + "_victim", 30)
+		victim.add_condition("paralyzed", 1)
+		host.hud = hud
+		host.hex_grid = grid
+		host.player_entities = [{"character": victim, "hex_position": Vector2i(1, 0)}]
+		host.monster_entities = [block]
+		host.active_combatant = {"entity": block, "is_player": false}
+		CombatState._monster_action_actor(block)
+		await host._execute_monster_actor_action(block, victim.character_name, 0)
+		if id == "constrictor_snake":
+			check.call(host.combat_grips.size() == 1 and victim.has_condition("grappled") and victim.current_hp < 30, "CXM-24 Constrict uses the normal monster save action host and binds on failure")
+			var other := Batch031Checks._character("fixture:second_victim", 30)
+			check.call(not TetherRules.monster_grip_available(block, block.actions[0].grip, other), "CXM-24 an occupied body part cannot grapple another creature")
+		else:
+			check.call(TetherRules.live_equipment_bindings(victim).size() == 1 and victim.has_condition("restrained") and victim.current_hp == 30, "CXM-24 Web creates a destructible restraint rather than damaging its victim")
+			check.call(not SharedActorAction.available(block._action_actor, block.actions[0]), "CXM-24 Web spends its recharge pool")
+		host.free()
+		grid.free()
+		hud.free()

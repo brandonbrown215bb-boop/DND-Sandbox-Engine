@@ -153,12 +153,16 @@ static func roll_monster_save(target: Dictionary, ability: String, source: Chara
 	return int(roll_monster_save_result(target, ability, source, advantage, disadvantage, decisions).get("total", 0))
 
 
+static func monster_save_modifier(target: Dictionary, ability: String) -> int:
+	var scores: Dictionary = target.get("ability_scores", {})
+	return int(target.get("saving_throw_bonuses", {}).get(ability, AbilityScores.get_modifier(int(scores.get(ability, 10)))))
+
+
 static func roll_monster_save_result(target: Dictionary, ability: String, source: Character = null, advantage: bool = false, disadvantage: bool = false, decisions: Dictionary = {}) -> Dictionary:
 	# Only an initial forced enemy save counts as upkeep. Repeat saves omit source.
 	if source != null and not bool(target.get("is_player", false)):
 		maintain_rage(source)
-	var scores: Dictionary = target.get("ability_scores", {})
-	var bonus := int(target.get("saving_throw_bonuses", {}).get(ability, AbilityScores.get_modifier(int(scores.get(ability, 10)))))
+	var bonus := monster_save_modifier(target, ability)
 	var exhaustion := int(target.get("exhaustion_level", target.get("conditions", {}).get("exhaustion", 0)))
 	bonus += CoverRules.save_bonus(ability, decisions)
 	bonus -= exhaustion * 2

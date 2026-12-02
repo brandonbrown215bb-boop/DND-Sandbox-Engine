@@ -23,12 +23,17 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 		var char_data: Character = p.get("character")
 		if char_data == null or not char_data.is_alive or char_data.current_hp <= 0:
 			continue
-		if CombatAction.is_charmed_by(monster, char_data):
+		if CombatAction.avoids_attacking(monster, char_data):
 			continue
 		var p_coord: Vector2i = p.get("hex_position", Vector2i.ZERO)
 		var dist := HexUtils.get_distance(monster_coord, p_coord)
 		if not Targeting.has_line_of_effect(monster_coord, p_coord, hex_grid) or not CombatPerception.can_locate_target(monster, char_data, monster_coord, p_coord, hex_grid):
 			continue
+		if target_player_idx >= 0:
+			var held: Array = monster.get("grip_parts", {}).values()
+			var previous: Character = players[target_player_idx].get("character")
+			if previous.character_id in held and char_data.character_id not in held: continue
+			if char_data.character_id in held and previous.character_id not in held: min_dist = 9999
 		if dist < min_dist:
 			min_dist = dist
 			target_player_idx = i
@@ -55,6 +60,10 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 				return {"action": "move", "move_to": approach_step}
 		return {"action": "none"}
 
+	for index in monster.get("actions", []).size():
+		var payload := {"target_id": target_id, "action_idx": index}
+		if AICommand.new("actor_action", payload).is_valid(monster, players, hex_grid, all_candidates):
+			return {"action": "actor_action", "target_id": target_id, "action_idx": index}
 	var chosen_spell: Dictionary = _choose_offensive_spell(monster, min_dist, CombatPerception.can_see_target(monster, target_char, monster_coord, target_coord, hex_grid))
 	if not chosen_spell.is_empty():
 		return {
@@ -69,9 +78,11 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 		return {"action": "none"}
 
 	# Select best attack based on range
-	var chosen_attack_idx := 0
+	var chosen_attack_idx := -1
 	var preferred_range := 1
 	for idx in attacks.size():
+		if not SharedActorAction.available(monster.get("_action_actor"), attacks[idx]): continue
+		if chosen_attack_idx < 0: chosen_attack_idx = idx
 		var range_val: int = CombatAction.weapon_range_hexes(attacks[idx])
 		if behavior == "defensive" and min_dist <= 2:
 			if range_val > preferred_range:
@@ -83,6 +94,7 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 			preferred_range = range_val
 			break
 
+	if chosen_attack_idx < 0: return {"action": "none"}
 	var chosen_attack: Dictionary = attacks[chosen_attack_idx]
 	var attack_range: int = CombatAction.weapon_range_hexes(chosen_attack)
 
@@ -209,9 +221,9 @@ static func _choose_offensive_spell(monster: Dictionary, distance: int, target_v
 			continue
 		if distance > int(spell_data.get("range", 0)):
 			continue
-		var spell_level := int(spell_data.get("level", 0))
-		if spell_level > 0 and int(monster.get("spell_slots", {}).get(str(spell_level), 0)) <= 0:
+		if not SharedActorAction.spell_available(monster, known, spell_data):
 			continue
+		var spell_level := int(spell_data.get("level", 0))
 		if spell_level > best_level:
 			best = spell_data
 			best_level = spell_level

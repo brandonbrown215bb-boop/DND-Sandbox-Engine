@@ -98,7 +98,7 @@ static func resolve_skill_check(character: Character, check_data: Dictionary, de
 	check_context["dc"] = dc
 	var context_tool: Dictionary = character.inventory.skill_check_context_bonus(ability, skill, check_context)
 	var contextual_tool_bonus := int(context_tool.get("bonus", 0))
-	var modifier := character.get_skill_check_modifier(skill, ability) + tool_bonus + contextual_tool_bonus + int(tool_terms.get("bonus", 0))
+	var modifier := character.get_skill_check_modifier(skill, ability) + tool_bonus + contextual_tool_bonus + int(tool_terms.get("bonus", 0)) + CombatAction.marker_skill_bonus(character, skill)
 	if skill == "Perception": modifier += CombatAction.perception_penalty(character)
 	var base_modifier := modifier
 	var total := roll + modifier

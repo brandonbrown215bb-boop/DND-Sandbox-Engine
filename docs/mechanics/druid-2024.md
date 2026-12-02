@@ -17,7 +17,7 @@ This is the base-class progression; subclass features are a separate scope.
 | 2 | Wild Shape; Wild Companion | Wild Shape has saved known-form choices and shared Short Rest recovery. Wild Companion summons a saved Fey familiar as a Magic action, paid by a spell slot or Wild Shape use. |
 | 3 | Druid subclass | Shared subclass-selection level; Circle features are separate scope. |
 | 4 | Ability Score Improvement | Uses shared saved ability-improvement entitlement. Wild Shape gains two known-form choices and the CR 1/2 limit. |
-| 5 | Wild Resurgence | Uses the shared spell-slot/resource exchange path. It restores an empty Wild Shape pool once per turn or converts one use into a level-1 slot once per Long Rest. |
+| 5 | Wild Resurgence | Uses the shared spell-slot/resource exchange path. It restores one use to an empty Wild Shape pool once on your turn or adds a level-1 slot once per Long Rest. Both exchanges are free. |
 | 6 | Subclass feature; Wild Shape uses increase to 3 | Subclass progression is separate. Resource capacity is data-driven. |
 | 7 | Elemental Fury | Saved choice reuses the shared feature-choice path. Potent Spellcasting adds Wisdom to Druid cantrip damage; Primal Strike adds a chosen elemental damage rider once per turn on a hit. |
 | 8 | Ability Score Improvement; Wild Shape forms gain flight and higher CR | Shared ability improvement; Wild Shape gains two known-form choices, CR 1 forms, and access to forms with a Fly Speed. The shared world now models bounded flight/altitude; complete Wild Shape form integration is not certified. |
@@ -58,7 +58,7 @@ Tactics, the Wolf prone rider, Spider poison, and creature skill modifiers use
 the same combat/check boundaries as other features. Spells are blocked while
 shaped. Level-5 Wild Resurgence restores one Wild Shape use from any available
 spell slot when the pool is empty, once during that Druid turn; its reverse
-exchange restores a level-1 slot once between Long Rests. Both exchanges use
+exchange adds a level-1 slot once between Long Rests, including at ordinary capacity. Both exchanges use
 the class resource and spell-slot state already owned by Character.
 
 Wild Companion supports Cat, Owl, Rat, and Spider stat blocks. In combat the

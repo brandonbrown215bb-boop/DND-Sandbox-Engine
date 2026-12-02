@@ -23,6 +23,8 @@ static func quantity(c: Character, kind: String, suffix: String = "plain") -> in
 
 static func run(check: Callable) -> void:
 	load_fixtures()
+	_recharge(check)
+	_healing_recovery(check)
 	check.call(DataLoader.get_load_errors().is_empty(), "N: neutral and renamed recovery definitions load " + str(DataLoader.get_load_errors()))
 	for suffix in ["plain","changed"]:
 		var c := actor(suffix)
@@ -102,3 +104,47 @@ static func run(check: Callable) -> void:
 		bad.resource_pool.recovery.turn_started = policy
 		check.call(not ResourcePoolRules.definition_error(bad).is_empty(), "N: malformed/unsupported policy refused " + str(policy))
 	DataLoader.load_all_data()
+
+static func _recharge(check: Callable) -> void:
+	var actor := Batch031Checks._character("fixture:recharge_owner", 30)
+	var definition := {"id": "fixture:breath", "name": "Breath", "resource_pool": {"id": "fixture:breath_pool", "capacity_formula": 1, "initial_quantity": 1, "recovery": {"turn_started": {"mode": "recharge_roll", "minimum_roll": 6}, "long_rest_completed": {"mode": "restore_to_capacity"}}}}
+	actor.features.assign([definition])
+	check.call(ResourcePoolRules.acquire(actor, definition, "fixture:breath_source").get("success", false), "CXM-53 source-owned recharge pool is acquired")
+	ResourcePoolRules.spend(actor, "fixture:breath_source")
+	var engine := CombatPoolRecovery.new()
+	actor.add_condition("stunned", 2)
+	engine.begin(actor, "turn_started", 11, [5])
+	check.call(int(actor.numeric_resource_pools["fixture:breath_source"].current) == 0, "CXM-53 failed recharge remains spent")
+	engine.begin(actor, "turn_started", 11, [6])
+	check.call(int(actor.numeric_resource_pools["fixture:breath_source"].current) == 0, "CXM-53 recharge rolls only once at the actual turn boundary")
+	engine.begin(actor, "turn_started", 12, [6])
+	check.call(int(actor.numeric_resource_pools["fixture:breath_source"].current) == 1, "CXM-53 recharge succeeds even on an incapacitated actor's turn")
+	ResourcePoolRules.spend(actor, "fixture:breath_source")
+	ResourcePoolRules.recover(actor, definition, "fixture:breath_source", "long_rest_completed")
+	check.call(int(actor.numeric_resource_pools["fixture:breath_source"].current) == 1, "CXM-53 exact source recovers on its declared Long Rest")
+
+
+static func _healing_recovery(check: Callable) -> void:
+	var c := actor()
+	var source_id := source("choice_a")
+	var capacity := int(c.numeric_resource_pools[source_id].capacity)
+	c.numeric_resource_pools[source_id].current = capacity
+	c.current_hp = 1
+	var engine := CombatPoolRecovery.new()
+	var windows := engine.begin(c,"initiative_rolled",0)
+	if windows.is_empty():
+		check.call(false, "CXM-48: recovery with healing offers a choice at full pool")
+		return
+	var request := windows[0]
+	var declined := engine.settle(request.request_id,c,"")
+	var confirm := engine.begin(c,"initiative_rolled",1)[0]
+	var result := engine.settle(confirm.request_id,c,"0")
+	check.call(declined.get("declined",false) and result.get("success",false) and int(result.get("recovered",-1)) == 0 and int(result.get("healed",0)) >= 3, "CXM-48: accepted recovery heals at full pool and decline spends nothing")
+	var restored := Character.new()
+	restored.from_dict(c.to_dict())
+	ResourcePoolRules.spend(restored,source("choice_a"))
+	var requests := engine.begin(restored,"initiative_rolled",2)
+	check.call(requests.is_empty() or not requests[0].offers.any(func(offer): return offer.source_instance_id == source_id), "CXM-48: checkpoint keeps the per-source Long Rest recovery lock")
+	restored.long_rest()
+	requests = engine.begin(restored,"initiative_rolled",3)
+	check.call(not requests.is_empty() and requests[0].offers.any(func(offer): return offer.source_instance_id == source_id), "CXM-48: Long Rest clears the exact recovery lock")
