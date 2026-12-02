@@ -24,27 +24,21 @@ Done means the logic suite passes and a normal run works in-game
 
 ## Up next
 
-**Move native per-spell code onto data.** Steps 12–21 play, but several
-pieces were built as code branches on spell/feature IDs, which ADR-0018
-forbids for new work (rename the ID in JSON and the feature vanishes).
-Convert them in this order, each with a check that a renamed definition
-still works:
-1. ~~Room spells~~ *(done: `room_effect` data, see
-   [shared spells](docs/mechanics/shared-spells.md#exploration-only-room-effects-room_effect))*.
-2. ~~Pact of the Chain / Blade grants~~ *(done: `familiar_pact` and
-   `pact_weapon` effects, see [Find Familiar](docs/mechanics/find-familiar-2024.md#pact-of-the-chain))*.
-3. ~~Illusion stats~~ *(done: `illusion` block, see
-   [shared spells](docs/mechanics/shared-spells.md#located-illusions-illusion))*.
-4. ~~Message/Sending word limits and markers~~ *(done: `message_exchange`
-   block, see [shared spells](docs/mechanics/shared-spells.md#combat-whispers-message_exchange))*.
-5. Smaller ones: Augury history key, Starry Wisp dim light, Sacred Weapon
-   condition, Tongues/Comprehend Languages conditions.
+**Finish step 17: CXM-13 restricted actions + CXM-44 Dispel Magic + CXM-51
+created outputs** (started: Daylight, Continual Flame via object marks;
+Slow/Haste already work). Spec:
+[assignments.md](docs/planning/crown-engine-mapping/assignments.md).
 
-Rows below marked *native* are the ones waiting on this. Older native
-paths (`AVAILABLE_SLICES`, monk/sorcerer/champion feature names) stay until
-their own replacement lands. CXM-24 and CXM-48 await the owner playtest.
-CXM-41 still has Augury, forecasts and Suggestion rules with no spell using
-them, and attitudes/Charm aftermath untouched.
+New work follows ADR-0018: behavior comes from data blocks (`room_effect`,
+`illusion`, `message_exchange`, invocation effects; see
+[shared spells](docs/mechanics/shared-spells.md)), never from a spell or
+feature ID, and each new block gets a check that a renamed copy still
+works. Older native paths (`AVAILABLE_SLICES`, monk/sorcerer/champion
+feature names, Find Familiar, Eldritch Smite and similar invocations) stay
+until their own replacement lands. CXM-24 and CXM-48 await the owner
+playtest. CXM-41 still has Augury, forecasts and Suggestion rules with no
+spell using them (wire Augury through data when it lands), and
+attitudes/Charm aftermath untouched.
 
 After that, take the queue below in order. You can skip ahead when a later
 item has nothing it's waiting on.
@@ -92,16 +86,16 @@ exact.
 | 9 | 39 | Detection *(done)* | 10 spells | 196 |
 | 10 | 24 | Grapple/Shove *(done)* | 9 creatures | 206 |
 | 11 | 48 | Resource pools *(done)* | 10 class pieces | 216 |
-| 12 | 41 | Authored answers/attitudes *(native; done with limits: Speak with Dead plays in rooms; other spell hookups, attitudes and Crown content wait)* | 9 | 225 |
+| 12 | 41 | Authored answers/attitudes *(done with limits: Speak with Dead plays in rooms; other spell hookups, attitudes and Crown content wait)* | 9 | 225 |
 | 13 | 60 + 03 | All feat/option choices + finish starting kits *(done with limits: Fighting Style feats, Fighter swap, Metamagic/invocation replacement, Holy Symbol forms; background packages wait on CXM-04, Circle of the Land parked)* | 19 | 244 |
 | 14 | 30 | Object damage and ignition *(done with limits: Sorcerous Burst and Eldritch Blast hit objects, fire lights flammable ones; Starry Wisp/Faerie Fire wait for step 15, Heat Metal/Enlarge for their own spells)* | 10 | 254 |
-| 15 | 36 | Light and hearing-only targeting *(native; done with limits: Vicious Mockery sees-or-hears, Starry Wisp glow, Faerie Fire outlines objects; hooded-lantern hood, Light cover; Light on an exact object not yet)* | 9 | 263 |
+| 15 | 36 | Light and hearing-only targeting *(done with limits: Vicious Mockery sees-or-hears, Starry Wisp glow, Faerie Fire outlines objects; hooded-lantern hood, Light cover; Light on an exact object not yet)* | 9 | 263 |
 | 16 | 37 | Areas, terrain and auras *(done with limits: Pass without Trace; the other zone spells already play, moving them to shared data is open)* | 9 spells | 272 |
 | 17 | 13 + 44 + 51 | Restricted actions + Dispel Magic + created outputs *(started: Daylight, Continual Flame via object marks; Slow/Haste already work)* | 26 spells, 3 more | 301 |
-| 18 | 49 | Food, water and supplies *(native; done with limits: Create Food and Water with 24-hour spoilage in rooms; Purify, Create or Destroy Water, eating and drinking already play)* | 13 | 314 |
-| 19 | 22 + 31 | Weapon enhancements/curses + repair/corrosion *(native; done with limits: Magic Weapon, Shillelagh, pact weapon and Sacred Weapon stick to one exact weapon copy; Remove Curse and Mending play in rooms; acid corrodes exact armor/weapon copies; Sacred Weapon has no light or radiant option, weapons do not corrode on hitting oozes)* | 21 | 335 |
-| 20 | 40 | Languages and messages *(native; done with limits: new characters get Common, species and class-secret languages; Comprehend Languages and Tongues change who understands whom; Sending and Magic Mouth play; Telepathic Bond, written languages, NPC message targets, the two chosen languages and Sending reply blocking are open)* | 9 spells | 344 |
-| 21 | 42 + 54 + 57 | Illusions + commands/mounts + death/revival *(native; started: Minor Illusion, Silent Image and Major Image are located images with per-observer Investigation in combat; Mirror Image, Sanctuary, Gentle Repose, Revivify, Animate Dead and Wight max-HP drain already play; Pact of the Chain: free Find Familiar with Imp/Pseudodragon/Quasit/Skeleton/Sprite forms and a borrowed familiar attack; Disguise Self, Phantasmal Force, Script, Investment of the Chain Master, Venomous Snake/Sphinx forms, delayed Zombie creation open)* | 22 | 366 |
+| 18 | 49 | Food, water and supplies *(done with limits: Create Food and Water with 24-hour spoilage in rooms; Purify, Create or Destroy Water, eating and drinking already play)* | 13 | 314 |
+| 19 | 22 + 31 | Weapon enhancements/curses + repair/corrosion *(done with limits: Magic Weapon, Shillelagh, pact weapon and Sacred Weapon stick to one exact weapon copy; Remove Curse and Mending play in rooms; acid corrodes exact armor/weapon copies; Sacred Weapon has no light or radiant option, weapons do not corrode on hitting oozes)* | 21 | 335 |
+| 20 | 40 | Languages and messages *(done with limits: new characters get Common, species and class-secret languages; Comprehend Languages and Tongues change who understands whom; Sending and Magic Mouth play; Telepathic Bond, written languages, NPC message targets, the two chosen languages and Sending reply blocking are open)* | 9 spells | 344 |
+| 21 | 42 + 54 + 57 | Illusions + commands/mounts + death/revival *(started: Minor Illusion, Silent Image and Major Image are located images with per-observer Investigation in combat; Mirror Image, Sanctuary, Gentle Repose, Revivify, Animate Dead and Wight max-HP drain already play; Pact of the Chain: free Find Familiar with Imp/Pseudodragon/Quasit/Skeleton/Sprite forms and a borrowed familiar attack; Disguise Self, Phantasmal Force, Script, Investment of the Chain Master, Venomous Snake/Sphinx forms, delayed Zombie creation open)* | 22 | 366 |
 | 22 | 46 + 47 + 65 | Long casts + rest exceptions + traps | 26 | 392 |
 | 23 | 55 | Forms (Wild Shape and similar) | 8 | 400 |
 | 24 | 43 | Locks and glyphs | 8 | 408 |

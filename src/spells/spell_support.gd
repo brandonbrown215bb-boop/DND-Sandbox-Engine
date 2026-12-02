@@ -7,7 +7,7 @@ const AVAILABLE_SLICES := [
 	"animate_objects",
 	"aid", "alarm", "alter_self", "animal_friendship", "animal_messenger", "antilife_shell", "aura_of_life", "beacon_of_hope", "blade_ward", "blindness/deafness", "detect_magic", "blur", "detect_evil_and_good", "detect_poison_and_disease", "identify", "goodberry",
 	"bless", "bane", "barkskin", "black_tentacles", "blight", "charm_person", "charm_monster", "chill_touch", "cloud_of_daggers", "cloudkill", "color_spray", "command", "counterspell",
-	"circle_of_death", "continual_flame", "daylight", "pass_without_trace", "conjure_animals", "conjure_celestial", "dancing_lights", "disintegrate",
+	"circle_of_death", "conjure_animals", "conjure_celestial", "dancing_lights", "disintegrate",
 	"death_ward", "divine_favor", "divine_smite", "eldritch_blast", "entangle", "false_life", "faerie_fire", "find_steed", "find_familiar", "fog_cloud", "darkness", "darkvision", "see_invisibility", "true_seeing", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
 	"grease", "guidance", "guiding_bolt", "heal", "hold_monster",
 	"heroism", "magic_weapon", "enhance_ability", "ice_knife", "light", "mass_cure_wounds", "mass_healing_word",
