@@ -3761,6 +3761,14 @@
       "replaces": [
         "res://data/core/spells/imported_spells.json#83"
       ]
+    },
+    {
+      "type": "spell",
+      "id": "spiritual_weapon",
+      "winner": "res://data/core/spells/conversion_batch_005.json#6",
+      "replaces": [
+        "res://data/core/spells/imported_spells.json#177"
+      ]
     }
   ]
 }

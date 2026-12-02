@@ -224,7 +224,7 @@ static func validate_actor(cast: SpellCastContext) -> bool:
 	if not cast.can_spend.call(required_budget):
 		cast.hud.add_log("Action Surge cannot grant a Magic action.")
 		return false
-	cast.spell_origin = cast.players[cast.player_index].get("hex_position", Vector2i.ZERO)
+	cast.spell_origin = SpellGrantedActions.origin(cast.caster, cast.spell, cast.players[cast.player_index].get("hex_position", Vector2i.ZERO))
 	if not FamiliarSpellDelivery.validate(cast):
 		cast.highlight_reachable.call()
 		return false

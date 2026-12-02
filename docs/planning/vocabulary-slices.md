@@ -73,6 +73,27 @@ Sunburst uses. Daylight uses both. Limits: combat only; checked at rule level (`
 a played cast; no attach-to-object (Continual Flame, which needs one, is still unavailable); Dispel Magic still
 ends one creature's spells only, not areas or objects.
 
+**CXM-51 Spiritual Weapon + CXM-44 room wards (2026-12-01):** `granted_action.anchor` keeps a located point
+on the caster's Concentration record; Spiritual Weapon (now shared, `conversion_batch_005.json`) casts a 1d8 +
+modifier melee spell attack within 65 ft, leaves the force beside the target, and on later turns its Bonus
+Action strikes within 25 ft of the force and moves it. In a room, Dispel Magic on a warded object also ends
+the spell area warding it (Alarm). Checks: `Cxm30Checks.run_spiritual_weapon` (renamed copy, turn gating,
+anchor placement, reach, slot capture, bad anchor), `run_dispel_object` (renamed ward, only the targeted one).
+Limits: the strike and grid marker are wired, not played; the force can't be moved without striking; Alarm
+doesn't record a higher slot (Alarm gains nothing from one). Not done in CXM-51: Heat Metal (no item or
+creature says what is metal), Unseen Servant, Tenser's Floating Disk, Druidcraft, Thaumaturgy, Elementalism,
+Detect Thoughts, Rock Gnome devices.
+
+**CXM-13 restricted actions, monster and Haste gaps (2026-12-01):** most of Slow/Haste/Stinking Cloud already ran
+through markers (`no_reactions`, `action_or_bonus`, `single_attack`, `somatic_failure`, `no_action_or_bonus`,
+`extra_limited_action`). Fixed: a Slowed monster now makes one attack/action instead of its Multiattack, and a
+Slowed monster's Somatic spell fails on a d4 of 1 after paying (both monster spell routes). Haste's extra action
+now covers the Attack action, one attack only (`_attack_action_cost` / `_begin_attack_action`; data lists
+`attack` in Haste's `action_cost_substitution`). Checks: `Batch035Checks` Slowed Multiattack,
+`Cxm30Checks.run_haste_attack`. Limits: monster Somatic failure has no logic check (await-heavy route);
+Haste attacks via thrown net/binding still need the Action; monster Bonus Actions under `action_or_bonus` are
+not modeled (monsters rarely have them).
+
 **CXM-44 Dispel Magic on spell areas (2026-12-01):** `end_spells` takes `areas: true`; Dispel Magic has it.
 A combat hex inside an ongoing spell area is a valid Dispel target (`CombatSpellZones.spell_areas_at`); with
 several areas there the caster picks one. Level is the zone's saved `slot_level` (else the spell's level); at or

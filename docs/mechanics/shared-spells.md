@@ -1015,8 +1015,10 @@ valid target. If several areas cover the hex the caster picks one. The area's
 level is its saved `slot_level`, else the spell's level; the same automatic /
 DC 10 + level rule applies. If the area's caster is concentrating on that
 spell, the Concentration ends; otherwise the area is removed directly.
-Untracked native effects and room-exploration areas are not targets yet.
-Dispel Magic uses both.
+In a local room, `areas` also ends room spell areas that ward the exact
+object targeted (Alarm on a door), by the same level rule (an area without a
+saved `slot_level` uses its spell's level). Untracked native effects and free
+room areas not tied to an object are not targets yet. Dispel Magic uses both.
 
 ## Granted actions
 
@@ -1048,6 +1050,13 @@ spell's Concentration lasts:
   Without `spell`, the action resolves the spell's own payload again
   (Call Lightning's bolt). A `granted_action` spell may concentrate without a
   timed condition grant and may have no payload of its own (Flame Blade).
+
+- `anchor: {"move": N}` (caster-held, single-target spells): the spell keeps
+  a located point on the caster's Concentration record (`concentrating_on.anchor`),
+  drawn on the grid. The cast and each granted action leave it next to the
+  target, on the side the strike came from. The granted payload measures range
+  from the point and reaches `range + move` hexes (Spiritual Weapon: move 20 ft,
+  then strike within 5 ft = 25 ft). It ends with Concentration.
 
 `SpellGrantedActions` owns availability and the payload; `ConversionBatch004/005Checks`
 and `conversion_batch_004_flow`/`conversion_batch_005_flow` cover it.
@@ -1114,12 +1123,17 @@ Two marker conditions carry action-economy rules read by the existing owners:
 - `hasted`: +2 AC (`SpellEffects.effective_ac`), double Speed (characters and
   monsters), Advantage on Dexterity saves, and one **Haste action** per turn
   (`CombatTurnBudget` cost `hasted_action`). Pair it with
-  `"action_cost_substitution": {"actions": ["dash", "disengage", "hide", "utilize"], "cost": "hasted_action"}`
-  so the Actions menu offers those at that cost.
+  `"action_cost_substitution": {"actions": ["attack", "dash", "disengage", "hide", "utilize"], "cost": "hasted_action"}`
+  so the Actions menu offers those at that cost. A spell grant may list
+  `attack`: once the Action is spent, the Attack action can be paid with that
+  cost and allows exactly one attack (weapon or unarmed Grapple/Shove; no Extra
+  Attack). Thrown nets/bindings still need the Action.
 - `slowed`: -2 AC and -2 on Dexterity saves, half Speed, no Reactions (and no
   opportunity attacks), an Action *or* a Bonus Action per turn (spending one
   closes the other), one attack per Attack action, and a 25% chance that a spell
-  with a Somatic component fails after its slot and action are spent.
+  with a Somatic component fails after its slot and action are spent. Monsters
+  too: a Slowed monster makes one attack or action instead of its Multiattack,
+  and its Somatic spells fail on a d4 of 1 after paying.
 - `grant_condition` may carry `"on_end_conditions": ["incapacitated", "speed_zero"]`:
   when the source really ends (Concentration, expiry, Dispel or a repeat save,
   not encounter cleanup) those conditions apply until the end of the holder's

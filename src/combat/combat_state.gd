@@ -341,6 +341,11 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 			"color": Color(0.72, 0.58, 1.0),
 			"is_mage_hand": true,
 		})
+	for anchor_owner in player_entities:
+		var anchor_caster: Character = anchor_owner.get("character")
+		var anchor_at: Variant = anchor_caster.concentrating_on.get("anchor") if anchor_caster != null else null
+		if anchor_at is Array and anchor_at.size() == 2:
+			hex_grid.add_entity({"hex_position": Vector2i(int(anchor_at[0]), int(anchor_at[1])), "color": Color(0.95, 0.85, 0.4), "is_spell_anchor": true, "description": str(DataLoader.get_spell(str(anchor_caster.concentrating_on.get("spell_id", ""))).get("name", "Spell"))})
 	for illusion in minor_illusion_markers.values():
 		var illusion_coord: Array = illusion.get("position", [0, 0])
 		hex_grid.add_entity({
@@ -2107,7 +2112,8 @@ func _execute_monster_action_sequence(monster: Dictionary, target_name: String, 
 	var selected_entries := attacks if selected_kind == "attack" else actions
 	var selected_id := str(selected_entries[selected_index].get("id", "")) if selected_index >= 0 and selected_index < selected_entries.size() else ""
 	var first_options: Array = [members[0]] if not members.is_empty() and members[0] is String else members[0] if not members.is_empty() and members[0] is Array else []
-	if selected_id not in first_options:
+	# Slow-style single_attack: one attack or action, never the whole Multiattack.
+	if selected_id not in first_options or CombatAction.has_marker(monster, "single_attack"):
 		if selected_kind == "attack": await _execute_monster_attack(monster, target_name, selected_index)
 		else: await _execute_monster_actor_action(monster, target_name, selected_index)
 		return
@@ -2401,6 +2407,15 @@ static func _spend_monster_spell_cost(monster: Dictionary, caster: Character, sp
 	return CombatAction.spend_spell_slot(caster, spell_data)
 
 
+## Slow-style somatic_failure: a Somatic spell fails on a d4 roll of 1 after its cost is paid.
+func _monster_somatic_failed(monster: Dictionary, caster: Character, spell_data: Dictionary) -> bool:
+	if "S" not in spell_data.get("components", []) or not CombatAction.has_marker(monster, "somatic_failure") or Dice.roll(4) != 1: return false
+	monster["spell_slots"] = caster.spell_slots.duplicate(true)
+	action_history.record_action(monster)
+	hud.add_log("[color=orange]%s's gestures are too slow; %s fails.[/color]" % [str(monster.get("name", "The creature")), str(spell_data.get("name", "the spell"))])
+	return true
+
+
 func _execute_monster_spell(monster: Dictionary, target_player_name: String, spell_id: String) -> void:
 	var intent := AICommand.new("cast_spell", {"target_id":target_player_name, "spell_id":spell_id})
 	var cast_turn := CombatAction.active_turn_serial
@@ -2472,6 +2487,7 @@ func _execute_monster_spell(monster: Dictionary, target_player_name: String, spe
 	if not validation.get("success", false): return
 	var payment := _spend_monster_spell_cost(monster, caster, spell_data, spell_entry)
 	if not payment.get("success", false): return
+	if _monster_somatic_failed(monster, caster, spell_data): return
 	host.slot_level_used = int(payment.get("slot_level", 0))
 	host.incoming_slot_spent = host.slot_level_used > 0 and not bool(payment.get("slot_recalled", false))
 	host.incoming_slot_pool_id = str(payment.get("slot_pool_id", "ordinary"))
@@ -2557,6 +2573,7 @@ func _execute_monster_area_spell(monster: Dictionary, center: Vector2i, spell_id
 	caster.spell_slots = monster.get("spell_slots", {}).duplicate(true)
 	var payment := _spend_monster_spell_cost(monster, caster, spell_data, spell_entry)
 	if not payment.get("success", false): return
+	if _monster_somatic_failed(monster, caster, spell_data): return
 	host.slot_level_used = int(payment.get("slot_level", 0))
 	host.incoming_slot_spent = host.slot_level_used > 0 and not bool(payment.get("slot_recalled", false))
 	host.incoming_slot_pool_id = str(payment.get("slot_pool_id", "ordinary"))
@@ -4533,6 +4550,7 @@ func _resolve_player_weapon_attack_roll(attacker: Character, target, weapon: Dic
 
 func _pending_spell_origin() -> Vector2i:
 	var origin: Vector2i = player_entities[current_player_idx]["hex_position"]
+	origin = SpellGrantedActions.origin(active_character, pending_spell_data, origin)
 	return FamiliarSpellDelivery.origin(active_character, player_entities, pending_spell_data, origin)
 
 
@@ -5211,7 +5229,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		var parent_strike := child_actions.current("strike")
 		if parent_strike and not child_actions.valid(self): return
 		reclamp_attack_units()
-		if not parent_strike and remaining_attack_swings <= 0 and not turn_budget.can_spend("action"):
+		if not parent_strike and remaining_attack_swings <= 0 and _attack_action_cost(active_character).is_empty():
 			hud.add_log("No action remains for this attack.")
 			return
 
@@ -5232,7 +5250,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 				resolving_player_action = false
 				if choice not in options or not _attack_choice_target_error(actor, turn, clicked_monster, weapon if choice == "weapon" else CombatAction.unarmed_attack_profile(actor)).is_empty():
 					return
-				if remaining_attack_swings <= 0 and not turn_budget.can_spend("action"): return
+				if remaining_attack_swings <= 0 and _attack_action_cost(actor).is_empty(): return
 				if choice not in ["weapon", "unarmed"]:
 					await _resolve_unarmed_control(actor, clicked_monster, choice, player_entities[current_player_idx].hex_position)
 					return
@@ -5282,7 +5300,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			if stale_choice.is_empty(): stale_choice = _attack_choice_target_error(choice_actor, choice_turn, clicked_monster, weapon)
 			if stale_choice.is_empty() and (not bool(clicked_monster.get("is_alive", false)) or clicked_monster.get("hex_position", Vector2i.ZERO) != coord or clicked_monster not in monster_entities):
 				stale_choice = "The target is no longer there; nothing was spent."
-			if stale_choice.is_empty() and ((parent_strike and not child_actions.valid(self)) or (not parent_strike and remaining_attack_swings <= 0 and not turn_budget.can_spend("action"))):
+			if stale_choice.is_empty() and ((parent_strike and not child_actions.valid(self)) or (not parent_strike and remaining_attack_swings <= 0 and _attack_action_cost(active_character).is_empty())):
 				stale_choice = "No action remains for this attack; nothing was spent."
 			if not stale_choice.is_empty():
 				hud.add_log("[color=yellow]%s[/color]" % stale_choice)
@@ -5315,9 +5333,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 				resolving_player_action = false
 				return
 		elif remaining_attack_swings <= 0:
-			_spend_action_cost("action")
-			remaining_attack_swings = _attack_action_swings(active_character)
-			attack_action_total = remaining_attack_swings
+			_begin_attack_action(active_character)
 			attack_action_damage_choice = {}
 			attack_action_loading_fired = []
 			carried_damage_type = ""
@@ -7274,6 +7290,23 @@ func _fighter_hex_occupied(hex: Vector2i) -> bool:
 	return false
 
 
+## Cost that pays for a new Attack action: the Action, else a granted
+## substitute cost that lists "attack" (Haste's extra action). "" if none.
+func _attack_action_cost(actor: Character) -> String:
+	if turn_budget.can_spend("action"): return "action"
+	for cost in OrdinaryActionRules.substitute_costs(actor, "attack"):
+		if turn_budget.can_spend(cost): return cost
+	return ""
+
+
+## Pay for and open an Attack action. A substituted cost allows one attack only.
+func _begin_attack_action(actor: Character) -> void:
+	var cost := _attack_action_cost(actor)
+	_spend_action_cost(cost)
+	remaining_attack_swings = _attack_action_swings(actor) if cost == "action" else 1
+	attack_action_total = remaining_attack_swings
+
+
 ## Swings one Attack action grants. Loading no longer cuts this (CXM-23); it
 ## limits each Loading weapon to one shot per action instead.
 func _attack_action_swings(actor: Character) -> int:
@@ -9002,9 +9035,7 @@ func _resolve_unarmed_control(actor: Character, target: Dictionary, choice: Stri
 	pending_action_type = ""
 	resolving_player_action = true
 	if remaining_attack_swings <= 0:
-		_spend_action_cost("action")
-		remaining_attack_swings = _attack_action_swings(actor)
-		attack_action_total = remaining_attack_swings
+		_begin_attack_action(actor)
 		attack_action_damage_choice = {}
 		attack_action_loading_fired = []
 	remaining_attack_swings -= 1

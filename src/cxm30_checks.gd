@@ -348,6 +348,59 @@ static func run_marks(check: Callable) -> void:
 	grid.free()
 
 
+## CXM-51: Spiritual Weapon's force is an anchored point its bonus-action strike reaches from.
+static func run_spiritual_weapon(check: Callable) -> void:
+	var original := DataLoader.get_spell("spiritual_weapon")
+	check.call(SharedSpell.uses(original) and SharedSpell.content_error(original).is_empty() and SpellSupport.is_available(original), "CXM-51 Spiritual Weapon is available shared data (%s)" % SharedSpell.content_error(original))
+	var spell := original.duplicate(true)
+	spell["id"] = "renamed_weapon"
+	DataLoader.spells[spell.id] = spell
+	var cleric := _hero("cleric", 1, "renamed_weapon")
+	cleric.character_id = "cxm51:cleric"
+	cleric.concentrating_on = {"spell_id": "renamed_weapon", "effects": [], "targets": []}
+	SpellGrantedActions.capture(cleric, spell, 3)
+	check.call(SpellGrantedActions.available(cleric).is_empty(), "CXM-51 the bonus-action strike isn't offered on the casting turn")
+	SpellGrantedActions.settle_anchor(cleric, spell, Vector2i(0, 0), Vector2i(4, 0))
+	check.call(cleric.concentrating_on.get("anchor", []) == [3, 0], "CXM-51 casting leaves the force next to its target, on the caster's side")
+	CombatAction.active_turn_serial += 1
+	var offered := SpellGrantedActions.available(cleric)
+	check.call(offered.size() == 1 and str(offered[0].cost) == "bonus_action", "CXM-51 on a later turn a renamed Spiritual Weapon offers its strike as a Bonus Action")
+	var payload := SpellGrantedActions.entry_payload(offered[0])
+	check.call(int(payload.range) == 5 and SpellGrantedActions.origin(cleric, payload, Vector2i(0, 0)) == Vector2i(3, 0) and int(payload._selected_spell_slot_level) == 3 and str(payload.attack_type) == "melee_spell", "CXM-51 the strike reaches 25 feet from the force (move 20 + 5), keeps the cast's slot level and is a melee spell attack")
+	SpellGrantedActions.settle_anchor(cleric, payload, Vector2i(3, 0), Vector2i(3, 5))
+	check.call(cleric.concentrating_on.get("anchor", []) == [3, 4], "CXM-51 after striking, the force settles next to the new target")
+	check.call(SpellGrantedActions.origin(cleric, original, Vector2i(9, 9)) == Vector2i(9, 9), "CXM-51 the cast itself still measures from the caster")
+	cleric.concentrating_on = {}
+	check.call(SpellGrantedActions.origin(cleric, payload, Vector2i(1, 1)) == Vector2i(1, 1), "CXM-51 when Concentration ends the force is gone")
+	var bad := spell.duplicate(true)
+	bad.granted_action["anchor"] = {"move": 99}
+	check.call(not SpellGrantedActions.rule_error(bad).is_empty(), "CXM-51 an out-of-range anchor move is rejected")
+	DataLoader.spells.erase(spell.id)
+
+
+## CXM-13: Haste's extra action can be the Attack action, one attack only.
+static func run_haste_attack(check: Callable) -> void:
+	var haste := DataLoader.get_spell("haste")
+	var substitution: Dictionary = haste.effects[0].get("action_cost_substitution", {})
+	check.call(SharedSpell.content_error(haste).is_empty() and "attack" in substitution.get("actions", []) and str(substitution.get("cost", "")) == "hasted_action", "CXM-13 Haste data lists Attack for its extra action and still validates")
+	var bad := haste.duplicate(true)
+	bad.effects[0]["action_cost_substitution"] = {"actions": ["cast_fireball"], "cost": "hasted_action"}
+	check.call(not SharedSpell.content_error(bad).is_empty(), "CXM-13 an unknown substituted action is rejected")
+	var fighter := _hero("fighter", 1, "")
+	fighter.character_id = "cxm13:hasted"
+	var host := CombatState.new()
+	host.turn_budget.reset(fighter)
+	check.call(host._attack_action_cost(fighter) == "action", "CXM-13 the ordinary Attack action pays with the Action first")
+	host.turn_budget.action_available = false
+	check.call(host._attack_action_cost(fighter).is_empty(), "CXM-13 with no Action and no Haste there's no Attack")
+	fighter.features.append({"id": "fixture:limited_attack", "name": "Limited attack", "type": "passive", "effects": [{"type": "action_cost_substitution", "actions": ["attack", "dash"], "cost": "hasted_action"}]})
+	host.turn_budget.hasted_actions = 1
+	check.call(host._attack_action_cost(fighter) == "hasted_action", "CXM-13 a granted hasted_action can pay for an Attack")
+	host._begin_attack_action(fighter)
+	check.call(host.remaining_attack_swings == 1 and host.attack_action_total == 1 and host.turn_budget.hasted_actions == 0 and host._attack_action_cost(fighter).is_empty(), "CXM-13 that Attack allows exactly one attack and spends the extra action")
+	host.free()
+
+
 ## CXM-44: Dispel Magic can target an ongoing spell area ("a magical effect").
 static func run_dispel_areas(check: Callable) -> void:
 	var dispel := DataLoader.get_spell("dispel_magic").duplicate(true)
@@ -403,4 +456,15 @@ static func run_dispel_object(check: Callable) -> void:
 	check.call(cast.get("success", false) and ObjectMarkRules.marks(crate).is_empty() and wizard.spell_slots["3"] == 0, "CXM-44 Dispel Magic ends the flame on the chosen object and spends the slot (%s)" % str(cast.get("message", "")))
 	check.call(ObjectMarkRules.marks(other).size() == 1, "CXM-44 the other crate in the cell keeps its flame")
 	check.call(ObjectMarkRules.light_hexes(crate).is_empty() and not ObjectMarkRules.light_hexes(other).is_empty(), "CXM-44 only the dispelled object loses its light")
+	var ward := DataLoader.get_spell("alarm").duplicate(true)
+	ward["id"] = "renamed_ward"
+	DataLoader.spells[ward.id] = ward
+	room["areas"] = [
+		{"id": "renamed_ward:1", "spell_id": "renamed_ward", "caster_id": "cxm44:warder", "center": [2, 0], "radius_hexes": 0, "expires_at_seconds": 99999999, "trigger_limit": 1, "triggered_by": {}, "warded_object_id": "crate_a", "slot_level": 1},
+		{"id": "renamed_ward:2", "spell_id": "renamed_ward", "caster_id": "cxm44:warder", "center": [2, 0], "radius_hexes": 0, "expires_at_seconds": 99999999, "trigger_limit": 1, "triggered_by": {}, "warded_object_id": "crate_b", "slot_level": 1}]
+	wizard.spell_slots = {"3": 1}
+	var lifted := LocalRoomSharedSpells.cast_object(room, wizard, "dispel_magic", "crate_a", [wizard], grid)
+	var left: Array = room.areas.map(func(area): return str(area.id))
+	check.call(lifted.get("success", false) and left == ["renamed_ward:2"], "CXM-44 in a room, Dispel on a warded object also ends the (renamed) Alarm-style ward on it, and only that one (%s)" % str(lifted.get("message", "")))
+	DataLoader.spells.erase(ward.id)
 	grid.free()

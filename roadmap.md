@@ -24,9 +24,12 @@ Done means the logic suite passes and a normal run works in-game
 
 ## Up next
 
-**Finish step 17: CXM-13 restricted actions + CXM-44 Dispel Magic + CXM-51
-created outputs** (started: Daylight, Continual Flame via object marks;
-Dispel Magic ends creature, object and area spells; Slow/Haste already work). Spec:
+**Step 22: CXM-46 long casts + CXM-47 rest exceptions + CXM-65 traps.**
+Step 17 is done with limits (see its row). Its leftovers wait on data or are
+utility-only: Heat Metal needs "what is metal" facts on Crown creatures and
+gear (your call on how to mark them); Unseen Servant, Tenser's Floating Disk,
+Druidcraft, Thaumaturgy, Elementalism, Detect Thoughts and Rock Gnome devices
+are flavor/utility and can come as one batch later. Spec:
 [assignments.md](docs/planning/crown-engine-mapping/assignments.md).
 
 New work follows ADR-0018: behavior comes from data blocks (`room_effect`,
@@ -91,7 +94,7 @@ exact.
 | 14 | 30 | Object damage and ignition *(done with limits: Sorcerous Burst and Eldritch Blast hit objects, fire lights flammable ones; Starry Wisp/Faerie Fire wait for step 15, Heat Metal/Enlarge for their own spells)* | 10 | 254 |
 | 15 | 36 | Light and hearing-only targeting *(done with limits: Vicious Mockery sees-or-hears, Starry Wisp glow, Faerie Fire outlines objects; hooded-lantern hood, Light cover; Light on an exact object not yet)* | 9 | 263 |
 | 16 | 37 | Areas, terrain and auras *(done with limits: Pass without Trace; the other zone spells already play, moving them to shared data is open)* | 9 spells | 272 |
-| 17 | 13 + 44 + 51 | Restricted actions + Dispel Magic + created outputs *(started: Daylight, Continual Flame via object marks; Dispel Magic ends spell areas; Slow/Haste already work)* | 26 spells, 3 more | 301 |
+| 17 | 13 + 44 + 51 | Restricted actions + Dispel Magic + created outputs *(done with limits: Slow/Haste/Stinking Cloud limits incl. Slowed monsters and Haste's one attack; Dispel ends creature, object, combat-area and warded-room spells; Daylight, Continual Flame, Spiritual Weapon; Heat Metal waits on metal data; utility cantrips, Unseen Servant, Floating Disk, Detect Thoughts, Gnome devices open)* | 26 spells, 3 more | 301 |
 | 18 | 49 | Food, water and supplies *(done with limits: Create Food and Water with 24-hour spoilage in rooms; Purify, Create or Destroy Water, eating and drinking already play)* | 13 | 314 |
 | 19 | 22 + 31 | Weapon enhancements/curses + repair/corrosion *(done with limits: Magic Weapon, Shillelagh, pact weapon and Sacred Weapon stick to one exact weapon copy; Remove Curse and Mending play in rooms; acid corrodes exact armor/weapon copies; Sacred Weapon has no light or radiant option, weapons do not corrode on hitting oozes)* | 21 | 335 |
 | 20 | 40 | Languages and messages *(done with limits: new characters get Common, species and class-secret languages; Comprehend Languages and Tongues change who understands whom; Sending and Magic Mouth play; Telepathic Bond, written languages, NPC message targets, the two chosen languages and Sending reply blocking are open)* | 9 spells | 344 |

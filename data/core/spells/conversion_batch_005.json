@@ -265,5 +265,58 @@
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
+  },
+  {
+    "id": "spiritual_weapon",
+    "name": "Spiritual Weapon",
+    "level": 2,
+    "school": "evocation",
+    "casting_time": "bonus_action",
+    "range": 13,
+    "target": "single",
+    "attack_type": "melee_spell",
+    "damage": "1d8",
+    "damage_type": "force",
+    "damage_ability_bonus": true,
+    "upcast": {
+      "starting_level": 2,
+      "damage_per_level": "1d8"
+    },
+    "components": [
+      "V",
+      "S"
+    ],
+    "duration": "Concentration, up to 1 minute",
+    "duration_seconds": 60,
+    "concentration": true,
+    "effects": [],
+    "granted_action": {
+      "holder": "caster",
+      "action_cost": "bonus_action",
+      "same_turn": false,
+      "label": "Spiritual Weapon: move and strike",
+      "anchor": {
+        "move": 4
+      },
+      "spell": {
+        "target": "single",
+        "range": 1,
+        "attack_type": "melee_spell",
+        "damage": "1d8",
+        "damage_type": "force",
+        "damage_ability_bonus": true,
+        "upcast": {
+          "starting_level": 2,
+          "damage_per_level": "1d8"
+        }
+      }
+    },
+    "classes": [
+      "cleric"
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "description": "You create a floating, spectral force that resembles a weapon of your choice within 60 feet. When you cast it, you can make a melee spell attack against a creature within 5 feet of the force (1d8 + your spellcasting modifier Force damage on a hit). As a Bonus Action on later turns, you can move the force up to 20 feet and repeat the attack against a creature within 5 feet of it. Using a higher-level slot adds 1d8 per slot level above 2."
   }
 ]

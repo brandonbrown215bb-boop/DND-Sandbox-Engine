@@ -271,7 +271,7 @@ static func _validate_single_effect(effect: Variant) -> String:
 		if kind == "grant_condition" and effect.has("action_cost_substitution"):
 			allowed.append("action_cost_substitution")
 			var sub: Variant = effect["action_cost_substitution"]
-			if not sub is Dictionary or sub.keys().any(func(k): return str(k) not in ["actions", "cost"]) or not sub.get("actions") is Array or sub["actions"].is_empty() or sub["actions"].any(func(a): return str(a) not in OrdinaryActionRules.SUBSTITUTABLE_ACTIONS) or str(sub.get("cost", "")) not in ["bonus_action", "reaction", "hasted_action"]: return "action_cost_substitution lists ordinary actions and a bonus_action, reaction or hasted_action cost."
+			if not sub is Dictionary or sub.keys().any(func(k): return str(k) not in ["actions", "cost"]) or not sub.get("actions") is Array or sub["actions"].is_empty() or sub["actions"].any(func(a): return str(a) not in OrdinaryActionRules.SUBSTITUTABLE_ACTIONS and str(a) != "attack") or str(sub.get("cost", "")) not in ["bonus_action", "reaction", "hasted_action"]: return "action_cost_substitution lists ordinary actions and a bonus_action, reaction or hasted_action cost."
 		if kind == "grant_condition" and effect.has("on_end_conditions"):
 			allowed.append("on_end_conditions")
 			var on_end: Variant = effect["on_end_conditions"]
@@ -1306,7 +1306,8 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 				else:
 					messages.append("%s's %s isn't taken outside the combat turn." % [target_name, str(effect["action"]).capitalize()])
 			"end_spells":
-				messages.append_array(end_spells_on(caster, target, slot_level, spell, bool(effect.get("check_above_slot", true))))
+				var ending_room: Dictionary = host.ground_room if host != null and host.ground_room is Dictionary else {}
+				messages.append_array(end_spells_on(caster, target, slot_level, spell, bool(effect.get("check_above_slot", true)), ending_room, bool(effect.get("areas", false))))
 	if not messages.is_empty():
 		result["message"] = str(result.get("message", "")) + " " + " ".join(messages)
 	return result
@@ -1314,7 +1315,7 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 ## Dispel-style ending: every spell source on the target at or below the slot
 ## level ends; each higher one ends on a spellcasting check (DC 10 + its level).
 ## The ending cast's own source is never touched. Returns log lines.
-static func end_spells_on(caster: Character, target, slot_level: int, spell: Dictionary, check_above_slot: bool = true) -> Array[String]:
+static func end_spells_on(caster: Character, target, slot_level: int, spell: Dictionary, check_above_slot: bool = true, room: Dictionary = {}, areas: bool = false) -> Array[String]:
 	var lines: Array[String] = []
 	if target == null: return lines
 	if target is Dictionary and target.has("spell_area_source"):
@@ -1330,7 +1331,21 @@ static func end_spells_on(caster: Character, target, slot_level: int, spell: Dic
 		for record in before:
 			var mark_name := str(DataLoader.get_spell(str(record.get("spell_id", ""))).get("name", record.get("spell_id", "A spell")))
 			lines.append("%s %s on %s." % [mark_name, "ends" if gone.has(record) else "resists the ending", target_name])
-		if before.is_empty(): lines.append("No spell on %s ends." % target_name)
+		# With areas, room spell areas warding this exact object end too (Alarm on a door).
+		if areas and not room.is_empty():
+			for area in room.get("areas", []).duplicate():
+				var area_spell := DataLoader.get_spell(str(area.get("spell_id", "")))
+				if str(area.get("warded_object_id", "")) != str(object.get("id", "")) or area_spell.is_empty(): continue
+				var area_level := int(area.get("slot_level", area_spell.get("level", 0)))
+				var area_name := str(area_spell.get("name", "A spell"))
+				if area_level > slot_level:
+					var area_roll := Dice.roll(20, caster) + object_modifier if check_above_slot else -99
+					if area_roll < 10 + area_level:
+						lines.append("%s on %s resists the ending." % [area_name, target_name])
+						continue
+				LocalRoomAreas.remove(room, str(area.get("id", "")))
+				lines.append("%s on %s ends." % [area_name, target_name])
+		if lines.is_empty(): lines.append("No spell on %s ends." % target_name)
 		return lines
 	var own_source := str(spell.get("_effect_cast", {}).get("source_id", ""))
 	var ability := str(spell.get("_spellcasting_ability", caster.get_spellcasting_ability() if caster != null else "INT"))

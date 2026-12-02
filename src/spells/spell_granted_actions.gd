@@ -26,7 +26,8 @@ static func rule(spell: Dictionary) -> Dictionary:
 static func rule_error(spell: Dictionary) -> String:
 	if not spell.has("granted_action"): return ""
 	var r: Variant = spell["granted_action"]
-	if not r is Dictionary or r.keys().any(func(k): return str(k) not in ["holder", "action_cost", "same_turn", "label", "spell"]): return "granted_action accepts only holder, action_cost, same_turn, label and spell."
+	if not r is Dictionary or r.keys().any(func(k): return str(k) not in ["holder", "action_cost", "same_turn", "label", "spell", "anchor"]): return "granted_action accepts only holder, action_cost, same_turn, label, spell and anchor."
+	if r.has("anchor") and (not r["anchor"] is Dictionary or r["anchor"].keys().any(func(k): return str(k) != "move") or not SharedSpell._integer(r["anchor"].get("move"), 0, 24) or str(r.get("holder", "")) != "caster" or str(spell.get("target", "")) != "single"): return "granted_action anchor is {move: 0..24 hexes} on a caster-held, single-target spell."
 	if str(r.get("holder", "")) not in HOLDERS: return "granted_action holder must be caster or recipient."
 	if str(r.get("action_cost", "")) not in COSTS: return "granted_action action_cost must be action, magic_action or bonus_action."
 	if r.has("same_turn") and not r["same_turn"] is bool: return "granted_action same_turn must be a boolean."
@@ -53,6 +54,10 @@ static func payload(spell: Dictionary, slot_level: int, choices: Dictionary = {}
 	p["_granted_action"] = true
 	p["_skip_counterspell"] = true
 	p["_selected_spell_slot_level"] = maxi(int(spell.get("level", 1)), slot_level)
+	if r.has("anchor"):
+		# The payload reaches from the anchored point: its own range plus the move.
+		p["range"] = int(p.get("range", 1)) + int(r.anchor.get("move", 0))
+		p["_anchor_origin"] = true
 	if choices.has("damage_type"): p["damage_type"] = str(choices.damage_type)
 	if choices.has("save_dc"): p["_save_dc_override"] = int(choices.save_dc)
 	return p
@@ -130,3 +135,28 @@ static func commit(actor: Character, spell: Dictionary) -> bool:
 		if record.is_empty(): return false
 		record["granted_used_turn"] = CombatAction.active_turn_serial
 	return true
+
+
+# --- Anchored point (Spiritual Weapon's floating force) ---------------------
+## The anchor lives on the caster's Concentration record, so it ends with it.
+
+static func anchors(spell: Dictionary) -> bool:
+	return rule(spell).has("anchor") or bool(spell.get("_anchor_origin", false))
+
+
+## Where an anchored payload measures range from (fallback: the caster).
+static func origin(caster: Character, spell: Dictionary, fallback: Vector2i) -> Vector2i:
+	if caster == null or not bool(spell.get("_anchor_origin", false)): return fallback
+	var at: Variant = caster.concentrating_on.get("anchor")
+	return Vector2i(int(at[0]), int(at[1])) if at is Array and at.size() == 2 else fallback
+
+
+## After an anchored spell or its granted action resolves, the point settles
+## next to the target, on the side it came from.
+static func settle_anchor(caster: Character, spell: Dictionary, from: Vector2i, target: Vector2i) -> void:
+	if caster == null or not anchors(spell) or caster.concentrating_on.is_empty(): return
+	if str(caster.concentrating_on.get("spell_id", "")) != str(spell.get("id", "")): return
+	var line := HexUtils.hex_line(from, target)
+	var spot: Vector2i = line[line.size() - 2] if line.size() >= 2 else from
+	caster.concentrating_on["anchor"] = [spot.x, spot.y]
+

@@ -220,6 +220,8 @@ func _ready() -> void:
 	_run_group("spells", func(): Cxm30Checks.run_illusion_rename(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_message_rename(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_dispel_areas(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_haste_attack(_assert))
+	_run_group("spells", func(): Cxm30Checks.run_spiritual_weapon(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_daylight(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_marks(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_dispel_object(_assert))

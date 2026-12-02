@@ -25,6 +25,7 @@
         "condition": "hasted",
         "action_cost_substitution": {
           "actions": [
+            "attack",
             "dash",
             "disengage",
             "hide",

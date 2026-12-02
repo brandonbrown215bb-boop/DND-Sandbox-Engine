@@ -232,6 +232,11 @@ static func _monster_multiattack(check: Callable) -> void:
 		block.is_alive = true
 		host.stop_after_first = false
 		host.hits.clear()
+		block.conditions["slowed"] = 10
+		await host._execute_monster_action_sequence(block, second.character_name, "attack", 0)
+		check.call(host.hits.size() == 1 and host.hits[0].target == second.character_name, "CXM-13 a Slowed monster makes one attack instead of its whole Multiattack (%s)" % id)
+		block.conditions.erase("slowed")
+		host.hits.clear()
 		var alternate: Dictionary = block.attacks[0].duplicate(true)
 		alternate.id = "alternate"
 		block.attacks.append(alternate)

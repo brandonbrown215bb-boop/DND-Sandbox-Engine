@@ -221,6 +221,8 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 					cast.hud.add_log("%s is outlined in light." % str(outlined_object.get("name", "An object")))
 		if cast.interrupted:
 			break
+	if not cast.targets.is_empty() and not cast.interrupted:
+		SpellGrantedActions.settle_anchor(cast.caster, cast.spell, cast.spell_origin, cast.targets[0])
 	if cast.spell.has("leap_on_matching_dice") and not cast.interrupted and cast.targets.size() == 1:
 		await _resolve_matching_dice_leaps(cast, cast.targets[0])
 	var object_push: Dictionary = cast.spell.get("area_object_push", {})

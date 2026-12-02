@@ -143,6 +143,12 @@ static func draw_token(ci: CanvasItem, center: Vector2, radius: float, entity: D
 		ci.draw_circle(center, radius, Color(0.9, 0.84, 1.0))
 		ci.draw_circle(center, radius, Color(0.63, 0.42, 1.0), false, 1.5)
 		return true
+	if bool(entity.get("is_spell_anchor", false)):
+		ci.draw_circle(center, radius + 7.0, Color(0.95, 0.85, 0.4, 0.2))
+		ci.draw_circle(center, radius + 2.0, Color(0.95, 0.85, 0.4, 0.6))
+		var blade := PackedVector2Array([center + Vector2(0, -radius * 0.7), center + Vector2(radius * 0.18, 0), center + Vector2(0, radius * 0.7), center + Vector2(-radius * 0.18, 0)])
+		ci.draw_colored_polygon(blade, Color(1.0, 0.97, 0.85))
+		return true
 	if bool(entity.get("is_minor_illusion", false)):
 		var illusion_color := Color(0.56, 0.66, 1.0) if str(entity.get("form", "")) == "sound" else Color(0.78, 0.57, 1.0)
 		ci.draw_circle(center, radius + 7.0, Color(illusion_color, 0.18))
