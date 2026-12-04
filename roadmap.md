@@ -117,13 +117,13 @@ exact.
 | 29 | 14 | [Off-turn spells](docs/planning/vocabulary-slices.md#step-29-off-turn-spells) *(Feather Fall and Hellish Rebuke played; Counterspell Chronicle actor name fixed, awaiting re-playtest)* | 8 | 505 |
 | 30 | 61 | Permanent feature/resource grants *(implemented and verified in logic suite, awaiting owner playtest)* | 7 | 512 |
 | 31 | 04 + 62 + 63 | Finish backgrounds + nine species + multiclassing *(logic checks through total level 5; live check found class advancement available before the first milestone — earned-milestone gating fixed in code and verified in `Step31Checks`, awaiting live re-playtest)* | 24 class pieces | 536 |
-| 32 | 64 | Five-mile travel and terrain | 7 | 543 |
-| 33 | 29 + 56 | Barriers + swallowing/cargo | 13 | 556 |
+| 32 | 64 | [Five-mile travel and terrain](docs/planning/vocabulary-slices.md#step-32-five-mile-travel-and-terrain) *(implemented and verified in logic suite, awaiting owner playtest)* | 7 | 543 |
+| 33 | 29 + 56 | [Barriers + swallowing/cargo](docs/planning/vocabulary-slices.md#step-33-barriers-and-combat-containment) *(implemented and verified in logic suite, awaiting owner playtest)* | 13 | 556 |
 | 34 | 33 + 59 | [Thrown items/Net/potions + spellbooks](docs/planning/vocabulary-slices.md#step-34-thrown-items-net-potions-and-spellbooks) *(implemented and verified in logic suite, awaiting owner playtest)* | 13 | 569 |
 | 35 | 15 + 18 | [Smites + Deflect Attacks](docs/planning/vocabulary-slices.md#step-35-smites-and-deflect-attacks) *(implemented and verified in logic suite, awaiting owner playtest)* | 13 | 582 |
 | 36 | 69 | Companion origins and recruitment | 5 | 587 |
 | 37 | 34 | Potion mixing | 4 | 591 |
-| 38 | 45 | Stored casts | 3 | 594 |
+| 38 | 45 | [Stored casts](docs/planning/vocabulary-slices.md#step-38-stored-casts) *(implemented and verified in logic suite, awaiting owner playtest)* | 3 | 594 |
 | 39 | 12 + 16 + 17 | [Repeat saves, copy damage, heal from damage](docs/planning/vocabulary-slices.md#step-39-repeat-saves-copy-damage-and-heal-from-damage) *(implemented and verified in logic suite, awaiting owner playtest)* | 4 | 598 |
 | — | 70, 71 | Catalog promotion, then the full creation-to-finale run *(one-seat route reached completion with all milestones and fragments; the route, combat and HUD defects from the [journey follow-up](docs/planning/vocabulary-slices.md#crown-journey-follow-up) are fixed in code and covered by logic checks, awaiting live re-playtest)* | final checks | — |
 

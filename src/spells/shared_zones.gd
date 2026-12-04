@@ -10,7 +10,7 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier",
 ]
 const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
@@ -45,6 +45,11 @@ static func rule(spell: Dictionary) -> Dictionary:
 
 static func has_zone(spell: Dictionary) -> bool:
 	return not rule(spell).is_empty()
+
+
+static func barrier_rule(spell: Dictionary) -> Dictionary:
+	var z := rule(spell)
+	return z.get("barrier", {}) if z.get("barrier") is Dictionary else {}
 
 
 static func persists_in_room(spell: Dictionary) -> bool:
@@ -146,6 +151,9 @@ static func zone_error(spell: Dictionary) -> String:
 	if z.has("room_hazard"):
 		var hazard_err := _room_hazard_error(z.room_hazard)
 		if not hazard_err.is_empty(): return hazard_err
+	if z.has("barrier"):
+		var barrier_err := BarrierRules.policy_error(z.barrier)
+		if not barrier_err.is_empty(): return barrier_err
 	if z.has("room_zone_transfer"):
 		var transfer: Variant = z.room_zone_transfer
 		if not transfer is Dictionary or transfer.keys().any(func(k): return str(k) not in ROOM_TRANSFER_KEYS):
@@ -217,6 +225,9 @@ static func saved_state_error(record: Dictionary) -> String:
 	if record.has("room_hazard"):
 		var hazard_err := _room_hazard_error(record.room_hazard)
 		if not hazard_err.is_empty(): return hazard_err
+	if record.has("barrier"):
+		var barrier_err := BarrierRules.policy_error(record.barrier)
+		if not barrier_err.is_empty(): return barrier_err
 	return ""
 
 
@@ -316,6 +327,13 @@ static func create(cast: SpellCastContext) -> String:
 	if transfer.has("height_feet"): zone["height_feet"] = int(transfer.height_feet)
 	if transfer.has("dim_light"): zone["dim_light"] = bool(transfer.dim_light)
 	if transfer.has("douses_exposed_flames"): zone["douses_exposed_flames"] = bool(transfer.douses_exposed_flames)
+	if z.get("barrier") is Dictionary and not z.barrier.is_empty():
+		var barrier_state := BarrierRules.create_barrier(source_id, cast.caster.character_id, z.barrier, coords, {
+			"save_dc": int(zone.save_dc),
+			"group_key": spell_id,
+		})
+		if bool(barrier_state.get("ok", false)):
+			zone["barrier"] = barrier_state
 	zones.active_spell_zones[source_id] = zone
 	if str(cast.caster.concentrating_on.get("spell_id", "")) == spell_id:
 		cast.caster.concentrating_on["%s_source_id" % spell_id] = source_id
@@ -792,6 +810,9 @@ static func capture_to_room(state: Dictionary, players: Array, zone: Dictionary,
 		details["exempt_allies"] = true
 	if bool(zone.get("airborne_exempt", z.get("airborne_exempt", false))):
 		details["airborne_exempt"] = true
+	var barrier_spec := barrier_rule(spell)
+	if not barrier_spec.is_empty():
+		details["barrier"] = barrier_spec.duplicate(true)
 	var trigger_limit := int(transfer.get("trigger_limit", hazard.get("trigger_limit", 100 if not hazard.is_empty() else 1)))
 	var result := LocalRoomAreas.add(state, spell_id, caster_id, center, radius_hexes, remaining_seconds, trigger_limit, details)
 	if result.get("success", false) and bool(details.get("douses_exposed_flames", false)):
@@ -875,6 +896,14 @@ static func restore_from_room(state: Dictionary, players: Array, area: Dictionar
 		for cell in area.get("dangerous_footprint", []):
 			dangerous.append(LocalRoomRules.coord(cell))
 		zone["dangerous_coords"] = dangerous
+	var restored_barrier: Variant = area.get("barrier", barrier_rule(spell))
+	if restored_barrier is Dictionary and not restored_barrier.is_empty():
+		var barrier_state := BarrierRules.create_barrier(source_id, caster_id, restored_barrier, coords, {
+			"save_dc": int(zone.save_dc),
+			"group_key": spell_id,
+		})
+		if bool(barrier_state.get("ok", false)):
+			zone["barrier"] = barrier_state
 	return zone
 
 

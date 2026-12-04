@@ -66,7 +66,15 @@ static func expire(state: Dictionary, now_seconds: int) -> int:
 			_remove_area_condition_sources(area)
 	areas = areas.filter(func(area): return int(area.get("expires_at_seconds", 0)) > now_seconds)
 	state["areas"] = areas
-	return before - areas.size()
+	var expired_stored := 0
+	for record in state.get("stored_casts", []):
+		if not record is Dictionary or str(record.get("state", "")) != "active":
+			continue
+		var exp := int(record.get("expires_at_seconds", -1))
+		if exp > 0 and exp <= now_seconds:
+			record["state"] = "expired"
+			expired_stored += 1
+	return (before - areas.size()) + expired_stored
 
 
 static func contains(area: Dictionary, position: Vector2i, on_entry: bool = false) -> bool:
@@ -279,3 +287,120 @@ static func active_bells(room: Dictionary, party: Array, grid: HexGrid) -> Array
 		area.bell_heard_by.append_array(first)
 		alerts.append({"source_id": area.id, "origin": origin, "heard_by": first, "seconds": int(area.bell_until) - now, "message": "An Alarm bell is still ringing."})
 	return alerts
+
+
+## Room persistence, trigger, relocation and dispel hooks for declarative stored casts (CXM-45).
+static func add_stored_cast(state: Dictionary, record: Dictionary) -> Dictionary:
+	var stored := StoredCastRules.from_dict(record)
+	if str(stored.get("id", "")).is_empty():
+		var serial := int(state.get("stored_cast_serial", 0)) + 1
+		state["stored_cast_serial"] = serial
+		stored["id"] = "stored_cast:%s:%d" % [str(state.get("id", "room")), serial]
+	var err := StoredCastRules.saved_error(stored)
+	if not err.is_empty():
+		return {"success": false, "reason": "invalid_stored_cast", "message": err}
+	var cells: Array = state.get("cells", [])
+	if not cells.is_empty():
+		var anchor := StoredCastRules._to_coord(stored.get("anchor_position", [0, 0]))
+		if not cells.any(func(cell): return StoredCastRules._to_coord(cell) == anchor):
+			return {"success": false, "reason": "anchor_outside_room", "message": "Stored cast anchor is outside this room."}
+	var list: Array = state.get("stored_casts", [])
+	for existing in list:
+		if existing is Dictionary and str(existing.get("id", "")) == str(stored["id"]):
+			return {"success": false, "reason": "duplicate_stored_cast_id", "message": "A stored cast with this id already exists in the room."}
+	list.append(stored)
+	state["stored_casts"] = list
+	return {"success": true, "record": stored}
+
+
+static func stored_casts(state: Dictionary, include_inactive: bool = false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for record in state.get("stored_casts", []):
+		if not record is Dictionary:
+			continue
+		if include_inactive or str(record.get("state", "")) == "active":
+			out.append(record)
+	return out
+
+
+static func get_stored_cast(state: Dictionary, cast_id: String) -> Dictionary:
+	for record in state.get("stored_casts", []):
+		if record is Dictionary and str(record.get("id", "")) == cast_id:
+			return record
+	return {}
+
+
+static func trigger_stored_casts(state: Dictionary, trigger_event: Dictionary, targets: Array, options: Dictionary = {}) -> Array[Dictionary]:
+	expire(state, int(GameManager.campaign_elapsed_seconds))
+	var released: Array[Dictionary] = []
+	for record in state.get("stored_casts", []):
+		if not record is Dictionary or str(record.get("state", "")) != "active":
+			continue
+		var res := StoredCastRules.trigger_release(record, trigger_event, targets, options)
+		if bool(res.get("released", false)):
+			released.append(res)
+	return released
+
+
+static func relocate_stored_casts(state: Dictionary, object_or_cast_id: String, new_position: Vector2i, altitude_delta_feet: int = 0) -> Array[Dictionary]:
+	var outcomes: Array[Dictionary] = []
+	for record in state.get("stored_casts", []):
+		if not record is Dictionary or str(record.get("state", "")) != "active":
+			continue
+		if str(record.get("warded_object_id", "")) != object_or_cast_id and str(record.get("id", "")) != object_or_cast_id:
+			continue
+		var outcome := StoredCastRules.relocate(record, new_position, altitude_delta_feet)
+		outcome["id"] = str(record.get("id", ""))
+		outcomes.append(outcome)
+	return outcomes
+
+
+static func dispel_stored_casts(state: Dictionary, dispel_slot_level: int, check_total: Callable = Callable(), filter: Dictionary = {}) -> Array[Dictionary]:
+	var outcomes: Array[Dictionary] = []
+	var filter_id := str(filter.get("id", ""))
+	var filter_obj := str(filter.get("warded_object_id", ""))
+	var has_pos := filter.has("position")
+	var filter_pos := StoredCastRules._to_coord(filter.get("position", [0, 0]))
+	var filter_radius_feet := int(filter.get("radius_feet", 0))
+	for record in state.get("stored_casts", []):
+		if not record is Dictionary or str(record.get("state", "")) != "active":
+			continue
+		if not filter_id.is_empty() and str(record.get("id", "")) != filter_id:
+			continue
+		if not filter_obj.is_empty() and str(record.get("warded_object_id", "")) != filter_obj:
+			continue
+		if has_pos:
+			var rec_pos := StoredCastRules._to_coord(record.get("current_position", record.get("anchor_position", [0, 0])))
+			if HexUtils.get_distance(rec_pos, filter_pos) * 5 > filter_radius_feet:
+				continue
+		var outcome := StoredCastRules.dispel(record, dispel_slot_level, check_total)
+		outcome["id"] = str(record.get("id", ""))
+		outcomes.append(outcome)
+	return outcomes
+
+
+static func serialize_stored_casts(state: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for record in state.get("stored_casts", []):
+		if record is Dictionary:
+			out.append(StoredCastRules.to_dict(record))
+	return out
+
+
+static func restore_stored_casts(state: Dictionary, serialized: Array) -> Dictionary:
+	var restored: Array = []
+	var seen := {}
+	for entry in serialized:
+		if not entry is Dictionary:
+			return {"success": false, "reason": "malformed_entry", "message": "Stored cast entry is not a Dictionary."}
+		var rec := StoredCastRules.from_dict(entry)
+		var err := StoredCastRules.saved_error(rec)
+		if not err.is_empty():
+			return {"success": false, "reason": "invalid_stored_cast", "message": err}
+		var rid := str(rec["id"])
+		if seen.has(rid):
+			return {"success": false, "reason": "duplicate_stored_cast_id", "message": "Duplicate stored cast id: %s" % rid}
+		seen[rid] = true
+		restored.append(rec)
+	state["stored_casts"] = restored
+	return {"success": true, "count": restored.size()}

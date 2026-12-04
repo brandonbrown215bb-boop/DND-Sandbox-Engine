@@ -51,6 +51,8 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 	if not damage_policy_error.is_empty():
 		return {"success": false, "refused": true, "message": damage_policy_error}
 	var ongoing_zone_trigger := bool(cast.spell.get("_ongoing_zone_trigger", false))
+	var stored_cast_release := bool(cast.spell.get("_stored_cast_release", false))
+	var bypass_live_caster_gates := ongoing_zone_trigger or stored_cast_release
 	var reused_source: Dictionary = cast.spell.get("_effect_cast", {})
 	if SpellEffects.damage_budget_cap(cast.spell) > 0 and not reused_source.is_empty():
 		var active_source: Dictionary = caster.spell_effects.get(str(reused_source.get("source_id", "")), {})
@@ -59,13 +61,13 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 	for input_id in cast.spell.get("formula_inputs", {}):
 		if not SpellFormulaInputs.read(cast, str(input_id)).get("success", false):
 			return {"success":false,"refused":true,"message":"Formula input was not captured by this cast."}
-	if not ongoing_zone_trigger and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()) and cast.caster.untrained_worn_armor():
+	if not bypass_live_caster_gates and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()) and cast.caster.untrained_worn_armor():
 		return {"success": false, "refused": true, "message": "You cannot cast spells while wearing armor you lack training in."}
-	if cast.caster.has_condition("raging") and not ongoing_zone_trigger:
+	if cast.caster.has_condition("raging") and not bypass_live_caster_gates:
 		return {"success": false, "message": "You cannot cast spells while raging."}
-	if CombatAction.has_marker(cast.caster, "no_attacks_or_spells") and not ongoing_zone_trigger:
+	if CombatAction.has_marker(cast.caster, "no_attacks_or_spells") and not bypass_live_caster_gates:
 		return {"success": false, "message": "You cannot cast spells in this form."}
-	if not ongoing_zone_trigger and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()) and not DruidRules.can_cast_spell(cast.caster, cast.spell):
+	if not bypass_live_caster_gates and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()) and not DruidRules.can_cast_spell(cast.caster, cast.spell):
 		return {"success": false, "message": "You cannot cast this spell while using Wild Shape."}
 	if not ongoing_zone_trigger:
 		var corpse_action := str(cast.spell.get("corpse_action", ""))
@@ -157,7 +159,7 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 		cast.incoming_slot_key = str(invocation_host.slot_level_used)
 		cast.incoming_slot_pool_id = invocation_host.incoming_slot_pool_id
 	CastInterruptionRules.reserve_cast_payment(cast, cast.spell)
-	if not ongoing_zone_trigger and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()):
+	if not bypass_live_caster_gates and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()):
 		if "V" in cast.spell.get("components", []): CombatAction.reveal_hidden_attacker(cast.caster)
 		SpellEffects.consume_spell(cast.caster, "sanctuary", "cast", {"actor_id": SpellEffects.caster_id(cast.caster), "spell_id": str(cast.spell.get("id", ""))})
 		if not bool(cast.spell.get("preserves_caster_invisibility", false)):

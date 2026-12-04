@@ -250,8 +250,11 @@ func _ready() -> void:
 	_run_group("world", func(): RouteDefeatEventChecks.run(_assert))
 	_run_group("classes", func(): Step30Checks.run(_assert))
 	_run_group("classes", func(): Step31Checks.run(_assert))
+	_run_group("world", func(): Step32Checks.run(_assert))
+	_run_group("combat", func(): Step33Checks.run(_assert))
 	_run_group("classes", func(): Step34Checks.run(_assert))
 	_run_group("combat", func(): Step35Checks.run(_assert))
+	_run_group("spells", func(): Step38Checks.run(_assert))
 	_run_group("spells", func(): Step39Checks.run(_assert))
 	# Release the real per-turn attack cache before the scene harness exits.
 	CombatAction.reset_bounded_owner_turn_rider_locks()

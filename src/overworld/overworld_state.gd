@@ -21,6 +21,7 @@ var companion_roster_open: bool = false
 var reachable_hexes: Dictionary = {}
 var current_hovered_path: Array[Vector2i] = []
 var town_events: Array[Dictionary] = []
+var travel_state: Dictionary = TravelRules.create_state()
 
 
 func _ready() -> void:
@@ -50,6 +51,7 @@ func _ready() -> void:
 		_handle_party_wiped()
 		return
 	_update_grid_entities()
+	TravelRules.sync_marching_order(travel_state, _get_party_characters())
 	var initial_location := hex_grid.get_tile(PartyManager.get_exploration_position())
 	GameManager.record_overworld_location(PartyManager.get_exploration_position(), initial_location.location_name if initial_location != null else "")
 	_start_player_turn()
@@ -160,6 +162,7 @@ func _execute_move_command(command: PlayerCommand) -> void:
 	# Update player position
 	PartyManager.move_exploration_party(coord)
 	_update_grid_entities()
+	var travel_receipt := _advance_hex_travel_time(path)
 	var visited_tile := hex_grid.get_tile(coord)
 	GameManager.record_overworld_location(coord, visited_tile.location_name if visited_tile != null else "")
 	_update_town_services()
@@ -167,11 +170,20 @@ func _execute_move_command(command: PlayerCommand) -> void:
 	# Recalculate Vision
 	FogOfWar.update_visibility(hex_grid)
 
-	hud.add_log("%s moved to hex %s (Spent %.1f movement points)" % [
-		PlayerManager.get_active_player()["character"].character_name,
-		coord,
-		cost
-	])
+	var elapsed_sec := int(travel_receipt.get("elapsed_seconds", 0))
+	if elapsed_sec > 0:
+		hud.add_log("%s moved to hex %s (Spent %.1f movement points, %d min travel)" % [
+			PlayerManager.get_active_player()["character"].character_name,
+			coord,
+			cost,
+			roundi(float(elapsed_sec) / 60.0)
+		])
+	else:
+		hud.add_log("%s moved to hex %s (Spent %.1f movement points)" % [
+			PlayerManager.get_active_player()["character"].character_name,
+			coord,
+			cost
+		])
 
 	# Update HUD
 	hud.update_hud()
@@ -420,6 +432,7 @@ func _execute_end_turn_command(_command: PlayerCommand) -> void:
 	# Pass turn to next player
 	var new_round := PlayerManager.next_turn()
 	if new_round:
+		TravelRules.reset_daily_travel(travel_state)
 		report_animal_messenger_notifications(GameManager.advance_campaign_time(86400))
 	_start_player_turn()
 
@@ -481,6 +494,7 @@ func _execute_rest_command(command: PlayerCommand) -> void:
 	if not bool(long_res.get("success", false)):
 		hud.add_log("[color=orange]%s[/color]" % str(long_res.get("message", "Cannot rest right now.")))
 		return
+	TravelRules.reset_daily_travel(travel_state)
 	report_animal_messenger_notifications(long_res.get("notifications", []))
 	hud.add_log("[color=green]The party makes camp and rests. HP, spell slots, and feature uses restored.[/color]")
 	hud.update_hud()
@@ -559,6 +573,56 @@ func _get_party_characters() -> Array[Character]:
 		if char_data != null and char_data not in out:
 			out.append(char_data)
 	return out
+
+
+func set_travel_pace(pace: String) -> Dictionary:
+	var normalized := TravelRules.normalize_pace(pace)
+	if normalized.is_empty():
+		return {"success": false, "error": "Unsupported travel pace '%s'." % pace}
+	travel_state["pace"] = normalized
+	return {"success": true, "pace": normalized}
+
+
+func set_marching_order(order: Dictionary) -> Dictionary:
+	return TravelRules.set_marching_order(travel_state, order, _get_party_characters())
+
+
+func perform_travel_activity(actor: Character, activity: String, options: Dictionary = {}) -> Dictionary:
+	return TravelRules.settle_activity(travel_state, actor, activity, options)
+
+
+func _advance_hex_travel_time(path: Array[Vector2i]) -> Dictionary:
+	if path.size() <= 1:
+		return {"elapsed_seconds": 0, "stages": []}
+	var party := _get_party_characters()
+	TravelRules.sync_marching_order(travel_state, party)
+	var miles_per_hex := float(GameManager.active_campaign.get("map", {}).get("miles_per_hex", TravelRules.DEFAULT_STAGE_MILES))
+	var pace := str(travel_state.get("pace", "normal"))
+	var total_elapsed := 0
+	var stages: Array[Dictionary] = []
+	for i in range(1, path.size()):
+		var tile := hex_grid.get_tile(path[i]) if hex_grid != null else null
+		var terrain_name := tile.get_terrain_name() if tile != null else "plains"
+		var on_road := tile != null and (tile.terrain == HexTile.TerrainType.ROAD or bool(tile.custom_properties.get("road", false)))
+		var stage_cfg := {
+			"distance_miles": miles_per_hex,
+			"pace": pace,
+			"terrain": terrain_name,
+			"on_road": on_road,
+			"party": party,
+		}
+		var started := TravelRules.begin_stage(travel_state, stage_cfg)
+		if bool(started.get("success", false)):
+			var receipt := TravelRules.complete_stage(travel_state, party, true)
+			total_elapsed += int(receipt.get("settled_seconds", 0))
+			report_animal_messenger_notifications(receipt.get("notifications", []))
+			stages.append(receipt)
+		else:
+			var fallback_sec := TravelRules.stage_elapsed_seconds(miles_per_hex, pace, terrain_name, on_road)
+			if fallback_sec > 0:
+				total_elapsed += fallback_sec
+				report_animal_messenger_notifications(GameManager.advance_campaign_time(fallback_sec))
+	return {"elapsed_seconds": total_elapsed, "stages": stages}
 
 
 ## Heal and restore the whole party (no gold cost). Mirrors ShopUI._on_rest_pressed.

@@ -4721,6 +4721,21 @@ name needs a fix and retest. The successful interruption and slot refund still
 need live verification.
 
 
+## Step 32 five-mile travel and terrain
+
+Implemented and verified in the logic suite (`Step32Checks`, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **CXM-64 (Five-mile travel stages & terrain procedures):** `TravelRules` (`src/overworld/travel_rules.gd`) handles Fast/Normal/Slow five-mile travel stages (4/3/2 mph, elapsed campaign seconds, Fast Perception penalties, Slow Stealth eligibility), Crown terrain aliases (`plains`, `town`, `dungeon`/`dungeon_entrance`, `road`) and all 10 canonical terrains with terrain pace caps and road overrides, slowest-member speed scaling (and 0 ft block), cumulative mount/special-speed duration tracking (`phantom_steed`, `floating_disk`, horses/pony), Forced March CON saves past 8 hours (`forced_march` Exhaustion once per hour boundary), marching order (`front`/`middle`/`rear`), once-per-stage travel activities (Forage, Navigate, Search/Watch, Stealth), and partial mid-stage interruption without double settlement. Wired into `OverworldState` (`src/overworld/overworld_state.gd`) for hex movement clock advancement, Long Rest / new-round daily travel reset, and pace/marching/activity helpers.
+
+
+## Step 33 barriers and combat containment
+
+Implemented and verified in the logic suite (`Step33Checks`, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **CXM-29 (Selective barriers & crossings):** `BarrierRules` (`src/spells/barrier_rules.gd`, zero spell/creature ID branches) provides declarative `barrier` policy validation and live boundary evaluation for creatures, projectiles, spells, gas, and line of sight (covering Tiny Hut encapsulation/caster-leave/recast collapse, Wind Wall projectile/gas/flyer rules, and Magic Circle creature-type filtering, `reversed` trapping, and CHA saves for teleport/planar crossings, with 0 movement / `spent_payload = false` on rejection). Integrated with `SharedZones` (`src/spells/shared_zones.gd`) for validation, creation, and room capture/restore.
+- **CXM-56 (Combat containment):** `CombatContainmentRules` (`src/combat/containment_rules.gd`, zero creature/spell ID branches) implements Swallow (grapple requirement, Blinded/Restrained/Total Cover, Bite disable while occupied, start-of-turn internal Acid damage, disgorge on threshold/death with safe Prone or deferred release), Extradimensional Space (8 Medium-or-smaller cap, rope toggle, `BarrierRules`-backed window), and Following Cargo (500 lb cap, 20 ft follow, >10 ft gap lag, >100 ft end and clean drop).
+
+
 ## Step 34 thrown items, Net, potions and spellbooks
 
 Implemented and verified in the logic suite (`Step34Checks`, 0 failures, 0 script errors); awaiting owner playtest.
@@ -4735,6 +4750,13 @@ Implemented and verified in the logic suite (`Step35Checks` and `ConversionBatch
 
 - **CXM-15 (Post-hit casts & riders):** Generic data-driven `post_hit_cast` / `resolve_post_hit_cast` / `resolve_post_hit_rider` with upcast, creature-type bonus dice, and crit doubling (no spell/feature ID branches). `divine_smite` migrated to `execution: "shared"` and removed from `SpellSupport.AVAILABLE_SLICES` (0 shared-spell duplicates); `searing_smite`, `shining_smite`, and `ensnaring_strike` declare `post_hit_cast`; Paladin 1/LR free Divine Smite and Pact-slot-only Eldritch Smite (Huge-or-smaller Prone, crit doubling) run through the shared path.
 - **CXM-18 (Shared damage-reduction Reaction & Deflect redirect):** Data-driven incoming damage-reduction Reaction window shared by Monk Deflect Attacks (`1d10 + DEX + level`) and Goliath Stone's Endurance (`1d12 + CON`) across weapon attacks and `resolve_damage`. `resolve_deflect_redirect` enforces 0-damage gate, alive target, 5 ft melee / 60 ft ranged distance, sight, no Total Cover, post-gate 1 Focus spend, DEX save vs Monk WIS DC, and `2 × Martial Arts die + DEX` of the triggering damage type.
+
+
+## Step 38 stored casts
+
+Implemented and verified in the logic suite (`Step38Checks`, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **CXM-45 (Store and release one exact cast):** `StoredCastRules` (`src/spells/stored_cast_rules.gd`, zero spell-ID branches) provides declarative `stored_cast` preflight and atomic dual payment (1-hour cast/interruption, outer slot + exact consumed material, child level <= outer slot, single-creature or area target shape, dual same-level slot & distinct physical material checks), immutable cast-time snapshot (DC, attack bonus, slot level, damage, child spell, anchor, trigger), once-only `trigger_release` (Explosive Runes single roll/half-on-save; Spell Glyph via `SpellResolver.resolve` with `deduct_slot = false`, snapshotted stats, and `concentration = false` without disturbing caster Concentration), >10 ft relocation ending without trigger, Dispel Magic auto-end or check, and JSON-safe checkpoint round-trip. Wired into `LocalRoomAreas` (`src/dungeon/local_room_areas.gd`) and `SpellResolver` (`src/spells/spell_resolver.gd` generic `_stored_cast_release` flag).
 
 
 ## Step 39 repeat saves, copy damage and heal from damage
