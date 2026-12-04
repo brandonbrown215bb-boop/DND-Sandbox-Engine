@@ -122,6 +122,7 @@ func _ready() -> void:
 	_run_group("combat", func(): Review050Checks.run(_assert))
 	_run_group("combat", func(): Review050FChecks.run(_assert))
 	_run_group("combat", func(): StackRepairChecks.run(_assert))
+	_run_group("combat", func(): SpellPresentationChecks.run(_assert))
 	_run_group("combat", _test_player_commands)
 	_run_group("combat", _test_initiative)
 	_run_group("spells", _test_spellcasting)
@@ -196,6 +197,7 @@ func _ready() -> void:
 		await CheckContextChecks.run(_assert)
 	_run_group("world", _test_fog_of_war)
 	_run_group("world", _test_hexutils)
+	_run_group("world", func(): HexMultiMeshChecks.run(_assert))
 	_run_group("world", _test_dungeon_lifecycle)
 	_run_group("world", func(): LocalRoomChecks.run(_assert))
 	if _logic_groups.is_empty() or "all" in _logic_groups or "combat" in _logic_groups:

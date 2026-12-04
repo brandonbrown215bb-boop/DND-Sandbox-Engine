@@ -2034,9 +2034,78 @@ static func execute_steps(steps: Array, adapter: Object, start_step_index: int =
 		"saved": primary_save_saved if has_save else false,
 		"replaced": replaced,
 		"step_results": step_results,
+		"presentation_events": _build_presentation_events(steps, step_results, adapter),
 		"message": " ".join(messages).strip_edges()
 	}
 	return adapter.finalize_result(final_result)
+
+
+static func _build_presentation_events(steps: Array, step_results: Array, adapter: Object) -> Array:
+	var events: Array = []
+	var step_by_id: Dictionary = {}
+	for idx in steps.size():
+		if steps[idx] is Dictionary:
+			step_by_id[str(steps[idx].get("id", str(idx)))] = steps[idx]
+	var spell_cast: SpellResolutionContext = adapter.cast if (adapter is SpellAdapter and adapter.cast != null) else null
+	for row_idx in step_results.size():
+		var sr: Variant = step_results[row_idx]
+		if not sr is Dictionary or bool(sr.get("skipped", false)):
+			continue
+		var step_id := str(sr.get("step_id", str(row_idx)))
+		var step_kind := str(sr.get("type", ""))
+		var step_def: Dictionary = step_by_id.get(step_id, steps[row_idx] if row_idx < steps.size() and steps[row_idx] is Dictionary else {})
+		for to in sr.get("target_outcomes", []):
+			if not to is Dictionary or bool(to.get("skipped", false)):
+				continue
+			var target: Variant = to.get("target", null)
+			var res: Dictionary = to.get("result", {}) if to.get("result") is Dictionary else {}
+			var outcome := ""
+			var amount := int(to.get("damage", 0))
+			match step_kind:
+				"attack":
+					outcome = "hit" if bool(to.get("hit", false)) else "miss"
+				"save":
+					outcome = "successful_save" if bool(to.get("saved", false)) else "failed_save"
+				"damage":
+					outcome = "damage"
+				"effect":
+					if int(res.get("healed", 0)) > 0 or _step_has_heal_effect(step_def):
+						outcome = "heal"
+						amount = int(res.get("healed", res.get("amount", 0)))
+					else:
+						outcome = "condition"
+				"replace_hp":
+					outcome = "heal" if bool(to.get("replaced", false)) else "none"
+					amount = int(to.get("replacement_hp", 0)) if bool(to.get("replaced", false)) else 0
+				_:
+					outcome = step_kind
+			var damage_type := ""
+			var comps: Variant = to.get("damage_components", null)
+			if comps is Array and not comps.is_empty() and comps[0] is Dictionary:
+				damage_type = str(comps[0].get("damage_type", ""))
+			if damage_type.is_empty():
+				damage_type = str(res.get("damage_type", step_def.get("damage_type", "")))
+			var target_id := ""
+			if target is Character:
+				target_id = target.character_id
+			elif target is Dictionary:
+				target_id = str(target.get("id", target.get("monster_id", target.get("name", ""))))
+			var target_coord: Variant = null
+			if spell_cast != null:
+				var pos_info := _live_actor_position(spell_cast, target)
+				if bool(pos_info.get("available", false)) and pos_info.get("value") is Vector2i:
+					target_coord = pos_info["value"]
+			if target_coord == null and target is Dictionary and target.get("hex_position") is Vector2i:
+				target_coord = target["hex_position"]
+			events.append({
+				"step_kind": step_kind,
+				"outcome": outcome,
+				"damage_type": damage_type,
+				"target_id": target_id,
+				"target_coord": target_coord,
+				"amount": amount,
+			})
+	return events
 
 
 static func execute_spell(cast: SpellResolutionContext, start_step_index: int = 0, prior_state: Dictionary = {}, start_target_index: int = 0) -> Dictionary:

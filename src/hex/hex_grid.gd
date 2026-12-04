@@ -58,11 +58,42 @@ var movement_cost_override_sources: Dictionary = {}
 var _cached_shell: VttShell
 var _cached_shell_parent: Node
 var _shell_looked_up := false
+var _multimesh_renderer: HexMultiMeshRenderer
 
 
 func _ready() -> void:
 	# Ensure we receive input events
 	set_process_input(true)
+	_ensure_multimesh_renderer()
+
+
+func _exit_tree() -> void:
+	_multimesh_renderer = null
+
+
+func _ensure_multimesh_renderer() -> void:
+	if _multimesh_renderer != null and is_instance_valid(_multimesh_renderer):
+		return
+	var renderer := HexMultiMeshRenderer.new()
+	renderer.name = "HexMultiMeshRenderer"
+	renderer.z_index = -1
+	renderer.show_behind_parent = true
+	add_child(renderer)
+	_multimesh_renderer = renderer
+
+
+func get_multimesh_renderer() -> HexMultiMeshRenderer:
+	return _multimesh_renderer
+
+
+func mark_terrain_dirty() -> void:
+	if _multimesh_renderer != null and is_instance_valid(_multimesh_renderer):
+		_multimesh_renderer.mark_terrain_dirty()
+
+
+func mark_highlights_dirty() -> void:
+	if _multimesh_renderer != null and is_instance_valid(_multimesh_renderer):
+		_multimesh_renderer.mark_highlights_dirty()
 
 
 func _get_vtt_shell() -> VttShell:
@@ -91,6 +122,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hex_coord != _hovered_hex:
 			_hovered_hex = hex_coord
 			hex_hovered.emit(hex_coord)
+			mark_highlights_dirty()
 			queue_redraw()
 
 	elif event is InputEventMouseButton:
@@ -103,28 +135,34 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	# Draw all tiles
+	var use_multimesh := _multimesh_renderer != null and is_instance_valid(_multimesh_renderer) and _multimesh_renderer.is_active()
+	if use_multimesh:
+		_multimesh_renderer.check_external_mutations(self)
+		_multimesh_renderer.sync_if_dirty(self)
+
+	# Draw all tiles (or labels only when HexMultiMeshRenderer handles terrain/elevation/illumination)
 	for coord in tiles:
 		var tile: HexTile = tiles[coord]
 		var center := HexUtils.hex_to_pixel(coord)
-		var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
-		if not HexArt.draw_tile(self, center, HexUtils.HEX_SIZE - 1.0, tile, points):
-			_draw_hex_filled(center, HexUtils.HEX_SIZE - 1.0, tile.get_color(), tile.is_revealed)
 		var surface := str(tile.custom_properties.get("surface", "ground"))
+		if not use_multimesh:
+			var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
+			if not HexArt.draw_tile(self, center, HexUtils.HEX_SIZE - 1.0, tile, points):
+				_draw_hex_filled(center, HexUtils.HEX_SIZE - 1.0, tile.get_color(), tile.is_revealed)
+			if tile.is_revealed and SURFACE_LABELS.has(surface):
+				draw_colored_polygon(points, SURFACE_TINTS[surface])
+			if bool(tile.custom_properties.get("blocks_movement", false)):
+				draw_colored_polygon(points, Color(0.21, 0.22, 0.25))
+			if str(tile.custom_properties.get("ambient_illumination", "bright")) == "dark":
+				var illumination := CombatPerception.illumination_level_at(self, coord)
+				var darkness_alpha := 0.62 if illumination == "dark" else 0.2 if illumination == "dim" else 0.0
+				if darkness_alpha > 0.0:
+					draw_colored_polygon(points, Color(0.015, 0.02, 0.045, darkness_alpha))
 		if tile.is_revealed and SURFACE_LABELS.has(surface):
-			draw_colored_polygon(points, SURFACE_TINTS[surface])
 			var surface_text := str(SURFACE_LABELS[surface])
 			var surface_font := ThemeDB.fallback_font
 			var surface_size := surface_font.get_string_size(surface_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 9)
 			draw_string(surface_font, center + Vector2(-surface_size.x / 2.0, 3.0), surface_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 9, Color(0.08, 0.07, 0.05))
-
-		if bool(tile.custom_properties.get("blocks_movement", false)):
-			draw_colored_polygon(points, Color(0.21, 0.22, 0.25))
-		if str(tile.custom_properties.get("ambient_illumination", "bright")) == "dark":
-			var illumination := CombatPerception.illumination_level_at(self, coord)
-			var darkness_alpha := 0.62 if illumination == "dark" else 0.2 if illumination == "dim" else 0.0
-			if darkness_alpha > 0.0:
-				draw_colored_polygon(points, Color(0.015, 0.02, 0.045, darkness_alpha))
 		var elevation := int(tile.custom_properties.get("elevation_feet", 0))
 		if elevation != 0 and tile.is_revealed:
 			var elevation_text := "%+d ft" % elevation
@@ -141,34 +179,35 @@ func _draw() -> void:
 			# Name rendering is handled by Label nodes; this is just the hex shape
 			pass
 
-	for coord in tiles:
-		var tint: Color = tiles[coord].custom_properties.get("ground_hazard_tint", Color.TRANSPARENT)
-		if tint.a == 0.0: continue
-		var center := HexUtils.hex_to_pixel(coord)
-		var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
-		HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, tint, 1.5, points)
-
-	# Draw highlights (movement range, attack range, etc.)
-	for coord in _difficult_terrain_hexes():
-		if coord in tiles:
+	if not use_multimesh:
+		for coord in tiles:
+			var tint: Color = tiles[coord].custom_properties.get("ground_hazard_tint", Color.TRANSPARENT)
+			if tint.a == 0.0: continue
 			var center := HexUtils.hex_to_pixel(coord)
 			var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
-			HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, Color(0.55, 0.38, 0.72, 0.38), 1.5, points)
-	for coord in _movement_cost_override_hexes():
-		if coord in tiles:
-			var center := HexUtils.hex_to_pixel(coord)
-			var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
-			HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, Color(0.28, 0.62, 0.34, 0.38), 1.5, points)
-	for coord in _highlighted_hexes:
-		var center := HexUtils.hex_to_pixel(coord)
-		var color: Color = _highlighted_hexes[coord]
-		var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
-		HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, color, outline_width + 1.0, points)
+			HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, tint, 1.5, points)
 
-	# Draw hover outline
-	if _hovered_hex in tiles:
-		var center := HexUtils.hex_to_pixel(_hovered_hex)
-		_draw_hex_outline(center, HexUtils.HEX_SIZE - 1.0, hover_color, outline_width)
+		# Draw highlights (movement range, attack range, etc.)
+		for coord in _difficult_terrain_hexes():
+			if coord in tiles:
+				var center := HexUtils.hex_to_pixel(coord)
+				var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
+				HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, Color(0.55, 0.38, 0.72, 0.38), 1.5, points)
+		for coord in _movement_cost_override_hexes():
+			if coord in tiles:
+				var center := HexUtils.hex_to_pixel(coord)
+				var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
+				HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, Color(0.28, 0.62, 0.34, 0.38), 1.5, points)
+		for coord in _highlighted_hexes:
+			var center := HexUtils.hex_to_pixel(coord)
+			var color: Color = _highlighted_hexes[coord]
+			var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
+			HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, color, outline_width + 1.0, points)
+
+		# Draw hover outline
+		if _hovered_hex in tiles:
+			var center := HexUtils.hex_to_pixel(_hovered_hex)
+			_draw_hex_outline(center, HexUtils.HEX_SIZE - 1.0, hover_color, outline_width)
 
 	# Draw entities
 	# Objects always precede tokens, regardless of insertion order. Keep their
@@ -374,6 +413,8 @@ func load_from_data(tile_data_array: Array) -> void:
 	for data in tile_data_array:
 		var tile := HexTile.from_dict(data)
 		tiles[tile.coord] = tile
+	mark_terrain_dirty()
+	mark_highlights_dirty()
 	queue_redraw()
 
 
@@ -394,22 +435,27 @@ func has_tile(coord: Vector2i) -> bool:
 ## Add a tile to the grid.
 func add_tile(tile: HexTile) -> void:
 	tiles[tile.coord] = tile
+	mark_terrain_dirty()
 	queue_redraw()
 
 
 ## Remove a tile from the grid.
 func remove_tile(coord: Vector2i) -> void:
 	tiles.erase(coord)
+	mark_terrain_dirty()
+	mark_highlights_dirty()
 	queue_redraw()
 
 
 func clear_entities() -> void:
 	entities.clear()
+	mark_terrain_dirty()
 	queue_redraw()
 
 
 func add_entity(entity: Dictionary) -> void:
 	entities.append(entity)
+	mark_terrain_dirty()
 	queue_redraw()
 
 
@@ -420,18 +466,21 @@ func map_to_local(coord: Vector2i) -> Vector2:
 ## Set the highlight for specific hexes (e.g., movement range).
 func set_highlights(hexes: Dictionary) -> void:
 	_highlighted_hexes = hexes
+	mark_highlights_dirty()
 	queue_redraw()
 
 
 ## Clear all highlights.
 func clear_highlights() -> void:
 	_highlighted_hexes.clear()
+	mark_highlights_dirty()
 	queue_redraw()
 
 
 ## Add a single highlight.
 func add_highlight(coord: Vector2i, color: Color) -> void:
 	_highlighted_hexes[coord] = color
+	mark_highlights_dirty()
 	queue_redraw()
 
 
@@ -439,6 +488,7 @@ func add_highlight(coord: Vector2i, color: Color) -> void:
 func clear_highlight(coord: Vector2i) -> void:
 	if _highlighted_hexes.has(coord):
 		_highlighted_hexes.erase(coord)
+		mark_highlights_dirty()
 		queue_redraw()
 
 
@@ -451,6 +501,7 @@ func get_highlight_count() -> int:
 func reveal_tile(coord: Vector2i) -> void:
 	if coord in tiles:
 		tiles[coord].is_revealed = true
+		mark_terrain_dirty()
 		queue_redraw()
 
 
@@ -461,6 +512,7 @@ func reveal_radius(center: Vector2i, radius: int) -> void:
 		if hex_coord in tiles:
 			tiles[hex_coord].is_revealed = true
 			tiles[hex_coord].is_visible = true
+	mark_terrain_dirty()
 	queue_redraw()
 
 
@@ -469,6 +521,7 @@ func reveal_radius(center: Vector2i, radius: int) -> void:
 func reset_visibility() -> void:
 	for coord in tiles:
 		tiles[coord].is_visible = false
+	mark_terrain_dirty()
 
 
 ## Check if a hex is passable (for pathfinding callback).
@@ -493,11 +546,13 @@ func add_difficult_terrain(source_id: String, coords: Array[Vector2i]) -> void:
 	if source_id.is_empty():
 		return
 	difficult_terrain_sources[source_id] = coords.duplicate()
+	mark_highlights_dirty()
 	queue_redraw()
 
 
 func remove_difficult_terrain(source_id: String) -> void:
 	if difficult_terrain_sources.erase(source_id):
+		mark_highlights_dirty()
 		queue_redraw()
 
 
@@ -508,11 +563,13 @@ func add_movement_cost_override(source_id: String, coords: Array[Vector2i], cost
 	for coord in coords:
 		costs[coord] = cost
 	movement_cost_override_sources[source_id] = costs
+	mark_highlights_dirty()
 	queue_redraw()
 
 
 func remove_movement_cost_override(source_id: String) -> void:
 	if movement_cost_override_sources.erase(source_id):
+		mark_highlights_dirty()
 		queue_redraw()
 
 
@@ -606,6 +663,8 @@ func generate_procedural(width: int, height: int) -> void:
 		tiles[Vector2i.ZERO].terrain = HexTile.TerrainType.TOWN
 		tiles[Vector2i.ZERO].location_name = "Starting Town"
 
+	mark_terrain_dirty()
+	mark_highlights_dirty()
 	queue_redraw()
 
 

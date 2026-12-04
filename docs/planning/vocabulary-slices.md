@@ -17,8 +17,10 @@ as recorded in the overworld quicksave. The playtest found a misleading
 `0/1 uses per turn` after the slot-to-Wild-Shape exchange. The Features menu now
 lists both exchanges and disables each according to its own eligibility. The
 logic check selects each in the same turn and checks both payments, the created
-slot and the unused Actions. Owner retest of the menu and playtest of Tactical
-Mind, mixed-pool refusal and created-slot refund and reload are pending. See
+slot and the unused Actions. The 2026-12-04 live retest confirmed both
+exchanges are listed separately, can be used in succession in one turn, and
+leave the Action and Bonus Action available. Tactical Mind, mixed-pool refusal
+and created-slot refund and reload still need playtest. See
 [resource pools](../mechanics/shared-resource-pools.md) and
 [spell slots](../mechanics/spell-slots-and-ritual-casting.md).
 
@@ -30,8 +32,13 @@ password duration, suppression duration and target-origin noise. Door Alarm
 delivers to represented listeners or its same-plane caster. Magic Mouth has
 bounded visual and sound triggers, one-shot and repeating marks, and object
 Dispel. Room revisits and allowed entrance reloads retain exact inventory and
-settled one-shot state. The existing Step 24 logic checks pass. Owner playtest
-is pending. Cross-room Alarm distance, free-placed ward volumes and triggers
+settled one-shot state. The existing Step 24 logic checks pass. In the
+2026-12-04 playtest Arcane Lock warded the temple door, Knock suppressed it for
+600 seconds, and the brass key unlocked the physical lock. The audible Alarm
+rang on opening the door and rang again when the door was closed after saving
+at the entrance, relaunching Godot and choosing Continue. Access refusal and
+permission, mental Alarm, Magic Mouth and container wards still need live
+verification. Cross-room Alarm distance, free-placed ward volumes and triggers
 beyond the represented Magic Mouth choices remain open. See
 [door, container and object wards](../mechanics/ordinary-actions.md#door-container-and-object-wards).
 
@@ -48,8 +55,16 @@ The generated Ashvale side passage has an observer-specific pressure plate
 with a ground trigger, exact Thieves' Tools attempt, matching Help and a
 declared revisit reset. The checks use both entrance and overworld saves.
 The separate Trapped Chest event still owns all its existing choices and
-rewards. Existing room, Step 22 and Step 24 logic checks pass. Owner playtest
-is pending. Adapting the remaining native casts and the Inn rest ruling remain
+rewards. Existing room, Step 22 and Step 24 logic checks pass. In the 2026-12-04
+live playtest, Prayer took 600 seconds, healed the selected Scout, offered a
+Hit Die and disabled that recipient for another Prayer. The party rail showed
+the pre-Hit-Die HP until the next room action. Search revealed the pressure
+plate, and running a path through it dealt 4 damage once. At the default
+1280 × 720 window size, the local-room panel pushed the board and lower
+controls out of view. Maximizing exposed the board for this run. The Step 24
+playtest also completed the 60-second Alarm cast. Mending, Identify, ritual
+Alarm, trap disarming and the plate's checkpoint/revisit behavior still need
+playtest. Adapting the remaining native casts and the Inn rest ruling remain
 open. See [work sites](../mechanics/work-sites.md),
 [rest rules](../mechanics/core-rules-status.md#rest-and-hit-dice-implementation-boundary-2026-11-03)
 and [positioned traps](../mechanics/ordinary-actions.md#positioned-room-traps).
@@ -65,7 +80,9 @@ the failure and verify the fix for both sizes. A legal step pulls the held
 creature into the vacated hex for two hexes of movement and keeps the grip.
 Only the unheld enemy whose reach the mover leaves can take the Opportunity
 Attack in that check. A blocked pull keeps both positions and the grip, spends
-zero movement and triggers no Opportunity Attack. Owner drag retest is pending.
+zero movement and triggers no Opportunity Attack. On 2026-12-04 both the Small
+Goblin and Constrictor Snake followed the Fighter into the vacated hex, retained
+the grapple and cost two hexes of movement in live combat.
 Release, escape and equipment checkpoint identity still rely on the logic
 checks. See [tethers](../mechanics/tethers.md).
 
@@ -760,7 +777,11 @@ retained-body snapshot, placement check and exact-copy equipment routes.
 a one-per-Long-Rest replacement, fit refusals, Moonbeam exit, and save/load at
 the dungeon entrance and in the overworld. They cover both active and reverted
 forms, party/seat identity and exact inventory/ground records. The existing
-Step 23 logic checks pass. Owner playtest is pending. See
+Step 23 logic checks pass. In the 2026-12-04 playtest a level-5 Druid used the
+combat menu to become a learned Wolf, gained 5 Temporary Hit Points and 40-foot
+Speed, and returned to normal form and 30-foot Speed the next turn. Both changes
+spent the Bonus Action. Learning and replacing forms, equipment choices, and
+active-form checkpoint recovery still need playtest. See
 [Druid rules](../mechanics/druid-2024.md) for the equipment policy.
 
 Remaining work in this assignment:
@@ -914,7 +935,11 @@ same-plane eligibility, upkeep and source-specific expiry, and the familiar
 Reaction and spell payment at commitment. The room checks cover matching eye and
 horn, a fixed position, a sense switch and concentration-owned record recovery.
 See [perception](../mechanics/perception.md#borrowed-senses-and-cast-origin) for
-the authoring fields and supported hosts. Owner playtest is pending.
+the authoring fields and supported hosts. The 2026-12-04 playtest placed a
+sight-mode Clairvoyance sensor through Ashvale's closed temple door, finished
+the ten-minute cast and looked through it from the Wizard's original position.
+Familiar and Gaze combat relays, hearing mode and checkpoint recovery still need
+playtest.
 
 <a id="step-26-combat-movement"></a>
 
@@ -926,7 +951,10 @@ per-turn payment. Monster movement queries legal ground steps before choosing
 an action. Shared Whispers resolves on either side of combat. The checks
 exercise a safe detour, a blocked no-exit case, the recipient Reaction, OA
 eligibility, a protected half-Speed move, a stale post-hit destination and
-forced hazard entry. Owner playtest is pending.
+forced hazard entry. In the 2026-12-04 playtest a Monk selected Long Jump in the
+combat movement picker, landed one hex away for one hex of movement and
+provoked an Opportunity Attack when leaving the Goblin's reach. Other combat
+movement modes, granted and forced moves still need playtest.
 
 See [movement](../mechanics/physical-facts-space-and-movement.md#combat-movement-and-grants-step-26)
 for route and settlement rules and the [assignments](crown-engine-mapping/assignments.md#cxm-25--fallback-movement-and-actual-jumps-move)
@@ -4544,14 +4572,12 @@ the one-faller Feather Fall prompt and payment, blocking and cancellation for
 Misty Step, Blink return into a legal space, and the represented gas and stone
 passages. See [space and movement](../mechanics/physical-facts-space-and-movement.md#falling-and-phase-in-combat-and-represented-rooms).
 
-Step 29 owns selecting and settling up to five falling creatures from one
-Feather Fall payment, sustained 60-foot-per-round descent with expiry before
-landing, and the Monk's Slow Fall Reaction and five-times-level damage
-reduction at the fall window. The declined 30-foot fall in
-[`step27_checks.gd`](../../src/step27_checks.gd) uses a level-4 Monk and the
-real combat movement path. That case is available for Step 29 to extend with
-accept, decline, cancel, and stale-choice checks against actual HP and Reaction
-settlement. The current room exploration host has no Reaction prompt.
+In the 2026-12-04 playtest a Monk fell 30 feet, took damage and was forced into
+Crawl after the Feather Fall prompt timed out. The Wizard used room Misty Step
+to reach a clear hex. See Step 29 for the accepted Feather Fall result.
+Blink, concentration-loss landings and the gas and stone passages still need
+playtest. Multiple Feather Fall recipients, sustained descent and Monk Slow Fall
+remain open. The current room exploration host has no Reaction prompt.
 Fairy return policy remains open. General planar travel is outside this slice.
 
 ## Step 28 recoverable hazards and breathing
@@ -4573,6 +4599,13 @@ condition. CXM-50 covers the represented party water/air boundary, Wild Shape
 breathing, Water Breathing, expiry, suffocation and checkpoint restore.
 Enclosed-air consumers remain open.
 
+In the 2026-12-04 playtest a Scout used Swim to enter water. The breath
+display went from 54 to 48 seconds after End Turn and cleared after surfacing.
+Caltrops deployed, dealt 1 damage on entry and returned as the same numbered
+bag after recovery. The inventory Use button was clipped even at 2560 pixels
+wide and was reached with Tab. Oil, Ball Bearings, breathing adaptations,
+suffocation and checkpoint recovery still need playtest.
+
 
 ## Step 29 off-turn spells
 
@@ -4591,3 +4624,11 @@ multiple fallers, time-based descent and Monk Slow Fall remain open. Damage
 from later persistent-zone ticks and other unverified delivery paths remains
 open. Post-hit smites stay in Step 35. See the
 [combat reaction and settlement contract](../mechanics/cast-interruption-and-settlement.md#combat-reaction-windows).
+
+The 2026-12-04 live playtest resolved Hellish Rebuke on a Goblin's hit and
+landed a Wizard safely from 30 feet after selecting a level-1 Feather Fall
+slot. Both sides offered or used Counterspell in a Lich King encounter. On
+a successful save the Chronicle credited the Counterspell caster instead of
+the creature that rolled the save. The affected casts continued. The Chronicle
+name needs a fix and retest. The successful interruption and slot refund still
+need live verification.

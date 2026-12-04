@@ -67,6 +67,12 @@ static func _ensure_textures() -> void:
 		_tokens_texture = load(TOKENS_SHEET_PATH) as Texture2D
 
 
+## Return the shared 3x3 terrain atlas texture (or null if unavailable).
+static func get_terrain_texture() -> Texture2D:
+	_ensure_textures()
+	return _terrain_texture
+
+
 ## Draw a textured pointy-top hex tile.
 ## Returns true if rendered with texture; false if caller should fall back to solid polygon.
 static func draw_tile(ci: CanvasItem, center: Vector2, size: float, tile: HexTile, points: PackedVector2Array) -> bool:

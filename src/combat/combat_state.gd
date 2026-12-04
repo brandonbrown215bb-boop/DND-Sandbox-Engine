@@ -9,6 +9,7 @@ const CombatActivityRecordModel = preload("res://src/activity/combat_activity_re
 @onready var hud: CombatHUD = $CombatHUD
 @onready var cam: Camera2D = $Camera2D
 @onready var fx_layer: Node2D = $FxLayer
+var spell_presentation: SpellPresentationRunner = null
 
 
 # Initiative queue
@@ -160,6 +161,11 @@ func _ready() -> void:
 	# Center the hex grid in the visible area between the left sidebar and right activity rail
 	hex_grid.position = Vector2.ZERO
 	cam.position = Vector2.ZERO
+	if fx_layer != null:
+		spell_presentation = SpellPresentationRunner.new()
+		spell_presentation.name = "SpellPresentationRunner"
+		fx_layer.add_child(spell_presentation)
+		spell_presentation.shake_requested.connect(_shake_camera)
 
 	# Build small tactical grid (radius 4)
 	hex_grid.tiles.clear()
@@ -664,6 +670,74 @@ func _shake_camera(intensity: float = 6.0) -> void:
 		var off := Vector2(randf_range(-intensity, intensity), randf_range(-intensity, intensity))
 		tween.tween_property(cam, "position", base + off, 0.04)
 	tween.tween_property(cam, "position", base, 0.06)
+
+func _play_spell_presentation(caster_hex: Vector2i, target_hexes: Array, definition: Dictionary, events: Array = []) -> void:
+	if spell_presentation == null or definition.is_empty():
+		return
+	spell_presentation.play_cast(caster_hex, target_hexes, definition, events)
+
+func _play_cast_presentation(cast: SpellCastContext) -> void:
+	if spell_presentation == null or cast == null or cast.interrupted or cast.spell.is_empty():
+		return
+	var target_hexes: Array[Vector2i] = []
+	for t in cast.targets:
+		if t is Vector2i and t not in target_hexes:
+			target_hexes.append(t)
+	if target_hexes.is_empty():
+		target_hexes.append(cast.target_coord)
+	var events: Array = []
+	if cast.ordered_result is Dictionary and cast.ordered_result.get("presentation_events") is Array:
+		events = cast.ordered_result["presentation_events"]
+	elif not cast.last_target_result.is_empty():
+		var res: Dictionary = cast.last_target_result
+		var outcome := "hit" if bool(res.get("hit", true)) else "miss"
+		if res.has("saved"):
+			outcome = "successful_save" if bool(res.get("saved", false)) else "failed_save"
+		elif int(res.get("healed", 0)) > 0:
+			outcome = "heal"
+		events = [{
+			"step_kind": "spell",
+			"outcome": outcome,
+			"damage_type": str(res.get("damage_type", cast.spell.get("damage_type", ""))),
+			"target_id": "",
+			"target_coord": cast.target_coord,
+			"amount": int(res.get("damage", res.get("healed", 0))),
+		}]
+	_play_spell_presentation(cast.spell_origin, target_hexes, cast.spell, events)
+
+func _feature_presentation_events(cf_result: Dictionary, target_coord: Vector2i) -> Array:
+	if cf_result.get("presentation_events") is Array and not cf_result["presentation_events"].is_empty():
+		return cf_result["presentation_events"]
+	var events: Array = []
+	for effect_result in cf_result.get("results", []):
+		if not effect_result is Dictionary:
+			continue
+		if effect_result.get("presentation_events") is Array:
+			events.append_array(effect_result["presentation_events"])
+			continue
+		var outcome := "condition"
+		var amount := 0
+		if int(effect_result.get("healed", 0)) > 0 or int(effect_result.get("temp_hp", 0)) > 0:
+			outcome = "heal"
+			amount = maxi(int(effect_result.get("healed", 0)), int(effect_result.get("temp_hp", 0)))
+		elif effect_result.has("saved"):
+			outcome = "successful_save" if bool(effect_result.get("saved", false)) else "failed_save"
+			amount = int(effect_result.get("damage", 0))
+		elif effect_result.has("hit"):
+			outcome = "hit" if bool(effect_result.get("hit", false)) else "miss"
+			amount = int(effect_result.get("damage", 0))
+		elif int(effect_result.get("damage", 0)) > 0:
+			outcome = "damage"
+			amount = int(effect_result.get("damage", 0))
+		events.append({
+			"step_kind": "effect",
+			"outcome": outcome,
+			"damage_type": str(effect_result.get("damage_type", "")),
+			"target_id": "",
+			"target_coord": target_coord,
+			"amount": amount,
+		})
+	return events
 
 ## Flash a hex's occupant by briefly re-highlighting it (cheap hit feedback).
 func _flash_hex(coord: Vector2i, color: Color) -> void:
@@ -3909,6 +3983,8 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 			if use_attack_substitution and feature.has("executor") and feature.get("effects", []).all(func(effect): return str(effect.get("type", "")) in ["heal", "heal_self"]):
 				var result := ClassFeature.execute(active_character, feature, null, null)
 				if result.get("success", false):
+					var caster_pos: Vector2i = player_entities[current_player_idx].get("hex_position", Vector2i.ZERO) if current_player_idx >= 0 and current_player_idx < player_entities.size() else Vector2i.ZERO
+					_play_spell_presentation(caster_pos, [caster_pos], feature, _feature_presentation_events(result, caster_pos))
 					_consume_strike_units(attack_substitution_units)
 					hud.add_log("%s replaces %d strike units." % [feature.get("name", "Healing"), attack_substitution_units])
 					await _completed_player_action()
@@ -5607,6 +5683,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		for effect_result in cf_result.get("results", []):
 			if not str(effect_result.get("message", "")).is_empty():
 				hud.add_log(str(effect_result.get("message", "")))
+		_play_spell_presentation(player_pos, [coord], feature_data, _feature_presentation_events(cf_result, coord))
 		_update_grid_entities()
 		if str(feature_data.get("action_cost", "action")) not in ["free", "none"]:
 			await _completed_player_action()
@@ -6490,6 +6567,7 @@ func _prepare_spell_cast_effects(cast: SpellCastContext) -> void:
 
 func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	await SpellCastResults._resolve_spell_cast_targets(cast)
+	_play_cast_presentation(cast)
 
 
 
@@ -7095,6 +7173,8 @@ func _execute_class_feature(feature: Dictionary) -> void:
 			return
 		for effect_result in result.get("results", []):
 			hud.add_log(effect_result.get("message", ""))
+		var self_caster_pos: Vector2i = player_entities[current_player_idx].get("hex_position", Vector2i.ZERO) if current_player_idx >= 0 and current_player_idx < player_entities.size() else Vector2i.ZERO
+		_play_spell_presentation(self_caster_pos, [self_caster_pos], feature, _feature_presentation_events(result, self_caster_pos))
 		if str(feature.get("id", "")) == "barbarian_rage" and not result.get("rage_extended", false):
 			var pounce_distance := BarbarianRules.instinctive_pounce_distance(active_character)
 			if pounce_distance > 0:

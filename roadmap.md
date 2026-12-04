@@ -24,14 +24,15 @@ Done means the logic suite passes and a normal run works in-game
 
 ## Up next
 
-**Steps 22–29 are implemented in their listed scopes and await owner playtest.**
+**Steps 22–29 have partial live playtest coverage.**
 The [slice registry](docs/planning/vocabulary-slices.md) records the verified
 paths and remaining follow-ups for Steps 22–25 (native timed paths, form and
 ward follow-ups, Inn ruling), [Step 26](docs/planning/vocabulary-slices.md#step-26-combat-movement)
 (combat movement), [Step 27](docs/planning/vocabulary-slices.md#step-27-falling-and-phase)
 (falling and phase), [Step 28](docs/planning/vocabulary-slices.md#step-28-recoverable-hazards-and-breathing)
 (ground hazards and breathing), and [Step 29](docs/planning/vocabulary-slices.md#step-29-off-turn-spells)
-(off-turn spells).
+(off-turn spells). The local-room layout and Counterspell Chronicle defects
+found in the playtest are still open. Unchecked paths are listed with their slices.
 
 Step 17 is done with limits (see its row). Its leftovers wait on data or are
 utility-only: Heat Metal needs "what is metal" facts on Crown creatures and
@@ -47,7 +48,7 @@ feature ID, and each new block gets a check that a renamed copy still
 works. Older native paths (`AVAILABLE_SLICES`, monk/sorcerer/champion
 feature names, Find Familiar, Eldritch Smite and similar invocations) stay
 until their own replacement lands. The CXM-24 drag and CXM-48 Wild Resurgence
-menu fixes await owner retest. CXM-41 still has Augury, forecasts and Suggestion
+menu fixes passed their live retests. CXM-41 still has Augury, forecasts and Suggestion
 rules with no spell using them (wire Augury through data when it lands), and
 attitudes/Charm aftermath untouched.
 
@@ -95,8 +96,8 @@ exact.
 | 7 | 20 | Recipient benefits *(done)* | 10 spells | 176 |
 | 8 | 11 | Roll choices (Bardic Inspiration, Cutting Words, Luck, Guidance, Tactical Mind) *(done)* | 10 | 186 |
 | 9 | 39 | Detection *(done)* | 10 spells | 196 |
-| 10 | 24 | Grapple/Shove *(drag fixed and logic checked, owner retest pending)* | 9 creatures | 206 |
-| 11 | 48 | Resource pools *(Wild Resurgence menu fixed and logic checked, owner retest and remaining live checks pending)* | 10 class pieces | 216 |
+| 10 | 24 | Grapple/Shove *(drag fix passed live Goblin and Snake retests)* | 9 creatures | 206 |
+| 11 | 48 | Resource pools *(Wild Resurgence menu retest passed, other live checks remain)* | 10 class pieces | 216 |
 | 12 | 41 | Authored answers/attitudes *(done with limits: Speak with Dead plays in rooms; other spell hookups, attitudes and Crown content wait)* | 9 | 225 |
 | 13 | 60 + 03 | All feat/option choices + finish starting kits *(done with limits: Fighting Style feats, Fighter swap, Metamagic/invocation replacement, Holy Symbol forms; background packages wait on CXM-04, Circle of the Land parked)* | 19 | 244 |
 | 14 | 30 | Object damage and ignition *(done with limits: Sorcerous Burst and Eldritch Blast hit objects, fire lights flammable ones; Starry Wisp/Faerie Fire wait for step 15, Heat Metal/Enlarge for their own spells)* | 10 | 254 |
@@ -107,14 +108,14 @@ exact.
 | 19 | 22 + 31 | Weapon enhancements/curses + repair/corrosion *(done with limits: Magic Weapon, Shillelagh, pact weapon and Sacred Weapon stick to one exact weapon copy; Remove Curse and Mending play in rooms; acid corrodes exact armor/weapon copies; Sacred Weapon has no light or radiant option, weapons do not corrode on hitting oozes)* | 21 | 335 |
 | 20 | 40 | Languages and messages *(done with limits: new characters get Common, species and class-secret languages; Comprehend Languages and Tongues change who understands whom; Sending and Magic Mouth play; Telepathic Bond, written languages, NPC message targets, the two chosen languages and Sending reply blocking are open)* | 9 spells | 344 |
 | 21 | 42 + 54 + 57 | Illusions + commands/mounts + death/revival *(started: Minor Illusion, Silent Image and Major Image are located images with per-observer Investigation in combat; Mirror Image, Sanctuary, Gentle Repose, Revivify, Animate Dead and Wight max-HP drain already play; Pact of the Chain: free Find Familiar with Imp/Pseudodragon/Quasit/Skeleton/Sprite forms and a borrowed familiar attack; Disguise Self, Phantasmal Force, Script, Investment of the Chain Master, Venomous Snake/Sphinx forms, delayed Zombie creation open)* | 22 | 366 |
-| 22 | 46 + 47 + 65 | [Local-room long casts, rest exceptions and Ashvale pressure plate](docs/planning/vocabulary-slices.md#step-22-local-rooms) *(engine verified, owner playtest pending, native timed paths and Inn ruling open)* | 26 | 392 |
-| 23 | 55 | [Druid 2/4 Wild Shape, equipment and checkpoints](docs/planning/vocabulary-slices.md#cxm-55-retained-forms) *(engine verified, owner playtest pending, form follow-ups open)* | 8 | 400 |
-| 24 | 43 | [Local-room door and container wards](docs/planning/vocabulary-slices.md#step-24-local-room-wards) *(engine verified, owner playtest pending, broader ward hosts open)* | 8 | 408 |
-| 25 | 38 | [Borrowed senses](docs/planning/vocabulary-slices.md#borrowed-senses-and-cast-origins) *(engine verified, owner playtest pending)* | 8 | 416 |
-| 26 | 25 + 26 | [Climb/swim/jump + granted/forced movement](docs/planning/vocabulary-slices.md#step-26-combat-movement) *(combat scope implemented, owner playtest pending)* | 13 | 429 |
-| 27 | 27 + 28 | [Falling + teleport/phase](docs/planning/vocabulary-slices.md#step-27-falling-and-phase) *(bounded fall and phase implemented, owner playtest pending)* | 35 creatures, 6 spells | 470 |
-| 28 | 35 + 50 | Hazards/burning + breathing ([bounded proof](docs/planning/vocabulary-slices.md#step-28-recoverable-hazards-and-breathing)) | 27 | 497 |
-| 29 | 14 | [Off-turn spells](docs/planning/vocabulary-slices.md#step-29-off-turn-spells) *(combat HUD and monster paths, owner playtest pending)* | 8 | 505 |
+| 22 | 46 + 47 + 65 | [Local-room long casts, rest exceptions and Ashvale pressure plate](docs/planning/vocabulary-slices.md#step-22-local-rooms) *(Prayer and plate played, room layout and HP display defects open)* | 26 | 392 |
+| 23 | 55 | [Druid 2/4 Wild Shape, equipment and checkpoints](docs/planning/vocabulary-slices.md#cxm-55-retained-forms) *(Wolf form and reversion played, equipment and checkpoint playtest open)* | 8 | 400 |
+| 24 | 43 | [Local-room door and container wards](docs/planning/vocabulary-slices.md#step-24-local-room-wards) *(Arcane Lock, Knock and audible Alarm played, Alarm survived reload)* | 8 | 408 |
+| 25 | 38 | [Borrowed senses](docs/planning/vocabulary-slices.md#borrowed-senses-and-cast-origins) *(Clairvoyance sight played, familiar and Gaze checks open)* | 8 | 416 |
+| 26 | 25 + 26 | [Climb/swim/jump + granted/forced movement](docs/planning/vocabulary-slices.md#step-26-combat-movement) *(combat Long Jump played, remaining movement checks open)* | 13 | 429 |
+| 27 | 27 + 28 | [Falling + teleport/phase](docs/planning/vocabulary-slices.md#step-27-falling-and-phase) *(30-foot fall and room Misty Step played, other phase paths open for playtest)* | 35 creatures, 6 spells | 470 |
+| 28 | 35 + 50 | [Hazards/burning + breathing](docs/planning/vocabulary-slices.md#step-28-recoverable-hazards-and-breathing) *(Caltrops and basic breath played, hazard control clipped)* | 27 | 497 |
+| 29 | 14 | [Off-turn spells](docs/planning/vocabulary-slices.md#step-29-off-turn-spells) *(Feather Fall and Hellish Rebuke played, Counterspell Chronicle bug open)* | 8 | 505 |
 | 30 | 61 | Permanent feature/resource grants | 7 | 512 |
 | 31 | 04 + 62 + 63 | Finish backgrounds + nine species + multiclassing | 24 class pieces | 536 |
 | 32 | 64 | Five-mile travel and terrain | 7 | 543 |
