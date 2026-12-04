@@ -254,8 +254,11 @@ func _ready() -> void:
 	_run_group("combat", func(): Step33Checks.run(_assert))
 	_run_group("classes", func(): Step34Checks.run(_assert))
 	_run_group("combat", func(): Step35Checks.run(_assert))
+	_run_group("world", func(): Step36Checks.run(_assert))
+	_run_group("combat", func(): Step37Checks.run(_assert))
 	_run_group("spells", func(): Step38Checks.run(_assert))
 	_run_group("spells", func(): Step39Checks.run(_assert))
+	_run_group("classes", func(): LooseEndsChecks.run(_assert))
 	# Release the real per-turn attack cache before the scene harness exits.
 	CombatAction.reset_bounded_owner_turn_rider_locks()
 	SpellDamageRolls.clear_pending_requests()

@@ -4766,3 +4766,25 @@ Implemented and verified in the logic suite (`Step39Checks`, `ConversionBatch004
 - **CXM-12 (Damage-triggered repeat save):** Declarative `on_damage_repeat_save` on `SharedSpell` and `SpellEffects` (`ability`, `advantage`, `prevent_self_end_prone`, per-occurrence dedup, 0-damage skip, sibling Prone preservation), wired on `tashas_hideous_laughter` and `CombatAction._end_damage_broken_spell_effects`.
 - **CXM-16 (Copy-damage link):** `DamageLinkRules` `"copy"` operation settles full damage on target first, copies final settled typed damage once to the linked caster with independent defenses/Concentration/defeat, enforces 60 ft range, worn item requirement, caster 0 HP / recast end, and causal depth bounding; `warding_bond` wired as `execution: "shared"`.
 - **CXM-17 (Origin-side heal from settled damage):** `DamageResponseRules` `counter_heal` supports `"trigger_side": "origin"` (post-resistance/immunity/TempHP settled damage, bounded causal depth, recast replacement); `vampiric_touch` wired to grant and reuse the origin `counter_heal` across initial and repeat attacks.
+
+
+## Step 36 companion origins and recruitment
+
+Implemented and verified in the logic suite (`Step36Checks`, 85 assertions, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **CXM-69 (Companion origins & stable recruitment):** `data/core/campaigns/the_lost_crown.json` defines explicit 2024 origins, fixed-score-preserving `background_choices`, non-overlapping class skills, `species_choices`/`species_lineage`, deferred level-3 `subclass_id`, and `spell_progression` metadata for Aldric (Dwarf Cleric, Acolyte, Life Domain), Mira (Wood Elf Ranger, Soldier, Hunter), and Rowan (Human Rogue, Criminal, Thief), plus authored `Speak with Dead` corpse `knowledge` Q&As across all three Crown dungeons (`fallen_guard_bones` in Ashvale, `gloom_scout_remains` in Gloom, `tower_adventurer_remains` in Tower of the Lich). `PartyManager` (`src/autoload/party_manager.gd`) applies origins once without double ASI or legacy species stacking, persists planned subclass/spell progression across level 2–5 advancement and save/reload without replaying starting packages, hardens 4-slot recruit/dismiss/swap with zero-mutation full-party refusal, and provides active-party fragment ownership agreement (`count_active_item`/`get_active_item_holders`).
+
+
+## Step 37 potion mixing
+
+Implemented and verified in the logic suite (`Step37Checks`, 48 assertions, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **CXM-34 (Potion miscibility table & retained effects):** `PotionMixingRules` (`src/items/potion_mixing_rules.gd`, zero potion-ID branches per ADR-0018) implements the SRD 5.2.1 p.204 d100 miscibility table (`01` 6d10/1d10 Force explosion within 5 ft, `02–08` Poisoned 1h, `09–15` inert, `16–25` one halved, `26–35` both halved, `36–90` both normal, `91–99` one doubled with normal fallback, `100` one permanent with preflight `unsupported_permanent_effect` refusal before consumption/mutation), distinct exact copy enforcement (self-mix refused), two-phase `begin_mix`/`resolve_mix` captured roll receipts (no reroll on continuation, duplicate/cancelled settlement blocked), and JSON-safe checkpoint persistence/expiry/reapply.
+
+
+## Wave 3 loose ends
+
+Implemented and verified in the logic suite (`LooseEndsChecks`, 53 assertions, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **SRD 2024 subclasses through level 5:** Added `data/core/subclasses/college_of_lore.json` (Bard L3 Bonus Proficiencies 3-skill choice and Cutting Words Reaction), `data/core/subclasses/circle_of_the_land.json` (Druid L3–5 Arid/Polar/Temperate/Tropical Circle Spells and Land's Aid using `druid_wild_shape_uses`), and L5 `oath_of_devotion_spells_5` (`aid`, `zone_of_truth`) in `data/core/subclasses/oath_of_devotion.json`. All 12 core SRD classes now load subclasses through level 5 with zero validation failures.
+- **Step 27/29 falling follow-ups:** `FallRules` (`src/combat/fall_rules.gd`, zero spell/class-ID branches per ADR-0018) implements multi-creature slow-descent Reaction (`cast_slow_descent_reaction`, up to 5 falling creatures within 60 ft on one Reaction cast with atomic preflight), sustained 60-foot-per-round timed descent (`advance_round`/`advance_seconds`, safe 0-damage landing before expiry, full remaining-height damage + Prone on mid-air expiry), and data-driven fall-damage reduction Reaction (`apply_fall_damage_reduction_reaction`, e.g., Monk Slow Fall `5 × class level` clamped at 0).

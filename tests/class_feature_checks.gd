@@ -2385,17 +2385,19 @@ static func _shared_combat_use_limits(check: Callable) -> void:
 	check.call(next_owner_interval.size() == 2 and int(ResourcePoolRules.availability(interval_actor, interval_source).get("current", -1)) == 1 and int(ResourcePoolRules.availability(interval_actor, independent_source).get("current", -1)) == 0, "The owner's next turn start resets both exact-source interval locks while preserving their separate spent quantities")
 
 
-## Crown G1: SRD 5.2.1 Core Traits metadata and level-3 subclass declarations for classes without subclass records.
+## Crown G1: SRD 5.2.1 Core Traits metadata and level-3 subclass declarations.
 static func _crown_class_metadata(check: Callable) -> void:
 	check.call(DataLoader.get_character_class("wizard")["skill_choices"]["from"] == ["Arcana", "History", "Insight", "Investigation", "Medicine", "Nature", "Religion"], "G1: Wizard skill choices match SRD 5.2.1 Core Traits")
 	check.call(DataLoader.get_character_class("rogue")["skill_choices"]["from"] == ["Acrobatics", "Athletics", "Deception", "Insight", "Intimidation", "Investigation", "Perception", "Persuasion", "Sleight of Hand", "Stealth"], "G1: Rogue skill choices match SRD 5.2.1 Core Traits")
 	check.call(DataLoader.get_character_class("cleric")["armor_proficiencies"] == ["light", "medium", "shields"], "G1: Cleric armor training uses the shared shields token")
-	for id in ["bard"]: # Barbarian gained Berserker in subclass batch 2.
+	var expected_wave3_subclasses := {"bard": "college_of_lore", "druid": "circle_of_the_land"}
+	for id in expected_wave3_subclasses: # Bard gained College of Lore and Druid gained Circle of the Land in Wave 3 loose ends.
 		var data := DataLoader.get_character_class(id)
 		check.call(data.has("subclass_level") and int(data["subclass_level"]) == 3, "G1: %s declares its level-3 subclass choice" % id)
-		check.call(DataLoader.get_subclasses_for_class(id).is_empty(), "G1: %s still has no loaded subclass records" % id)
+		check.call(not DataLoader.get_subclasses_for_class(id).is_empty(), "G1: %s has loaded subclass records" % id)
 		var c := _character(id, 3)
-		check.call(c.level == 3 and c.subclass_id.is_empty(), "G1: level-3 %s reaches level 3 with no subclass and no crash" % id)
+		check.call(c.level == 3 and c.subclass_id == expected_wave3_subclasses[id], "G1: level-3 %s loads its SRD subclass %s cleanly" % [id, expected_wave3_subclasses[id]])
+		c.subclass_id = ""
 		var before := c.to_dict().duplicate(true)
 		check.call(not ClassProgression.choose_subclass(c, "champion") and c.to_dict() == before, "G1: level-3 %s cleanly refuses another class's subclass without changing state" % id)
 		var panel := ClassTraining.new()
@@ -2407,9 +2409,9 @@ static func _crown_class_metadata(check: Callable) -> void:
 			if node is Button and (node as Button).text == "Choose subclass":
 				offers_subclass = true
 			stack.append_array(node.get_children())
-		check.call(not offers_subclass and c.to_dict() == before, "G1: level-3 %s progression panel shows no empty subclass picker" % id)
+		check.call(offers_subclass and c.to_dict() == before, "G1: level-3 %s progression panel offers subclass picker when unselected without mutating state" % id)
 		panel.free()
-	var crown_subclasses := {"cleric": "life_domain", "ranger": "hunter", "rogue": "thief"}
+	var crown_subclasses := {"cleric": "life_domain", "ranger": "hunter", "rogue": "thief", "bard": "college_of_lore", "druid": "circle_of_the_land"}
 	for id in crown_subclasses:
 		var subs := DataLoader.get_subclasses_for_class(id)
 		check.call(subs.any(func(s): return str(s.get("id", "")) == crown_subclasses[id]), "Crown subclass %s is loaded for %s" % [crown_subclasses[id], id])

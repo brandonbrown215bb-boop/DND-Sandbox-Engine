@@ -27,6 +27,44 @@
       "name": "Aldric",
       "race_id": "dwarf",
       "class_id": "cleric",
+      "background_id": "acolyte",
+      "background_choices": {
+        "abilities": {
+          "WIS": 2,
+          "INT": 1
+        },
+        "tools": [],
+        "equipment": "gold"
+      },
+      "species_choices": {
+        "size": "medium"
+      },
+      "skills": [
+        "Medicine",
+        "Persuasion"
+      ],
+      "subclass_id": "life_domain",
+      "spell_progression": {
+        "casting_ability": "WIS",
+        "subclass_level": 3,
+        "prepared_by_level": {
+          "1": [
+            "cure_wounds",
+            "bless",
+            "guiding_bolt",
+            "shield_of_faith"
+          ],
+          "3": [
+            "aid",
+            "lesser_restoration",
+            "prayer_of_healing"
+          ],
+          "5": [
+            "revivify",
+            "spirit_guardians"
+          ]
+        }
+      },
       "ability_scores": {
         "STR": 12,
         "DEX": 10,
@@ -40,6 +78,46 @@
       "name": "Mira",
       "race_id": "elf",
       "class_id": "ranger",
+      "background_id": "soldier",
+      "background_choices": {
+        "abilities": {
+          "DEX": 2,
+          "CON": 1
+        },
+        "tools": [
+          "dice_set"
+        ],
+        "equipment": "gold"
+      },
+      "species_lineage": "wood_elf",
+      "species_choices": {
+        "size": "medium",
+        "lineage": "wood_elf",
+        "spellcasting_ability": "WIS",
+        "skill": "Insight"
+      },
+      "skills": [
+        "Nature",
+        "Stealth",
+        "Survival"
+      ],
+      "subclass_id": "hunter",
+      "spell_progression": {
+        "casting_ability": "WIS",
+        "subclass_level": 3,
+        "prepared_by_level": {
+          "1": [
+            "hunters_mark",
+            "cure_wounds"
+          ],
+          "3": [
+            "goodberry"
+          ],
+          "5": [
+            "pass_without_trace"
+          ]
+        }
+      },
       "ability_scores": {
         "STR": 10,
         "DEX": 16,
@@ -53,6 +131,32 @@
       "name": "Rowan",
       "race_id": "human",
       "class_id": "rogue",
+      "background_id": "criminal",
+      "background_choices": {
+        "abilities": {
+          "DEX": 2,
+          "INT": 1
+        },
+        "tools": [],
+        "equipment": "gold"
+      },
+      "species_choices": {
+        "size": "medium",
+        "skill": "Insight",
+        "origin_feat": "savage_attacker"
+      },
+      "skills": [
+        "Acrobatics",
+        "Deception",
+        "Investigation",
+        "Perception"
+      ],
+      "subclass_id": "thief",
+      "spell_progression": {
+        "casting_ability": "",
+        "subclass_level": 3,
+        "prepared_by_level": {}
+      },
       "ability_scores": {
         "STR": 10,
         "DEX": 16,
@@ -914,13 +1018,27 @@
               "size": "Medium",
               "remains": "bones",
               "preserved_until": 0,
-              "description": "An old Small or Medium Humanoid skeleton. These remains may be preserved or animated; their former knowledge is not authored.",
+              "description": "An old Small or Medium Humanoid skeleton of a temple guard who fell defending the Ashvale sanctum.",
               "material": "bone",
               "hp": 10,
               "max_hp": 10,
               "fixed": false,
               "removed": false,
-              "contents": []
+              "contents": [],
+              "knowledge": {
+                "guardian": {
+                  "question": "What guards the Crown fragment in these ruins?",
+                  "answer": "Our former captain walks as a wight in the inner sanctum, clutching the first fragment."
+                },
+                "door_key": {
+                  "question": "How do we open the locked temple door?",
+                  "answer": "I dropped the brass key by the western pillar when the dead rose."
+                },
+                "traps": {
+                  "question": "Are there traps ahead?",
+                  "answer": "Watch the side passage—a concealed pressure plate triggers falling stone."
+                }
+              }
             }
           ]
         }
@@ -956,7 +1074,49 @@
           "item_id": "potion_greater_healing"
         }
       ],
-      "event_table": "dungeon_events"
+      "event_table": "dungeon_events",
+      "tactical_rooms": {
+        "1": {
+          "id": "lost_crown:caverns_of_gloom:1",
+          "name": "Gloom scout hollow",
+          "ceiling_feet": 15,
+          "cells": [[-3,0],[-3,1],[-2,-1],[-2,0],[-2,1],[-1,-1],[-1,0],[-1,1],[0,0],[1,0],[2,0]],
+          "walls": [],
+          "exits": [[-3,0]],
+          "party_spawns": [[-3,0],[-3,1],[-2,-1],[-2,0]],
+          "monster_spawns": [],
+          "encounter_monsters": [],
+          "objects": [
+            {
+              "id": "gloom_scout_remains",
+              "name": "Remains of a Thornhaven scout",
+              "kind": "remains",
+              "position": [-1, 0],
+              "body_creature_type": "humanoid",
+              "size": "Medium",
+              "remains": "bones",
+              "preserved_until": 0,
+              "description": "The weathered bones of a scout who tracked the goblin raiders into the Caverns of Gloom.",
+              "material": "bone",
+              "hp": 10,
+              "max_hp": 10,
+              "fixed": false,
+              "removed": false,
+              "contents": [],
+              "knowledge": {
+                "chieftain": {
+                  "question": "Who holds the second Crown fragment?",
+                  "answer": "Chief Skullcrush keeps it strapped behind his iron buckler in the deepest cavern."
+                },
+                "hazards": {
+                  "question": "What dangers lurk in these tunnels?",
+                  "answer": "Acidic oozes cling to the damp ledges and giant spiders nest above the narrow bridges."
+                }
+              }
+            }
+          ]
+        }
+      }
     },
     "tower_of_the_lich": {
       "name": "Tower of the Lich",
@@ -980,7 +1140,49 @@
           "item_id": "crown_fragment"
         }
       ],
-      "event_table": "dungeon_events"
+      "event_table": "dungeon_events",
+      "tactical_rooms": {
+        "1": {
+          "id": "lost_crown:tower_of_the_lich:1",
+          "name": "Tower entry hall",
+          "ceiling_feet": 20,
+          "cells": [[-3,0],[-3,1],[-2,-1],[-2,0],[-2,1],[-1,-1],[-1,0],[-1,1],[0,0],[1,0],[2,0]],
+          "walls": [],
+          "exits": [[-3,0]],
+          "party_spawns": [[-3,0],[-3,1],[-2,-1],[-2,0]],
+          "monster_spawns": [],
+          "encounter_monsters": [],
+          "objects": [
+            {
+              "id": "tower_adventurer_remains",
+              "name": "Remains of a fallen adventurer",
+              "kind": "remains",
+              "position": [-1, 0],
+              "body_creature_type": "humanoid",
+              "size": "Medium",
+              "remains": "bones",
+              "preserved_until": 0,
+              "description": "The skeletal remains of an earlier adventurer who reached the threshold of the Lich King's tower.",
+              "material": "bone",
+              "hp": 10,
+              "max_hp": 10,
+              "fixed": false,
+              "removed": false,
+              "contents": [],
+              "knowledge": {
+                "lich": {
+                  "question": "What waits at the top of the tower?",
+                  "answer": "The Lich King weaves necromancy at the summit, guarding the third fragment to reforge the Crown."
+                },
+                "weakness": {
+                  "question": "How did your company fall?",
+                  "answer": "His wight captains drained our vitality before we ever reached his sanctum—bring radiant steel and restoration."
+                }
+              }
+            }
+          ]
+        }
+      }
     }
   }
 }

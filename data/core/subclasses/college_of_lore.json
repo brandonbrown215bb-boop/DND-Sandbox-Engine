@@ -1,0 +1,70 @@
+{
+  "id": "college_of_lore",
+  "name": "College of Lore",
+  "class_id": "bard",
+  "description": "Bards of the College of Lore collect spells and secrets from diverse sources, using sharp wit and broad study to expose corruption and unravel foes' confidence.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "college_of_lore_bonus_proficiencies",
+        "name": "Bonus Proficiencies",
+        "description": "You gain proficiency with three skills of your choice.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "skill_proficiency_choice",
+            "count": 3,
+            "options": [
+              "Acrobatics",
+              "Animal Handling",
+              "Arcana",
+              "Athletics",
+              "Deception",
+              "History",
+              "Insight",
+              "Intimidation",
+              "Investigation",
+              "Medicine",
+              "Nature",
+              "Perception",
+              "Performance",
+              "Persuasion",
+              "Religion",
+              "Sleight of Hand",
+              "Stealth",
+              "Survival"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      },
+      {
+        "id": "college_of_lore_cutting_words",
+        "name": "Cutting Words",
+        "description": "When a creature that you can see within 60 feet of yourself makes a damage roll or succeeds on an ability check or attack roll, you can take a Reaction to expend one use of your Bardic Inspiration; roll your Bardic Inspiration die, and subtract the number rolled from the creature's roll, reducing the damage or potentially turning the success into a failure.",
+        "type": "active",
+        "action_cost": "reaction",
+        "effects": [
+          {
+            "type": "reaction",
+            "trigger": "on_creature_roll",
+            "range_feet": 60,
+            "requires_sight": true,
+            "consumes_resource": "bard_bardic_inspiration",
+            "subtract_bardic_die": true,
+            "applies_to": [
+              "damage_roll",
+              "ability_check",
+              "attack_roll"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-partial"
+      }
+    ]
+  }
+}

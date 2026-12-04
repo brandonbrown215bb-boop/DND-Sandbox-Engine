@@ -121,8 +121,8 @@ exact.
 | 33 | 29 + 56 | [Barriers + swallowing/cargo](docs/planning/vocabulary-slices.md#step-33-barriers-and-combat-containment) *(implemented and verified in logic suite, awaiting owner playtest)* | 13 | 556 |
 | 34 | 33 + 59 | [Thrown items/Net/potions + spellbooks](docs/planning/vocabulary-slices.md#step-34-thrown-items-net-potions-and-spellbooks) *(implemented and verified in logic suite, awaiting owner playtest)* | 13 | 569 |
 | 35 | 15 + 18 | [Smites + Deflect Attacks](docs/planning/vocabulary-slices.md#step-35-smites-and-deflect-attacks) *(implemented and verified in logic suite, awaiting owner playtest)* | 13 | 582 |
-| 36 | 69 | Companion origins and recruitment | 5 | 587 |
-| 37 | 34 | Potion mixing | 4 | 591 |
+| 36 | 69 | [Companion origins and recruitment](docs/planning/vocabulary-slices.md#step-36-companion-origins-and-recruitment) *(implemented and verified in logic suite, awaiting owner playtest)* | 5 | 587 |
+| 37 | 34 | [Potion mixing](docs/planning/vocabulary-slices.md#step-37-potion-mixing) *(implemented and verified in logic suite, awaiting owner playtest)* | 4 | 591 |
 | 38 | 45 | [Stored casts](docs/planning/vocabulary-slices.md#step-38-stored-casts) *(implemented and verified in logic suite, awaiting owner playtest)* | 3 | 594 |
 | 39 | 12 + 16 + 17 | [Repeat saves, copy damage, heal from damage](docs/planning/vocabulary-slices.md#step-39-repeat-saves-copy-damage-and-heal-from-damage) *(implemented and verified in logic suite, awaiting owner playtest)* | 4 | 598 |
 | — | 70, 71 | Catalog promotion, then the full creation-to-finale run *(one-seat route reached completion with all milestones and fragments; the route, combat and HUD defects from the [journey follow-up](docs/planning/vocabulary-slices.md#crown-journey-follow-up) are fixed in code and covered by logic checks, awaiting live re-playtest)* | final checks | — |
@@ -131,27 +131,20 @@ A late step can still be worth pulling forward when you want it for play
 rather than for content count. Smites (step 35) and species (step 31) are the
 obvious candidates.
 
-[Step 27's bounded fall and phase work](docs/planning/vocabulary-slices.md#step-27-falling-and-phase)
-leaves multi-creature Feather Fall, timed descent and Monk Slow Fall Reaction
-open (tracked in [Loose ends](#loose-ends-that-arent-cxm-items)).
+[Step 27's bounded fall and phase work](docs/planning/vocabulary-slices.md#step-27-falling-and-phase) previously left multi-creature Feather Fall, timed descent and Monk Slow Fall Reaction open; those follow-ups are now implemented and verified in the logic suite ([Wave 3 loose ends](docs/planning/vocabulary-slices.md#wave-3-loose-ends), awaiting owner playtest).
 
 
 ## Loose ends that aren't CXM items
 
-- **Subclasses:** Bard and Druid have none yet; Paladin has only Oath of Devotion level 3 (oath spells and Sacred Weapon).
+- **Subclasses:** *(implemented and verified in logic suite, awaiting owner playtest)* Bard (`college_of_lore` L3), Druid (`circle_of_the_land` L3–5) and Paladin (`oath_of_devotion` L5 oath spells added to L3) are loaded; all 12 core SRD classes now have subclasses through level 5 ([Wave 3 loose ends](docs/planning/vocabulary-slices.md#wave-3-loose-ends)).
 - **Spells left partial:** Bestow Curse and Calm Emotions' per-recipient
   scope. Per-spell status:
   [spell status](docs/mechanics/spell-status.md).
-- **Crown corpse questions (campaign filler, do before CXM-70/71):** write a few
-  remains in Crown dungeons with `knowledge` questions and answers so Speak with
-  Dead has something to say. Needs your call on what each corpse knows.
+- **Crown corpse questions:** *(implemented and verified in logic suite, awaiting owner playtest)* authored `Speak with Dead` corpse `knowledge` Q&As added across all three Crown dungeons (`fallen_guard_bones` in Ashvale, `gloom_scout_remains` in Gloom, `tower_adventurer_remains` in Tower of the Lich; see [Step 36](docs/planning/vocabulary-slices.md#step-36-companion-origins-and-recruitment)).
 - **Content corrections:** the complete class starting packages.
 - **Container volume** isn't enforced (only weight is). We chose that on
   purpose, so leave it until something in Crown needs it.
-- **Falling follow-ups (from Steps 27/29):** multi-creature Feather Fall (up to
-  five falling creatures on one cast), sustained 60-foot-per-round timed descent
-  with expiry before landing, and the Monk Slow Fall Reaction (`5 × Monk level`
-  damage reduction).
+- **Falling follow-ups (from Steps 27/29):** *(implemented and verified in logic suite, awaiting owner playtest)* multi-creature slow-descent Reaction (up to five falling creatures within 60 ft on one cast), sustained 60-foot-per-round timed descent with mid-air expiry, and data-driven Monk Slow Fall Reaction (`5 × class level` damage reduction) are implemented in `FallRules` ([Wave 3 loose ends](docs/planning/vocabulary-slices.md#wave-3-loose-ends)).
 
 ## Decisions waiting on you
 

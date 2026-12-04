@@ -44,6 +44,25 @@
         "rules_source": "dnd-2024-srd-5.2.1",
         "rules_status": "2024-partial"
       }
+    ],
+    "5": [
+      {
+        "id": "oath_of_devotion_spells_5",
+        "name": "Oath of Devotion Spells (Level 5)",
+        "description": "You always have Aid and Zone of Truth prepared.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "always_prepared_spells",
+            "spells": [
+              "aid",
+              "zone_of_truth"
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-supported"
+      }
     ]
   }
 }

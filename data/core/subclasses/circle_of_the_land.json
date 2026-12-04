@@ -1,0 +1,134 @@
+{
+  "id": "circle_of_the_land",
+  "name": "Circle of the Land",
+  "class_id": "druid",
+  "description": "The Circle of the Land comprises mystics and sages who safeguard ancient knowledge and rites, drawing magic from arid, polar, temperate, or tropical biomes.",
+  "rules_source": "dnd-2024-srd-5.2.1",
+  "rules_status": "2024-gameplay-partial",
+  "features_by_level": {
+    "3": [
+      {
+        "id": "circle_of_the_land_spells",
+        "name": "Circle of the Land Spells",
+        "description": "Whenever you finish a Long Rest, choose one type of land: arid, polar, temperate, or tropical. You always have the Circle spells listed for your Druid level and lower prepared.",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "always_prepared_spells",
+            "default_land": "arid",
+            "replacement_boundary": "long_rest",
+            "spells": [
+              "blur",
+              "burning_hands",
+              "fire_bolt"
+            ],
+            "land_options": {
+              "arid": [
+                "blur",
+                "burning_hands",
+                "fire_bolt"
+              ],
+              "polar": [
+                "fog_cloud",
+                "hold_person",
+                "ray_of_frost"
+              ],
+              "temperate": [
+                "misty_step",
+                "shocking_grasp",
+                "sleep"
+              ],
+              "tropical": [
+                "acid_splash",
+                "ray_of_sickness",
+                "web"
+              ]
+            }
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-partial"
+      },
+      {
+        "id": "circle_of_the_land_lands_aid",
+        "name": "Land's Aid",
+        "description": "As a Magic action, expend a use of your Wild Shape and choose a point within 60 feet. Each creature of your choice in a 10-foot-radius Sphere centered on that point must make a Constitution saving throw against your spell save DC, taking 2d6 Necrotic damage on a failed save or half as much on a success. One creature of your choice in that area regains 2d6 Hit Points.",
+        "type": "active",
+        "executor": "class_feature",
+        "target": "area",
+        "shape": "sphere",
+        "range_feet": 60,
+        "area_radius_feet": 10,
+        "action_cost": "magic_action",
+        "resource_id": "druid_wild_shape_uses",
+        "resource_cost": 1,
+        "save_ability": "CON",
+        "dc_ability": "WIS",
+        "effects": [],
+        "steps": [
+          {
+            "id": "lands_aid_save",
+            "type": "save",
+            "save": "CON"
+          },
+          {
+            "id": "lands_aid_damage",
+            "type": "damage",
+            "gate": "always",
+            "gate_step": "lands_aid_save",
+            "damage": "2d6",
+            "damage_type": "necrotic",
+            "half_on_save": true
+          },
+          {
+            "id": "lands_aid_heal",
+            "type": "effect",
+            "gate": "always",
+            "effects": [
+              {
+                "type": "heal",
+                "value": "2d6"
+              }
+            ]
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-partial"
+      }
+    ],
+    "5": [
+      {
+        "id": "circle_of_the_land_spells_5",
+        "name": "Circle of the Land Spells (Level 5)",
+        "description": "At Druid level 5, your chosen land adds its 3rd-level Circle spell to your always-prepared spells (Arid: Fireball, Polar: Sleet Storm, Temperate: Lightning Bolt, Tropical: Stinking Cloud).",
+        "type": "passive",
+        "effects": [
+          {
+            "type": "always_prepared_spells",
+            "default_land": "arid",
+            "replacement_boundary": "long_rest",
+            "spells": [
+              "fireball"
+            ],
+            "land_options": {
+              "arid": [
+                "fireball"
+              ],
+              "polar": [
+                "sleet_storm"
+              ],
+              "temperate": [
+                "lightning_bolt"
+              ],
+              "tropical": [
+                "stinking_cloud"
+              ]
+            }
+          }
+        ],
+        "rules_source": "dnd-2024-srd-5.2.1",
+        "rules_status": "2024-partial"
+      }
+    ]
+  }
+}

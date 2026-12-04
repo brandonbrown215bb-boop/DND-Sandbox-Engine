@@ -40,7 +40,8 @@ func initialize_campaign_companions(companion_data: Dictionary) -> void:
 			str(record.get("name", companion_id)),
 			str(record.get("race_id", "human")),
 			str(record.get("class_id", "fighter")),
-			record.get("ability_scores", {})
+			record.get("ability_scores", {}),
+			record
 		)
 
 
@@ -134,17 +135,107 @@ func register_player_character(seat_index: int, character: Character) -> bool:
 	return true
 
 
-func create_companion(companion_id: String, companion_name: String, race_id: String, class_id: String, scores: Dictionary) -> Character:
+func create_companion(companion_id: String, companion_name: String, race_id: String, class_id: String, scores: Dictionary, origin_spec: Dictionary = {}) -> Character:
 	if companion_id.is_empty() or companion_roster.has(companion_id):
 		return null
 	var character := Character.new()
+	var background_id := str(origin_spec.get("background_id", ""))
+	var equipment_choice := str(origin_spec.get("starting_equipment_choice", "equipment"))
+	var creation_choices := _build_companion_creation_choices(class_id, race_id, origin_spec)
+	var background_choices := _build_companion_background_choices(background_id, origin_spec)
+	var origin_feat_picks: Variant = origin_spec.get("origin_feat_picks", null)
+
 	var ability_scores := AbilityScores.new()
 	ability_scores.from_dict(scores)
-	character.initialize(companion_name, race_id, class_id, ability_scores)
+	if not background_id.is_empty():
+		# Companions declare their final fixed ability scores. Subtract the
+		# background's legal ability increases before Character.initialize so
+		# the background is recorded cleanly without double-applying ASIs or
+		# stacking legacy species bonuses.
+		for ability in background_choices.get("abilities", {}):
+			var key := str(ability)
+			var delta := int(background_choices["abilities"][ability])
+			ability_scores.set_score(key, maxi(1, ability_scores.get_permanent_score(key) - delta))
+
+	character.initialize(
+		companion_name,
+		race_id,
+		class_id,
+		ability_scores,
+		equipment_choice,
+		creation_choices,
+		background_id,
+		background_choices,
+		origin_feat_picks
+	)
+	if character.class_id.is_empty():
+		var fallback_scores := AbilityScores.new()
+		fallback_scores.from_dict(scores)
+		character.initialize(companion_name, race_id, class_id, fallback_scores)
+
+	if SpeciesRules.is_2024_species(race_id) and not SpeciesRules.has_species_state(character):
+		var species_choices := _build_companion_species_choices(race_id, origin_spec, character)
+		SpeciesRules.apply_creation(character, species_choices)
+
 	_ensure_character_id(character, companion_id)
-	companion_roster[companion_id] = {"state": "available", "character_id": character.character_id}
+	var roster_entry := {"state": "available", "character_id": character.character_id}
+	var planned_subclass := str(origin_spec.get("subclass_id", ""))
+	if not planned_subclass.is_empty():
+		roster_entry["subclass_id"] = planned_subclass
+	var spell_progression: Variant = origin_spec.get("spell_progression", {})
+	if spell_progression is Dictionary and not spell_progression.is_empty():
+		roster_entry["spell_progression"] = spell_progression.duplicate(true)
+	companion_roster[companion_id] = roster_entry
 	characters[character.character_id] = character
 	return character
+
+
+func get_companion_planned_subclass(companion_id: String) -> String:
+	if companion_roster.has(companion_id):
+		var stored := str(companion_roster[companion_id].get("subclass_id", ""))
+		if not stored.is_empty():
+			return stored
+	var campaign_record: Variant = GameManager.active_campaign.get("companions", {}).get(companion_id, {})
+	if campaign_record is Dictionary:
+		return str(campaign_record.get("subclass_id", ""))
+	return ""
+
+
+func get_companion_spell_progression(companion_id: String) -> Dictionary:
+	if companion_roster.has(companion_id):
+		var stored: Variant = companion_roster[companion_id].get("spell_progression", {})
+		if stored is Dictionary and not stored.is_empty():
+			return stored.duplicate(true)
+	var campaign_record: Variant = GameManager.active_campaign.get("companions", {}).get(companion_id, {})
+	if campaign_record is Dictionary and campaign_record.get("spell_progression") is Dictionary:
+		return campaign_record["spell_progression"].duplicate(true)
+	return {}
+
+
+## Apply level-gated companion progression (planned subclass at subclass_level
+## and 2024 species total-level grants) without replaying creation packages or ASIs.
+func sync_companion_progression(companion_id: String) -> bool:
+	var character := get_companion_character(companion_id)
+	if character == null:
+		return false
+	if SpeciesRules.is_2024_species(character.race_id):
+		SpeciesRules.sync_for_level(character)
+	var subclass_level := int(DataLoader.get_character_class(character.class_id).get("subclass_level", 3))
+	if character.level >= subclass_level and character.subclass_id.is_empty():
+		var planned := get_companion_planned_subclass(companion_id)
+		if not planned.is_empty():
+			ClassProgression.choose_subclass(character, planned)
+	return true
+
+
+func advance_companion_level(companion_id: String) -> bool:
+	var character := get_companion_character(companion_id)
+	if character == null:
+		return false
+	var previous_level := character.level
+	character.level_up()
+	sync_companion_progression(companion_id)
+	return character.level > previous_level
 
 
 func recruit_companion(companion_id: String, seat_index: int = 0) -> bool:
@@ -153,20 +244,26 @@ func recruit_companion(companion_id: String, seat_index: int = 0) -> bool:
 	var record: Dictionary = companion_roster[companion_id]
 	if str(record.get("state", "")) == "recruited":
 		return false
+	var character_id := str(record.get("character_id", ""))
+	if character_id.is_empty() or not characters.has(character_id):
+		return false
+	if _is_character_slotted(character_id):
+		return false
 	var slot := _first_empty_slot()
 	if slot.is_empty():
 		return false
-	var character_id := str(record.get("character_id", ""))
-	if not characters.has(character_id):
-		return false
+	var slot_id := str(slot.get("slot_id", ""))
 	slot["character_id"] = character_id
 	slot["occupied"] = true
 	slot["is_companion"] = true
 	record["state"] = "recruited"
 	companion_roster[companion_id] = record
-	if seat_index < 0 or seat_index >= PlayerManager.get_player_count():
-		seat_index = PlayerManager.active_player_index
-	PlayerManager.assign_party_slot(seat_index, slot.get("slot_id", ""))
+	if PlayerManager.get_player_count() > 0:
+		if seat_index < 0 or seat_index >= PlayerManager.get_player_count():
+			seat_index = clampi(PlayerManager.active_player_index, 0, PlayerManager.get_player_count() - 1)
+		for player_index in PlayerManager.get_player_count():
+			PlayerManager.unassign_party_slot(player_index, slot_id)
+		PlayerManager.assign_party_slot(seat_index, slot_id)
 	_append_unique(GameManager.recruited_companions, companion_id)
 	party_changed.emit()
 	return true
@@ -209,7 +306,7 @@ func replace_companion(outgoing_id: String, incoming_id: String, seat_index: int
 	var slot_id := get_companion_slot_id(outgoing_id)
 	var slot := _get_slot(slot_id)
 	var incoming_character_id := str(incoming.get("character_id", ""))
-	if slot.is_empty() or not characters.has(incoming_character_id):
+	if slot.is_empty() or incoming_character_id.is_empty() or not characters.has(incoming_character_id) or _is_character_slotted(incoming_character_id):
 		return false
 	var previous_owner := PlayerManager.get_player_for_party_slot(slot_id)
 	if seat_index < 0 or seat_index >= PlayerManager.get_player_count():
@@ -241,9 +338,9 @@ func dismiss_companion(companion_id: String) -> bool:
 	var character_id := str(record.get("character_id", ""))
 	for slot in party_slots:
 		if slot.get("character_id", "") == character_id:
-			var owner := PlayerManager.get_player_for_party_slot(slot.get("slot_id", ""))
-			if owner >= 0:
-				PlayerManager.unassign_party_slot(owner, slot.get("slot_id", ""))
+			var slot_id := str(slot.get("slot_id", ""))
+			for player_index in PlayerManager.get_player_count():
+				PlayerManager.unassign_party_slot(player_index, slot_id)
 			slot["character_id"] = ""
 			slot["occupied"] = false
 			slot["is_companion"] = false
@@ -388,6 +485,83 @@ func deserialize(data: Dictionary) -> void:
 				character.character_id = str(character_id)
 			characters[str(character_id)] = character
 	companion_roster = data.get("companion_roster", {}).duplicate(true)
+
+
+func count_active_item(item_id: String) -> int:
+	if item_id.is_empty():
+		return 0
+	var total := 0
+	for character in get_active_characters():
+		if character != null and character.inventory != null:
+			total += character.inventory.count_item(item_id)
+	return total
+
+
+func get_active_item_holders(item_id: String) -> Array[Character]:
+	var holders: Array[Character] = []
+	if item_id.is_empty():
+		return holders
+	for character in get_active_characters():
+		if character != null and character.inventory != null and character.inventory.count_item(item_id) > 0:
+			holders.append(character)
+	return holders
+
+
+func _is_character_slotted(character_id: String) -> bool:
+	if character_id.is_empty():
+		return false
+	for slot in party_slots:
+		if bool(slot.get("occupied", false)) and str(slot.get("character_id", "")) == character_id:
+			return true
+	return false
+
+
+func _build_companion_creation_choices(class_id: String, race_id: String, origin_spec: Dictionary) -> Dictionary:
+	if not ClassProgression.uses_creation_choices(class_id):
+		return {}
+	var choices := ClassProgression.default_creation_choices(class_id, race_id)
+	var explicit_skills: Variant = origin_spec.get("skills", [])
+	if explicit_skills is Array and not explicit_skills.is_empty():
+		var cleaned: Array = []
+		for skill in explicit_skills:
+			cleaned.append(str(skill))
+		choices["skills"] = cleaned
+	var explicit_tools: Variant = origin_spec.get("tools", [])
+	if explicit_tools is Array and not explicit_tools.is_empty():
+		var cleaned_tools: Array = []
+		for tool_id in explicit_tools:
+			cleaned_tools.append(str(tool_id))
+		choices["tools"] = cleaned_tools
+	choices["equipment"] = str(origin_spec.get("starting_equipment_choice", "equipment"))
+	return choices
+
+
+func _build_companion_background_choices(background_id: String, origin_spec: Dictionary) -> Dictionary:
+	if background_id.is_empty():
+		return {}
+	var explicit: Variant = origin_spec.get("background_choices", {})
+	if explicit is Dictionary and not explicit.is_empty():
+		return explicit.duplicate(true)
+	var data := DataLoader.get_background(background_id)
+	if data.is_empty():
+		return {}
+	var spreads := BackgroundRules.ability_spreads(background_id)
+	var abilities: Dictionary = spreads[0].duplicate(true) if not spreads.is_empty() else {}
+	var tool_contract: Dictionary = data.get("tool_choices", {})
+	var tools: Array = tool_contract.get("from", []).slice(0, int(tool_contract.get("pick", 0)))
+	return {"abilities": abilities, "tools": tools, "equipment": "gold"}
+
+
+func _build_companion_species_choices(race_id: String, origin_spec: Dictionary, character: Character) -> Dictionary:
+	var resolved := SpeciesRules.default_choices(race_id, character.skill_proficiencies, character.origin_feat)
+	var explicit: Variant = origin_spec.get("species_choices", {})
+	if explicit is Dictionary:
+		for key in explicit:
+			resolved[str(key)] = explicit[key]
+	var lineage := str(origin_spec.get("species_lineage", ""))
+	if not lineage.is_empty() and str(resolved.get("lineage", "")).is_empty():
+		resolved["lineage"] = lineage
+	return resolved
 
 
 func _ensure_character_id(character: Character, fallback: String) -> void:
