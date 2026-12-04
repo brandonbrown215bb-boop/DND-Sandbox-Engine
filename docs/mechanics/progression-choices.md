@@ -109,8 +109,7 @@ ruling rather than a consequence of the SRD Material clause. Priced/consumed mat
 their exact-copy and free-hand rules; a stowed focus or plain weapon does not
 count. The focus is a Quarterstaff for Shillelagh, True Strike and Topple
 through its `weapon_kind` (CXM-10; see
-[spell materials and focus](spell-materials-and-focus.md)). See
-[the evidence](../reviews/druidic-focus-sickle.md).
+[spell materials and focus](spell-materials-and-focus.md)).
 
 PR C class skills (SRD 5.2.1 Core Traits; `srd.txt` lines): Barbarian 2 of 6
 (1735-1737), Fighter 2 of 9 (2844-2848), Paladin 2 of 6 (3177-3181), Ranger 3

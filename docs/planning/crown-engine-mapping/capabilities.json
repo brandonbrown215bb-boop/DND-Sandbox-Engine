@@ -133,7 +133,7 @@
         "gameplay_proof"
       ],
       "state": "planning_only",
-      "validation": "No background host exists (src/ui/character_creation/character_creation.gd:628: no background step yet). The four SRD backgrounds are written only as candidates in preparation/crown-characters/backgrounds. Their origin feats (Alert, Magic Initiate, Savage Attacker) are not loaded. Moved forward because every new character needs it.",
+      "validation": "No background host exists (src/ui/character_creation/character_creation.gd:628: no background step yet). The four SRD backgrounds are written only as candidates in _staging/preparation/crown-characters/backgrounds. Their origin feats (Alert, Magic Initiate, Savage Attacker) are not loaded. Moved forward because every new character needs it.",
       "engine_state": "partial_contract_missing_or_unverified_named_hosts",
       "proof_state": "No gameplay acceptance performed here; reuse only the registry's named verified boundaries.",
       "conditional_prerequisites": {

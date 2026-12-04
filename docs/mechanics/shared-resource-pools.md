@@ -64,8 +64,8 @@ additional payments or effects on a recovery option, native resource conversion,
 random/time recovery and catalog conversion. Existing native Initiative
 features retain their current routes. Neutral and renamed fixtures are in
 `data/fixtures/batch_n_recovery.json`; production evidence and review handoff
-are in the [builder report](../../.artifacts/planning/vocabulary-reports/batch-N-build-validation.md).
-[Independent review](../../.artifacts/planning/vocabulary-reports/batch-N-review.md)
+are in the builder report.
+Independent review
 accepts S-062 as VS-62 within this boundary. This does not certify named native
 class rules or options with secondary payments/effects.
 
@@ -127,7 +127,7 @@ full-save preflight on both player and party records. Captured pools must match
 an authored pool on their owning class/subclass. Their inventories end with
 the exact source. Numeric exchanges/reservations cannot borrow these dice.
 
-[Independent Batch M review](../../.artifacts/planning/vocabulary-reports/batch-M-review.md)
+Independent Batch M review
 accepts S-051 as VS-61 within this boundary.
 Fixtures: `data/fixtures/batch_m_dice.json`. Decisions:
 [ADR-0027](../decisions/0027-captured-source-pool-dice.md). VS-67 adds exact individual
@@ -236,8 +236,8 @@ pool; a tagged grant without its deadline refuses loading. Definitions may
 contain at most one timed numeric grant and one next-hit grant per activation;
 duplicate same-kind operations refuse at loading rather than partially applying
 after payment. See the [historical checkpoint](https://github.com/brandonbrown215bb-boop/DND-Sandbox-Engine/blob/d823423d979f7c566d7511801bd560f5dafb95ee/docs/archive/checkpoints/checkpoint-through-batch-k-2026-10-16.md#accepted-slice--optional-cooldown-after-timed-grant-end-2026-10-13),
-[production scenario](../../.artifacts/tests/2b29a42808f848dcb577f74d69d88500/)
-and [fresh-process probe](../../.artifacts/tests/timed-numeric-cooldown-relaunch-1bd96120f7504b64a3e1933fbe653946/).
+production scenario
+and fresh-process probe.
 
 ## Bounded source-owned timed numeric grant — production validated (2026-10-12)
 
@@ -334,7 +334,7 @@ this checked subset.
 ## Bounded resource exchange — Batch 023 accepted
 
 S-052/S-053 are independently accepted as VS-82/83. The
-[acceptance review](../../.artifacts/planning/vocabulary-reports/batch-021-023-acceptance-review.md)
+acceptance review
 records final 41/0 controls, distinct-process exact inventory/pool recovery and
 eight malformed full-save refusals, plus retained affected logic evidence.
 
@@ -763,14 +763,14 @@ The actual save chooser verifies both predicates and mismatches with distinct
 one-use/two-use sources. Ability-check and weapon/shared-spell attack numeric
 owners reuse the helper; this acceptance adds no new reroll payment policy,
 cross-actor currency, slot exchange or mid-decision save support. See the
-[Batch I review](../../.artifacts/planning/vocabulary-reports/batch-I-review.md)
+Batch I review
 for production receipts, evidence and exact limits.
 
 ## Batch J: round, roll, active-instance limits and numeric payment waiver
 
 S-056/S-057/S-058 extend the **numeric-pool weapon-hit rider**. Independent review
 accepts this bounded host as VS-54/55/56. See
-[the Batch J review](../../.artifacts/planning/vocabulary-reports/batch-J-review.md)
+the Batch J review
 and [ADR-0025](../decisions/0025-source-owned-rider-occurrence-locks.md).
 
 Alongside the existing limits, `use_limit` accepts:

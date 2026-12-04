@@ -347,7 +347,7 @@ BEHAVIORS = {
     "Shape-Shift": "FORM", "Invisibility": "CAST LIFETIME",
     "Magic Resistance": "ROLL", "Swarm": "ACTOR BENEFIT MOVE",
 }
-creatures = ROOT / "docs/planning/preparation/crown-creatures"
+creatures = ROOT / "_staging/preparation/crown-creatures"
 for row in json.loads((creatures / "index.json").read_text(encoding="utf-8"))["candidates"]:
     d = json.loads((creatures / row["path"]).read_text(encoding="utf-8"))
     for i, op in enumerate(d["authored_operations"]):
@@ -355,7 +355,7 @@ for row in json.loads((creatures / "index.json").read_text(encoding="utf-8"))["c
             key = "crown-creatures:" + d["id"]
             CANDIDATES.setdefault(key, {}) .setdefault("operations", {})[str(i)] = BEHAVIORS[op["name"]].split()
 for name in ["crown-equipment", "crown-reachable-items"]:
-    folder = ROOT / "docs/planning/preparation" / name
+    folder = ROOT / "_staging/preparation" / name
     for row in json.loads((folder / "index.json").read_text(encoding="utf-8"))["candidates"]:
         path = folder / row["path"]
         if ".." in row["path"]:

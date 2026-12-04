@@ -574,7 +574,7 @@ The independent Batch E area control additionally selects two same-definition
 combatants across two steps with repeated fire components. The exact `ember`
 component produces sum 11 (rounded once to 5), min 2 and max 5, excluding the
 19-point fire component. See the
-[Batch E review](../../.artifacts/planning/vocabulary-reports/batch-E-review.md).
+Batch E review.
 
 The development fixtures `sandbox:fact_window_neutral` and
 `sandbox:fact_window_renamed` show different nested predicates over this same
@@ -634,7 +634,7 @@ update, or visibility/line-of-sight action occurs as a side effect of reading
 distance. Loaded development consumers and focused checks are in
 `data/fixtures/shared_spells/spells/distance.json` and
 `SharedSpellChecks._distance_predicate_checks`. Production evidence and the exact
-accepted host limits are recorded in the [Batch D review](../../.artifacts/planning/vocabulary-reports/batch-D-review.md).
+accepted host limits are recorded in the Batch D review.
 The source-relative fixture receives an exact existing zone source through the
 internal cast adapter; this adds no generic source picker or authorable lookup by
 definition/name. Instant spells without a located source remain unavailable.
@@ -1371,9 +1371,9 @@ empty/stale/removed/forged sources, and old-completion replay did not grant a
 success or charge a source. A pending fresh choice remained usable after an old
 completion was replayed. The focused scenario also reuses the VS-18/19
 multi-target, Portent and one-time cast-cost evidence; the acceptance log is
-[`failed_save_numeric_bonus_flow`](../../.artifacts/tests/10c21f9d43cd48a0b7016eda80955c6e/)
+`failed_save_numeric_bonus_flow`
 and focused development checks are
-[`978/0`](../../.artifacts/tests/7e616a3d05634cafb29e9cae10a3f05b/).
+`978/0`.
 The legacy save-success form remains supported for the accepted VS-20 route.
 S-092 adds a generic owned outcome operation for rolled shared spell saves and
 actual weapon/shared-spell attacks. A passive feature declares:
@@ -1621,7 +1621,7 @@ actual roll; rejected AI movement/target selection cannot fabricate an action.
 The existing monster spell executor records a committed successful or countered
 cast after resolution. Other native commands and broad attack hosts remain
 uncertified. Exact evidence and limits are in the
-[Batch E review](../../.artifacts/planning/vocabulary-reports/batch-E-review.md).
+Batch E review.
 
 
 ### Grouped final child outcomes (S-044, accepted VS-42)
@@ -1733,9 +1733,9 @@ mismatch, over-limit, duplicate or ineligible recipient grants no exemption.
 The current exemption declaration is supported on flat shared spells, not on
 ordered spell-step payloads. Damage maps are Character-owned passives. This
 subset does not add a general monster-specific map catalog or map arbitrary
-damage/effect steps. See the [Batch H build/validation report](../../.artifacts/planning/vocabulary-reports/batch-H-build-validation.md)
+damage/effect steps. See the Batch H build/validation report
 for the exact production target scenarios and limits.
-The accepted [independent Batch H review](../../.artifacts/planning/vocabulary-reports/batch-H-review.md)
+The accepted independent Batch H review
 records canonical cast/recipient binding, native Evasion priority and final
 production evidence after repairs.
 
@@ -1785,9 +1785,9 @@ rules and non-damage effects do not use this bypass. These policy declarations
 have no resource cost. They reuse the existing save/attack roll, damage request,
 CombatAction and WardRules owners and introduce no saved reservation state.
 
-See the [Batch I build/validation report](../../.artifacts/planning/vocabulary-reports/batch-I-build-validation.md)
+See the Batch I build/validation report
 for original exercised routes and receipts. The accepted
-[independent Batch I review](../../.artifacts/planning/vocabulary-reports/batch-I-review.md)
+independent Batch I review
 records repairs, final production controls, commands/logs and exact limits.
 
 ## Linked incoming damage (Batch 031; VS-107/108 accepted)
@@ -1830,8 +1830,8 @@ the supported Overworld save checkpoint; loading validates the exact spell
 policy and source/recipient relationship. Pending damage decisions remain
 transient. The current link grant fixes the recipient at cast time; this does
 not add a per-hit recipient picker or expand damage hosts. See the
-[Batch 031 build/validation report](../../.artifacts/planning/vocabulary-reports/batch-031-build-validation.md)
-for original builder evidence. The [independent acceptance](../../.artifacts/planning/vocabulary-reports/batch-031-032-acceptance-review.md)
+Batch 031 build/validation report
+for original builder evidence. The independent acceptance
 accepts S-111/S-112 as VS-107/108 and records final repairs and current limits.
 
 ## Incoming replacements and settled countereffects (Batch 032; VS-109/110 accepted)
@@ -1939,8 +1939,8 @@ source/owner/recipient identity and ordinary lifetime rules before party restore
 Root IDs, visited sources, depth, callbacks and consequence receipts are transient
 and do not enter saves. Recovery restores source state without healing, damage,
 acquisition, RNG or a refund. A new incoming occurrence starts a new causal chain.
-See the [build/validation report](../../.artifacts/planning/vocabulary-reports/batch-032-build-validation.md)
-for original builder evidence. [Independent acceptance](../../.artifacts/planning/vocabulary-reports/batch-031-032-acceptance-review.md)
+See the build/validation report
+for original builder evidence. Independent acceptance
 accepts S-113/S-114 as VS-109/110 after the flat knockout and typed-packet
 aftermath repairs; its final controls use a guaranteed-success save to ensure
 healing cannot conceal the zero-HP consequence.
@@ -2027,8 +2027,8 @@ creature history uses the Character path. General revival, forms and destruction
 remain later slices. [Acceptance](https://github.com/brandonbrown215bb-boop/DND-Sandbox-Engine/blob/d823423d979f7c566d7511801bd560f5dafb95ee/docs/reviews/batch-033-acceptance.md) records
 S-117/S-118 as VS-111/112 after independent repair re-review; broad V-020/V-088
 remain partial. Detailed local proof is in
-[the Batch 033 report](../../.artifacts/planning/vocabulary-reports/batch-033-build-validation.md)
-and [post-review repair evidence](../../.artifacts/planning/vocabulary-reports/batch-033-repair-validation.md).
+the Batch 033 report
+and post-review repair evidence.
 
 ## Conversion Batch 002 spell boundary
 

@@ -10028,7 +10028,7 @@ func test_s026_relationship_willingness_flow() -> void:
 	_assert(malformed_refused, "Malformed saved willingness is refused before replacing the live campaign")
 	OS.set_environment("S026_RELATIONSHIP_RELAUNCH_PHASE", "recover")
 	var child_output: Array = []
-	var child_exit := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://src/s026_relationship_relaunch_probe.gd"], child_output, true)
+	var child_exit := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/s026_relationship_relaunch_probe.gd"], child_output, true)
 	OS.set_environment("S026_RELATIONSHIP_RELAUNCH_PHASE", "")
 	var child_text := "\n".join(PackedStringArray(child_output))
 	_assert(child_exit == 0 and child_text.contains("S026 RELAUNCH PASSED"), "Fresh Godot process restores all three actual Character Sheet choices; exit=%d output=%s" % [child_exit, child_text])

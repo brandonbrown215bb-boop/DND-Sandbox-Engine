@@ -27,7 +27,7 @@ $previousPhase = $env:CROWN_TWO_PLAYER_PHASE
 $env:APPDATA = $userData
 $env:LOCALAPPDATA = $userData
 $env:CROWN_TWO_PLAYER_PHASE = "prepare"
-$arguments = @("--headless", "--path", ('"' + $Project + '"'), "--script", "res://src/crown_two_player_relaunch_probe.gd")
+$arguments = @("--headless", "--path", ('"' + $Project + '"'), "--script", "res://tests/crown_two_player_relaunch_probe.gd")
 try {
     $prepare = Start-Process -FilePath $GodotPath -WorkingDirectory $Project -ArgumentList $arguments `
         -RedirectStandardOutput $prepareOut -RedirectStandardError $prepareErr -WindowStyle Hidden -PassThru

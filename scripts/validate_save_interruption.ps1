@@ -31,7 +31,7 @@ $env:GATE3_SAVE_INTERRUPT_MARKER = $marker
 $env:GATE3_SAVE_INTERRUPT_SLOT = "gate3_interrupt"
 $env:GATE3_PHASE = "prepare"
 
-$arguments = @("--headless", "--path", ('"' + $Project + '"'), "--script", "res://src/save_interruption_probe.gd")
+$arguments = @("--headless", "--path", ('"' + $Project + '"'), "--script", "res://tests/save_interruption_probe.gd")
 $prepare = Start-Process -FilePath $GodotPath -WorkingDirectory $Project -ArgumentList $arguments `
     -RedirectStandardOutput $prepareOut -RedirectStandardError $prepareErr -WindowStyle Hidden -PassThru
 

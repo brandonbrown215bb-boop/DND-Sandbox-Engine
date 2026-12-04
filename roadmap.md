@@ -185,7 +185,7 @@ Crown actually needs one specific piece.
   verified limits.
 - [assignments.md](docs/planning/crown-engine-mapping/assignments.md): CXM
   specs. The order lives here, not there.
-- [Preparation candidates](docs/planning/preparation/): written but not yet
+- [Preparation candidates](_staging/preparation/): written but not yet
   loaded class, spell, item, creature and world definitions.
 - [Mechanics](docs/mechanics/README.md) and
   [architecture](docs/architecture/README.md): how the code works now.

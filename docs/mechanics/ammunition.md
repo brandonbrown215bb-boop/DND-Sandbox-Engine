@@ -79,8 +79,8 @@ No general liquids, S-237/S-238 completion, backgrounds or multiclass support is
 required. Loot and bounty payment routes are unchanged.
 
 Source: SRD 5.2.1 Ammunition/Loading, as retained in the equipment
-[source-page extraction](../planning/preparation/crown-equipment/source-pages.json)
-and [Arrow candidate](../planning/preparation/crown-equipment/items/arrows.json).
+[source-page extraction](../../_staging/preparation/crown-equipment/source-pages.json)
+and [Arrow candidate](../../_staging/preparation/crown-equipment/items/arrows.json).
 
 Production checks: `ammunition_flow` and its automatically paired
 `ammunition_reload`, through the supported Windows runner. Raw logs remain in

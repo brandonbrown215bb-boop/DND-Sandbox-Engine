@@ -36,7 +36,6 @@ ActivityHistory="*res://src/autoload/activity_history.gd"
 SaveManager="*res://src/autoload/save_manager.gd"
 Settings="*res://src/autoload/settings.gd"
 CharacterSheet="*res://src/autoload/character_sheet.gd"
-NormalCreationMatrixProbe="*res://src/normal_creation_matrix_probe.gd"
 
 [display]
 

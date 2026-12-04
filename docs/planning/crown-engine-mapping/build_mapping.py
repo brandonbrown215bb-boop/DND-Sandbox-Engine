@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-PREP = ROOT / "docs/planning/preparation"
+PREP = ROOT / "_staging/preparation"
 SETS = ["crown-spells", "crown-characters", "crown-equipment",
         "crown-reachable-items", "crown-creatures", "crown-world"]
 

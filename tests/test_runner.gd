@@ -32,7 +32,7 @@ func _ready() -> void:
 		return
 	print("LOGIC GROUPS: %s" % (", ".join(_logic_groups) if not _logic_groups.is_empty() else "all"))
 	# Card cafa: a registered check file that fails to load or parse turns the run red.
-	var registered_scripts := CheckScriptGate.load_registered("res://src/test_runner.gd")
+	var registered_scripts := CheckScriptGate.load_registered("res://tests/test_runner.gd")
 	for failure in CheckScriptGate.failures(registered_scripts):
 		_assert(false, failure)
 	print("CHECK SCRIPT GATE: %d registered check scripts, %d failed" % [registered_scripts.size(), CheckScriptGate.failures(registered_scripts).size()])
@@ -199,18 +199,18 @@ func _ready() -> void:
 	_run_group("world", func(): LocalRoomChecks.run(_assert))
 	if _logic_groups.is_empty() or "all" in _logic_groups or "combat" in _logic_groups:
 		await Batch035Checks.run_owner_retests(_assert)
-		await preload("res://src/step26_checks.gd").run(self, _assert)
-		await preload("res://src/step27_checks.gd").run(self, _assert)
-		await preload("res://src/step29_checks.gd").run(self, _assert)
+		await preload("res://tests/step26_checks.gd").run(self, _assert)
+		await preload("res://tests/step27_checks.gd").run(self, _assert)
+		await preload("res://tests/step29_checks.gd").run(self, _assert)
 	if _logic_groups.is_empty() or "all" in _logic_groups or "world" in _logic_groups:
 		await Step22Checks.run(self, _assert)
 		await preload("res://src/dungeon/step24_checks.gd").run(self, _assert)
-		await preload("res://src/step25_checks.gd").run(self, _assert)
-		await preload("res://src/step28_checks.gd").run(self, _assert)
+		await preload("res://tests/step25_checks.gd").run(self, _assert)
+		await preload("res://tests/step28_checks.gd").run(self, _assert)
 	_run_group("world", func(): WorldSearchFlow.logic(_assert))
 	_run_group("persistence", _test_activity_history)
 	_run_group("persistence", _test_save_load)
-	_run_group("persistence", func(): preload("res://src/step23_checks.gd").run(_assert))
+	_run_group("persistence", func(): preload("res://tests/step23_checks.gd").run(_assert))
 	_run_group("persistence", func(): PlaytestFixChecks.saved_coordinates(_assert))
 	_run_group("ui", _test_widgets)
 	_run_group("classes", func(): ClassFeatureChecks.run(_assert))
@@ -253,9 +253,9 @@ func _test_check_script_gate() -> void:
 	_assert(names == ["Batch050Checks", "FooChecks"], "cafa: the gate finds each registered check class once (%s)" % str(names))
 	var uncompiled := GDScript.new()
 	uncompiled.source_code = "extends RefCounted\nfunc run(:"
-	var fails := CheckScriptGate.failures({"MissingChecks": null, "BrokenChecks": uncompiled, "Batch050Checks": load("res://src/batch_050_checks.gd")})
+	var fails := CheckScriptGate.failures({"MissingChecks": null, "BrokenChecks": uncompiled, "Batch050Checks": load("res://tests/batch_050_checks.gd")})
 	_assert(fails.size() == 2 and "MissingChecks failed to load" in fails[0] + fails[1] and "BrokenChecks failed to parse" in fails[0] + fails[1], "cafa: a missing script and an uncompiled (unparseable) script both fail the gate; a good one passes: %s" % str(fails))
-	_assert(CheckScriptGate.load_registered("res://src/test_runner.gd").size() >= 20, "cafa: the live runner registers its check classes through the gate")
+	_assert(CheckScriptGate.load_registered("res://tests/test_runner.gd").size() >= 20, "cafa: the live runner registers its check classes through the gate")
 	var probe := ScriptErrorCounter.new()
 	probe._log_error("f", "res://x.gd", 1, "", "engine noise", false, Logger.ERROR_TYPE_ERROR, [])
 	probe._log_error("run", "res://y.gd", 7, "", "Invalid call", false, Logger.ERROR_TYPE_SCRIPT, [])

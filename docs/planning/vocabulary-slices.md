@@ -273,7 +273,7 @@ The [main roadmap](../../roadmap.md#not-in-crown-parked) retains work outside th
 
 ## Count and scope
 
-The final [Crown world/event/object writing pass](preparation/crown-world/README.md)
+The final [Crown world/event/object writing pass](../../_staging/preparation/crown-world/README.md)
 retains 74 non-loaded candidates, full source rules, reused prior candidate sets
 and explicit world/payment blockers. All spell/character candidates have world
 dependency routes. This is a writing boundary only: no slice acceptance, count,
@@ -281,11 +281,11 @@ required behavior or verified runtime boundary changes. The subsequent
 [cross-set mapping](crown-engine-mapping/README.md) selects bounded implementation
 work without changing those boundaries.
 
-The [remaining reachable-item writing pass](preparation/crown-reachable-items/README.md)
+The [remaining reachable-item writing pass](../../_staging/preparation/crown-reachable-items/README.md)
 adds source-pinned shop/reward/material/creation candidates and explicit blockers.
 It changes no engine acceptance, requirements count or verified boundary.
 
-The [Crown package-equipment candidates](preparation/crown-equipment/README.md)
+The [Crown package-equipment candidates](../../_staging/preparation/crown-equipment/README.md)
 record the writing-only boundary for starting packages, six packs, ammunition,
 tools, focuses and background items. Their grouped requirements reuse existing
 slice owners; the pass changes no engine acceptance or verified boundary.
@@ -2480,14 +2480,14 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
 - [x] **VS-01 — Boolean fact eligibility (`V-001`).** Ordered effects combine
   `target.is_source_owner` and `target.is_wounded` with `all`; a full-HP owner
   receives no healing. Other boolean forms and broader fact domains remain
-  outside this production proof. [Evidence](../../.artifacts/tests/873b0c000b234f1a9c52e42ce764df83/shared_spell_p1_flow.stdout.log).
+  outside this production proof. Evidence.
 
 <a id="vs-02"></a>
 
 - [x] **VS-02 — Current source-owner relationship (`V-002`).** The aftermath
   selects and heals the wounded owner of the current spell source. Ally/enemy,
   willingness, charm/mark provenance and distance relations remain open.
-  [Evidence](../../.artifacts/tests/873b0c000b234f1a9c52e42ce764df83/shared_spell_p1_flow.stdout.log).
+  Evidence.
 
 <a id="vs-03"></a>
 
@@ -2495,7 +2495,7 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   exposes one selected Fire component's raw, resolved and actual HP-loss values;
   normal, Resistance, Immunity, Temporary HP and overkill cases are checked.
   Arbitrary target/component combinations, prevented/healed amount selectors
-  and aggregation remain open. [Evidence](../../.artifacts/tests/873b0c000b234f1a9c52e42ce764df83/shared_spell_p1_flow.stdout.log).
+  and aggregation remain open. Evidence.
 
 <a id="vs-04"></a>
 
@@ -2506,8 +2506,8 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   casts work; live caster values update after a pause while the selected slot
   stays captured. Multiclass progression, other class/ability combinations,
   tables, choices, source dice and broader timing policies remain open.
-  [Arithmetic evidence](../../.artifacts/tests/873b0c000b234f1a9c52e42ce764df83/shared_spell_p1_flow.stdout.log),
-  [input/timing evidence](../../.artifacts/tests/e9a7a89073ea49ed96694834ce587c58/shared_spell_p1_flow.stdout.log).
+  Arithmetic evidence,
+  input/timing evidence.
 
 <a id="vs-05"></a>
 
@@ -2516,7 +2516,7 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   component, including after genuine pending-damage resumption. Damage, healing,
   slot and Empowered cost settle once; callback replay refuses. Margins, grouped
   child outcomes and other result gates remain open.
-  [Evidence](../../.artifacts/tests/873b0c000b234f1a9c52e42ce764df83/shared_spell_p1_flow.stdout.log).
+  Evidence.
 
 <a id="vs-06"></a>
 
@@ -2527,8 +2527,8 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   activation; neutral and renamed definitions work. The bounded dice-pool
   extension is checked at its limited VS-10 boundary. Source-acquisition UI,
   broader grant domains and exchanges remain open.
-  [Evidence](../../.artifacts/tests/f53f61526df641ba82bcda1f553010ec/shared_numeric_pool_flow.stdout.log),
-  [later combined regression](../../.artifacts/tests/26038762fe2948a4ad5521fe7eec6432/shared_numeric_pool_flow.stdout.log).
+  Evidence,
+  later combined regression.
 
 <a id="vs-07"></a>
 
@@ -2538,7 +2538,7 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   policy. Start/cancel/refusal, ordinary elapsed time, downed and unrelated pools,
   renamed data and checkpoint reload are checked. Other rest/eligibility
   policies, Hit Dice, rest-start expiry, Initiative/dawn/dusk and cooldowns remain
-  open. [Evidence](../../.artifacts/tests/26038762fe2948a4ad5521fe7eec6432/numeric_pool_rest_recovery_normal_controls_flow.stdout.log).
+  open. Evidence.
 
 <a id="vs-08"></a>
 
@@ -2553,10 +2553,10 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   locked options preserve the base attack and spend no additional use. UI target
   selection and general subscriptions remain open. VS-54/55 extend own-turn,
   round/roll/active-instance scopes below. Earlier combat-turn evidence:
-  [rider scenario](../../.artifacts/tests/31bbd8579b194f46b3589b20a6b96517/shared_combat_use_limits_flow.stdout.log).
+  rider scenario.
   Owner-interval production evidence:
-  [focused scenario](../../.artifacts/tests/9973f2cacd994a55872977a7977104af/shared_combat_use_limits_flow.stdout.log);
-  [727 class checks](../../.artifacts/tests/2cc5aa83b6564b30bfce4e9f36765413).
+  focused scenario;
+  727 class checks.
   These checked slices do not close V-041.
 
 <a id="vs-09"></a>
@@ -2566,8 +2566,8 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   existing allowed checkpoints without reacquisition or replayed rest recovery.
   This is same-process save/load; fresh-process recovery and other rule-state
   payloads remain open. Combat locks stay transient and combat remains unsaveable.
-  [Pool evidence](../../.artifacts/tests/f53f61526df641ba82bcda1f553010ec/shared_numeric_pool_flow.stdout.log),
-  [post-rest evidence](../../.artifacts/tests/26038762fe2948a4ad5521fe7eec6432/numeric_pool_rest_recovery_normal_controls_flow.stdout.log).
+  Pool evidence,
+  post-rest evidence.
 
 <a id="vs-10"></a>
 
@@ -2579,7 +2579,7 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   independent. Existing rest controls recovered counts without rolls, and
   allowed checkpoint reload retained owner/source/definition/die/count/serial
   without reacquisition or recovery replay. This path has no continuation to
-  persist. Evidence: [combined Godot run](../../.artifacts/tests/59351e0151bc4045a0af82b9fe5f073b/shared_dice_pool_flow.stdout.log).
+  persist. Evidence: combined Godot run.
   Source acquisition UI, exchanges, transferable/pre-rolled dice, class dice
   tables, payment-after-success, catalog conversion, fresh-process recovery and
   broader V-038 coverage remain open. See the [pool contract](../mechanics/shared-resource-pools.md#bounded-dice-pool-extension--production-validated-2026-10-12).
@@ -2593,7 +2593,7 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   same-source, another actor's source, removal after selection, replay and forged
   exchange parameters all refused without changing payment/restoration counts.
   Allowed checkpoint reload preserved exchanged counts without reacquisition or
-  replay. Other resource types and policies remain open. [Combined evidence](../../.artifacts/tests/b35a6f698e8f48fb807b4bc82aa808d7/shared_numeric_pool_exchange_flow.stdout.log).
+  replay. Other resource types and policies remain open. Combined evidence.
 
 <a id="vs-12"></a>
 
@@ -2609,8 +2609,8 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   deadline through an allowed checkpoint without replay or lifetime restart;
   malformed full-save preflight refused before session replacement. This proves
   only this numeric self-grant shape, not general condition/effect semantics or
-  arbitrary durable state. [Production scenario](../../.artifacts/tests/dda2fafb854345deb66c201809c18779);
-  [fresh-process recovery and malformed-save probe](../../.artifacts/tests/timed-numeric-grant-relaunch-0f1cceb0b6ac4904b444f1e2482cadb4).
+  arbitrary durable state. Production scenario;
+  fresh-process recovery and malformed-save probe.
 
 <a id="vs-13"></a>
 
@@ -2630,9 +2630,9 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   the live session. Production also checked repeat-hit, exact-source removal,
   staggered expiry and large clock jump. This does not certify general event
   subscriptions, other matchers, generic result facts or arbitrary save state.
-  [Production scenario](../../.artifacts/tests/4370e8a4ce7d4d1291bbdda17786aa86);
-  [fresh-process probe](../../.artifacts/tests/next-melee-hit-grant-relaunch-286d5a6bdb03400eb9acdfab1481088b);
-  [focused class checks](../../.artifacts/tests/662ae1319efa45d790cdebb865ab8861).
+  Production scenario;
+  fresh-process probe;
+  focused class checks.
 
 <a id="vs-14"></a>
 
@@ -2654,8 +2654,8 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   session. Only expiry and voluntary dismissal start a cooldown. Exact-source
   removal clears the active grant without a cooldown; other end reasons are
   unsupported, and this does not establish arbitrary cooldown/event semantics.
-  [Production scenario](../../.artifacts/tests/2b29a42808f848dcb577f74d69d88500);
-  [fresh-process and malformed-save probe](../../.artifacts/tests/timed-numeric-cooldown-relaunch-1bd96120f7504b64a3e1933fbe653946).
+  Production scenario;
+  fresh-process and malformed-save probe.
 
 <a id="vs-15"></a>
 
@@ -2675,9 +2675,9 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   orphan sources were refused by full-save preflight before live replacement.
   Keep-higher is the only replacement policy checked. Replacement-choice UI,
   cross-actor grants, linked effects and broader spell/class domains remain open.
-  [Production scenario](../../.artifacts/tests/6cca603c5a014e8d99288d0843682c46);
-  [fresh-process probe](../../.artifacts/tests/timed-temporary-hp-relaunch-5fd6758079e74199b7c9812a74449492);
-  [focused class checks](../../.artifacts/tests/3882353fdd354207a6b9407d99d84424).
+  Production scenario;
+  fresh-process probe;
+  focused class checks.
 
 <a id="vs-16"></a>
 
@@ -2690,8 +2690,8 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   spend. Empty, duplicate, unsorted, nonnumeric, and dice-input definitions were
   rejected by production loading before cost. An ordinary shared spell used the
   same lookup plus arithmetic evaluator. Dice/source-die tables, choices,
-  multiclass progression, and broader capture policies remain open. [Focused
-  production scenario](../../.artifacts/tests/8b686402e0fb4369b57cd6c75d0e91ca).
+  multiclass progression, and broader capture policies remain open. Focused
+  production scenario.
 
 <a id="vs-17"></a>
 
@@ -2706,7 +2706,7 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   spell-slot cast resumed across three target-save choices, paid once, retained
   outcomes, healed once and refused replay without mutation. Other reducers,
   prevented/healing measures, broad result predicates and durable continuation
-  saving remain open. [Focused production evidence](../../.artifacts/tests/191cf0f3ff60489ba179bd87b546381b).
+  saving remain open. Focused production evidence.
 
 <a id="vs-18"></a>
 
@@ -2725,9 +2725,9 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   released settled chooser/HUD references. This covers one fixed bonus on the
   owner's rolled failed save against a shared spell in the combat HUD host.
   Automatic failures, other roll domains/hosts, cross-actor help, dice bonuses,
-  reaction budgets and general post-roll editing remain open. [Focused production
-  scenario with required bootstrap/parse/boot gates](../../.artifacts/tests/272bc7e14f9d4b3492985d1972f77d19);
-  [focused development checks and clean shutdown](../../.artifacts/tests/64095b1874a54775b27e8d5a19990340).
+  reaction budgets and general post-roll editing remain open. Focused production
+  scenario with required bootstrap/parse/boot gates;
+  focused development checks and clean shutdown.
 
 <a id="vs-19"></a>
 
@@ -2745,8 +2745,8 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   continuation, replay refusal and combat cleanup reuse VS-18's production
   scenario. Other policy conditions, roll domains/hosts, cross-actor choices,
   dice bonuses and general post-roll edits remain open; this does not check V-035
-  as a whole. [Focused production scenario with required gates](../../.artifacts/tests/3c966e9690ae4d388a3eed5322347d26);
-  [development checks](../../.artifacts/tests/1c2d0c5bf36f48eba701714fd518d58c).
+  as a whole. Focused production scenario with required gates;
+  development checks.
 
 <a id="vs-20"></a>
 
@@ -2770,9 +2770,9 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   outcomes without a roll, other roll domains/hosts, cross-actor help, general
   conflict precedence and catalog-wide support remain open; this does not check
   V-013 as a whole. Forced failure and general rolled outcomes are checked in VS-30, including
-  its independently reviewed native-use and source-option conflict repairs. [Focused production scenario with bootstrap/parse/boot
-  gates](../../.artifacts/tests/10c21f9d43cd48a0b7016eda80955c6e);
-  [focused development checks, 978/0](../../.artifacts/tests/7e616a3d05634cafb29e9cae10a3f05b).
+  its independently reviewed native-use and source-option conflict repairs. Focused production scenario with bootstrap/parse/boot
+  gates;
+  focused development checks, 978/0.
 
 <a id="vs-21"></a>
 
@@ -2797,10 +2797,10 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   fixed numeric bonus only. Still-failed conditional payment, decline/cancel
   (beyond the production miss cancellation), other hosts, Opportunity Attacks,
   monster-owned bonuses, and shared-spell attack domains remain open; this does
-  not check V-014/035 as a whole. [Focused production scenario with required
-  gates](../../.artifacts/tests/258a67b64044400b9405460eebfa2cd9);
-  [retained Shield/natural-result development checks, 838/0](../../.artifacts/tests/746d768aa31a42a6944ae8b88a66e613);
-  [latest development checks after canonical Stroke repair, 841/0](../../.artifacts/tests/8545cd6719474f4bb5d1347b933a8299).
+  not check V-014/035 as a whole. Focused production scenario with required
+  gates;
+  retained Shield/natural-result development checks, 838/0;
+  latest development checks after canonical Stroke repair, 841/0.
 
 <a id="vs-22"></a>
 
@@ -2821,9 +2821,9 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   This checks the real combat host for flat/ordered shared-spell attacks and
   fixed numeric bonuses; noninteractive callers retain ordinary resolution.
   Other spell hosts, other attack windows, die bonuses, and catalog-wide
-  support remain open; this does not check V-014/035 as a whole. [Focused
-  production scenario with bootstrap/parse/boot gates](../../.artifacts/tests/41ebf1088d3f45608d4db6798ec5fd4c);
-  [focused spell development checks](../../.artifacts/tests/631f2a31408c41ecbaae002be6161fba).
+  support remain open; this does not check V-014/035 as a whole. Focused
+  production scenario with bootstrap/parse/boot gates;
+  focused spell development checks.
 
 <a id="vs-23"></a>
 
@@ -2854,10 +2854,10 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   the rolled-save, normal player weapon Attack/Extra Attack, and real combat
   flat/ordered shared-spell attack chooser paths. Other save/attack hosts,
   noninteractive callers, other roll windows and broader pool/payment behavior
-  remain open; this does not close V-014/035/038. [Final focused production
-  scenario with bootstrap/parse/boot gates](../../.artifacts/tests/ad3f0ddaaa89478881f5ea2fdee90721);
-  [current spells logic group, 1001/0](../../.artifacts/tests/0a0afca82e60469a944f05278b6dc281);
-  [affected classes group, 849/0](../../.artifacts/tests/0948178dfbd84aefaa58c1d1fe0f6343).
+  remain open; this does not close V-014/035/038. Final focused production
+  scenario with bootstrap/parse/boot gates;
+  current spells logic group, 1001/0;
+  affected classes group, 849/0.
 
 <a id="vs-24"></a>
 
@@ -2879,9 +2879,9 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   EventDialog host and its explicit task/purpose/tool/source fields. Local-room
   checks, sensory requirements, save purposes, post-roll choices, broader
   free-text interpretation and catalog-wide support remain open; V-003 remains
-  partial. [Focused production scenario with bootstrap/parse/boot gates,
-  37 assertions](../../.artifacts/tests/cb2fd72d5f044643a138bd11ad15f6e7);
-  [focused development checks, 18/0](../../.artifacts/tests/e4b85fd4e79b45f59da411597d342ba5).
+  partial. Focused production scenario with bootstrap/parse/boot gates,
+  37 assertions;
+  focused development checks, 18/0.
 
 <a id="vs-25"></a>
 
@@ -2907,8 +2907,8 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   This certifies only the loaded EventDialog skill-check/choice-check host,
   including explicit ability-only checks. Death Saves, concentration,
   local-room and other check hosts, natural/test rerolls, other outcome edits
-  and broader payment policies remain open; V-014/035 stay partial. [Focused
-  production scenario with bootstrap/parse/boot gates, 69 assertions](../../.artifacts/tests/136995fdd7b64e9d884b127a223518c5).
+  and broader payment policies remain open; V-014/035 stay partial. Focused
+  production scenario with bootstrap/parse/boot gates, 69 assertions.
 
 <a id="vs-26"></a>
 
@@ -2932,9 +2932,9 @@ consumers. Broader V-series requirements stay in the vocabulary checklist.
   and closed receipt. Host re-popup/teardown cancels only its own request.
   This accepts the represented loaded event/choice ability-check host only;
   weapon/save/other check hosts, automatic/no-roll results, old/new selection
-  and further modifier passes remain open. V-089 stays partial. [Final actual
-  controls, 107 assertions and direct Godot exit 0](../../.artifacts/tests/a74c2363968243108dacc86f68a9ff5b/check_context_flow_final);
-  [bootstrap, 185-script parse and boot gates](../../.artifacts/tests/a74c2363968243108dacc86f68a9ff5b).
+  and further modifier passes remain open. V-089 stays partial. Final actual
+  controls, 107 assertions and direct Godot exit 0;
+  bootstrap, 185-script parse and boot gates.
 
 Combined VS-24–26 review closed loaded-record authority, independent no-tool
 context, stale-host awaits, pure reroll preflight, floor/native-bonus ordering,
@@ -2960,9 +2960,9 @@ V-series parents retain their uncovered boundaries.
   effect. This proves only ordered shared-spell step/effect eligibility in that
   combat host; broader bindings, other hosts and V-001 remain open. The known
   integral-JSON-number scalar-healing parser mismatch was reproduced and fixed
-  during batch review; numeric-input regressions now protect this boundary. [Production
-  scenario and required gates](../../.artifacts/tests/0a100c3d32f940e0963733ee0068fb4f);
-  [focused development checks, 1008/0](../../.artifacts/tests/518f20b7b66f4fac89e05da449f01a91).
+  during batch review; numeric-input regressions now protect this boundary. Production
+  scenario and required gates;
+  focused development checks, 1008/0.
 
 <a id="vs-28"></a>
 
@@ -2978,8 +2978,8 @@ V-series parents retain their uncovered boundaries.
   call whose substituted caller actor/target cannot replace the captured host.
   This accepts the combat shared-spell host only; direct resolution lacks
   action/invocation/item-copy bindings, and broader V-001 remains open.
-  [Actual-control scenario and gates](../../.artifacts/tests/8aba2a55df174f94ac708b5f2741b3f5);
-  [focused spells logic, 1017/0](../../.artifacts/tests/ff3da86e36e14e0880de43264b33d92e).
+  Actual-control scenario and gates;
+  focused spells logic, 1017/0.
 
 <a id="vs-29"></a>
 
@@ -2999,10 +2999,10 @@ V-series parents retain their uncovered boundaries.
   S-105 mode provenance and pre-roll Portent natural replacement remained
   distinct: replacement reports `replaced` and does not rewrite the original
   mode. This accepts only the represented EventDialog ability-check route;
-  attacks, saves, other hosts and broader V-012/S-106 remain open. [Direct
-  actual-control run and required gates](../../.artifacts/tests/s091-check-context-direct);
-  [runner token-replacement scenario](../../.artifacts/tests/e7aa7b8b9d2e46fa87bd9cf7d17a2a7b);
-  [focused logic checks, 76/0](../../.artifacts/tests/70b543eec7d9482c8e07fe69dc743dee).
+  attacks, saves, other hosts and broader V-012/S-106 remain open. Direct
+  actual-control run and required gates;
+  runner token-replacement scenario;
+  focused logic checks, 76/0.
 
 <a id="vs-30"></a>
 
@@ -3018,14 +3018,14 @@ V-series parents retain their uncovered boundaries.
   and source provenance; the natural 1/20 remained numeric facts. Automatic/no-roll
   outcomes, canceled Death Saves, other save/attack hosts, cross-actor intervention,
   token replacement and catalog-wide support remain open; V-013 is partial.
-  [Actual-control scenarios and required gates](../../.artifacts/planning/vocabulary-reports/S-092-validation.md);
-  [focused spells logic, 1,033/0](../../.artifacts/tests/995db1031b034800bcda7c69ed3c6129).
+  Actual-control scenarios and required gates;
+  focused spells logic, 1,033/0.
 
   The later review repaired native-use ordering and rejects same-source,
   same-domain numeric/die/outcome conflicts in either declaration order. Actual
   weapon and spell forced-miss controls preserve unused Peerless Aim, while
   source cost and final consequences settle once. Acceptance is restored.
-  [Full logic 3,332/0 and five actual-control scenarios with required gates](../../.artifacts/tests/bf854bf713dc498ab789ec6bb1a6cfe0).
+  Full logic 3,332/0 and five actual-control scenarios with required gates.
 
 <a id="vs-31"></a>
 
@@ -3046,7 +3046,7 @@ V-series parents retain their uncovered boundaries.
   review repaired integral numeric healing/Temporary HP without changing dice,
   dictionary formulas or fractional refusal.
   [Independent review and fixes](https://github.com/brandonbrown215bb-boop/DND-Sandbox-Engine/blob/d823423d979f7c566d7511801bd560f5dafb95ee/docs/reviews/slice-acceptance-2026-10-14.md);
-  [full logic and actual-control evidence](../../.artifacts/tests/bf854bf713dc498ab789ec6bb1a6cfe0).
+  full logic and actual-control evidence.
 
 <a id="vs-32"></a>
 
@@ -3067,9 +3067,9 @@ V-series parents retain their uncovered boundaries.
   window. Review confirms miss exits precede next-hit grant consumption and
   damage-side resource use; no new runtime repair was required. Other hosts,
   cross-actor intervention, no-roll outcomes and Death Saves remain open.
-  [Separate validation](../../.artifacts/planning/vocabulary-reports/S-095-validation.md);
-  [actual controls and required gates](../../.artifacts/tests/e91a49d53fde44b78c95abc6ed5e21b6);
-  [focused spells logic, 1,055/0](../../.artifacts/tests/39c9271a2365442fb58681279caeb6e8).
+  Separate validation;
+  actual controls and required gates;
+  focused spells logic, 1,055/0.
 
 <a id="vs-33"></a>
 
@@ -3087,11 +3087,11 @@ V-series parents retain their uncovered boundaries.
   and malformed/unavailable cases are covered by focused checks; the real
   control exercised `target: same`. This accepts only the loaded ordered
   shared-spell boundary; broader hosts and reducers remain open.
-  [Acceptance reconciliation](../../.artifacts/planning/vocabulary-reports/S-034-acceptance-review.md);
-  [separate validation](../../.artifacts/planning/vocabulary-reports/S-034-validation.md);
-  [retained production run](../../.artifacts/tests/bc96a70df880495695952b3b803bb8b9).
+  Acceptance reconciliation;
+  separate validation;
+  retained production run.
 
-  [Batch C review](../../.artifacts/planning/vocabulary-reports/batch-C-review.md)
+  Batch C review
   retains VS-33 after repairing single-entry list component identities. Explicit
   IDs and type ordinals now survive mapped damage into later authored consumers;
   scalar step-derived identities are unchanged.
@@ -3112,8 +3112,8 @@ V-series parents retain their uncovered boundaries.
   runner had an unrelated post-scenario monster-AI engine error, documented in
   the validation report. Only these loaded ordered shared-spell hosts are
   accepted; grouped gates and wider V-011 remain open.
-  [Separate validation](../../.artifacts/planning/vocabulary-reports/S-043-validation.md);
-  [production and focused evidence](../../.artifacts/tests/41ae6ec7c22a45ee88af9e499e2c4bf0).
+  Separate validation;
+  production and focused evidence.
 
   Batch C retains VS-34. Its combined real-control regression reads the selected
   mapped component only after that target's HP/margin gate qualifies. The clean
@@ -3134,8 +3134,8 @@ V-series parents retain their uncovered boundaries.
   control. Only loaded flat/ordered shared-spell attack/save routes are
   accepted; other hosts, standalone damage/effect steps and S-099 Evasion or
   recipient exemptions remain open.
-  [Separate validation](../../.artifacts/planning/vocabulary-reports/S-098-validation.md);
-  [actual controls and focused checks](../../.artifacts/tests/b0903136f9434f71bc1a18f37082547f).
+  Separate validation;
+  actual controls and focused checks.
 
   Batch C retains VS-35 after rejecting maps without an owning attack/save host
   before payment and repairing Uncanny Dodge's composition with zero/half hit
@@ -3156,8 +3156,8 @@ V-series parents retain their uncovered boundaries.
   and malformed values were refused before live-state replacement. The renamed mark
   consumer uses a generic exact source-owned record; native Hunter's Mark is not
   certified as a per-target source. General factions, social AI, free-text consent and
-  broader V-002 remain open. [Separate validation](../../.artifacts/planning/vocabulary-reports/S-026-validation.md);
-  [actual controls and gates](../../.artifacts/tests/0d5e70835a3d452f865c05e32d30a079).
+  broader V-002 remain open. Separate validation;
+  actual controls and gates.
 
 <a id="vs-37"></a>
 
@@ -3174,9 +3174,9 @@ V-series parents retain their uncovered boundaries.
   The located-source fixture binds an existing zone through the internal cast
   adapter; arbitrary source selection, auras, elevation/path/footprint distance,
   movement and LOS operations remain open.
-  [Independent review](../../.artifacts/planning/vocabulary-reports/batch-D-review.md);
-  [actor/source controls](../../.artifacts/tests/0dbbdd7308fa4fb19050d062172eff2d/shared_distance_predicate_flow.stdout.log);
-  [paused live-range controls](../../.artifacts/tests/b40c4f5c2e8642a0a436c67d7a132c0b/s029_save_context_flow.stdout.log).
+  Independent review;
+  actor/source controls;
+  paused live-range controls.
 
 <a id="vs-38"></a>
 
@@ -3194,8 +3194,8 @@ V-series parents retain their uncovered boundaries.
   original 5 damage once when lost sight forces decline. No new durable state.
   EventDialog sensory additions, other roll hosts, Death Saves/concentration
   choices, general perception and free-text inference remain open.
-  [Independent review](../../.artifacts/planning/vocabulary-reports/batch-D-review.md);
-  [final controls and focused 1131/0 checks](../../.artifacts/tests/b40c4f5c2e8642a0a436c67d7a132c0b).
+  Independent review;
+  final controls and focused 1131/0 checks.
 
 <a id="vs-39"></a>
 
@@ -3210,8 +3210,8 @@ V-series parents retain their uncovered boundaries.
   Narrow monster weapon controls additionally verify refused targets, off-turn
   hit/miss and recording after execution rather than AI intent. Other native
   commands/attack hosts and durable action history remain open. No new rider-lock
-  or source-pool policy. [Final controls and gates](../../.artifacts/tests/f6c4e731558b41bcbf8a8e032836022f);
-  [independent review](../../.artifacts/planning/vocabulary-reports/batch-E-review.md).
+  or source-pool policy. Final controls and gates;
+  independent review.
 
 <a id="vs-40"></a>
 
@@ -3227,8 +3227,8 @@ V-series parents retain their uncovered boundaries.
   verify recovery, 59/60 equality, large jumps and malformed source/quantity/time
   refusal before live replacement. Dictionary-only/unattributed damage,
   arbitrary source/interval selectors and broader durable state remain open.
-  [Recovery](../../.artifacts/tests/s031-damage-history-relaunch-a4de2f85c31a4bcc955ba0e3352b141c);
-  [independent review](../../.artifacts/planning/vocabulary-reports/batch-E-review.md).
+  Recovery;
+  independent review.
 
 <a id="vs-41"></a>
 
@@ -3244,9 +3244,9 @@ V-series parents retain their uncovered boundaries.
   healing 2 and max grants 5 THP. Empowered suspension retains finalized input
   and once-only history/cost/aftermath through replay refusal. Existing VS-17 sum
   and VS-33 component absorption semantics remain. General collections remain open; grouped all/any/count is accepted separately
-  as VS-42 below. [1158/0 logic and passing reducer cases](../../.artifacts/tests/bac96b5e3bfe4657a5778535730d0143)
+  as VS-42 below. 1158/0 logic and passing reducer cases
   (combined runner's old action fixture failed, then passed separately above);
-  [independent review](../../.artifacts/planning/vocabulary-reports/batch-E-review.md).
+  independent review.
 
 <a id="vs-42"></a>
 
@@ -3259,7 +3259,7 @@ V-series parents retain their uncovered boundaries.
   loaded save controls prove count below/at/above, mixed all/any and skipped/empty
   policies; actual attack/Empowered controls prove suspension, final override,
   once-only costs/riders and stale/replay/teardown refusal. No durable fields or
-  arbitrary action composition. [Independent acceptance and retained evidence](../../.artifacts/planning/vocabulary-reports/S-044-acceptance-review.md).
+  arbitrary action composition. Independent acceptance and retained evidence.
 
 <a id="vs-43"></a>
 
@@ -3274,8 +3274,8 @@ V-series parents retain their uncovered boundaries.
   revalidated THP and repeats queries without RNG/payment. Save receipt code and
   existing bonus controls were inspected; no separate actual save-to-formula
   consumer is certified. No transferable dice inventory, new durable fields,
-  progression tables or broad formula hosts. [Independent acceptance, repair and evidence](../../.artifacts/planning/vocabulary-reports/S-036-acceptance-review.md);
-  [final numeric controls/gates](../../.artifacts/tests/917d53e5fbe8475daadd3063d94d888f).
+  progression tables or broad formula hosts. Independent acceptance, repair and evidence;
+  final numeric controls/gates.
 
 <a id="vs-44"></a>
 
@@ -3294,9 +3294,9 @@ V-series parents retain their uncovered boundaries.
   two spent pools, and five malformed full saves refuse. Primary restore is bounded;
   native leveling refuses explicit allocations. No full native multiclass grants/
   slots, leveling UI, transferable dice or broad formula hosts.
-  [Independent Batch F review](../../.artifacts/planning/vocabulary-reports/batch-F-review.md);
-  [final controls/gates](../../.artifacts/tests/cba950a9a99b41b6b80be713053392e0);
-  [fresh-process recovery](../../.artifacts/tests/s037-class-levels-relaunch-9f300cfab84d4205a79debbc85ac3991).
+  Independent Batch F review;
+  final controls/gates;
+  fresh-process recovery.
 
 <a id="vs-45"></a>
 
@@ -3310,8 +3310,8 @@ V-series parents retain their uncovered boundaries.
   and original receipts after source/stat changes without duplicate RNG/payment.
   This domain compares total/DC; attack/save floors, critical/outcome overrides
   and chosen old/new rerolls remain outside it. No new durable state.
-  [Independent Batch G review](../../.artifacts/planning/vocabulary-reports/batch-G-review.md);
-  [36-assertion actual floor controls/gates](../../.artifacts/tests/fea394f5f346441597ea5f630aaceb17).
+  Independent Batch G review;
+  36-assertion actual floor controls/gates.
 
 <a id="vs-46"></a>
 
@@ -3327,8 +3327,8 @@ V-series parents retain their uncovered boundaries.
   progression and actual boon-panel regressions pass. Fresh-process saves retain
   permanent scores, grants and spent pools; malformed saves refuse before mutation.
   No item/aura grant host, form AC or temporary-CON HP adjustment is certified.
-  [Independent review/repairs](../../.artifacts/planning/vocabulary-reports/batch-G-review.md);
-  [40-assertion final protection controls/gates](../../.artifacts/tests/4e2b7113085e4e949bc68efb7698fbfe).
+  Independent review/repairs;
+  40-assertion final protection controls/gates.
 
 <a id="vs-47"></a>
 
@@ -3342,8 +3342,8 @@ V-series parents retain their uncovered boundaries.
   newer selection. Lasting selection/grants/four spent pools survive distinct
   fresh processes; pending menus do not. Fourteen malformed full-save cases reject
   before live replacement. Cross-actor auras and THP replacement remain open.
-  [Independent review and final controls](../../.artifacts/planning/vocabulary-reports/batch-G-review.md);
-  [retained fresh recovery](../../.artifacts/tests/batch-g-relaunch-4dcebe341d684e689b305385bbdd45d4).
+  Independent review and final controls;
+  retained fresh recovery.
 
 <a id="vs-48"></a>
 
@@ -3355,8 +3355,8 @@ V-series parents retain their uncovered boundaries.
   replacement. Source loss before purchase settles the original without an invalid
   keep menu, extra RNG or another consequence. Re-popup/teardown tracks the correct
   pending decision. No new durable state or another actor's intervention.
-  [Independent review/repairs](../../.artifacts/planning/vocabulary-reports/batch-H-review.md);
-  [final review controls and gates](../../.artifacts/tests/f8b8c3ab7e1b4f8e95566d47d68f106f).
+  Independent review/repairs;
+  final review controls and gates.
 
 <a id="vs-49"></a>
 
@@ -3371,8 +3371,8 @@ V-series parents retain their uncovered boundaries.
   supplement mandatory-new save controls. Earlier swings/steps, following damage
   choice and original action/slot/native/source payments settle once. Off-turn,
   exploration, Death Save and concentration choice hosts remain outside this row.
-  [Review and exact commands](../../.artifacts/planning/vocabulary-reports/batch-H-review.md);
-  [47 review + 41 weapon + 54 shared-attack + 31 map assertions](../../.artifacts/tests/f8b8c3ab7e1b4f8e95566d47d68f106f).
+  Review and exact commands;
+  47 review + 41 weapon + 54 shared-attack + 31 map assertions.
 
 <a id="vs-50"></a>
 
@@ -3387,8 +3387,8 @@ V-series parents retain their uncovered boundaries.
   the original save and independent rider mapping intact. Decline spends only
   the original cast. No aura, universal Evasion, monster map catalog or ordered-
   step exemption declaration is certified; new choice state stays transient.
-  [Independent review](../../.artifacts/planning/vocabulary-reports/batch-H-review.md);
-  [final production controls](../../.artifacts/tests/f8b8c3ab7e1b4f8e95566d47d68f106f).
+  Independent review;
+  final production controls.
 
 <a id="vs-51"></a>
 
@@ -3400,7 +3400,7 @@ V-series parents retain their uncovered boundaries.
   Source loss/recreation, replay and teardown leave no charge or hidden lock.
   Shared attack paid flags match actual receipt/pool settlement. Reroll-specific
   payment predicates, cross-actor budgets and other roll hosts remain open.
-  [Review and evidence](../../.artifacts/planning/vocabulary-reports/batch-I-review.md).
+  Review and evidence.
 
 <a id="vs-52"></a>
 
@@ -3412,7 +3412,7 @@ V-series parents retain their uncovered boundaries.
   Initially unavailable formulas refuse before slots/actions/RNG; canonical pending
   Empowered requests settle once and refuse wrong occurrence/stale/replay/teardown.
   Optional paid prevention and other damage hosts remain open.
-  [Review and limits](../../.artifacts/planning/vocabulary-reports/batch-I-review.md).
+  Review and limits.
 
 <a id="vs-53"></a>
 
@@ -3424,7 +3424,7 @@ V-series parents retain their uncovered boundaries.
   caster/target Sphere; ordinary spells remain blocked without costs. Pending
   Empowered policy remains canonical against forged display policy/new occurrences.
   Flat/other prevention, general monster/world damage and paid bypass remain open.
-  [Independent review](../../.artifacts/planning/vocabulary-reports/batch-I-review.md).
+  Independent review.
 
 <a id="vs-54"></a>
 
@@ -3435,7 +3435,7 @@ V-series parents retain their uncovered boundaries.
   Real Attack/hex and off-turn controls preserve exact actor/source/option
   ownership, original Action and pool quantities. Renamed d6 data changes the
   own-turn policy. Other action hosts and general subscriptions remain open.
-  [Independent review and production controls](../../.artifacts/planning/vocabulary-reports/batch-J-review.md).
+  Independent review and production controls.
 
 <a id="vs-55"></a>
 
@@ -3448,7 +3448,7 @@ V-series parents retain their uncovered boundaries.
   before session replacement. Completed hits, including ineligible hits, cannot
   consume later grants through replay; new grants require new hits. Other roll
   hosts and active-effect carriers remain open.
-  [Review, repair and retained recovery evidence](../../.artifacts/planning/vocabulary-reports/batch-J-review.md).
+  Review, repair and retained recovery evidence.
 
 <a id="vs-56"></a>
 
@@ -3459,7 +3459,7 @@ V-series parents retain their uncovered boundaries.
   payment, and still consume the option lock. Renamed data changes parent and die;
   sibling grants cannot waive another source. Payment substitutions, free dice
   inventory and other budgets/hosts remain open.
-  [Independent review and receipts](../../.artifacts/planning/vocabulary-reports/batch-J-review.md).
+  Independent review and receipts.
 
 <a id="vs-57"></a>
 
@@ -3470,7 +3470,7 @@ V-series parents retain their uncovered boundaries.
   Loader refuses malformed count/pick/level values and unsupported fact contexts.
   Neutral and renamed actual controls plus saved predicate/class eligibility
   and fresh-process multi-pick spell recovery pass.
-  [Repairs, review and evidence](../../.artifacts/planning/vocabulary-reports/batch-K-repairs.md).
+  Repairs, review and evidence.
 
 <a id="vs-58"></a>
 
@@ -3482,7 +3482,7 @@ V-series parents retain their uncovered boundaries.
   Actual renamed/stale/replayed controls and eight malformed full-save refusal
   cases pass. General item/cast carriers, mode boundaries and full native
   multiclass acquisition remain open.
-  [Repairs, review and evidence](../../.artifacts/planning/vocabulary-reports/batch-K-repairs.md).
+  Repairs, review and evidence.
 
 <a id="vs-59"></a>
 
@@ -3495,7 +3495,7 @@ V-series parents retain their uncovered boundaries.
   Fresh-process checkpoints retain original identities, payloads, spent slots and
   remaining time; both player and party DTOs refuse malformed carriers, including
   concentration pointing at an ordinary sibling cast, before session replacement.
-  [Independent review, repairs and evidence](../../.artifacts/planning/vocabulary-reports/batch-L-review.md).
+  Independent review, repairs and evidence.
 
 <a id="vs-60"></a>
 
@@ -3508,7 +3508,7 @@ V-series parents retain their uncovered boundaries.
   change amounts and lifetimes through the same runtime. Fixed duration carriers
   do not offer unsupported Extended Spell; other recipients, general resource
   grants, named nonstacking policies, forms and catalog conversion remain open.
-  [Independent review and actual-control receipts](../../.artifacts/planning/vocabulary-reports/batch-L-review.md).
+  Independent review and actual-control receipts.
 
 <a id="vs-61"></a>
 
@@ -3528,7 +3528,7 @@ V-series parents retain their uncovered boundaries.
   arbitrary die selection, transfers, other consumers/policies, leveling UI,
   tokens, exchanges and catalog conversion remain open. No gameplay rerun or
   runtime repair was needed on matched source during independent review.
-  [Independent review and receipts](../../.artifacts/planning/vocabulary-reports/batch-M-review.md).
+  Independent review and receipts.
 
 <a id="vs-62"></a>
 
@@ -3550,7 +3550,7 @@ V-series parents retain their uncovered boundaries.
   dice recovery, cross-actor recovery, secondary option costs/effects, extra-turn
   hosts, random/time policies and catalog conversion remain outside acceptance.
   All sixteen source hashes match; no runtime repair or repeated gameplay run.
-  [Independent review and receipts](../../.artifacts/planning/vocabulary-reports/batch-N-review.md).
+  Independent review and receipts.
 
 <a id="vs-63"></a>
 
@@ -3572,7 +3572,7 @@ V-series parents retain their uncovered boundaries.
   Batch P left S-083 partial; VS-64 below accepts Q's shared captured weapon-attack
   bonus consumer. VS-63 alone adds no roll replacement, casting permission,
   off-turn intervention, broader origins or catalog acceptance.
-  [Independent review and receipts](../../.artifacts/planning/vocabulary-reports/batch-P-review.md).
+  Independent review and receipts.
 
 <a id="vs-64"></a>
 
@@ -3586,7 +3586,7 @@ V-series parents retain their uncovered boundaries.
   retains face 2 and deadline 60 at clock 17 after giver level/source removal.
   S-082/VS-63 and S-051/VS-61 remain accepted prerequisites. No other roll host,
   casting permission, replacement token or catalog certification is implied.
-  [Independent Q review](../../.artifacts/planning/vocabulary-reports/batch-Q-review.md).
+  Independent Q review.
 
 <a id="vs-65"></a>
 
@@ -3601,7 +3601,7 @@ V-series parents retain their uncovered boundaries.
   This satisfies S-097's one already-supported operation with a fixed modifier;
   defensive, outcome, reroll and token interventions and other roll hosts remain
   unaccepted. No broad V-013/V-089/V-090 completion follows from the slice's mapping.
-  [Independent Q review](../../.artifacts/planning/vocabulary-reports/batch-Q-review.md).
+  Independent Q review.
 
 <a id="vs-66"></a>
 
@@ -3614,7 +3614,7 @@ V-series parents retain their uncovered boundaries.
   excess, stale and wrong-owner rows cannot partially settle. Actual plain 12 split
   4/3 heals HP 1 to 5/4; changed 8 split 4/3 grants keep-higher Temporary HP 4/3.
   Living combat Character hosts only; no half-max-HP or arbitrary effect policy.
-  [Independent Q review](../../.artifacts/planning/vocabulary-reports/batch-Q-review.md).
+  Independent Q review.
 
 <a id="vs-67"></a>
 
@@ -3631,7 +3631,7 @@ V-series parents retain their uncovered boundaries.
   (38 actual controls), distinct-process recovery and 14 malformed-save refusals;
   final 70/0 Q controls and 212-script parse/boot after a punctuation-only repair.
   No new durable field, save permission, catalog or broader allocation effect.
-  [Independent Q review](../../.artifacts/planning/vocabulary-reports/batch-Q-review.md).
+  Independent Q review.
 
 <a id="vs-68"></a>
 
@@ -3644,7 +3644,7 @@ V-series parents retain their uncovered boundaries.
   proficiencies survive feature-choice replacement. Primary choices support only
   weapon/armor/skill arrays; secondary native feature tables must be empty.
   No native multiclass casting, subclasses or catalog certification.
-  [Independent 018 review and repairs](../../.artifacts/planning/vocabulary-reports/batch-018-review.md).
+  Independent 018 review and repairs.
 
 <a id="vs-69"></a>
 
@@ -3660,7 +3660,7 @@ V-series parents retain their uncovered boundaries.
   215-script parse/boot and distinct-process recovery (20260/40480), 20 malformed
   full-save refusals, zero RNG. Fixed level HP, existing living full heal and
   explicit opt-in classes only; reversible HP effects/resources/casting remain open.
-  [Independent 018 review and repairs](../../.artifacts/planning/vocabulary-reports/batch-018-review.md).
+  Independent 018 review and repairs.
 
 <a id="vs-70"></a>
 
@@ -3670,7 +3670,7 @@ V-series parents retain their uncovered boundaries.
   source-end receipts retain the exact reason/cause. Publishing a fact grants no
   action. Focused Godot checks and the production spell lifetime scenario passed.
   Catalog consumers and exploration casting remain open.
-  [Batch 019 review](../../.artifacts/planning/vocabulary-reports/batch-019-review.md).
+  Batch 019 review.
 
 <a id="vs-71"></a>
 
@@ -3681,7 +3681,7 @@ V-series parents retain their uncovered boundaries.
   step. Monster status-removal paths outside shared controls, exploration range
   and catalog conversions remain open. Final evidence: 1729/0 logic checks,
   215-script parse/boot and production spell lifetime scenario with 0 failures.
-  [Batch 019 review](../../.artifacts/planning/vocabulary-reports/batch-019-review.md).
+  Batch 019 review.
 
 <a id="vs-72"></a>
 
@@ -3690,21 +3690,21 @@ V-series parents retain their uncovered boundaries.
   matching source while unrelated damage ends the subscribed source and records
   the cause. Focused Godot checks cover both outcomes. End receipts are transient
   and bounded to 128 entries.
-  [Batch 019 review](../../.artifacts/planning/vocabulary-reports/batch-019-review.md).
+  Batch 019 review.
 
 <a id="vs-73"></a>
 
 - [x] **VS-73 — Suppression without removal (`S-074`, bounded `V-050/V-057`).**
   A source-owned condition remains stored with its original duration while
   suppressed; its clock advances, and an expired condition never returns on
-  exit. [Batch 020 review](../../.artifacts/planning/vocabulary-reports/batch-020-review.md).
+  exit. Batch 020 review.
 
 <a id="vs-74"></a>
 
 - [x] **VS-74 — Independent suppressor ownership (`S-075`, bounded `V-050`).**
   Overlapping aura sources and recipients retain separate identities. Removing
   or moving one source does not expose a condition another source still masks.
-  [Batch 020 review](../../.artifacts/planning/vocabulary-reports/batch-020-review.md).
+  Batch 020 review.
 
 <a id="vs-75"></a>
 
@@ -3712,7 +3712,7 @@ V-series parents retain their uncovered boundaries.
   The combat projection recomputes direct Character bearer/recipient distance;
   actual movement out and back across the authored radius restores and suppresses
   the same condition. Source and bearer are the same Character in this bounded
-  host. [Batch 020 review](../../.artifacts/planning/vocabulary-reports/batch-020-review.md).
+  host. Batch 020 review.
 
 <a id="vs-76"></a>
 
@@ -3766,7 +3766,7 @@ V-series parents retain their uncovered boundaries.
   same-pool party aliases refuse intact; spent/unspent copy identities and both
   actors' quantities survive fresh-process recovery.
 
-[Batches 021–023 independent acceptance](../../.artifacts/planning/vocabulary-reports/batch-021-023-acceptance-review.md)
+Batches 021–023 independent acceptance
 owns VS-76–83 finish lines, source hashes, 2,837/0 affected logic, 21/20/41
 actual-control assertions and retained/new distinct-process recovery evidence.
 No broad V-series parent or catalog completion is implied.
@@ -3802,7 +3802,7 @@ No broad V-series parent or catalog completion is implied.
   payments upon invocation. Interruption and failure evaluate declared commit or refund
   policies, restoring spent resources on refund. Spells resolving with empty effect
   payloads commit payment by default unless explicit refund is authored.
-  [Batch 029 review](../../.artifacts/planning/vocabulary-reports/batch-029-review.md).
+  Batch 029 review.
 
 <a id="vs-88"></a>
 
@@ -3811,7 +3811,7 @@ No broad V-series parent or catalog completion is implied.
   non-matching casts are preserved. Evaluates reaction contest (save, check, or none);
   successful cancellation marks the target cast as interrupted, settles payment per target
   interruption policy, and aborts further resolution without affecting bystanders.
-  [Batch 029 review](../../.artifacts/planning/vocabulary-reports/batch-029-review.md).
+  Batch 029 review.
 
 <a id="vs-89"></a>
 
@@ -3820,7 +3820,7 @@ No broad V-series parent or catalog completion is implied.
   commit or refund the stopping caster's slot, reaction, or free cast, and dispose
   single-use item copies. A failed stop refunds or commits the stopping resource as
   authored and never repays or alters the original target spell.
-  [Batch 029 review](../../.artifacts/planning/vocabulary-reports/batch-029-review.md).
+  Batch 029 review.
 
 <a id="vs-90"></a>
 
@@ -3829,61 +3829,61 @@ No broad V-series parent or catalog completion is implied.
   Excludes qualifying recipient from cast and stepped execution (`skipped: true, negated: true`)
   without damage or condition effects. Other targets in multi-target or area spells take full
   normal effect; reflection and retargeting remain distinct operations.
-  [Batch 029 review](../../.artifacts/planning/vocabulary-reports/batch-029-review.md).
+  Batch 029 review.
 
 <a id="vs-91"></a>
 
 - [x] **VS-91 — Budgeted slot/pool recovery (`S-054`).**
   Real rest controls retain exact sources, formula budgets, exclusions and capacity through cancellation/refusal.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-024-026-verification.md).
+  Independent evidence.
 
 <a id="vs-92"></a>
 
 - [x] **VS-92 — Outcome-selected recovery (`S-055`).**
   Actual settled spell result and paid ordinary slot select only the eligible lower or lowest recovery.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-024-026-verification.md).
+  Independent evidence.
 
 <a id="vs-93"></a>
 
 - [x] **VS-93 — Dawn/dusk/cooldown recovery (`S-063`).**
   Campaign boundaries settle exact-source occurrences once, including missed days and fresh-process recovery.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-024-026-verification.md).
+  Independent evidence.
 
 <a id="vs-94"></a>
 
 - [x] **VS-94 — Scheduled repeat saves (`S-068`).**
   Represented target-turn and elapsed schedules retain recipient/source/purpose and resolve due attempts once; expiry wins equal deadlines.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-024-026-verification.md).
+  Independent evidence.
 
 <a id="vs-95"></a>
 
 - [x] **VS-95 — Counted saves and staged conditions (`S-069`).**
   Owned success/margin history advances linked stages and survives recovery; malformed missing history refuses before session replacement.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-024-026-verification.md).
+  Independent evidence.
 
 <a id="vs-96"></a>
 
 - [x] **VS-96 — Repeat-save DC history (`S-090`).**
   Declared failed-attempt DC increases and success reset retain exact source/recipient history. Broader cumulative-risk hosts remain open.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-024-026-verification.md).
+  Independent evidence.
 
 <a id="vs-97"></a>
 
 - [x] **VS-97 — Attack/Flurry unit substitution (`S-146`).**
   Actual spell/item/self-heal controls replace one/two remaining units without another parent action payment; spell costs and exact copies remain independent.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-028-completion-review.md).
+  Independent evidence.
 
 <a id="vs-98"></a>
 
 - [x] **VS-98 — Child actions inside a paid parent (`S-148`).**
   Declared single strikes, shared Action casts and ordinary movement use local action waivers with original parent invocation/source/classification. Reaction parents use the active actor only.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-028-completion-review.md).
+  Independent evidence.
 
 <a id="vs-99"></a>
 
 - [x] **VS-99 — Child choice and interrupted continuation (`S-149`).**
   Real chooser/target/reaction controls settle children once, retain siblings and paid parent, apply explicit skip/stop cancellation, and refuse stale old-popup callbacks.
-  [Independent evidence](../../.artifacts/planning/vocabulary-reports/batch-028-completion-review.md).
+  Independent evidence.
 
 <a id="vs-100"></a>
 
@@ -3901,14 +3901,14 @@ No broad V-series parent or catalog completion is implied.
   Character movement controls retain distance through mode/Dash/prone changes,
   apply represented terrain/water costs and spend nothing on initial refusals.
 
-[Batches 029/030 review and repairs](../../.artifacts/planning/vocabulary-reports/batch-029-030-review.md)
+Batches 029/030 review and repairs
 retains VS-87–90 and accepts VS-100–102 on the documented combat host. Final
 proof: 3005/0 classes/spells, 37/0 Batch 029, 36/0 Batch 030 and 34/0 Batch 028
 scenario assertions, bootstrap/244-script parse/boot, exit 0. The original 13
 Batch 029 checks were helper calls, not button workflows. New actual input
 controls and remaining host limits are identified separately in the review.
 
-[Batch 027 independent review](../../.artifacts/planning/vocabulary-reports/batch-027-review.md)
+Batch 027 independent review
 accepts VS-84/85/86 separately after repairing stale membership on combat exit.
 Final proof: 23/0 actual controls, 3/0 Batch 020 movement controls, 235-script
 parse/boot; unchanged 1628/0 logic and distinct-process recovery with 24 malformed
@@ -3919,7 +3919,7 @@ full-save refusals are retained. Batches 024–026 are accepted on their verifie
 <a id="vs-105"></a>
 <a id="vs-106"></a>
 
-Independent [Batch 025 completion review](../../.artifacts/planning/vocabulary-reports/batch-025-completion-review.md)
+Independent Batch 025 completion review
 accepts S-123/S-124/S-125 as VS-103/104/105 and dependent S-059 as VS-106.
 Bounded checks cover critical base-die cost separation, authored heal reroll
 selection/eligibility/keep/payment receipts, critical multiplier exclusion and
@@ -3946,7 +3946,7 @@ actual Attack payment replacement. These do not complete broad V-023 or V-042.
   Captured measures drive derived damage/healing with exact actor/source/root
   and depth limits, independent siblings and later roots, and recipient aftermath.
 
-Independent [031/032 acceptance](../../.artifacts/planning/vocabulary-reports/batch-031-032-acceptance-review.md) records the two acceptance repairs,
+Independent 031/032 acceptance records the two acceptance repairs,
 production controls, recovery and both full-save refusal paths. Hosts are incoming
 monster weapons and player flat/ordered shared spells; other controllers and
 catalog conversion remain unverified. V-017/V-018 remain partial.
@@ -3987,12 +3987,12 @@ Combined review verified the focused corrections: duplicate same-kind grant
 operations refuse at content loading; tagged timed/cooldown state requires its
 owned saved pool and deadline; exact-source removal clears only its own cooldown.
 The extended full-save probe above refused orphaned sources/missing deadlines
-before session replacement. [Focused class evidence: 779/0](../../.artifacts/tests/14659d0b264d4be5ba3eab380d51663c).
+before session replacement. Focused class evidence: 779/0.
 
 Combined VS-15–17 review also closed deterministic constant-expression lookup
 rejection and schema omissions for lookup/sum forms. Nested cast-only actor
-formulas now fail safely without a cast context. [Focused spells: 932/0 and
-schema inventory](../../.artifacts/tests/49f742187a0f49f78de80e7212a91d3c).
+formulas now fail safely without a cast context. Focused spells: 932/0 and
+schema inventory.
 The schema check covers syntax and targeted fragments/fixtures; a full JSON
 Schema validator is unavailable. Production behavior is proved by Godot.
 
@@ -4263,8 +4263,7 @@ retroactive pack. Druid option A now also owns the Druidic Focus
 (Quarterstaff) as a real weapon/focus held beside the Shield and a carried
 Sickle (generic item `spellcasting_focus_kind` + class
 `spellcasting_focus_kinds`; held-focus hand covers Material+Somatic);
-de3891d saves get neither retroactively
-([evidence](../reviews/druidic-focus-sickle.md)). **Remaining limits:**
+de3891d saves get neither retroactively. **Remaining limits:**
 Shillelagh and Fighter Weapon Mastery key on item IDs (`quarterstaff`), so they
 do not yet recognise the focus staff.
 Syntax lives in

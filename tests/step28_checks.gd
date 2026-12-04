@@ -284,13 +284,13 @@ static func _ashvale_heat(host: Node, actor: Character, view: LocalRoomView, che
 	GameManager.transition_context = {"local_room": battle_room}
 	GameManager.current_state = GameManager.GameState.COMBAT
 	var battle: CombatState = preload("res://scenes/combat.tscn").instantiate()
-	battle.set_script(preload("res://src/step26_checks.gd").MovementBattle)
+	battle.set_script(preload("res://tests/step26_checks.gd").MovementBattle)
 	host.add_child(battle)
 	var to := Vector2i(1,1)
 	var from := Vector2i(1,0)
 	var entry := {"character":actor, "hex_position":Vector2i.ZERO, "name":actor.character_name}
 	battle.player_entities.assign([entry])
-	var controls = preload("res://src/step26_checks.gd")
+	var controls = preload("res://tests/step26_checks.gd")
 	for x in range(7): controls._tile(battle, Vector2i(x,0))
 	controls._tile(battle, to)
 	controls._tile(battle, Vector2i(0,1))

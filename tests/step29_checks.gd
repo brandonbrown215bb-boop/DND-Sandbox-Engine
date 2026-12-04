@@ -1,7 +1,7 @@
 extends RefCounted
 
-const Controls = preload("res://src/step26_checks.gd")
-const Fall = preload("res://src/step27_checks.gd")
+const Controls = preload("res://tests/step26_checks.gd")
+const Fall = preload("res://tests/step27_checks.gd")
 
 static func run(host: Node, check: Callable) -> void:
 	var prior := [GameManager.current_state, GameManager.transition_context, GameManager.test_mode, CombatAction.active_turn_serial]

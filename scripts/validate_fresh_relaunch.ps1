@@ -24,7 +24,7 @@ New-Item -ItemType Directory -Force -Path $userData | Out-Null
 $env:APPDATA = $userData
 $env:LOCALAPPDATA = $userData
 $env:GATE3_PHASE = "prepare"
-$arguments = @("--headless", "--path", ('"' + $Project + '"'), "--script", "res://src/fresh_relaunch_probe.gd")
+$arguments = @("--headless", "--path", ('"' + $Project + '"'), "--script", "res://tests/fresh_relaunch_probe.gd")
 $prepare = Start-Process -FilePath $GodotPath -WorkingDirectory $Project -ArgumentList $arguments `
     -RedirectStandardOutput $prepareOut -RedirectStandardError $prepareErr -WindowStyle Hidden -PassThru
 

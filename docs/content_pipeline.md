@@ -40,7 +40,7 @@ with CXM-01/S-249 ammunition. The clause ledger, source/policy holds and future
 checks are planning artifacts, not executable syntax, installation permission
 or gameplay acceptance. No production candidates were promoted by mapping.
 
-The final [Crown world/event/object set](planning/preparation/crown-world/README.md)
+The final [Crown world/event/object set](../_staging/preparation/crown-world/README.md)
 retains 74 non-loaded candidates and reuses the preceding complete candidate sets.
 It preserves the map/dungeons, four event tables and all branches, generated
 traps/loot, tactical objects, supplies/hazards, objectives and once-only reward
@@ -48,30 +48,30 @@ intent. Full rules, code/source pins, world dependencies and blockers remain
 preparation. Monster loot and quest reward metadata do not prove payment.
 The subsequent mapping is linked above; neither pass changes runtime contracts.
 
-The [remaining Crown reachable-item set](planning/preparation/crown-reachable-items/README.md)
+The [remaining Crown reachable-item set](../_staging/preparation/crown-reachable-items/README.md)
 adds 73 candidates and links 29 existing equipment candidates. It retains
 source acquisition evidence and maps all 183 spells' Material requirements;
 custom rewards, out-of-band sold components and physical creations keep their
 distinct source/lifetime limits. Nothing is loaded or enabled. Source/shop leads
 and unchanged seeds are preparation, not a new production availability export.
 
-The [Crown package-equipment set](planning/preparation/crown-equipment/README.md)
+The [Crown package-equipment set](../_staging/preparation/crown-equipment/README.md)
 retains 105 non-loaded candidates, exact package alternatives and six full pack
 lists. Existing item definitions/hashes and collision declarations are retained
 as seeds alongside source facts, authoring plans and blockers. This writing pass
 does not install items, repair runtime behavior or certify gameplay. It covers
 character-package equipment; the later item and world sets are written separately.
 
-The [Crown character/origin authoring set](planning/preparation/crown-characters/README.md)
+The [Crown character/origin authoring set](../_staging/preparation/crown-characters/README.md)
 retains the twelve class/subclass packages through level 5, multiclass grants,
 eligible invocation/Metamagic options, nine species, four backgrounds and ten
-feats. Like the [183 spell candidates](planning/preparation/crown-spells/README.md),
+feats. Like the [183 spell candidates](../_staging/preparation/crown-spells/README.md),
 it stays outside `data/core` and `data/mods`. Authored operation plans are not
 registered runtime syntax; retained definitions/drafts and explicit unsupported
 clauses must be reconciled before deliberate promotion. Writing these sets did
 not change engine behavior or run gameplay checks.
 
-The [Crown creature/actor set](planning/preparation/crown-creatures/README.md)
+The [Crown creature/actor set](../_staging/preparation/crown-creatures/README.md)
 retains 94 written records with separate campaign/SRD identities, complete
 individual in-band selectors, full source bodies, unchanged donors, per-behavior
 plans and blockers. Its spell/character dependency map and item reuse links
@@ -164,7 +164,7 @@ do not make ignored reports the only home of new content work.
 | Corrections to the proposed Foundry converter | `.artifacts/planning/foundry-2024-architect-review-response-2026-10-17.md`, with the sibling original report, observations and reproduction script. | Use the corrected source interpretations and omitted-rule findings. `scripts/audit_foundry_2024_converter.js` is a prototype: its advertised validation/readiness tiers were not production Godot validation, and its translations omitted or guessed behavior. Do not bulk-promote its output as completed candidates. |
 | Prior actor/form, time/effect and world-interaction investigation | `.artifacts/planning/foundry-deep-review-2026-10-17/actors-inventory.md`, `time-effects.md`, `world-procedures.md`. | Reuse distinctions already investigated, such as form selection versus retained stats and area membership versus actual movement. These are dated observations about another implementation; current mechanics contracts own our syntax and supported behavior. |
 | Historical per-record requirements and gaps | [Human adjudications](reviews/dnd-data-runtime-adjudications.json), [frozen inventory](reviews/dnd-data-runtime-inventory.json), [source ownership](reviews/dnd-runtime-source-ownership.json). | The 3,929 adjudications retain requirements, evidence and gaps across source records, not 3,929 accepted rules. Use them to locate prior findings, then reconcile selected records and current owners. Follow the [hash/re-review boundary](#historical-audit-inputs); do not refresh hashes merely to revive stale support claims. |
-| Subclass/background candidate reuse | [Character candidates](planning/preparation/crown-characters/README.md). | It distinguishes the nine older subclass drafts, Draconic Sorcery (shipped 2026-11-29) and four existing background candidates from missing authored behavior. Do not regenerate those starting records or mistake disabled/truncated drafts for complete rules. |
+| Subclass/background candidate reuse | [Character candidates](../_staging/preparation/crown-characters/README.md). | It distinguishes the nine older subclass drafts, Draconic Sorcery (shipped 2026-11-29) and four existing background candidates from missing authored behavior. Do not regenerate those starting records or mistake disabled/truncated drafts for complete rules. |
 
 The 2026-10-11 audit found abbreviated/guessed importer output: class features
 above level 5 could be dropped, descriptions truncated, activation/recovery

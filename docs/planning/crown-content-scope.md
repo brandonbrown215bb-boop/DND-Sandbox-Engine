@@ -18,7 +18,7 @@ complete written sets below, preserving this scope and their source/blocker
 pointers. Its [bounded queue](crown-engine-mapping/assignments.md) starts with
 CXM-01/S-249 ammunition; mapping is planning, not runtime or gameplay acceptance.
 
-The subsequent [creature/actor candidates](preparation/crown-creatures/README.md)
+The subsequent [creature/actor candidates](../../_staging/preparation/crown-creatures/README.md)
 write all ten encounters, three companions and complete individual in-band SRD
 form/created-actor sets with explicit campaign/SRD separation. There are 39/46
 Wild Shape choices at Druid 2/4, 24 normal familiar forms and seven additional
@@ -27,7 +27,7 @@ Full rules, selection/acquisition links, source/donor pins and blockers stay
 outside production. This does not update the runtime baseline below or certify
 monster rewards. World/event/object candidates are now written below.
 
-The subsequent [remaining reachable-item candidates](preparation/crown-reachable-items/README.md)
+The subsequent [remaining reachable-item candidates](../../_staging/preparation/crown-reachable-items/README.md)
 add 73 source-backed/custom-policy candidates and reuse 29 package candidates
 for shop/reward/companion items, spell materials and physical creations. They
 map all 183 spells' Material requirements. The current-source shop trace finds
@@ -36,7 +36,7 @@ older 64-ID export; this is not a new loaded availability measurement.
 Creature and world candidates are now written and mapped; runtime delivery remains.
 No production gaps are accepted by either writing pass.
 
-The [package-equipment candidates](preparation/crown-equipment/README.md) now
+The [package-equipment candidates](../../_staging/preparation/crown-equipment/README.md) now
 write the starting gear and dependencies of the twelve class/four background
 packages: 105 candidates, six complete packs and all legal linked tool/form
 choices. They remain outside production with explicit mapping blockers.
@@ -70,7 +70,7 @@ the investigated runtime baseline below.
 
 ## Classes and subclasses
 
-The [2026-11-08 character/origin candidates](preparation/crown-characters/README.md)
+The [2026-11-08 character/origin candidates](../../_staging/preparation/crown-characters/README.md)
 now write the complete selected class/subclass, invocation, Metamagic, species,
 background and feat sets outside production. They reuse the definitions and
 recovered drafts identified below. This is authoring only; the investigated
@@ -121,7 +121,7 @@ by a chooser; complete their source clauses through the generic engine.
 
 ## Campaign and world inventory
 
-The final [world/event/object writing pass](preparation/crown-world/README.md)
+The final [world/event/object writing pass](../../_staging/preparation/crown-world/README.md)
 now retains the full inventory below outside production: map and dungeons, all
 four event tables/29 events including the nested child, generated traps/loot,
 nine tactical objects, hazards/supplies, milestones, objectives and rewards.
@@ -157,7 +157,7 @@ curated subsets, not proof that all legal SRD forms and their traits are covered
 Source-pin the remaining legal options when completing the form package rather
 than importing every loaded monster or accepting a hardcoded four-form cap.
 
-The subsequent [creature selectors](preparation/crown-creatures/selection-links.json)
+The subsequent [creature selectors](../../_staging/preparation/crown-creatures/selection-links.json)
 now enumerate the complete source-backed individual SRD choices outside loading.
 Their source inventory also records excluded types/CRs/flight and held swarms.
 This closes the written-set discovery boundary, not the runtime chooser or

@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Controls = preload("res://src/step26_checks.gd")
+const Controls = preload("res://tests/step26_checks.gd")
 const LEDGE := Vector2i(1, 0)
 const BELOW := Vector2i(2, 0)
 

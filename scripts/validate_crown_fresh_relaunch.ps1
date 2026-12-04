@@ -27,7 +27,7 @@ $previousPhase = $env:CROWN_RELAUNCH_PHASE
 $env:APPDATA = $userData
 $env:LOCALAPPDATA = $userData
 $env:CROWN_RELAUNCH_PHASE = "prepare"
-$arguments = @("--headless", "--path", ('"' + $Project + '"'), "--script", "res://src/crown_fresh_relaunch_probe.gd")
+$arguments = @("--headless", "--path", ('"' + $Project + '"'), "--script", "res://tests/crown_fresh_relaunch_probe.gd")
 try {
     $prepare = Start-Process -FilePath $GodotPath -WorkingDirectory $Project -ArgumentList $arguments `
         -RedirectStandardOutput $prepareOut -RedirectStandardError $prepareErr -WindowStyle Hidden -PassThru

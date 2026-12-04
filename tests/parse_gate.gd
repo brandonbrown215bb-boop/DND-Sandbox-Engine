@@ -13,6 +13,7 @@ func _ready() -> void:
 	print(" Project-context script parse gate")
 	print("==================================================")
 	_scan_directory("res://src")
+	_scan_directory("res://tests")
 	_scan_directory("res://scenes")
 	if _failures.is_empty():
 		print("PARSE GATE PASSED: %d scripts loaded" % _script_count)

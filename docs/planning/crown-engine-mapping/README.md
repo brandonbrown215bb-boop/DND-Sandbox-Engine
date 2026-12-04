@@ -33,12 +33,12 @@ assignments must not build a second path beside them. Changes from that review:
 
 | Written set | Unique records | Exact source retained |
 |---|---:|---|
-| [Spells](../preparation/crown-spells/README.md) | 183 | All 1,103 rule text units, casting headers, authored sequences, current-contract drafts and extension requirements |
-| [Characters](../preparation/crown-characters/README.md) | 79 + multiclass supplement | All 121 feature bodies; acquisition/casting/HP/mastery tables, 22 invocations, 10 Metamagics, nine species, four backgrounds, ten feats and language rules |
-| [Equipment](../preparation/crown-equipment/README.md) | 105 | Complete facts/operations, 16 class/background packages, six packs, choices and blockers |
-| [Reachable items](../preparation/crown-reachable-items/README.md) | 73 new | 29 package candidates reused without duplication; all 183 material routes, reachability and creation boundaries |
-| [Creatures](../preparation/crown-creatures/README.md) | 94 | Complete behavior sequences/statistics, custom/SRD distinctions, legal selections, held swarms and gear/loot links |
-| [World](../preparation/crown-world/README.md) | 74 | Map/dungeons, all four tables/29 events and child branches, generation, nine objects, procedures, milestones, objectives and rewards |
+| [Spells](../../../_staging/preparation/crown-spells/README.md) | 183 | All 1,103 rule text units, casting headers, authored sequences, current-contract drafts and extension requirements |
+| [Characters](../../../_staging/preparation/crown-characters/README.md) | 79 + multiclass supplement | All 121 feature bodies; acquisition/casting/HP/mastery tables, 22 invocations, 10 Metamagics, nine species, four backgrounds, ten feats and language rules |
+| [Equipment](../../../_staging/preparation/crown-equipment/README.md) | 105 | Complete facts/operations, 16 class/background packages, six packs, choices and blockers |
+| [Reachable items](../../../_staging/preparation/crown-reachable-items/README.md) | 73 new | 29 package candidates reused without duplication; all 183 material routes, reachability and creation boundaries |
+| [Creatures](../../../_staging/preparation/crown-creatures/README.md) | 94 | Complete behavior sequences/statistics, custom/SRD distinctions, legal selections, held swarms and gear/loot links |
+| [World](../../../_staging/preparation/crown-world/README.md) | 74 | Map/dungeons, all four tables/29 events and child branches, generation, nine objects, procedures, milestones, objectives and rewards |
 | **Total** | **609 including multiclass** | **608 indexed candidates plus one supplement; 178 distinct item/choice records** |
 
 [requirements.json](requirements.json) is the tracked clause/consumer ledger:
