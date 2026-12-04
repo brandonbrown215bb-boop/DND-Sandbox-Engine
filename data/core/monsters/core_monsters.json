@@ -72,6 +72,7 @@
     },
     "attacks": [
       {
+        "id": "morningstar",
         "name": "Morningstar",
         "ability": "STR",
         "damage": "1d8 + 1",
@@ -79,6 +80,51 @@
         "range": 1
       }
     ],
+    "actions": [
+      {
+        "id": "morningstar_strike",
+        "name": "Morningstar",
+        "reach_feet": 5,
+        "to_hit": 3,
+        "attack_type": "melee_weapon",
+        "steps": [
+          {
+            "id": "morningstar_hit",
+            "type": "attack",
+            "attack_type": "melee_weapon",
+            "to_hit": 3,
+            "damage": "1d8+1",
+            "damage_type": "bludgeoning"
+          }
+        ]
+      },
+      {
+        "id": "rally_cry",
+        "name": "Rally",
+        "target": "self",
+        "recharge_min": 5,
+        "recharge_die": 6,
+        "steps": [
+          {
+            "id": "rally_temp_hp",
+            "type": "effect",
+            "target": "self",
+            "effects": [
+              {
+                "type": "temporary_hp",
+                "value": "5"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "multiattack": {
+      "members": [
+        "morningstar",
+        "morningstar"
+      ]
+    },
     "ai_behavior": "aggressive",
     "special_abilities": [
       {
@@ -478,6 +524,7 @@
     ],
     "attacks": [
       {
+        "id": "life_drain",
         "name": "Life Drain",
         "ability": "STR",
         "damage": "1d6 + 2",
@@ -491,6 +538,7 @@
         ]
       },
       {
+        "id": "longsword",
         "name": "Longsword",
         "ability": "STR",
         "damage": "1d8 + 2",
@@ -498,6 +546,7 @@
         "range": 1
       },
       {
+        "id": "longbow",
         "name": "Longbow",
         "ability": "DEX",
         "damage": "1d8 + 2",
@@ -505,6 +554,58 @@
         "range": 8
       }
     ],
+    "actions": [
+      {
+        "id": "life_drain_strike",
+        "name": "Life Drain",
+        "reach_feet": 5,
+        "to_hit": 4,
+        "attack_type": "melee_weapon",
+        "save_dc": 13,
+        "steps": [
+          {
+            "id": "drain_attack",
+            "type": "attack",
+            "attack_type": "melee_weapon",
+            "to_hit": 4,
+            "damage": "1d6+2",
+            "damage_type": "necrotic"
+          },
+          {
+            "id": "drain_save",
+            "type": "save",
+            "save": "CON",
+            "save_dc": 13,
+            "gate": "hit",
+            "gate_step": "drain_attack"
+          },
+          {
+            "id": "drain_rider",
+            "type": "effect",
+            "gate": "failed_save",
+            "gate_step": "drain_save",
+            "effects": [
+              {
+                "type": "grant_condition",
+                "condition": "poisoned"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "multiattack": {
+      "members": [
+        [
+          "longsword",
+          "longbow"
+        ],
+        [
+          "longsword",
+          "longbow"
+        ]
+      ]
+    },
     "ai_behavior": "aggressive",
     "special_abilities": [
       {

@@ -144,8 +144,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _populate(c: Character, ritual_message: String = "") -> void:
-	if c.class_id == "fighter":
-		c._recalculate_ac()
 	_clear_content()
 	_title.text = "%s  —  Lvl %d %s %s" % [
 		c.character_name, c.level,
@@ -187,7 +185,7 @@ func _populate(c: Character, ritual_message: String = "") -> void:
 	willingness_choice.selected = ["unknown", "willing", "unwilling"].find(c.willingness)
 	willingness_choice.item_selected.connect(func(index: int): c.willingness = ["unknown", "willing", "unwilling"][index])
 	_content.add_child(willingness_choice)
-	if c.has_feature("druid_wild_shape") and GameManager.current_state != GameManager.GameState.COMBAT:
+	if ClassTraining.has_wild_shape(c) and GameManager.current_state != GameManager.GameState.COMBAT:
 		var wild_shape_button := Button.new()
 		wild_shape_button.text = "Return to normal form" if DruidRules.is_shaped(c) else "Use Wild Shape"
 		wild_shape_button.tooltip_text = "Choose one of your learned Beast forms. Wild Shape uses recover through the normal Short Rest and Long Rest rules."
@@ -198,7 +196,7 @@ func _populate(c: Character, ritual_message: String = "") -> void:
 		_content.add_child(progression)
 		progression.ritual_completed.connect(func(message: String): _populate(c, message))
 		progression.configure(c, func(): _populate(c), ritual_message)
-	if c.class_id == "fighter":
+	if ClassTraining.has_fighter_training(c):
 		var training := FighterTraining.new()
 		_content.add_child(training)
 		training.configure(c, func(): _populate(c))

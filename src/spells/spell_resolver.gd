@@ -68,11 +68,16 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 	if not ongoing_zone_trigger and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()) and not DruidRules.can_cast_spell(cast.caster, cast.spell):
 		return {"success": false, "message": "You cannot cast this spell while using Wild Shape."}
 	if not ongoing_zone_trigger:
-		var target_validation := CombatAction.validate_spell_target(cast.caster, cast.target, cast.spell, cast.distance_feet, cast.decisions)
-		if not target_validation.get("success", false):
-			return target_validation
-	if str(cast.spell.get("id", "")) == "spare_the_dying":
-		return SpellHealingResolver.spare_the_dying(cast)
+		var corpse_action := str(cast.spell.get("corpse_action", ""))
+		if not corpse_action.is_empty():
+			var corpse_rule_key := "revivify" if corpse_action == "revive" else "gentle_repose"
+			var corpse_err := CorpseRules.target_error(cast.target if cast.target is Character else null, corpse_rule_key, int(GameManager.campaign_elapsed_seconds))
+			if not corpse_err.is_empty():
+				return {"success": false, "message": corpse_err}
+		else:
+			var target_validation := CombatAction.validate_spell_target(cast.caster, cast.target, cast.spell, cast.distance_feet, cast.decisions)
+			if not target_validation.get("success", false):
+				return target_validation
 	var spell_level: int = int(cast.spell.get("level", 0))
 	cast.slot_level = maxi(spell_level, slot_level_override)
 	cast.incoming_slot_spent = false
@@ -155,7 +160,7 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 	if not ongoing_zone_trigger and not (owned_host_valid and not invocation_host.ready_release_token.is_empty()):
 		if "V" in cast.spell.get("components", []): CombatAction.reveal_hidden_attacker(cast.caster)
 		SpellEffects.consume_spell(cast.caster, "sanctuary", "cast", {"actor_id": SpellEffects.caster_id(cast.caster), "spell_id": str(cast.spell.get("id", ""))})
-		if str(cast.spell.get("id", "")) != "invisibility":
+		if not bool(cast.spell.get("preserves_caster_invisibility", false)):
 			SpellEffects.consume_spell(cast.caster, "invisibility", "cast", {"actor_id": SpellEffects.caster_id(cast.caster), "spell_id": str(cast.spell.get("id", ""))})
 	var source_created_for_cast := false
 	cast.effect_cast = cast.spell.get("_effect_cast", {})
@@ -198,35 +203,22 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 	if cast.incoming_slot_spent and cast.slot_level >= 1 and not caller_owns_settlement:
 		WardRules.on_slot_spell_cast(cast.caster, cast.spell, cast.slot_level)
 
-	if str(cast.spell.get("id", "")) == "disintegrate":
-		var special := SpellControlResolver.disintegrate(cast)
-		if not special.is_empty():
-			return special
-	if str(cast.spell.get("id", "")) == "power_word_stun":
+	if bool(cast.spell.get("destroys_resilient_sphere", false)) and CombatAction.has_condition(cast.target, "resilient_sphere"):
+		return {"success": true, "hit": true, "damage": 0, "sphere_destroyed": true, "slot_level": cast.slot_level, "message": "%s destroys the Resilient Sphere without harming the creature inside." % str(cast.spell.get("name", "The spell"))}
+	if cast.spell.has("hp_threshold") and not SharedSpell.uses(cast.spell):
 		return SpellControlResolver.power_word_stun(cast)
-	if str(cast.spell.get("id", "")) == "revivify":
-		return CorpseRules.revive(cast.target, int(GameManager.campaign_elapsed_seconds))
-	if str(cast.spell.get("id", "")) == "gentle_repose":
-		CorpseRules.preserve(cast.target, int(GameManager.campaign_elapsed_seconds))
-		return {"success": true, "hit": true, "message": "%s’s remains are preserved for 10 days." % cast.target.character_name}
-	if str(cast.spell.get("id", "")) == "regenerate":
+	if cast.spell.has("healing_duration_turns") and not SharedSpell.uses(cast.spell):
 		return SpellHealingResolver.regenerate(cast)
-	if str(cast.spell.get("id", "")) == "animal_messenger":
-		var special := SpellControlResolver.animal_messenger(cast)
-		if not special.is_empty():
-			return special
-	if str(cast.spell.get("id", "")) == "false_life":
-		return SpellWardResolver.false_life(cast)
-	if str(cast.spell.get("id", "")) == "death_ward":
-		return SpellWardResolver.death_ward(cast)
-	if str(cast.spell.get("id", "")) == "sanctuary":
-		return SpellWardResolver.sanctuary(cast)
-	if str(cast.spell.get("id", "")) == "heroism":
+	if bool(cast.spell.get("auto_save_nonzero_cr", false)) and cast.target is Dictionary and not is_zero_approx(float(cast.target.get("challenge_rating", 0.0))):
+		return {
+			"success": true,
+			"saved": true,
+			"automatic_save": true,
+			"slot_level": cast.slot_level,
+			"message": "%s automatically succeeds on its Charisma save and does not carry the message." % str(cast.target.get("name", "The Beast")),
+		}
+	if str(cast.spell.get("ward_kind", "")) == "heroism" and not SharedSpell.uses(cast.spell):
 		return SpellWardResolver.heroism(cast)
-	if str(cast.spell.get("id", "")) == "magic_weapon":
-		return SpellWardResolver.magic_weapon(cast)
-	if str(cast.spell.get("id", "")) == "invisibility":
-		return SpellWardResolver.invisibility(cast)
 	if CombatAction._spell_directly_damages_target(cast.spell) and not CombatAction._spell_is_area_effect(cast.spell) and SpellEffects.has_spell(cast.target, "sanctuary"):
 		var sanctuary_dc := CombatAction._spell_effect_save_dc(cast.target, "sanctuary", cast.caster.get_spell_save_dc())
 		var sanctuary_save := int(cast.caster.saving_throw_test_to_dc("WIS", sanctuary_dc, false, false, cast.decisions).get("total", 0))
@@ -248,8 +240,6 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 		if not caller_owns_settlement and not result.has("damage_request") and not result.has("save_bonus_request") and not result.has("weapon_attack_bonus_request") and not result.has("concentration_request") and not result.has("save_exit_request"):
 			result["cast_settlement"] = CastInterruptionRules.settle_cast_outcome(cast, CastInterruptionRules.result_outcome(cast.spell, result))
 		return result
-	if str(cast.spell.get("id", "")) == "power_word_heal": # Batch 081: Power Word Kill is data (settle_death + declared fallback).
-		return SpellHealingResolver._resolve_words_power_spell(cast.caster, cast.target, cast.spell, cast.decisions)
 
 	if cast.spell.has("damage_per_dart"):
 		return SpellProjectileResolver._resolve_magic_missile(cast.caster, cast.target, cast.spell, cast.decisions, cast.slot_level)

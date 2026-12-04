@@ -152,7 +152,8 @@
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "range_kind": "touch"
+    "range_kind": "touch",
+    "requires_unarmored_target": true
   },
   {
     "id": "burning_hands",
@@ -224,7 +225,10 @@
     "casting_time": "action",
     "range": 0,
     "target": "area",
-    "components": ["V", "S"],
+    "components": [
+      "V",
+      "S"
+    ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "save": "CON",
@@ -247,7 +251,11 @@
         "on_failed_save": true
       }
     ],
-    "effect_noise": {"volume":"loud", "range_feet":300, "origin":"caster"}
+    "effect_noise": {
+      "volume": "loud",
+      "range_feet": 300,
+      "origin": "caster"
+    }
   },
   {
     "id": "misty_step",
@@ -327,7 +335,11 @@
     "level": 3,
     "school": "abjuration",
     "casting_time": "reaction",
-    "reaction_trigger": {"event": "on_observed_cast", "range_feet": 60, "requires_sight": true},
+    "reaction_trigger": {
+      "event": "on_observed_cast",
+      "range_feet": 60,
+      "requires_sight": true
+    },
     "range": 12,
     "target": "single",
     "effects": [

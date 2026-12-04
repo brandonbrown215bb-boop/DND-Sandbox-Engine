@@ -62,8 +62,10 @@ var selected_equipment: Array[String] = []
 var cleric_creation_choices := {"skills": ["", ""], "tools": [], "equipment": "equipment"}
 var cleric_divine_order := ""
 var bard_creation_choices := {"skills": ["", "", ""], "tools": ["", "", ""], "instrument": "", "equipment": "equipment"}
-## G2: source-defined skill/tool picks for other classes that opt in by data.
+## G2: source-defined skill/tool picks for classes that opt in by data.
 var class_creation_choices := {}
+## Data-driven level-1 creation feature choices (feature_id -> option_id).
+var creation_feature_choices: Dictionary = {}
 ## CXM-04: the chosen background and its picks (see BackgroundRules.choices_error).
 var selected_background_id := ""
 var background_choices := {"abilities": {}, "tools": [], "equipment": "equipment"}
@@ -92,6 +94,105 @@ const CLASS_INTROS := {
 	"warlock": "A pact-bound spellcaster whose patron grants distinctive arcane gifts.",
 	"wizard": "A scholarly spellcaster who builds a broad repertoire through a spellbook."
 }
+
+static func uses_musical_instrument_tools(class_data: Dictionary) -> bool:
+	return "musical_instrument" in class_data.get("spellcasting_focus_kinds", []) and int(class_data.get("tool_choices", {}).get("pick", 0)) > 0
+
+
+static func creation_feature_choice(class_data: Dictionary) -> Dictionary:
+	var level_one: Array = class_data.get("features_by_level", {}).get("1", [])
+	var is_holy_focus: bool = "holy" in class_data.get("spellcasting_focus_kinds", [])
+	for feature in level_one:
+		if not feature is Dictionary:
+			continue
+		for effect in feature.get("effects", []):
+			if not effect is Dictionary or str(effect.get("type", "")) != "feature_choice":
+				continue
+			if bool(feature.get("creation_choice", false)) or bool(effect.get("creation_choice", false)) or is_holy_focus:
+				return {
+					"id": str(feature.get("id", "")),
+					"name": str(feature.get("name", "Class Option")),
+					"options": effect.get("options", []),
+				}
+	return {}
+
+
+static func creation_feature_choice_option_ids(choice_feature: Dictionary) -> Array[String]:
+	var ids: Array[String] = []
+	for option in choice_feature.get("options", []):
+		if option is Dictionary:
+			var option_id := str(option.get("id", ""))
+			if not option_id.is_empty():
+				ids.append(option_id)
+	return ids
+
+
+static func creation_feature_option_label(option: Dictionary) -> String:
+	var title := str(option.get("name", option.get("id", "")))
+	var explicit_desc := str(option.get("description", ""))
+	if not explicit_desc.is_empty():
+		return "%s — %s" % [title, explicit_desc]
+	var parts: Array[String] = []
+	for effect in option.get("effects", []):
+		if not effect is Dictionary:
+			continue
+		var etype := str(effect.get("type", ""))
+		if etype == "proficiency_grant":
+			var grant_parts: Array[String] = []
+			var weapons: Array = effect.get("weapon_proficiencies", [])
+			if not weapons.is_empty():
+				grant_parts.append("%s weapons" % ", ".join(weapons.map(func(w): return str(w).capitalize())))
+			var armors: Array = effect.get("armor_proficiencies", [])
+			if not armors.is_empty():
+				grant_parts.append("%s Armor" % ", ".join(armors.map(func(a): return str(a).capitalize())))
+			if not grant_parts.is_empty():
+				parts.append(" and ".join(grant_parts))
+		elif etype == "spellcasting_capacity_bonus":
+			var kind := str(effect.get("kind", "cantrips"))
+			var amt := int(effect.get("amount", 1))
+			if kind == "cantrips" and amt == 1:
+				parts.append("extra cantrip")
+			else:
+				parts.append("+%d %s" % [amt, kind.replace("_", " ")])
+		elif etype == "ability_check_bonus":
+			var skills: Array = effect.get("skills", [])
+			if not skills.is_empty():
+				parts.append("%s bonus" % "/".join(skills.map(func(s): return str(s))))
+	return "%s — %s" % [title, " and ".join(parts)] if not parts.is_empty() else title
+
+
+static func has_special_training_step(class_data: Dictionary) -> bool:
+	return uses_musical_instrument_tools(class_data) or not creation_feature_choice(class_data).is_empty()
+
+
+static func equipment_step_title(class_data: Dictionary) -> String:
+	if uses_musical_instrument_tools(class_data):
+		return "Step 5: Skills, Instruments and Equipment"
+	var choice_feature := creation_feature_choice(class_data)
+	if not choice_feature.is_empty():
+		return "Step 5: %s, Skills and Equipment" % str(choice_feature.get("name", "Class Option"))
+	return "Step 5: Starting Equipment"
+
+
+static func tool_choice_heading(class_data: Dictionary) -> String:
+	var pick := int(class_data.get("tool_choices", {}).get("pick", 0))
+	if uses_musical_instrument_tools(class_data):
+		return "Choose three instrument proficiencies" if pick == 3 else ("Choose 1 instrument proficiency" if pick == 1 else "Choose %d instrument proficiencies" % pick)
+	return "Choose %d tool proficiency" % pick
+
+
+static func tool_choice_placeholder(class_data: Dictionary) -> String:
+	return "Choose an instrument proficiency" if uses_musical_instrument_tools(class_data) else "Choose a tool proficiency"
+
+
+func _set_creation_feature_choice(feature_id: String, option_id: String) -> void:
+	creation_feature_choices[feature_id] = option_id
+	cleric_divine_order = option_id
+
+
+func _get_creation_feature_choice(feature_id: String) -> String:
+	return str(creation_feature_choices.get(feature_id, cleric_divine_order))
+
 
 func _ready() -> void:
 	_build_grimoire_spread()
@@ -251,6 +352,7 @@ func _start_player_creation() -> void:
 	cleric_divine_order = ""
 	bard_creation_choices = {"skills": ["", "", ""], "tools": ["", "", ""], "instrument": "", "equipment": "equipment"}
 	class_creation_choices = {}
+	creation_feature_choices = {}
 
 	current_step = CreationStep.RACE
 	_update_step_ui()
@@ -291,7 +393,7 @@ func _update_step_ui() -> void:
 			stats_panel.visible = true
 			_build_stats_point_buy_ui()
 		CreationStep.EQUIPMENT:
-			step_label.text = "Step 5: Skills, Instruments and Equipment" if selected_class_id == "bard" else "Step 5: Divine Order, Skills and Equipment" if selected_class_id == "cleric" else "Step 5: Starting Equipment"
+			step_label.text = equipment_step_title(DataLoader.get_character_class(selected_class_id))
 			equip_panel.visible = true
 			_build_equipment_ui()
 			_refresh_spread()
@@ -301,7 +403,7 @@ func _update_step_ui() -> void:
 			_build_summary_ui()
 	for index in _step_buttons.size():
 		if index == CreationStep.EQUIPMENT:
-			_step_buttons[index].text = "Training & gear" if selected_class_id in ["bard", "cleric"] else "Equipment"
+			_step_buttons[index].text = "Training & gear" if has_special_training_step(DataLoader.get_character_class(selected_class_id)) else "Equipment"
 		_step_buttons[index].disabled = index > int(current_step)
 		_step_buttons[index].theme_type_variation = "PrimaryButton" if index == int(current_step) else "Button"
 	_refresh_spread()
@@ -376,6 +478,7 @@ func _build_class_selection_ui() -> void:
 				cleric_creation_choices = {"skills": ["", ""], "tools": [], "equipment": "equipment"}
 				cleric_divine_order = ""
 				class_creation_choices = {}
+				creation_feature_choices = {}
 			selected_class_id = id
 			_update_step_ui()
 		)
@@ -572,12 +675,12 @@ func _ability_choice_error() -> String:
 
 
 func _creation_choices() -> Dictionary:
-	var choices: Dictionary = cleric_creation_choices if selected_class_id == "cleric" else bard_creation_choices if selected_class_id == "bard" else _class_choices()
+	var choices: Dictionary = _class_choices()
 	choices["ability_generation"] = _ability_generation_record()
 	return choices
 
 
-## Empty picks sized from the selected class's skill_choices/tool_choices.
+## Empty picks sized from the selected class's skill_choices/tool_choices/starting_equipment_choices.
 func _class_choices() -> Dictionary:
 	if class_creation_choices.is_empty():
 		var data := DataLoader.get_character_class(selected_class_id)
@@ -591,6 +694,13 @@ func _class_choices() -> Dictionary:
 		tools.resize(int(data.get("tool_choices", {}).get("pick", 0)))
 		tools.fill("")
 		class_creation_choices = {"skills": skills, "tools": tools, "equipment": "equipment"}
+		for slot in data.get("starting_equipment_choices", []):
+			if slot is Dictionary and slot.has("key"):
+				class_creation_choices[str(slot.key)] = ""
+		if uses_musical_instrument_tools(data):
+			bard_creation_choices = class_creation_choices
+		if not creation_feature_choice(data).is_empty():
+			cleric_creation_choices = class_creation_choices
 	return class_creation_choices
 
 
@@ -704,8 +814,12 @@ func _class_choice_error() -> String:
 		if not PermanentProgressionRules.can_fit(Character.new(), PermanentProgressionRules.expected_receipts([selected_class_id])):
 			return "Starting equipment will not fit in the backpack. Choose another class."
 		return ""
-	if selected_class_id == "cleric" and cleric_divine_order not in ["protector", "thaumaturge"]:
-		return "Choose your Divine Order."
+	var class_data := DataLoader.get_character_class(selected_class_id)
+	var choice_feature := creation_feature_choice(class_data)
+	if not choice_feature.is_empty():
+		var valid_ids := creation_feature_choice_option_ids(choice_feature)
+		if _get_creation_feature_choice(str(choice_feature.id)) not in valid_ids:
+			return "Choose your %s." % str(choice_feature.get("name", "class option"))
 	return ClassProgression.creation_choices_error(selected_class_id, selected_race_id, _creation_choices()) if ClassProgression.uses_creation_choices(selected_class_id) else ""
 
 
@@ -778,7 +892,9 @@ func _origin_feat_probe() -> Character:
 		for skill in DataLoader.get_race(selected_race_id).get("proficiencies", []): probe.skill_proficiencies.append(str(skill))
 		return probe
 	probe.initialize(selected_name, selected_race_id, selected_class_id, selected_stats.duplicate_scores(), _equipment_mode(), _creation_choices() if ClassProgression.uses_creation_choices(selected_class_id) else {})
-	if selected_class_id == "cleric": ClassProgression.choose_feature_option(probe, "cleric_divine_order", cleric_divine_order)
+	var probe_choice_feature := creation_feature_choice(DataLoader.get_character_class(selected_class_id))
+	if not probe_choice_feature.is_empty():
+		ClassProgression.choose_feature_option(probe, str(probe_choice_feature.id), _get_creation_feature_choice(str(probe_choice_feature.id)))
 	return probe
 
 func _origin_feat_pick_dict() -> Dictionary:
@@ -975,31 +1091,38 @@ func _build_class_creation_choices() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.text = _creation_choice_error()
 	equip_list.add_child(status)
-	if selected_class_id == "cleric":
+	var choice_feature := creation_feature_choice(data)
+	if not choice_feature.is_empty():
+		var choice_feature_id := str(choice_feature.id)
+		var choice_feature_name := str(choice_feature.get("name", "Class Option"))
 		var order := OptionButton.new()
-		order.name = "ClericDivineOrder"
-		order.add_item("Choose Divine Order")
+		order.name = "%s%s" % [selected_class_id.capitalize(), choice_feature_name.replace(" ", "")]
+		order.add_item("Choose %s" % choice_feature_name)
 		order.set_item_metadata(0, "")
-		for id in ["protector", "thaumaturge"]:
-			order.add_item("Protector — Martial weapons and Heavy Armor" if id == "protector" else "Thaumaturge — extra cantrip and Arcana/Religion bonus")
-			order.set_item_metadata(order.item_count - 1, id)
-			if cleric_divine_order == id:
+		var current_option := _get_creation_feature_choice(choice_feature_id)
+		for option in choice_feature.get("options", []):
+			if not option is Dictionary:
+				continue
+			var opt_id := str(option.get("id", ""))
+			order.add_item(creation_feature_option_label(option))
+			order.set_item_metadata(order.item_count - 1, opt_id)
+			if current_option == opt_id:
 				order.select(order.item_count - 1)
 		order.item_selected.connect(func(index: int):
-			cleric_divine_order = str(order.get_item_metadata(index))
+			_set_creation_feature_choice(choice_feature_id, str(order.get_item_metadata(index)))
 			status.text = _creation_choice_error()
 			_check_next_step_validity()
 		)
 		equip_list.add_child(order)
 	for field in (["skills", "tools"] if int(data.get("tool_choices", {}).get("pick", 0)) > 0 else ["skills"]):
 		var heading := Label.new()
-		heading.text = "Choose %d skills" % int(data["skill_choices"]["pick"]) if field == "skills" else "Choose three instrument proficiencies" if selected_class_id == "bard" else "Choose %d tool proficiency" % int(data["tool_choices"]["pick"])
+		heading.text = "Choose %d skills" % int(data["skill_choices"]["pick"]) if field == "skills" else tool_choice_heading(data)
 		equip_list.add_child(heading)
 		var values: Array = data["skill_choices" if field == "skills" else "tool_choices"]["from"]
 		for index in int(data["skill_choices" if field == "skills" else "tool_choices"]["pick"]):
 			var selector := OptionButton.new()
 			selector.name = "%s%s%d" % [selected_class_id.capitalize(),"Skill" if field == "skills" else "Tool", index + 1]
-			selector.add_item("Choose a skill" if field == "skills" else "Choose an instrument proficiency" if selected_class_id == "bard" else "Choose a tool proficiency")
+			selector.add_item("Choose a skill" if field == "skills" else tool_choice_placeholder(data))
 			selector.set_item_metadata(0, "")
 			for value in values:
 				selector.add_item(str(value) if field == "skills" else str(DataLoader.get_item(value).get("name", value)))
@@ -1153,14 +1276,18 @@ func _build_summary_ui() -> void:
 	summary_stats_label.text = stats_text
 
 	selected_equipment.assign(_starting_gear_ids())
-	if selected_class_id == "bard":
-		summary_stats_label.text += "\nSkills: %s\nInstrument proficiencies: %s" % [", ".join(bard_creation_choices["skills"]), ", ".join(_instrument_names(bard_creation_choices["tools"]))]
-	if selected_class_id == "cleric":
-		summary_stats_label.text += "\nSkills: %s\nDivine Order: %s" % [", ".join(cleric_creation_choices["skills"]), cleric_divine_order.capitalize()]
-	if selected_class_id not in ["bard", "cleric"] and ClassProgression.uses_creation_choices(selected_class_id):
-		var tools: Array = class_data.get("tool_proficiency_grants", []).duplicate()
-		tools.append_array(_class_choices()["tools"])
-		summary_stats_label.text += "\nSkills: %s\nTool proficiencies: %s" % [", ".join(_class_choices()["skills"]), ", ".join(_instrument_names(tools))]
+	if ClassProgression.uses_creation_choices(selected_class_id):
+		var summary_choices := _creation_choices()
+		var summary_choice_feature := creation_feature_choice(class_data)
+		if uses_musical_instrument_tools(class_data):
+			summary_stats_label.text += "\nSkills: %s\nInstrument proficiencies: %s" % [", ".join(summary_choices.get("skills", [])), ", ".join(_instrument_names(summary_choices.get("tools", [])))]
+		elif not summary_choice_feature.is_empty():
+			var chosen_option := _get_creation_feature_choice(str(summary_choice_feature.id))
+			summary_stats_label.text += "\nSkills: %s\n%s: %s" % [", ".join(summary_choices.get("skills", [])), str(summary_choice_feature.get("name", "Class Option")), chosen_option.capitalize()]
+		else:
+			var tools: Array = class_data.get("tool_proficiency_grants", []).duplicate()
+			tools.append_array(summary_choices.get("tools", []))
+			summary_stats_label.text += "\nSkills: %s\nTool proficiencies: %s" % [", ".join(summary_choices.get("skills", [])), ", ".join(_instrument_names(tools))]
 	# Render items list
 	var equip_text := ""
 	var gear_counts := _gear_counts(selected_equipment)
@@ -1218,8 +1345,9 @@ func _confirm_and_save_character() -> void:
 	if character.class_id != selected_class_id:
 		return
 	
-	if selected_class_id == "cleric":
-		ClassProgression.choose_feature_option(character, "cleric_divine_order", cleric_divine_order)
+	var confirm_choice_feature := creation_feature_choice(DataLoader.get_character_class(selected_class_id))
+	if not confirm_choice_feature.is_empty():
+		ClassProgression.choose_feature_option(character, str(confirm_choice_feature.id), _get_creation_feature_choice(str(confirm_choice_feature.id)))
 	if selected_background_id.is_empty() and not selected_origin_feat.is_empty() and not FeatRules.choose_origin(character, selected_origin_feat, _origin_feat_combined_picks()).success:
 		current_step = CreationStep.EQUIPMENT # Refused before the character joins the party.
 		_update_step_ui()
@@ -1305,21 +1433,7 @@ func _on_randomize_pressed() -> void:
 	for i in AbilityScores.ABILITIES.size():
 		selected_stats.set_score(AbilityScores.ABILITIES[i], scores[i])
 
-	if selected_class_id == "bard":
-		bard_creation_choices = ClassProgression.default_creation_choices("bard", selected_race_id)
-		var skill_options: Array = random_class["skill_choices"]["from"].duplicate()
-		skill_options = skill_options.filter(func(skill): return skill not in taken_skills)
-		skill_options.shuffle()
-		var tool_options: Array = random_class["tool_choices"]["from"].duplicate()
-		tool_options.shuffle()
-		bard_creation_choices["skills"] = skill_options.slice(0, 3)
-		bard_creation_choices["tools"] = tool_options.slice(0, 3)
-
-	if selected_class_id == "cleric":
-		cleric_creation_choices = ClassProgression.default_creation_choices("cleric", selected_race_id)
-		cleric_creation_choices["skills"] = random_class["skill_choices"]["from"].filter(func(skill): return skill not in taken_skills).slice(0, int(random_class["skill_choices"]["pick"]))
-		cleric_divine_order = ["protector", "thaumaturge"].pick_random()
-	if selected_class_id not in ["bard", "cleric"] and ClassProgression.uses_creation_choices(selected_class_id):
+	if ClassProgression.uses_creation_choices(selected_class_id):
 		class_creation_choices = {}
 		var picks := _class_choices()
 		var skill_pool: Array = random_class.get("skill_choices", {}).get("from", []).filter(func(skill): return skill not in taken_skills)
@@ -1328,6 +1442,11 @@ func _on_randomize_pressed() -> void:
 		var tool_pool: Array = random_class.get("tool_choices", {}).get("from", []).filter(func(tool): return tool not in random_class.get("tool_proficiency_grants", []))
 		tool_pool.shuffle()
 		picks["tools"] = tool_pool.slice(0, picks["tools"].size())
+	var random_choice_feature := creation_feature_choice(random_class)
+	if not random_choice_feature.is_empty():
+		var random_option_ids := creation_feature_choice_option_ids(random_choice_feature)
+		if not random_option_ids.is_empty():
+			_set_creation_feature_choice(str(random_choice_feature.id), str(random_option_ids.pick_random()))
 	for slot in random_class.get("starting_equipment_choices", []):
 		_creation_choices()[slot.key] = slot.from.pick_random()
 	# Select starting equipment

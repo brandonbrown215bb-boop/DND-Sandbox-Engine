@@ -74,7 +74,9 @@
     "classes": [
       "sorcerer",
       "wizard"
-    ]
+    ],
+    "bypasses_resilient_sphere": true,
+    "destroys_resilient_sphere": true
   },
   {
     "id": "ice_knife",
@@ -227,7 +229,8 @@
     "classes": [
       "cleric",
       "druid"
-    ]
+    ],
+    "allows_downed_target": true
   },
   {
     "id": "animal_shapes",
@@ -660,7 +663,8 @@
     "upcast": {
       "starting_level": 6,
       "additional_targets_per_level": 1
-    }
+    },
+    "chain_targeting": true
   },
   {
     "id": "charm_monster",
@@ -935,7 +939,8 @@
       }
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "allows_downed_target": true
   },
   {
     "id": "conjure_elemental",
@@ -975,7 +980,11 @@
     "classes": [
       "druid",
       "wizard"
-    ]
+    ],
+    "requires_unoccupied_space": "large",
+    "choice_schema": {
+      "kind": "conjure_elemental"
+    }
   },
   {
     "id": "conjure_fey",
@@ -1007,7 +1016,8 @@
     "rules_status": "2024-gameplay-partial",
     "classes": [
       "druid"
-    ]
+    ],
+    "requires_unoccupied_space": "fey"
   },
   {
     "id": "conjure_minor_elementals",
@@ -1280,6 +1290,13 @@
     "classes": [
       "cleric",
       "paladin"
+    ],
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "grant_ward",
+        "ward": "death_ward"
+      }
     ]
   },
   {
@@ -2662,7 +2679,9 @@
       "healing_dice_per_level": "1d8"
     },
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "allows_downed_target": true,
+    "area_target_limit": 6
   },
   {
     "id": "mass_healing_word",
@@ -3309,7 +3328,8 @@
         "type": "heal",
         "value": "4d8+15"
       }
-    ]
+    ],
+    "allows_downed_target": true
   },
   {
     "id": "reincarnate",
@@ -4555,7 +4575,8 @@
       "ranger"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "cast_targets_clear_on_cast": true
   },
   {
     "id": "entangle",
@@ -4789,7 +4810,8 @@
       "wizard"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "cast_targets_clear_on_cast": true
   },
   {
     "id": "cloud_of_daggers",
@@ -4906,7 +4928,9 @@
       "damage_per_level": "1d10"
     },
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "cast_targets_clear_on_cast": true,
+    "requires_unoccupied_space": "standard"
   },
   {
     "id": "spirit_guardians",
@@ -4945,7 +4969,10 @@
       "cleric"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "choice_schema": {
+      "kind": "spirit_guardians"
+    }
   },
   {
     "id": "beacon_of_hope",
@@ -4969,7 +4996,9 @@
       "cleric"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "allows_downed_target": true,
+    "target_selection_mode": "any_in_range"
   },
   {
     "id": "divine_favor",
@@ -5015,12 +5044,18 @@
     "material": "a shard of mirror",
     "target": "single",
     "attack_type": "none",
-    "save": "",
     "classes": [
       "cleric"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "grant_ward",
+        "ward": "sanctuary"
+      }
+    ]
   },
   {
     "id": "heroism",
@@ -5039,7 +5074,6 @@
     ],
     "target": "single_ally",
     "attack_type": "none",
-    "save": "",
     "classes": [
       "bard",
       "paladin"
@@ -5062,7 +5096,8 @@
       }
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "ward_kind": "heroism"
   },
   {
     "id": "magic_weapon",
@@ -5081,7 +5116,6 @@
     ],
     "target": "single_ally",
     "attack_type": "none",
-    "save": "",
     "classes": [
       "paladin",
       "ranger",
@@ -5099,7 +5133,15 @@
       }
     },
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "requires_nonmagical_weapon_target": true,
+    "effects": [
+      {
+        "type": "grant_ward",
+        "ward": "magic_weapon"
+      }
+    ]
   },
   {
     "id": "enhance_ability",
@@ -5135,7 +5177,10 @@
       "additional_targets_per_level": 1
     },
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "choice_schema": {
+      "kind": "enhance_ability"
+    }
   },
   {
     "id": "faerie_fire",
@@ -5270,12 +5315,14 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "invisible",
-        "duration": 6000
+        "condition": "invisible"
       }
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "preserves_caster_invisibility": true,
+    "requires_living_target": true
   },
   {
     "id": "darkness",
@@ -5552,10 +5599,16 @@
     "duration": "Instantaneous",
     "concentration": false,
     "effects": [],
-    "room_effect": {"type": "identify_report", "also_in_combat": true},
+    "room_effect": {
+      "type": "identify_report",
+      "also_in_combat": true
+    },
     "interruption_policy": "refund",
     "rules_source": "dnd-2024-srd-5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "choice_schema": {
+      "kind": "identify"
+    }
   },
   {
     "id": "goodberry",

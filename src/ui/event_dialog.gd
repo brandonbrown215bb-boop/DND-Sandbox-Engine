@@ -5,6 +5,103 @@ extends PanelContainer
 
 signal event_resolved(result: Dictionary)
 
+const ABILITY_DISPLAY_NAMES := {
+	"STR": "Strength",
+	"DEX": "Dexterity",
+	"CON": "Constitution",
+	"INT": "Intelligence",
+	"WIS": "Wisdom",
+	"CHA": "Charisma",
+}
+
+
+static func _feature_all_effects(feature: Dictionary) -> Array:
+	var all_effects: Array = []
+	all_effects.append_array(feature.get("effects", []))
+	all_effects.append_array(feature.get("passive_effects", []))
+	return all_effects
+
+
+static func _resource_id_by_effect(character: Character, effect_type: String) -> String:
+	if character == null:
+		return ""
+	for feature in character.features:
+		for effect in _feature_all_effects(feature):
+			if effect is Dictionary and str(effect.get("type", "")) == effect_type:
+				return str(feature.get("resource_id", feature.get("id", "")))
+	return ""
+
+
+static func ability_override_offer(character: Character, default_ability: String, skill: String) -> Dictionary:
+	if character == null:
+		return {}
+	for feature in character.features:
+		for effect in _feature_all_effects(feature):
+			if not effect is Dictionary or str(effect.get("type", "")) != "ability_check_override":
+				continue
+			if skill not in effect.get("skills", []):
+				continue
+			var condition := str(effect.get("condition", ""))
+			var excluded := str(effect.get("unless_condition", ""))
+			if (not condition.is_empty() and not character.has_condition(condition)) or (not excluded.is_empty() and character.has_condition(excluded)):
+				continue
+			var override_ability := str(effect.get("ability", default_ability))
+			if override_ability != default_ability:
+				return {
+					"feature_id": str(feature.get("id", "")),
+					"feature_name": str(feature.get("name", "Ability Override")),
+					"ability": override_ability,
+				}
+	return {}
+
+
+static func failed_check_bonus_die_offer(character: Character) -> Dictionary:
+	if character == null:
+		return {}
+	for feature in character.features:
+		for effect in _feature_all_effects(feature):
+			if effect is Dictionary and str(effect.get("type", "")) == "failed_check_bonus_die":
+				var resource_id := str(effect.get("resource_id", feature.get("resource_id", feature.get("id", ""))))
+				if not resource_id.is_empty() and int(character.feature_uses.get(resource_id, 0)) > 0:
+					return {
+						"feature_id": str(feature.get("id", "")),
+						"feature_name": str(feature.get("name", "Bonus Die")),
+						"resource_id": resource_id,
+						"sides": int(effect.get("sides", 10)),
+						"pay_on_success_only": bool(effect.get("pay_on_success_only", true)),
+						"native_hook": "",
+					}
+		if str(feature.get("resolver", "")) == "fighter_rules" and str(feature.get("name", "")).to_lower() == "tactical mind":
+			var resource_id := str(feature.get("resource_id", ""))
+			if resource_id.is_empty():
+				resource_id = _resource_id_by_effect(character, "heal_self")
+			if not resource_id.is_empty() and int(character.feature_uses.get(resource_id, 0)) > 0:
+				return {
+					"feature_id": str(feature.get("id", "")),
+					"feature_name": str(feature.get("name", "Tactical Mind")),
+					"resource_id": resource_id,
+					"sides": 10,
+					"pay_on_success_only": true,
+					"native_hook": "tactical_mind",
+				}
+	return {}
+
+
+static func failed_check_nat20_offer(character: Character) -> Dictionary:
+	if character == null:
+		return {}
+	for feature in character.features:
+		for effect in _feature_all_effects(feature):
+			if effect is Dictionary and str(effect.get("type", "")) in ["stroke_of_luck", "failed_check_natural_20"]:
+				var resource_id := str(effect.get("resource_id", feature.get("resource_id", feature.get("id", ""))))
+				if not resource_id.is_empty() and int(character.feature_uses.get(resource_id, 0)) > 0:
+					return {
+						"feature_id": str(feature.get("id", "")),
+						"feature_name": str(feature.get("name", "Stroke of Luck")),
+						"resource_id": resource_id,
+					}
+	return {}
+
 # Node references
 @onready var title_label: Label = $MarginContainer/VBoxContainer/TitleLabel
 @onready var desc_label: RichTextLabel = $MarginContainer/VBoxContainer/DescLabel
@@ -223,9 +320,11 @@ func _setup_skill_check_section(option_or_event: Dictionary, origin_event_id: St
 		_familiar_help_choice.toggled.connect(func(enabled: bool): _pending_check_data["request_familiar_help"] = enabled)
 		roll_section.add_child(_familiar_help_choice)
 		roll_section.move_child(_familiar_help_choice, 0)
-	if active_character.has_feature("barbarian_primal_knowledge") and default_ability != "STR" and active_character.get_skill_check_ability(default_ability, skill) == "STR":
+	var override_offer := ability_override_offer(active_character, default_ability, skill)
+	if not override_offer.is_empty() and active_character.get_skill_check_ability(default_ability, skill) == str(override_offer["ability"]):
 		_primal_knowledge_choice = CheckBox.new()
-		_primal_knowledge_choice.text = "Primal Knowledge: use Strength"
+		var ability_label := str(ABILITY_DISPLAY_NAMES.get(str(override_offer["ability"]), str(override_offer["ability"])))
+		_primal_knowledge_choice.text = "%s: use %s" % [str(override_offer["feature_name"]), ability_label]
 		_primal_knowledge_choice.button_pressed = bool(check_data.get("use_primal_knowledge", true))
 		_primal_knowledge_choice.toggled.connect(func(enabled: bool):
 			_pending_check_data["use_primal_knowledge"] = enabled
@@ -309,11 +408,17 @@ func _perform_roll(check_data: Dictionary, option_or_event: Dictionary, authored
 			result["success"] = bool(inspiration["success"])
 			result["inspiration_bonus"] = int(inspiration["bonus"])
 			result["check_bonus_dice"].append({"source": "bardic_inspiration", "label": "Bardic Inspiration", "sides": int(str(inspiration.get("die", "1d6")).trim_prefix("1d")), "value": int(inspiration["bonus"]), "roll": inspiration.get("roll_details", {}).duplicate(true), "included_in_modifier": false, "applied_before_total_floor": false, "payment_already_settled": true})
-	if not result["success"] and roll_owner.has_feature("fighter_tactical_mind") and int(roll_owner.feature_uses.get("fighter_second_wind", 0)) > 0:
+	var bonus_die_offer := failed_check_bonus_die_offer(roll_owner) if not result["success"] else {}
+	if not bonus_die_offer.is_empty():
+		var offer_name := str(bonus_die_offer["feature_name"])
+		var offer_sides := int(bonus_die_offer["sides"])
+		var offer_resource_id := str(bonus_die_offer["resource_id"])
+		var offer_resource_name := str(roll_owner.get_feature(offer_resource_id).get("name", offer_resource_id))
+		var pay_on_success_only := bool(bonus_die_offer["pay_on_success_only"])
 		var dialog := ConfirmationDialog.new()
-		dialog.title = "Tactical Mind — %s" % roll_owner.character_name
-		dialog.dialog_text = "Check failed: %d vs DC %d. Add 1d10? Spend one Second Wind only if it succeeds." % [result["total"], result["dc"]]
-		dialog.ok_button_text = "Use Tactical Mind"
+		dialog.title = "%s — %s" % [offer_name, roll_owner.character_name]
+		dialog.dialog_text = ("Check failed: %d vs DC %d. Add 1d%d? Spend one %s only if it succeeds." % [result["total"], result["dc"], offer_sides, offer_resource_name]) if pay_on_success_only else ("Check failed: %d vs DC %d. Add 1d%d?" % [result["total"], result["dc"], offer_sides])
+		dialog.ok_button_text = "Use %s" % offer_name
 		dialog.cancel_button_text = "Keep Result"
 		add_child(dialog)
 		var decision := {"done": false, "accepted": false}
@@ -330,18 +435,38 @@ func _perform_roll(check_data: Dictionary, option_or_event: Dictionary, authored
 		if not _is_current_roll(roll_generation, roll_owner):
 			return
 		if decision["accepted"]:
-			var tactical := FighterRules.tactical_mind(roll_owner, int(result["total"]), result["dc"], true)
-			result["total"] = int(tactical["total"])
-			result["modifier"] += tactical["bonus"]
-			result["check_bonus_dice"].append({"source": "fighter_tactical_mind", "label": "Tactical Mind", "sides": 10, "value": int(tactical["bonus"]), "roll": tactical.get("roll_details", {}).duplicate(true), "included_in_modifier": true, "applied_before_total_floor": false, "payment_already_settled": bool(tactical.get("spent", false))})
+			var bonus_roll: Dictionary = {}
+			if str(bonus_die_offer.get("native_hook", "")) == "tactical_mind":
+				bonus_roll = FighterRules.tactical_mind(roll_owner, int(result["total"]), result["dc"], true)
+			else:
+				var rolled: Dictionary = Dice.roll_single_details(offer_sides, roll_owner)
+				var rolled_value := int(rolled.get("total", 0))
+				var paid_now := not pay_on_success_only and roll_owner.use_feature(offer_resource_id)
+				bonus_roll = {"total": int(result["total"]) + rolled_value, "bonus": rolled_value, "roll_details": rolled, "spent": paid_now}
+			result["total"] = int(bonus_roll["total"])
+			result["modifier"] += int(bonus_roll["bonus"])
+			result["check_bonus_dice"].append({
+				"source": str(bonus_die_offer["feature_id"]),
+				"label": offer_name,
+				"sides": offer_sides,
+				"value": int(bonus_roll["bonus"]),
+				"roll": bonus_roll.get("roll_details", {}).duplicate(true),
+				"included_in_modifier": true,
+				"applied_before_total_floor": false,
+				"payment_already_settled": bool(bonus_roll.get("spent", false)),
+				"deferred_resource_id": offer_resource_id if pay_on_success_only else "",
+			})
 			result["success"] = result["total"] >= result["dc"]
 	CheckFloorRules.finish(result)
 	var stroke_note := ""
-	if not result["success"] and roll_owner.has_feature("rogue_stroke_of_luck") and int(roll_owner.feature_uses.get("rogue_stroke_of_luck", 0)) > 0:
+	var nat20_offer := failed_check_nat20_offer(roll_owner) if not result["success"] else {}
+	if not nat20_offer.is_empty():
+		var nat20_name := str(nat20_offer["feature_name"])
+		var nat20_resource_id := str(nat20_offer["resource_id"])
 		var stroke_dialog := ConfirmationDialog.new()
-		stroke_dialog.title = "Stroke of Luck — %s" % roll_owner.character_name
+		stroke_dialog.title = "%s — %s" % [nat20_name, roll_owner.character_name]
 		stroke_dialog.dialog_text = "Check failed: %d vs DC %d. Turn the d20 into a 20?" % [result["total"], result["dc"]]
-		stroke_dialog.ok_button_text = "Use Stroke of Luck"
+		stroke_dialog.ok_button_text = "Use %s" % nat20_name
 		stroke_dialog.cancel_button_text = "Keep Result"
 		add_child(stroke_dialog)
 		var stroke_decision := {"done": false, "accepted": false}
@@ -358,13 +483,19 @@ func _perform_roll(check_data: Dictionary, option_or_event: Dictionary, authored
 		if not _is_current_roll(roll_generation, roll_owner):
 			return
 		var stroke_result := RogueRules.apply_stroke_of_luck(roll_owner, result, bool(stroke_decision["accepted"]))
+		if not stroke_result.get("used", false) and bool(stroke_decision["accepted"]) and roll_owner.use_feature(nat20_resource_id):
+			var adjusted := result.duplicate(true)
+			adjusted["natural_roll"] = 20
+			adjusted["total"] = 20 + int(adjusted.get("modifier", 0))
+			adjusted["success"] = int(adjusted["total"]) >= int(adjusted.get("dc", 0))
+			stroke_result = {"used": true, "result": adjusted}
 		if stroke_result.get("used", false):
 			result = stroke_result["result"]
 			result.erase("authored_floor_adjustment")
-			result["roll"]=int(result["natural_roll"])
+			result["roll"] = int(result["natural_roll"])
 			CheckFloorRules.finish(result)
 			result["stroke_of_luck_used"] = true
-			stroke_note = " (Stroke of Luck)"
+			stroke_note = " (%s)" % nat20_name
 	if not GameManager.test_mode and not authored_context.is_empty():
 		var post_roll_options := SpellDamageRolls.ability_check_post_roll_options(roll_owner, result)
 		if not post_roll_options.is_empty():
@@ -410,8 +541,8 @@ func _perform_roll(check_data: Dictionary, option_or_event: Dictionary, authored
 	CheckFloorRules.finish(result)
 	if bool(result.get("success", false)):
 		for bonus in result.get("check_bonus_dice", []):
-			if bonus is Dictionary and str(bonus.get("source", "")) == "fighter_tactical_mind" and int(bonus.get("value", 0)) > 0:
-				bonus["payment_already_settled"] = roll_owner.use_feature("fighter_second_wind")
+			if bonus is Dictionary and not bool(bonus.get("payment_already_settled", true)) and not str(bonus.get("deferred_resource_id", "")).is_empty() and int(bonus.get("value", 0)) > 0:
+				bonus["payment_already_settled"] = roll_owner.use_feature(str(bonus["deferred_resource_id"]))
 				if not bonus.payment_already_settled:
 					result["total"] -= int(bonus.value)
 					result["modifier"] -= int(bonus.value)

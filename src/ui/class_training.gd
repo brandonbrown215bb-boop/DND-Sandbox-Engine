@@ -4,15 +4,81 @@ extends VBoxContainer
 
 signal ritual_completed(message: String)
 
+static func has_spellbook_casting(c: Character) -> bool:
+	if c == null:
+		return false
+	if not c.wizard_spellbook.is_empty() or c.wizard_spellbook_pending > 0:
+		return true
+	if c.has_feature_effect("wizard_ritual_casting") or c.has_feature_effect("wizard_memorize_spell") or c.has_feature_effect("wizard_spell_mastery") or c.has_feature_effect("wizard_signature_spells") or c.has_feature_effect("spellbook_casting"):
+		return true
+	var class_data := DataLoader.get_character_class(c.class_id)
+	if "spellbook" in class_data.get("starting_equipment", []):
+		return true
+	for alt in class_data.get("starting_equipment_alternatives", []):
+		if alt is Dictionary and "spellbook" in alt.get("items", []):
+			return true
+	return false
+
+
+static func has_wild_shape(c: Character) -> bool:
+	if c == null:
+		return false
+	if c.has_feature_effect("wild_shape"):
+		return true
+	for feature in c.features:
+		if str(feature.get("resolver", "")) == "druid_rules" and str(feature.get("type", "")) == "active" and str(feature.get("action_cost", "")) == "bonus_action" and not str(feature.get("resource_id", "")).is_empty():
+			return true
+	var class_data := DataLoader.get_character_class(c.class_id)
+	return not class_data.get("wild_shape_forms", []).is_empty() and DruidRules.known_form_capacity(c) > 0
+
+
+static func has_relentless_rage(c: Character) -> bool:
+	if c == null:
+		return false
+	if c.has_feature_effect("relentless_rage"):
+		return true
+	for feature in c.features:
+		if str(feature.get("resolver", "")) == "barbarian_rules" and str(feature.get("name", "")).to_lower() == "relentless rage":
+			return true
+	return false
+
+
+static func has_fighter_training(c: Character) -> bool:
+	if c == null:
+		return false
+	if not c.fighter_training.is_empty():
+		return true
+	for feature in c.features:
+		if str(feature.get("resolver", "")) == "fighter_rules":
+			return true
+	return false
+
+
+static func has_invocations(c: Character) -> bool:
+	return c != null and (c.has_feature_effect("warlock_invocations") or not c.warlock_invocations.is_empty())
+
+
+static func has_mystic_arcanum(c: Character) -> bool:
+	return c != null and (c.has_feature_effect("warlock_mystic_arcanum") or not c.warlock_arcanum_pending_levels.is_empty() or not c.warlock_mystic_arcanum.is_empty())
+
+
+static func has_font_of_magic(c: Character) -> bool:
+	return c != null and c.has_feature_effect("sorcerer_font_of_magic")
+
+
+static func has_metamagic_choices(c: Character) -> bool:
+	return c != null and (c.has_feature_effect("metamagic") or c.has_feature_effect("metamagic_choices")) and (c.sorcerer_metamagic_pending > 0 or c.sorcerer_metamagic_replacement_available)
+
+
 static func setup_hint(c: Character) -> String:
 	if c == null:
 		return ""
-	if c.class_id == "wizard":
+	if has_spellbook_casting(c):
 		if c.wizard_spellbook.is_empty():
 			return "Record your starter spells in the spellbook, then choose your cantrips and prepared spells under Class Progression."
 		if c.spell_choices_pending:
 			return "Choose your cantrips and prepared spells from your recorded spellbook under Class Progression."
-	if c.has_feature("druid_wild_shape") and DruidRules.known_form_ids(c).is_empty():
+	if has_wild_shape(c) and DruidRules.known_form_ids(c).is_empty():
 		return "Learn an eligible Beast form under Class Progression before using Wild Shape."
 	return ""
 
@@ -27,7 +93,7 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 		note.text = guidance + (" Set this up outside combat." if GameManager.current_state == GameManager.GameState.COMBAT else "")
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		add_child(note)
-	if c.has_feature("barbarian_relentless_rage"):
+	if has_relentless_rage(c):
 		var relentless := CheckBox.new()
 		relentless.text = "Use Relentless Rage when dropped to 0 HP"
 		relentless.tooltip_text = "Choose before taking damage. Each attempt raises the next save DC by 5 until a rest. Turning this off skips the attempt and leaves its DC unchanged."
@@ -59,7 +125,7 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 				refresh.call()
 		)
 		row.add_child(button)
-	if c.class_id != "fighter" and c.has_feature_effect("weapon_mastery"):
+	if not has_fighter_training(c) and c.has_feature_effect("weapon_mastery"):
 		_build_weapon_mastery(c, refresh)
 	for feature_id in ClassProgression.pending_feature_choices(c):
 		_build_feature_choice(c, feature_id, refresh)
@@ -72,7 +138,7 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 		_build_skill_expertise_choice(c, feature_id, refresh)
 	for feature_id in ClassProgression.pending_epic_boon_choices(c):
 		_build_epic_boon_choice(c, feature_id, refresh)
-	if c.class_id == "wizard":
+	if has_spellbook_casting(c):
 		_build_wizard_spellbook(c, refresh)
 		_build_school_spellbook(c, refresh)
 		_build_wizard_mastery_choices(c, refresh)
@@ -96,12 +162,13 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 		)
 		add_child(activate)
 	_build_rituals(c, refresh, ritual_message)
-	if c.class_id == "warlock":
+	if has_invocations(c):
 		_build_warlock_invocations(c, refresh)
+	if has_mystic_arcanum(c):
 		_build_warlock_arcanum(c, refresh)
-	if c.class_id == "sorcerer" and c.has_feature("sorcerer_font_of_magic"):
+	if has_font_of_magic(c):
 		_build_sorcerer_font_of_magic(c, refresh)
-	if c.class_id == "sorcerer" and (c.sorcerer_metamagic_pending > 0 or c.sorcerer_metamagic_replacement_available):
+	if has_metamagic_choices(c):
 		_build_sorcerer_metamagic(c, refresh)
 	for source in SpellRepertoireRules.sources(c):
 		_build_repertoire(c, source, refresh)
@@ -308,7 +375,7 @@ func _build_feat_spell_replacements(c: Character, refresh: Callable) -> void:
 
 
 func _build_wild_shape_form_choices(c: Character, refresh: Callable) -> void:
-	if c.class_id != "druid" or c.level < 2:
+	if not has_wild_shape(c):
 		return
 	var known := DruidRules.known_form_ids(c)
 	var capacity := DruidRules.known_form_capacity(c)
@@ -625,7 +692,7 @@ func _build_spell_selection(c: Character, refresh: Callable) -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(status)
 	var button := Button.new()
-	button.text = "Memorize one spell after Short Rest" if c.class_id == "wizard" and c.wizard_memorize_spell_pending else (("Prepare spells after Long Rest" if int(c.get_feature_effect("spellcasting").get("replacement_count", 1)) > 1 else "Replace one spell after Long Rest") if c.spell_preparation_rest_open else "Choose spells")
+	button.text = "Memorize one spell after Short Rest" if (c.has_feature_effect("wizard_memorize_spell") or has_spellbook_casting(c)) and c.wizard_memorize_spell_pending else (("Prepare spells after Long Rest" if int(c.get_feature_effect("spellcasting").get("replacement_count", 1)) > 1 else "Replace one spell after Long Rest") if c.spell_preparation_rest_open else "Choose spells")
 	button.pressed.connect(func():
 		var choices: Array[String] = []
 		for selector in selectors:
@@ -748,7 +815,7 @@ func _build_school_spellbook(c: Character, refresh: Callable) -> void:
 
 
 func _build_wizard_mastery_choices(c: Character, refresh: Callable) -> void:
-	if not c.has_feature("wizard_spell_mastery"):
+	if not c.has_feature_effect("wizard_spell_mastery"):
 		return
 	for spell_level in [1, 2]:
 		var selected_spell_level: int = int(spell_level)
@@ -782,7 +849,7 @@ func _build_wizard_mastery_choices(c: Character, refresh: Callable) -> void:
 
 
 func _build_wizard_signature_choices(c: Character, refresh: Callable) -> void:
-	if not c.has_feature("wizard_signature_spells") or not c.wizard_signature_spells.is_empty():
+	if not c.has_feature_effect("wizard_signature_spells") or not c.wizard_signature_spells.is_empty():
 		return
 	var options := ClassProgression.wizard_spellbook_feature_options(c, 3, false)
 	if options.size() < 2:
@@ -821,12 +888,12 @@ func _build_wizard_signature_choices(c: Character, refresh: Callable) -> void:
 
 
 func _build_wizard_spell_copy(c: Character, refresh: Callable) -> void:
-	if c.class_id != "wizard" or GameManager.current_state == GameManager.GameState.COMBAT:
+	if not has_spellbook_casting(c) or GameManager.current_state == GameManager.GameState.COMBAT:
 		return
 	var sources: Array[Character] = []
 	for member in PartyManager.get_active_party_members():
 		var source: Character = member.get("character")
-		if source != null and source != c and source.class_id == "wizard" and source.inventory.has_item("spellbook"):
+		if source != null and source != c and has_spellbook_casting(source) and source.inventory.has_item("spellbook"):
 			sources.append(source)
 	if sources.is_empty():
 		return

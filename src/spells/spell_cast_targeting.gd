@@ -6,8 +6,13 @@ static func can_target_downed(character: Character, spell: Dictionary) -> bool:
 	if character == null or not character.is_downed(): return false
 	if SharedSpell.uses(spell):
 		return not character.is_dead()
+	if bool(spell.get("allows_downed_target", false)):
+		return not character.is_dead()
 	if str(spell.get("target", "")) in ["area", "cone"] and spell.has("damage"): return true
-	return str(spell.get("id", "")) in ["cure_wounds", "healing_word", "heal", "regenerate", "power_word_heal", "spare_the_dying", "mass_cure_wounds", "mass_healing_word", "conjure_celestial", "beacon_of_hope"]
+	var registered := DataLoader.get_spell(str(spell.get("id", "")))
+	if not registered.is_empty() and (SharedSpell.uses(registered) or bool(registered.get("allows_downed_target", false))):
+		return not character.is_dead()
+	return false
 
 static func collect_targets(cast: SpellCastContext) -> void:
 	if cast.target_type == "area" or cast.spell.get("target") == "cone":
@@ -58,7 +63,7 @@ static func collect_targets(cast: SpellCastContext) -> void:
 	if cast.target_type in ["area", "cone"] or str(cast.spell.get("target", "")) == "cone":
 		cast.targets = cast.targets.filter(func(cell): return not CoverRules.blocks_target(CoverRules.effect_origin(cast, cell), cell, cast.grid))
 
-	if str(cast.spell.get("id", "")) == "beacon_of_hope":
+	if str(cast.spell.get("target_selection_mode", "")) == "any_in_range":
 		var beacon_candidates: Array[Dictionary] = []
 		var beacon_origin := cast.spell_origin
 		var beacon_range := int(cast.spell.get("range", 6))
@@ -92,12 +97,8 @@ static func collect_targets(cast: SpellCastContext) -> void:
 						cast.targets.append(target_hex)
 					break
 
-	# Sleet Storm does not make an appearance save. Creatures save on their first
-	# entry on a turn or when they start a turn inside the Cylinder.
-	if str(cast.spell.get("id", "")) == "sleet_storm":
-		cast.targets.clear()
-	if str(cast.spell.get("id", "")) == "conjure_animals":
-		# The pack's appearance is not a damaging movement trigger.
+	# Persistent entry/movement zones have no cast-time save or damage.
+	if bool(cast.spell.get("cast_targets_clear_on_cast", false)):
 		cast.targets.clear()
 
 	# "Each creature in the area who can see it": the creature at each cell must
@@ -187,9 +188,12 @@ static func collect_targets(cast: SpellCastContext) -> void:
 			cast.spell["_attitude_choices_ready"] = true
 		cast.spell["_condition_choices_ready"] = true
 
-	if str(cast.spell.get("id", "")) == "mass_cure_wounds":
+	var area_target_limit := int(cast.spell.get("area_target_limit", 0))
+	if area_target_limit > 0:
 		var selected_heal_targets: Array[Vector2i] = []
 		var included_count := 0
+		var limit_spell_name := str(cast.spell.get("name", "Spell"))
+		var limit_spell_id := str(cast.spell.get("id", "area_limit"))
 		for target_hex in cast.targets:
 			if not SpellCastTargeting._has_spell_creature_at(cast, target_hex, cast.spell):
 				continue
@@ -204,21 +208,16 @@ static func collect_targets(cast: SpellCastContext) -> void:
 					if monster_entity.get("hex_position", Vector2i.ZERO) == target_hex:
 						target_name = str(monster_entity.get("name", "Creature"))
 						break
-			if included_count >= 6:
-				cast.hud.add_log("%s is outside Mass Cure Wounds' six-creature limit." % target_name)
+			if included_count >= area_target_limit:
+				cast.hud.add_log("%s is outside %s's %d-creature limit." % [target_name, limit_spell_name, area_target_limit])
 				continue
 			cast.set_resolving.call(true)
-			var include_target := await cast.hud.request_reaction(cast.owner_label, "mass_cure_wounds:%s" % target_name, "Include %s in Mass Cure Wounds?" % target_name, "Choose up to six creatures in the Sphere.", "Include", "Mass Cure Wounds Targets")
+			var include_target := await cast.hud.request_reaction(cast.owner_label, "%s:%s" % [limit_spell_id, target_name], "Include %s in %s?" % [target_name, limit_spell_name], "Choose up to %d creatures in the area." % area_target_limit, "Include", "%s Targets" % limit_spell_name)
 			cast.set_resolving.call(false)
 			if include_target:
 				selected_heal_targets.append(target_hex)
 				included_count += 1
 		cast.targets = selected_heal_targets
-
-	# Spike Growth has no casting-time save or damage. Its damage belongs only to
-	# later movement through the persistent zone.
-	if str(cast.spell.get("id", "")) == "spike_growth":
-		cast.targets.clear()
 
 
 static func _creature_entity_at(cast: SpellCastContext, coord: Vector2i):
@@ -322,7 +321,7 @@ static func _spell_projectile_total(cast: SpellCastContext, spell_data: Dictiona
 
 
 static func _valid_additional_spell_target(cast: SpellCastContext, first_target: Vector2i, candidate: Vector2i, spell_data: Dictionary, prior_targets: Array[Vector2i] = []) -> bool:
-	var is_chain_lightning := str(spell_data.get("id", "")) == "chain_lightning"
+	var is_chain_lightning := bool(spell_data.get("chain_targeting", false))
 	var valid_target := SpellCastTargeting._has_spell_target_at(cast, candidate, spell_data) if is_chain_lightning else SpellCastTargeting._has_spell_creature_at(cast, candidate, spell_data)
 	if candidate == first_target or not valid_target:
 		return false
@@ -401,7 +400,7 @@ static func _senses_allow_spell_target(cast: SpellCastContext, target, origin: V
 
 
 static func _has_spell_creature_at(cast: SpellCastContext, coord: Vector2i, spell: Dictionary) -> bool:
-	if str(spell.get("id", "")) in ["revivify", "gentle_repose"]:
+	if not str(spell.get("corpse_action", "")).is_empty():
 		for player in cast.players:
 			var body_target: Character = player.get("character")
 			if player.get("hex_position", Vector2i.ZERO) == coord and body_target != null and body_target.is_dead(): return true
@@ -415,9 +414,9 @@ static func _has_spell_creature_at(cast: SpellCastContext, coord: Vector2i, spel
 
 static func _has_spell_target_at(cast: SpellCastContext, coord: Vector2i, spell: Dictionary) -> bool:
 	var object_target_available := false
-	if str(spell.get("id", "")) == "chain_lightning":
+	if bool(spell.get("chain_targeting", false)):
 		object_target_available = not SpellCastTargeting.chain_target_options(cast, coord).is_empty()
-	elif bool(spell.get("targets_objects", false)) or str(spell.get("id", "")) == "fire_bolt":
+	elif bool(spell.get("targets_objects", false)):
 		for object in CombatObjectRules.all_at(cast.grid, coord, cast.caster):
 			if CombatObjectRules.can_take_spell_damage(object):
 				object_target_available = true

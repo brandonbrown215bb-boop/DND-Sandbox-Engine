@@ -3,7 +3,7 @@
 class_name SharedSpell
 extends RefCounted
 
-const CONDITIONS := ["breathe_water", "blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "veiled", "comprehending", "tongues", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling", "guided", "empowered_weapons"]
+const CONDITIONS := ["breathe_water", "blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "invisible", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "veiled", "comprehending", "tongues", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling", "guided", "empowered_weapons"]
 ## Conditions whose consumer reads an authored magnitude (hexes) from the source record.
 const AMOUNT_CONDITIONS := {"speed_reduced": [1, 12]}
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
@@ -18,11 +18,11 @@ static func condition_expiry_error(expiry) -> String:
 	if not _integer(expiry["turns"], 1, 10): return "Condition expiry turns must be an integer from 1 to 10."
 	return ""
 
-const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "reaction_move", "end_spells", "ordinary_action"]
+const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "reaction_move", "end_spells", "ordinary_action", "stabilize", "corpse_action", "grant_ward", "full_heal"]
 const STEP_FIELDS := ["id", "type", "gate", "gate_step", "target", "shape", "radius", "size", "attack_type", "damage", "damage_type", "damage_components", "component_id", "scaling", "upcast", "save", "half_on_save", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "effects", "incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"]
 const STEP_TYPES := ["attack", "save", "damage", "effect"]
 const STEP_GATES := ["always", "hit", "miss", "failed_save", "successful_save"]
-const FIELDS := ["shape_shift", "containment_targeting", "object_mark", "requires_target_see_or_hear", "outlines_objects", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "required_weapon_kinds", "ritual", "rules_source", "rules_status", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "after_hit", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
+const FIELDS := ["shape_shift", "containment_targeting", "object_mark", "requires_target_see_or_hear", "outlines_objects", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "required_weapon_kinds", "ritual", "rules_source", "rules_status", "rules_completeness", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "after_hit", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp", "combat_castable", "combat_unavailable_reason", "allows_downed_target", "corpse_action", "target_must_have_zero_hp", "revival_window_seconds", "preserves_caster_invisibility", "requires_living_target", "requires_willing_party_target", "requires_unarmored_target", "requires_nonmagical_weapon_target", "bypasses_resilient_sphere", "destroys_resilient_sphere", "cast_targets_clear_on_cast", "area_target_limit", "target_selection_mode", "chain_targeting", "accepts_extra_targets", "requires_unoccupied_space", "choice_schema"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
 
 static func damage_dice_policy_error(value: Variant) -> String:
 	if not value is Dictionary or value.is_empty():
@@ -135,6 +135,10 @@ static func _validate_single_effect(effect: Variant) -> String:
 	if effect.has("when") and not effect["when"] is Dictionary: return "Shared effect when must be a predicate object."
 	if kind in ["heal", "temporary_hp"]:
 		allowed.append_array(["value", "ability_bonus_from_caster", "dice_policy", "result_multiplier", "reroll_policy"])
+		if kind == "temporary_hp":
+			allowed.append("maximize_if_invocation")
+			if effect.has("maximize_if_invocation") and (not effect["maximize_if_invocation"] is String or str(effect["maximize_if_invocation"]).is_empty()):
+				return "temporary_hp maximize_if_invocation must be a nonempty string."
 		if not _formula(effect.get("value")) and not effect.get("value") is Dictionary: return "Shared healing/temporary HP requires a valid value."
 		if effect.has("ability_bonus_from_caster") and not effect["ability_bonus_from_caster"] is bool: return "ability_bonus_from_caster must be Boolean."
 		if effect.has("dice_policy"):
@@ -241,6 +245,24 @@ static func _validate_single_effect(effect: Variant) -> String:
 		allowed.append_array(["check_above_slot", "areas"])
 		if effect.has("check_above_slot") and not effect["check_above_slot"] is bool: return "end_spells check_above_slot must be a boolean."
 		if effect.has("areas") and not effect["areas"] is bool: return "end_spells areas must be a boolean."
+	elif kind == "stabilize":
+		pass
+	elif kind == "corpse_action":
+		allowed.append("action")
+		if str(effect.get("action", "")) not in ["revive", "preserve"]:
+			return "corpse_action must be revive or preserve."
+	elif kind == "grant_ward":
+		allowed.append("ward")
+		if str(effect.get("ward", "")) not in ["death_ward", "sanctuary", "heroism", "magic_weapon"]:
+			return "grant_ward must be death_ward, sanctuary, heroism or magic_weapon."
+	elif kind == "full_heal":
+		allowed.append_array(["remove_conditions", "allow_stand_reaction"])
+		if effect.has("remove_conditions"):
+			var remove_list: Variant = effect["remove_conditions"]
+			if not remove_list is Array or remove_list.any(func(c): return not c is String or str(c) not in CONDITIONS):
+				return "full_heal remove_conditions must list supported conditions."
+		if effect.has("allow_stand_reaction") and not effect["allow_stand_reaction"] is bool:
+			return "full_heal allow_stand_reaction must be Boolean."
 	elif kind in ["grant_condition", "remove_condition"]:
 		# A caster-chosen condition (e.g. Blinded or Deafened) is authored as condition_options
 		# instead of condition; the cast stores the pick in spell._chosen_condition.
@@ -611,11 +633,19 @@ static func content_error(spell: Dictionary) -> String:
 		for trait_id in traits:
 			if str(trait_id) not in SAVE_AUTO_SUCCESS_TRAITS: return "Unsupported save auto-success trait '%s'." % str(trait_id)
 	if (spell.get("area_creature_choice", false) is bool and spell.get("area_creature_choice", false) or spell.get("area_save_requires_sight", false) is bool and spell.get("area_save_requires_sight", false)) and str(spell.get("target", "")) != "area": return "Area creature choice and area sight gates require an area spell."
-	for key in ["concentration", "half_on_save", "requires_target_sight", "requires_target_see_or_hear", "outlines_objects", "targets_objects", "ignites_objects", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "ritual", "material_component_consumed", "material_component_exact", "ignore_cover_on_save", "save_advantage_if_fighting_target", "area_creature_choice", "end_on_shake_action", "area_save_requires_sight", "damage_ability_bonus", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp"]:
+	for key in ["concentration", "half_on_save", "requires_target_sight", "requires_target_see_or_hear", "outlines_objects", "targets_objects", "ignites_objects", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "ritual", "material_component_consumed", "material_component_exact", "ignore_cover_on_save", "save_advantage_if_fighting_target", "area_creature_choice", "end_on_shake_action", "area_save_requires_sight", "damage_ability_bonus", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp", "combat_castable", "allows_downed_target", "target_must_have_zero_hp", "preserves_caster_invisibility", "requires_living_target", "requires_willing_party_target", "requires_unarmored_target", "requires_nonmagical_weapon_target", "bypasses_resilient_sphere", "destroys_resilient_sphere", "cast_targets_clear_on_cast", "chain_targeting", "accepts_extra_targets"]:
 		if spell.has(key) and not spell[key] is bool:
 			return "Shared '%s' must be Boolean." % key
-	if spell.has("duration_seconds") and not _integer(spell["duration_seconds"], 1, 86400):
-		return "Shared duration_seconds must be 1-86400."
+	if spell.has("corpse_action") and str(spell["corpse_action"]) not in ["revive", "preserve"]:
+		return "Shared corpse_action must be revive or preserve."
+	if spell.has("revival_window_seconds") and not _integer(spell["revival_window_seconds"], 1, 8640000):
+		return "Shared revival_window_seconds must be 1-8640000."
+	if spell.has("area_target_limit") and not _integer(spell["area_target_limit"], 1, 100):
+		return "Shared area_target_limit must be 1-100."
+	if spell.has("choice_schema") and not spell["choice_schema"] is Dictionary:
+		return "Shared choice_schema must be an object."
+	if spell.has("duration_seconds") and not _integer(spell["duration_seconds"], 1, 8640000):
+		return "Shared duration_seconds must be 1-8640000."
 	var retarget_rule_error := retarget_error(spell)
 	if not retarget_rule_error.is_empty(): return retarget_rule_error
 	var granted_rule_error := SpellGrantedActions.rule_error(spell)
@@ -674,6 +704,11 @@ static func content_error(spell: Dictionary) -> String:
 			if not spell["upcast"][key] is String or not _dice_formula(spell["upcast"][key]): return "Shared upcast dice must be a plain dice expression."
 		elif key in ["starting_level", "levels_per_increment", "additional_targets_per_level", "temporary_hp_per_level", "healing_per_level"]:
 			if not _integer(spell["upcast"][key], 0, 100): return "Invalid shared upcast amount."
+		elif key == "bonus_by_slot_level":
+			var bonus_map: Variant = spell["upcast"][key]
+			if not bonus_map is Dictionary or bonus_map.is_empty(): return "Invalid shared upcast bonus_by_slot_level."
+			for slot_key in bonus_map:
+				if not str(slot_key).is_valid_int() or not _integer(bonus_map[slot_key], 0, 10): return "Invalid shared upcast bonus_by_slot_level entry."
 		else:
 			return "Unsupported shared upcast operation '%s'." % key
 	var upcast: Dictionary = spell.get("upcast", {})
@@ -717,7 +752,7 @@ static func content_error(spell: Dictionary) -> String:
 		if kind == "bind_tether":
 			if (str(effect.get("anchor", "character")) != "object" and not bool(spell.get("concentration", false))) or spell.get("target", "single") not in ["single", "single_enemy", "single_ally"]: return "Character tethers require concentration; object tethers need an individual creature target."
 			if int(spell.get("base_targets", 1)) > int(effect.get("capacity", 1)): return "Tether base_targets exceeds its capacity."
-		if kind in ["grant_condition", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source"]: timed = true
+		if kind in ["grant_condition", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "grant_ward"]: timed = true
 		elif kind == "area_selection": areas += 1
 		has_payload = has_payload or kind != "area_selection"
 		if bool(effect.get("on_spell_hit", false)) and spell.get("attack_type", "none") == "none" and not spell.has("steps"): return "on_spell_hit requires attack delivery."
@@ -977,7 +1012,7 @@ static func has_effect(spell: Dictionary, kind: String) -> bool:
 	return false
 
 static func manages(spell: Dictionary) -> bool:
-	return (SpellEffects.damage_budget_cap(spell) > 0 or has_effect(spell, "grant_condition") or has_effect(spell, "grant_source_benefits") or has_effect(spell, "grant_damage_link") or has_effect(spell, "grant_damage_response") or has_effect(spell, "create_actor") or has_effect(spell, "actor_projection") or has_effect(spell, "suppress_item_magic") or has_effect(spell, "bind_tether") or has_effect(spell, "max_hp_source")) and content_error(spell).is_empty()
+	return (SpellEffects.damage_budget_cap(spell) > 0 or has_effect(spell, "grant_condition") or has_effect(spell, "grant_ward") or has_effect(spell, "grant_source_benefits") or has_effect(spell, "grant_damage_link") or has_effect(spell, "grant_damage_response") or has_effect(spell, "create_actor") or has_effect(spell, "actor_projection") or has_effect(spell, "suppress_item_magic") or has_effect(spell, "bind_tether") or has_effect(spell, "max_hp_source")) and content_error(spell).is_empty()
 
 static func _create_step_cast(cast: SpellResolutionContext, target, step_spell: Dictionary) -> SpellResolutionContext:
 	var step_cast := SpellResolutionContext.new()
@@ -1021,6 +1056,10 @@ static func resume_pending_occurrence(caster: Character, target, settled_result:
 	return SharedStepExecutor.resume_spell_steps_occurrence(caster, target, settled_result, decisions, ordered_cont, settlement)
 
 static func resolve(cast: SpellResolutionContext) -> Dictionary:
+	if bool(cast.spell.get("requires_living_target", false)):
+		var target_is_alive: bool = cast.target.is_alive if cast.target is Character else (bool(cast.target.get("is_alive", false)) if cast.target is Dictionary else false)
+		if not target_is_alive:
+			return {"success": false, "message": "%s requires a living creature target." % str(cast.spell.get("name", "This spell"))}
 	if cast.spell.has("steps"):
 		return _resolve_steps(cast)
 	cast.has_damage_payload = cast.spell.has("damage") or not cast.spell.get("damage_components", []).is_empty()
@@ -1141,6 +1180,8 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 						result["healing_rerolls"] = reroll_receipts
 					if effect["type"] == "heal":
 						amount = SpellEffects.maximize_healing(target, amount, Dice.maximum_dice_string(formula, {}, effect.get("dice_policy", {})))
+					elif effect["type"] == "temporary_hp" and effect.has("maximize_if_invocation") and caster != null and WarlockRules.has_invocation(caster, str(effect["maximize_if_invocation"])):
+						amount = Dice.maximum_dice_string(formula, {}, effect.get("dice_policy", {}))
 				if bool(effect.get("ability_bonus_from_caster", false)): amount += caster.ability_scores.get_ability_modifier(SpellPermissionRules.selected_ability(spell, caster.get_spellcasting_ability()))
 				if effect.has("result_multiplier"):
 					var multiplier: Dictionary = effect["result_multiplier"]
@@ -1149,8 +1190,12 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 					amount = int(adjusted.value)
 				amount = maxi(0, amount)
 				if effect["type"] == "temporary_hp":
-					if target is Character: target.temp_hp = maxi(target.temp_hp, amount)
-					else: target["temp_hp"] = maxi(int(target.get("temp_hp", 0)), amount)
+					if target is Character:
+						target.temp_hp = maxi(target.temp_hp, amount)
+						result["temporary_hp"] = target.temp_hp
+					else:
+						target["temp_hp"] = maxi(int(target.get("temp_hp", 0)), amount)
+						result["temporary_hp"] = int(target.get("temp_hp", 0))
 					messages.append("%s gains %d Temporary Hit Points." % [target_name, amount])
 				else:
 					if caster != null and amount > 0:
@@ -1318,6 +1363,88 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 			"end_spells":
 				var ending_room: Dictionary = host.ground_room if host != null and host.ground_room is Dictionary else {}
 				messages.append_array(end_spells_on(caster, target, slot_level, spell, bool(effect.get("check_above_slot", true)), ending_room, bool(effect.get("areas", false))))
+			"stabilize":
+				if not target is Character or target.current_hp != 0 or target.is_dead():
+					result["success"] = false
+					result["hit"] = false
+					result["message"] = "%s requires a living, not-dead creature at 0 Hit Points." % str(spell.get("name", "This spell"))
+					return result
+				target.stabilize()
+				result["stable"] = true
+				messages.append("%s is Stable and no longer makes Death Saving Throws." % target.character_name)
+			"corpse_action":
+				var corpse_kind := str(effect.get("action", ""))
+				if corpse_kind == "revive":
+					var revive_res := CorpseRules.revive(target, int(GameManager.campaign_elapsed_seconds))
+					revive_res["slot_level"] = slot_level
+					revive_res["effect_cast"] = result.get("effect_cast", {})
+					return revive_res
+				elif corpse_kind == "preserve":
+					CorpseRules.preserve(target, int(GameManager.campaign_elapsed_seconds))
+					messages.append("%s’s remains are preserved for 10 days." % target_name)
+			"grant_ward":
+				var ward_kind := str(effect.get("ward", ""))
+				var ward_cast: Dictionary = result.get("effect_cast", {})
+				if ward_kind == "death_ward":
+					SpellEffects.grant_death_ward(target, ward_cast)
+					messages.append("%s is protected by %s." % [target_name, str(spell.get("name", "Death Ward"))])
+				elif ward_kind == "sanctuary":
+					SpellEffects.grant_sanctuary(target, ward_cast)
+					messages.append("%s is warded by %s." % [target_name, str(spell.get("name", "Sanctuary"))])
+				elif ward_kind == "heroism":
+					if target is not Character:
+						result["success"] = false
+						result["hit"] = false
+						result["message"] = "%s requires a willing living party character." % str(spell.get("name", "Heroism"))
+						return result
+					var ward_source := str(ward_cast.get("source_id", ""))
+					var existing_benefits: Array = target.spell_effects.get(ward_source, {}).get("source_benefits", []).duplicate(true) if not ward_source.is_empty() else []
+					var temp_per_turn := maxi(0, AbilityScores.get_modifier(caster.ability_scores.get_score(SpellPermissionRules.selected_ability(spell, caster.get_spellcasting_ability()))))
+					SpellEffects.grant_heroism(target, ward_cast, temp_per_turn)
+					if not existing_benefits.is_empty() and target.spell_effects.has(ward_source):
+						target.spell_effects[ward_source]["source_benefits"] = existing_benefits
+					result["temporary_hp_per_turn"] = temp_per_turn
+					messages.append("%s is immune to Frightened and gains %d Temporary Hit Points at the start of each turn while %s concentrates." % [target.character_name, temp_per_turn, caster.character_name])
+				elif ward_kind == "magic_weapon":
+					if target is not Character:
+						result["success"] = false
+						result["hit"] = false
+						result["message"] = "%s needs a willing party character holding the target weapon." % str(spell.get("name", "Magic Weapon"))
+						return result
+					var magic_weapon_id := str(spell.get("_magic_weapon_id", ""))
+					if magic_weapon_id.is_empty():
+						result["success"] = false
+						result["hit"] = false
+						result["message"] = "%s needs a selected nonmagical equipped weapon." % str(spell.get("name", "Magic Weapon"))
+						return result
+					var magic_weapon_bonus := mini(3, 1 + floori(float(slot_level - 2) / 2.0))
+					SpellEffects.grant_magic_weapon(target, ward_cast, magic_weapon_id, magic_weapon_bonus)
+					result["weapon_id"] = magic_weapon_id
+					result["weapon_bonus"] = magic_weapon_bonus
+					messages.append("%s's %s becomes magical with a +%d bonus to attack and damage rolls while %s concentrates." % [target.character_name, DataLoader.get_item(magic_weapon_id).get("name", magic_weapon_id), magic_weapon_bonus, caster.character_name])
+			"full_heal":
+				var full_healed := 0
+				if target is Character:
+					if not CombatAction.can_receive_power_word_heal(target):
+						result["success"] = false
+						result["hit"] = false
+						result["message"] = "%s cannot revive a dead creature." % str(spell.get("name", "Power Word Heal"))
+						return result
+					full_healed = target.heal(target.max_hp)
+					for cond in effect.get("remove_conditions", []):
+						target.remove_condition(str(cond))
+					if bool(effect.get("allow_stand_reaction", false)) and bool(decisions.get("power_word_heal_stand", false)):
+						CombatAction.stand_after_power_word_heal(target)
+				elif target is Dictionary:
+					var old_hp := int(target.get("current_hp", 0))
+					target["current_hp"] = int(target.get("max_hp", old_hp))
+					full_healed = maxi(0, int(target["current_hp"]) - old_hp)
+					var target_conds: Dictionary = target.get("conditions", {})
+					for cond in effect.get("remove_conditions", []):
+						target_conds.erase(str(cond))
+					target["conditions"] = target_conds
+				result["healing"] = int(result.get("healing", 0)) + full_healed
+				messages.append("%s regains all Hit Points from %s." % [target_name, str(spell.get("name", "the spell"))])
 	if not messages.is_empty():
 		result["message"] = str(result.get("message", "")) + " " + " ".join(messages)
 	return result

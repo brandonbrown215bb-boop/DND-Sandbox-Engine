@@ -2,8 +2,18 @@
 class_name SpellCastChoices
 extends RefCounted
 
+static func _choice_schema(spell: Dictionary) -> Dictionary:
+	var schema: Variant = spell.get("choice_schema", null)
+	if schema is Dictionary:
+		return schema
+	var registered := DataLoader.get_spell(str(spell.get("id", "")))
+	if registered.get("choice_schema") is Dictionary:
+		return registered["choice_schema"]
+	return {}
+
+
 static func choose_identify(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "identify":
+	if str(_choice_schema(cast.spell).get("kind", "")) == "identify":
 		var identify_mode := await cast.hud.request_identify_mode(str(cast.spell.get("_test_identify_mode", "")))
 		if identify_mode == "creature":
 			var creature_id := SpellCastTargeting._identify_creature_id_at(cast, cast.target_coord)
@@ -34,7 +44,7 @@ static func choose_identify(cast: SpellCastContext) -> bool:
 
 
 static func choose_dancing_lights(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "dancing_lights":
+	if str(_choice_schema(cast.spell).get("kind", "")) == "dancing_lights":
 		if not cast.grid.has_tile(cast.target_coord) or not Targeting.is_in_range(cast.spell_origin, cast.target_coord, SpellCastTargeting._spell_target_range(cast, cast.spell)):
 			cast.hud.add_log("[color=orange]Choose a space within Dancing Lights' range.[/color]")
 			cast.highlight_reachable.call()
@@ -53,7 +63,7 @@ static func choose_dancing_lights(cast: SpellCastContext) -> bool:
 
 
 static func choose_spirit_guardians(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "spirit_guardians":
+	if str(_choice_schema(cast.spell).get("kind", "")) == "spirit_guardians":
 		var exempt_candidates: Array[Dictionary] = []
 		for player_entity in cast.players:
 			var candidate: Character = player_entity.get("character")
@@ -93,7 +103,8 @@ static func choose_utility_options(cast: SpellCastContext) -> bool:
 			return false
 		cast.spell["_minor_illusion_form"] = str(illusion_choice.get("form", ""))
 		cast.spell["_minor_illusion_description"] = str(illusion_choice.get("description", ""))
-	if str(cast.spell.get("id", "")) == "prestidigitation":
+	var schema := _choice_schema(cast.spell)
+	if str(schema.get("kind", "")) == "prestidigitation":
 		if not cast.grid.has_tile(cast.target_coord) or not Targeting.is_in_range(cast.spell_origin, cast.target_coord, PrestidigitationRules.RANGE_HEXES):
 			cast.hud.add_log("[color=orange]Choose a point within 10 feet for Prestidigitation.[/color]")
 			cast.highlight_reachable.call()
@@ -114,13 +125,15 @@ static func choose_utility_options(cast: SpellCastContext) -> bool:
 			return false
 		cast.spell["_prestidigitation_effect_type"] = chosen_effect_type
 		cast.spell["_prestidigitation_description"] = str(prestidigitation_choice.get("description", ""))
-	if str(cast.spell.get("id", "")) == "alter_self":
-		var natural_damage_type := await cast.hud.request_damage_type_choice(["slashing", "piercing", "bludgeoning"], "Alter Self — Natural Weapons (supported option)")
-		if natural_damage_type not in ["slashing", "piercing", "bludgeoning"]:
-			cast.hud.add_log("Choose a Natural Weapons damage type to cast Alter Self.")
+	if str(schema.get("kind", "")) == "damage_type" and str(schema.get("stage", "target")) == "utility":
+		var utility_options: Array = schema.get("options", [])
+		var utility_prompt := str(schema.get("prompt", cast.spell.get("name", "Spell")))
+		var utility_pick := await cast.hud.request_damage_type_choice(utility_options, utility_prompt)
+		if utility_pick not in utility_options:
+			cast.hud.add_log("Choose an option to cast %s." % str(cast.spell.get("name", "the spell")))
 			cast.highlight_reachable.call()
 			return false
-		cast.spell["_alter_self_natural_damage_type"] = natural_damage_type
+		cast.spell[str(schema.get("store_key", "_chosen_damage_type"))] = utility_pick
 	var weapon_attack := SharedSpell.weapon_attack_effect(cast.spell)
 	if not weapon_attack.is_empty():
 		var strike_weapon: Dictionary = DataLoader.get_item(str(cast.spell.get("_true_strike_weapon_id", "")))
@@ -142,7 +155,7 @@ static func choose_utility_options(cast: SpellCastContext) -> bool:
 
 
 static func choose_orders_and_types(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "animal_messenger":
+	if str(_choice_schema(cast.spell).get("kind", "")) == "animal_messenger":
 		var messenger_target: Dictionary = {}
 		for monster in cast.monsters:
 			if monster.get("hex_position", Vector2i.ZERO) == cast.target_coord and monster.get("is_alive", false):
@@ -218,47 +231,51 @@ static func choose_orders_and_types(cast: SpellCastContext) -> bool:
 
 
 static func choose_target_options(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "command":
+	var schema := _choice_schema(cast.spell)
+	var schema_kind := str(schema.get("kind", ""))
+	if schema_kind == "command":
 		var chosen_command := await cast.hud.request_command_choice()
 		if chosen_command.is_empty():
-			cast.hud.add_log("Choose a command to cast Command.")
+			cast.hud.add_log("Choose a command to cast %s." % str(cast.spell.get("name", "Command")))
 			cast.highlight_reachable.call()
 			return false
 		cast.spell["_command_choice"] = chosen_command
-	if str(cast.spell.get("id", "")) == "guidance":
+	if schema_kind == "guidance_skill":
 		var chosen_guidance_skill := await cast.hud.request_guidance_skill_choice()
 		if chosen_guidance_skill.is_empty():
-			cast.hud.add_log("Choose a skill to cast Guidance.")
+			cast.hud.add_log("Choose a skill to cast %s." % str(cast.spell.get("name", "Guidance")))
 			cast.highlight_reachable.call()
 			return false
 		cast.spell["_guidance_skill"] = chosen_guidance_skill
-	if str(cast.spell.get("id", "")) == "resistance":
+	if schema_kind == "resistance_damage_type":
 		var chosen_resistance_type := await cast.hud.request_resistance_damage_type()
 		if chosen_resistance_type.is_empty():
-			cast.hud.add_log("Choose a damage type to cast Resistance.")
+			cast.hud.add_log("Choose a damage type to cast %s." % str(cast.spell.get("name", "Resistance")))
 			cast.highlight_reachable.call()
 			return false
 		cast.spell["_resistance_damage_type"] = chosen_resistance_type
-	if str(cast.spell.get("id", "")) == "protection_from_energy":
-		var energy_type := await cast.hud.request_damage_type_choice(["acid", "cold", "fire", "lightning", "thunder"], "Protection from Energy")
-		if energy_type.is_empty():
-			cast.hud.add_log("Choose a damage type for Protection from Energy.")
+	if schema_kind == "damage_type" and str(schema.get("stage", "target")) == "target":
+		var options: Array = schema.get("options", [])
+		var prompt := str(schema.get("prompt", cast.spell.get("name", "Spell")))
+		var energy_type := await cast.hud.request_damage_type_choice(options, prompt)
+		if energy_type.is_empty() or (not options.is_empty() and energy_type not in options):
+			cast.hud.add_log("Choose a damage type for %s." % str(cast.spell.get("name", "the spell")))
 			cast.highlight_reachable.call()
 			return false
-		cast.spell["_protection_from_energy_type"] = energy_type
-	if str(cast.spell.get("id", "")) == "conjure_elemental":
+		cast.spell[str(schema.get("store_key", "_chosen_damage_type"))] = energy_type
+	if schema_kind == "conjure_elemental":
 		var elemental_choice := str(cast.spell.get("_test_conjure_elemental_type", ""))
 		if elemental_choice.is_empty():
 			elemental_choice = await cast.hud.request_conjure_elemental_element()
 		var elemental_types: Dictionary = cast.spell.get("element_choices", {})
 		if not elemental_types.has(elemental_choice):
-			cast.hud.add_log("Choose Air, Earth, Fire, or Water for Conjure Elemental.")
+			cast.hud.add_log("Choose Air, Earth, Fire, or Water for %s." % str(cast.spell.get("name", "Conjure Elemental")))
 			cast.highlight_reachable.call()
 			return false
 		cast.spell["_conjure_elemental_choice"] = elemental_choice
 		cast.spell["damage_type"] = str(elemental_types[elemental_choice])
 
-	if str(cast.spell.get("id", "")) == "enhance_ability":
+	if schema_kind == "enhance_ability":
 		var enhance_choices: Dictionary = {}
 		var enhance_target_coords: Array[Vector2i] = [cast.target_coord]
 		enhance_target_coords.append_array(cast.extra_target_coords)

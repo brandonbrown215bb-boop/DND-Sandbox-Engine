@@ -100,11 +100,18 @@
     "duration": "8 hours",
     "concentration": false,
     "duration_seconds": 28800,
-    "room_effect": {"type": "object_alarm", "mental_range_feet": 5280, "audible_radius_feet": 60, "audible_duration_seconds": 10},
+    "room_effect": {
+      "type": "object_alarm",
+      "mental_range_feet": 5280,
+      "audible_radius_feet": 60,
+      "audible_duration_seconds": 10
+    },
     "interruption_policy": "refund",
     "ritual": true,
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "combat_castable": false,
+    "combat_unavailable_reason": "Alarm can only be cast while exploring a local room."
   },
   {
     "id": "alter_self",
@@ -135,7 +142,18 @@
         "type": "alter_self_natural_weapons",
         "duration_seconds": 3600
       }
-    ]
+    ],
+    "choice_schema": {
+      "kind": "damage_type",
+      "stage": "utility",
+      "options": [
+        "slashing",
+        "piercing",
+        "bludgeoning"
+      ],
+      "store_key": "_alter_self_natural_damage_type",
+      "prompt": "Alter Self — Natural Weapons (supported option)"
+    }
   },
   {
     "id": "animal_friendship",
@@ -218,7 +236,11 @@
       "additional_duration_seconds_per_level": 172800
     },
     "rules_source": "dnd-2024-srd-5.2.1",
-    "rules_status": "2024-supported"
+    "rules_status": "2024-supported",
+    "auto_save_nonzero_cr": true,
+    "choice_schema": {
+      "kind": "animal_messenger"
+    }
   },
   {
     "id": "animate_dead",
@@ -249,7 +271,9 @@
       "additional_targets_per_level": 2,
       "starting_level": 3,
       "reassert_control_target_limit": 4
-    }
+    },
+    "combat_castable": false,
+    "combat_unavailable_reason": "Animate Dead takes one minute; use the local room's remains and renewal controls."
   },
   {
     "id": "arcane_lock",
@@ -276,7 +300,9 @@
     "duration": "Until dispelled",
     "concentration": false,
     "targets_objects": true,
-    "object_mark": {"lock": 60},
+    "object_mark": {
+      "lock": 60
+    },
     "execution": "shared"
   },
   {
@@ -945,7 +971,11 @@
       "cleric",
       "paladin"
     ],
-    "concentration": false
+    "concentration": false,
+    "accepts_extra_targets": true,
+    "choice_schema": {
+      "kind": "command"
+    }
   },
   {
     "id": "compelled_duel",
@@ -1260,7 +1290,10 @@
     "duration_seconds": 60,
     "concentration": true,
     "rules_source": "dnd-2024-srd-5.2.1",
-    "rules_status": "2024-supported"
+    "rules_status": "2024-supported",
+    "choice_schema": {
+      "kind": "dancing_lights"
+    }
   },
   {
     "id": "darkness",
@@ -1814,7 +1847,8 @@
     "effects": [
       {
         "type": "temporary_hp",
-        "value": "2d4+4"
+        "value": "2d4+4",
+        "maximize_if_invocation": "fiendish_vigor"
       }
     ],
     "upcast": {
@@ -1825,7 +1859,8 @@
       "sorcerer",
       "wizard"
     ],
-    "concentration": false
+    "concentration": false,
+    "execution": "shared"
   },
   {
     "id": "fear",
@@ -1910,8 +1945,16 @@
       "link_range_feet": 100,
       "same_plane": true,
       "requires_conscious_sensor": true,
-      "senses": ["see", "hear", "special"],
-      "delivery": {"cast_permission": "touch", "sensor_cost": "reaction", "reach_feet": 5}
+      "senses": [
+        "see",
+        "hear",
+        "special"
+      ],
+      "delivery": {
+        "cast_permission": "touch",
+        "sensor_cost": "reaction",
+        "reach_feet": 5
+      }
     },
     "description": "You gain the service of a familiar, a spirit that takes an animal form you choose: bat, cat, crab, frog (toad), hawk, lizard, octopus, owl, poisonous snake, fish (quipper), rat, raven, sea horse, spider, or weasel. Appearing in an unoccupied space within range, the familiar has the statistics of the...",
     "level": 1,
@@ -1937,7 +1980,9 @@
     "material_component_consumed": true,
     "material_component_item_id": "incense_10gp",
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "combat_castable": false,
+    "combat_unavailable_reason": "Find Familiar requires its hour-long exploration cast."
   },
   {
     "id": "find_steed",
@@ -2221,7 +2266,15 @@
     "material_component_cost": 0,
     "material_component_item_id": "gentle_repose_copper",
     "ritual": true,
-    "duration_seconds": 864000
+    "duration_seconds": 864000,
+    "execution": "shared",
+    "corpse_action": "preserve",
+    "effects": [
+      {
+        "type": "corpse_action",
+        "action": "preserve"
+      }
+    ]
   },
   {
     "id": "glyph_of_warding",
@@ -2335,7 +2388,10 @@
       "cleric",
       "druid"
     ],
-    "range_kind": "touch"
+    "range_kind": "touch",
+    "choice_schema": {
+      "kind": "guidance_skill"
+    }
   },
   {
     "id": "guiding_bolt",
@@ -2886,8 +2942,14 @@
     "duration": "Instantaneous",
     "concentration": false,
     "targets_objects": true,
-    "object_mark": {"release_lock": 600},
-    "effect_noise": {"origin": "target", "volume": "loud", "range_feet": 300},
+    "object_mark": {
+      "release_lock": 600
+    },
+    "effect_noise": {
+      "origin": "target",
+      "volume": "loud",
+      "range_feet": 300
+    },
     "execution": "shared"
   },
   {
@@ -2972,7 +3034,9 @@
           }
         ]
       }
-    ]
+    ],
+    "combat_castable": false,
+    "combat_unavailable_reason": "Levitate's bounded altitude controls are only supported in local-room exploration."
   },
   {
     "id": "light",
@@ -3141,7 +3205,8 @@
     "rules_source": "dnd-2024-srd-5.2.1",
     "rules_status": "2024-supported",
     "concentration": false,
-    "range_kind": "touch"
+    "range_kind": "touch",
+    "accepts_extra_targets": true
   },
   {
     "id": "mage_armor",
@@ -3363,7 +3428,10 @@
   {
     "id": "meld_into_stone",
     "duration_seconds": 28800,
-    "room_effect": {"type": "enter_solid", "material": "stone"},
+    "room_effect": {
+      "type": "enter_solid",
+      "material": "stone"
+    },
     "name": "Meld into Stone",
     "description": "You step into a stone object or surface large enough to fully contain your body, melding yourself and all the equipment you carry with the stone for the duration. Using your movement, you step into the stone at a point you can touch. Nothing of your presence remains visible or otherwise detectable b...",
     "level": 3,
@@ -3814,7 +3882,10 @@
     "duration_seconds": 3600,
     "concentration": false,
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "choice_schema": {
+      "kind": "prestidigitation"
+    }
   },
   {
     "id": "produce_flame",
@@ -3878,7 +3949,21 @@
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "range_kind": "touch"
+    "range_kind": "touch",
+    "requires_willing_party_target": true,
+    "choice_schema": {
+      "kind": "damage_type",
+      "stage": "target",
+      "options": [
+        "acid",
+        "cold",
+        "fire",
+        "lightning",
+        "thunder"
+      ],
+      "store_key": "_protection_from_energy_type",
+      "prompt": "Protection from Energy"
+    }
   },
   {
     "id": "protection_from_evil_and_good",
@@ -3919,7 +4004,8 @@
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "range_kind": "touch"
+    "range_kind": "touch",
+    "requires_willing_party_target": true
   },
   {
     "id": "protection_from_poison",
@@ -4159,7 +4245,10 @@
       "cleric",
       "druid"
     ],
-    "range_kind": "touch"
+    "range_kind": "touch",
+    "choice_schema": {
+      "kind": "resistance_damage_type"
+    }
   },
   {
     "id": "revivify",
@@ -4192,7 +4281,15 @@
     "rules_completeness": "partial",
     "material_component_cost": 300,
     "material_component_item_id": "diamond_300gp",
-    "revival_window_seconds": 60
+    "revival_window_seconds": 60,
+    "execution": "shared",
+    "corpse_action": "revive",
+    "effects": [
+      {
+        "type": "corpse_action",
+        "action": "revive"
+      }
+    ]
   },
   {
     "id": "rope_trick",
@@ -4257,7 +4354,6 @@
     "range": 6,
     "target": "single",
     "attack_type": "none",
-    "save": "WIS",
     "classes": [
       "cleric"
     ],
@@ -4682,7 +4778,14 @@
       "S"
     ],
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "execution": "shared",
+    "allows_downed_target": true,
+    "effects": [
+      {
+        "type": "stabilize"
+      }
+    ]
   },
   {
     "id": "speak_with_animals",
@@ -5240,7 +5343,12 @@
     "duration_seconds": 86400,
     "execution": "shared",
     "ritual": true,
-    "effects": [{"type": "grant_condition", "condition": "breathe_water"}],
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "breathe_water"
+      }
+    ],
     "concentration": false,
     "base_targets": 10
   },
@@ -5486,7 +5594,15 @@
     "attack_type": "none",
     "effects": [
       {
-        "type": "power_word_heal"
+        "type": "full_heal",
+        "remove_conditions": [
+          "charmed",
+          "frightened",
+          "paralyzed",
+          "poisoned",
+          "stunned"
+        ],
+        "allow_stand_reaction": true
       }
     ],
     "classes": [
@@ -5499,7 +5615,9 @@
     ],
     "duration": "Instantaneous",
     "concentration": false,
-    "requires_target_sight": true
+    "requires_target_sight": true,
+    "execution": "shared",
+    "allows_downed_target": true
   },
   {
     "id": "power_word_kill",

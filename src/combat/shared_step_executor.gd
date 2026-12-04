@@ -8,12 +8,14 @@ const STEP_GATES := ["always", "hit", "miss", "failed_save", "successful_save"]
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
 
 const SPELL_STEP_TYPES := ["attack", "save", "damage", "effect"]
+const ACTOR_ACTION_ATTACK_TYPES := ["melee_weapon", "ranged_weapon", "melee_spell", "ranged_spell", "melee", "ranged"]
 const SPELL_STEP_FIELDS := [
 	"id", "type", "gate", "gate_step", "target", "shape", "radius", "size",
 	"attack_type", "damage", "damage_type", "damage_components", "component_id", "scaling", "upcast",
 	"save", "half_on_save", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "effects", "when",
 	"incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"
 ]
+const ACTOR_ACTION_STEP_FIELDS := SPELL_STEP_FIELDS + ["to_hit", "reach_feet", "range_feet", "save_dc", "grip"]
 const DAMAGE_HISTORY_FACTS := ["target.damage_raw_since_combat_turn", "target.damage_prevented_since_combat_turn", "target.damage_absorbed_since_combat_turn", "target.damage_resolved_since_combat_turn", "target.damage_hp_loss_since_combat_turn", "target.damage_raw_since_owner_turn", "target.damage_prevented_since_owner_turn", "target.damage_absorbed_since_owner_turn", "target.damage_resolved_since_owner_turn", "target.damage_hp_loss_since_owner_turn", "target.damage_raw_within_last_minute", "target.damage_prevented_within_last_minute", "target.damage_absorbed_within_last_minute", "target.damage_resolved_within_last_minute", "target.damage_hp_loss_within_last_minute"]
 const RULE_FACTS := ["actor.id", "actor.level", "target.id", "target.current_hp", "target.max_hp", "target.is_alive", "target.is_wounded", "target.is_bloodied", "target.creature_type", "target.is_source_owner", "target.relationship", "target.willingness", "target.charmed_by_actor", "target.marked_by_actor", "target.actor_hex_distance_feet", "target.source_hex_distance_feet", "target.first_round", "target.first_own_turn", "target.acted_since_combat_turn", "target.acted_since_owner_turn", "target.attacked_since_combat_turn", "target.attacked_since_owner_turn", "source.id", "source.owner_id", "action.id", "action.invocation_id", "item.definition_id", "item.instance_id", "spell.definition_id", "spell.invocation_id", "source.definition_id", "source.instance_id", "resolution.window", "resolution.occurrence_id", "resolution.kind", "resolution.actor_id", "resolution.target_id", "resolution.action_id", "resolution.action_invocation_id", "resolution.spell_definition_id", "resolution.spell_invocation_id", "resolution.source_definition_id", "resolution.source_instance_id", "resolution.source_owner_id", "resolution.roll_natural", "resolution.roll_modifier", "resolution.roll_total", "resolution.target_ac", "resolution.provisional_hit", "resolution.provisional_critical", "resolution.final_hit", "resolution.critical", "resolution.damage_occurrence_id", "resolution.damage_type", "resolution.damage_raw", "resolution.damage_resolved", "resolution.damage_hp_loss"] + DAMAGE_HISTORY_FACTS
 const PREDICATE_UNKNOWN := -1
@@ -1146,8 +1148,8 @@ static func validate_spatial_context_for_steps(steps: Array, decisions: Dictiona
 static func validate_step(step: Variant, step_index: int, step_ids: Dictionary, all_steps: Array = [], context: String = "") -> String:
 	if not step is Dictionary:
 		return "Shared step must be an object."
-	var allowed_fields: Array = SPELL_STEP_FIELDS if context == "spell" else (EVENT_STEP_FIELDS if (context == "zero_hp_replacement" or context == "event") else (SPELL_STEP_FIELDS + ["save_ability", "dc_base", "dc_add_damage", "replacement_hp"]))
-	var allowed_types: Array = SPELL_STEP_TYPES if context == "spell" else (EVENT_STEP_TYPES if (context == "zero_hp_replacement" or context == "event") else STEP_TYPES)
+	var allowed_fields: Array = ACTOR_ACTION_STEP_FIELDS if context == "actor_action" else (SPELL_STEP_FIELDS if context == "spell" else (EVENT_STEP_FIELDS if (context == "zero_hp_replacement" or context == "event") else (SPELL_STEP_FIELDS + ["save_ability", "dc_base", "dc_add_damage", "replacement_hp"])))
+	var allowed_types: Array = SPELL_STEP_TYPES if context in ["spell", "actor_action"] else (EVENT_STEP_TYPES if (context == "zero_hp_replacement" or context == "event") else STEP_TYPES)
 	for key in step:
 		if not key is String:
 			return "Shared step keys must be strings."
@@ -1311,16 +1313,30 @@ static func validate_step(step: Variant, step_index: int, step_ids: Dictionary, 
 
 	match step_type:
 		"attack":
-			if not step.get("attack_type") is String or step.get("attack_type") not in ["ranged_spell", "melee_spell"]:
-				return "Shared attack step requires a spell attack delivery."
-			if not step.has("damage") or not _formula(step["damage"]) or not step.get("damage_type") is String or step.get("damage_type") not in DataLoader.VALID_DAMAGE_TYPES:
-				return "Shared attack step requires valid damage and damage type."
+			if context == "actor_action":
+				if step.has("attack_type") and (not step.get("attack_type") is String or step.get("attack_type") not in ACTOR_ACTION_ATTACK_TYPES):
+					return "Shared actor attack step requires a supported attack delivery."
+				if step.has("to_hit") and not _integer(step.get("to_hit"), -20, 40):
+					return "Shared actor attack step to_hit must be a bounded integer."
+				if step.has("reach_feet") and (not _integer(step.get("reach_feet"), 5, 120) or int(step.get("reach_feet")) % 5 != 0):
+					return "Shared actor attack step reach_feet must be a positive multiple of five."
+				if step.has("range_feet") and (not _integer(step.get("range_feet"), 5, 1200) or int(step.get("range_feet")) % 5 != 0):
+					return "Shared actor attack step range_feet must be a positive multiple of five."
+				if step.has("damage") and (not _formula(step["damage"]) or not step.get("damage_type") is String or step.get("damage_type") not in DataLoader.VALID_DAMAGE_TYPES):
+					return "Shared actor attack step damage requires valid formula and damage type."
+			else:
+				if not step.get("attack_type") is String or step.get("attack_type") not in ["ranged_spell", "melee_spell"]:
+					return "Shared attack step requires a spell attack delivery."
+				if not step.has("damage") or not _formula(step["damage"]) or not step.get("damage_type") is String or step.get("damage_type") not in DataLoader.VALID_DAMAGE_TYPES:
+					return "Shared attack step requires valid damage and damage type."
 		"save":
-			if context == "spell":
+			if context in ["spell", "actor_action"]:
 				if not step.has("save") or not step["save"] is String or step["save"] not in ABILITIES:
 					return "Shared save step requires a valid ability."
 				if step.has("dc_base") or step.has("dc_add_damage") or step.has("save_ability"):
 					return "Spell save step cannot declare dc_base, dc_add_damage, or save_ability."
+				if context == "actor_action" and step.has("save_dc") and not _integer(step.get("save_dc"), 1, 40):
+					return "Shared actor save step save_dc must be between 1 and 40."
 				if step.has("half_on_save") and not step["half_on_save"] is bool:
 					return "half_on_save must be a boolean."
 				if step.has("damage") and (not _formula(step["damage"]) or not step.get("damage_type") is String or step.get("damage_type") not in DataLoader.VALID_DAMAGE_TYPES):

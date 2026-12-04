@@ -2111,6 +2111,7 @@
     },
     "attacks": [
       {
+        "id": "rend",
         "name": "Rend",
         "ability": "STR",
         "damage": "2d6 + 4",
@@ -2118,6 +2119,50 @@
         "range": 2
       }
     ],
+    "actions": [
+      {
+        "id": "rend_strike",
+        "name": "Rend",
+        "reach_feet": 10,
+        "to_hit": 7,
+        "attack_type": "melee_weapon",
+        "steps": [
+          {
+            "id": "rend_hit",
+            "type": "attack",
+            "attack_type": "melee_weapon",
+            "to_hit": 7,
+            "damage": "2d6+4",
+            "damage_type": "slashing"
+          }
+        ]
+      },
+      {
+        "id": "regenerate",
+        "name": "Regeneration",
+        "target": "self",
+        "steps": [
+          {
+            "id": "regen_heal",
+            "type": "effect",
+            "target": "self",
+            "effects": [
+              {
+                "type": "heal",
+                "value": "15"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "multiattack": {
+      "members": [
+        "rend",
+        "rend",
+        "rend"
+      ]
+    },
     "ai_behavior": "aggressive",
     "special_abilities": [
       {
@@ -2919,6 +2964,7 @@
     ],
     "attacks": [
       {
+        "id": "rend",
         "name": "Rend",
         "ability": "STR",
         "damage": "2d6 + 6",
@@ -2933,6 +2979,7 @@
         ]
       },
       {
+        "id": "fire_breath_legacy",
         "name": "Fire Breath",
         "ability": "CON",
         "damage": "16d6",
@@ -2949,6 +2996,67 @@
         ]
       }
     ],
+    "actions": [
+      {
+        "id": "fire_breath",
+        "name": "Fire Breath",
+        "range_feet": 30,
+        "save_dc": 17,
+        "target": "area",
+        "shape": "cone",
+        "size": 30,
+        "recharge_min": 5,
+        "recharge_die": 6,
+        "steps": [
+          {
+            "id": "breath_save",
+            "type": "save",
+            "save": "DEX",
+            "save_dc": 17
+          },
+          {
+            "id": "breath_damage",
+            "type": "damage",
+            "damage": "16d6",
+            "damage_type": "fire",
+            "half_on_save": true,
+            "gate_step": "breath_save"
+          }
+        ]
+      },
+      {
+        "id": "rend_strike",
+        "name": "Rend",
+        "reach_feet": 10,
+        "to_hit": 10,
+        "attack_type": "melee_weapon",
+        "steps": [
+          {
+            "id": "rend_attack",
+            "type": "attack",
+            "attack_type": "melee_weapon",
+            "to_hit": 10,
+            "damage": "2d6+6",
+            "damage_type": "slashing"
+          },
+          {
+            "id": "rend_fire",
+            "type": "damage",
+            "damage": "1d6",
+            "damage_type": "fire",
+            "gate": "hit",
+            "gate_step": "rend_attack"
+          }
+        ]
+      }
+    ],
+    "multiattack": {
+      "members": [
+        "rend",
+        "rend",
+        "rend"
+      ]
+    },
     "ai_behavior": "aggressive",
     "special_abilities": [
       {

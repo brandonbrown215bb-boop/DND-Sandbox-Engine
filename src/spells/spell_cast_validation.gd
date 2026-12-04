@@ -82,8 +82,8 @@ static func validate_actor(cast: SpellCastContext) -> bool:
 	if not str(cast.spell.get("trigger", "")).is_empty():
 		cast.hud.add_log("%s is offered immediately after a qualifying hit." % cast.spell.get("name", "This spell"))
 		return false
-	if str(cast.spell.get("id", "")) == "find_familiar":
-		cast.hud.add_log("Find Familiar requires its hour-long exploration cast.")
+	if not bool(cast.spell.get("combat_castable", true)):
+		cast.hud.add_log(str(cast.spell.get("combat_unavailable_reason", "%s can only be cast while exploring." % str(cast.spell.get("name", "This spell")))))
 		return false
 	var support := SpellSupport.availability(cast.spell)
 	if not support["available"]:
@@ -119,7 +119,7 @@ static func validate_actor(cast: SpellCastContext) -> bool:
 		cast.highlight_reachable.call()
 		return false
 	var sphere_target := SpellCastTargeting._creature_at_coord_has_condition(cast, cast.target_coord, "resilient_sphere")
-	if sphere_target and cast.target_coord != spell_origin_for_barrier and str(cast.spell.get("id", "")) != "disintegrate" and not damage_prevention_bypass:
+	if sphere_target and cast.target_coord != spell_origin_for_barrier and not bool(cast.spell.get("bypasses_resilient_sphere", false)) and not damage_prevention_bypass:
 		cast.hud.add_log("Resilient Sphere blocks the spell's effect across its barrier.")
 		cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 		cast.clear_pending(SpellCastContext.CLEAR_SPELL)
@@ -127,35 +127,21 @@ static func validate_actor(cast: SpellCastContext) -> bool:
 		cast.clear_pending(SpellCastContext.CLEAR_WISH)
 		cast.highlight_reachable.call()
 		return false
-	if str(cast.spell.get("id", "")) == "protection_from_energy":
+	if bool(cast.spell.get("requires_willing_party_target", false)):
 		var is_party_target := false
 		for party_entity in cast.players:
 			if party_entity.get("hex_position", Vector2i.ZERO) == cast.target_coord and party_entity.get("character") != null and party_entity["character"].is_alive:
 				is_party_target = true
 				break
 		if not is_party_target:
-			cast.hud.add_log("Protection from Energy requires a willing living party member; monsters cannot be selected as willing targets.")
+			cast.hud.add_log("%s requires a willing living party member." % str(cast.spell.get("name", "This spell")))
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 			cast.clear_pending(SpellCastContext.CLEAR_SPELL)
 			cast.clear_pending(SpellCastContext.CLEAR_INTERVENTION)
 			cast.clear_pending(SpellCastContext.CLEAR_WISH)
 			cast.highlight_reachable.call()
 			return false
-	if str(cast.spell.get("id", "")) == "protection_from_evil_and_good":
-		var is_party_target := false
-		for party_entity in cast.players:
-			if party_entity.get("hex_position", Vector2i.ZERO) == cast.target_coord and party_entity.get("character") != null and party_entity["character"].is_alive:
-				is_party_target = true
-				break
-		if not is_party_target:
-			cast.hud.add_log("Protection from Evil and Good requires a willing living party member.")
-			cast.clear_pending(SpellCastContext.CLEAR_ACTION)
-			cast.clear_pending(SpellCastContext.CLEAR_SPELL)
-			cast.clear_pending(SpellCastContext.CLEAR_INTERVENTION)
-			cast.clear_pending(SpellCastContext.CLEAR_WISH)
-			cast.highlight_reachable.call()
-			return false
-	if str(cast.spell.get("id", "")) == "mage_armor":
+	if bool(cast.spell.get("requires_unarmored_target", false)):
 		var eligible_armor_target: Character = null
 		for party_entity in cast.players:
 			var candidate: Character = party_entity.get("character")
@@ -163,12 +149,12 @@ static func validate_actor(cast: SpellCastContext) -> bool:
 				eligible_armor_target = candidate
 				break
 		if eligible_armor_target == null or not eligible_armor_target.worn_armor_id().is_empty():
-			cast.hud.add_log("Mage Armor needs a willing living party member who isn't wearing armor.")
+			cast.hud.add_log("%s needs a willing living party member who isn't wearing armor." % str(cast.spell.get("name", "This spell")))
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 			cast.clear_pending(SpellCastContext.CLEAR_SPELL)
 			cast.highlight_reachable.call()
 			return false
-	if str(cast.spell.get("id", "")) == "magic_weapon":
+	if bool(cast.spell.get("requires_nonmagical_weapon_target", false)):
 		var weapon_target: Character = null
 		for party_entity in cast.players:
 			var candidate: Character = party_entity.get("character")
@@ -176,13 +162,13 @@ static func validate_actor(cast: SpellCastContext) -> bool:
 				weapon_target = candidate
 				break
 		if weapon_target == null:
-			cast.hud.add_log("Magic Weapon needs a willing living party member holding the target weapon.")
+			cast.hud.add_log("%s needs a willing living party member holding the target weapon." % str(cast.spell.get("name", "This spell")))
 			cast.highlight_reachable.call()
 			return false
 		var weapon_id := weapon_target.inventory.get_weapon()
 		var weapon_record := DataLoader.get_item(weapon_id)
 		if weapon_id.is_empty() or weapon_record.is_empty() or str(weapon_record.get("type", "")) != "weapon" or bool(weapon_record.get("magical", false)) or weapon_record.has("rarity"):
-			cast.hud.add_log("Magic Weapon needs the target party member's equipped nonmagical weapon.")
+			cast.hud.add_log("%s needs the target party member's equipped nonmagical weapon." % str(cast.spell.get("name", "This spell")))
 			cast.highlight_reachable.call()
 			return false
 		cast.spell["_magic_weapon_id"] = weapon_id
@@ -275,8 +261,8 @@ static func validate_self_target(cast: SpellCastContext) -> bool:
 
 
 static func validate_creatures_and_components(cast: SpellCastContext) -> bool:
-	var recovery_spell_id := str(cast.spell.get("id", ""))
-	if recovery_spell_id in ["revivify", "gentle_repose"]:
+	var corpse_action := str(cast.spell.get("corpse_action", ""))
+	if not corpse_action.is_empty():
 		var body_target: Character = null
 		for player in cast.players:
 			var candidate: Character = player.get("character")
@@ -285,7 +271,8 @@ static func validate_creatures_and_components(cast: SpellCastContext) -> bool:
 				cast.hud.add_log("Choose a space containing exactly one party member's remains.")
 				return false
 			body_target = candidate
-		var recovery_error := CorpseRules.target_error(body_target, recovery_spell_id, int(GameManager.campaign_elapsed_seconds))
+		var corpse_rule_key := "revivify" if corpse_action == "revive" else "gentle_repose"
+		var recovery_error := CorpseRules.target_error(body_target, corpse_rule_key, int(GameManager.campaign_elapsed_seconds))
 		if not recovery_error.is_empty():
 			cast.hud.add_log(recovery_error)
 			return false
@@ -313,9 +300,9 @@ static func validate_creatures_and_components(cast: SpellCastContext) -> bool:
 					cast.highlight_reachable.call()
 					return false
 	cast.command_selection = []
-	if str(cast.spell.get("id", "")) in ["command", "longstrider"] or SpellProjectileResolver.is_projectile(cast.spell) or int(cast.spell.get("area_point_count", 1)) > 1 or SpellCastTargeting._spell_upcast_maximum_targets(cast, cast.spell) > 1:
+	if bool(cast.spell.get("accepts_extra_targets", false)) or SpellProjectileResolver.is_projectile(cast.spell) or int(cast.spell.get("area_point_count", 1)) > 1 or SpellCastTargeting._spell_upcast_maximum_targets(cast, cast.spell) > 1:
 		cast.command_selection.append_array(cast.extra_target_coords)
-	if str(cast.spell.get("id", "")) == "chain_lightning":
+	if bool(cast.spell.get("chain_targeting", false)):
 		var chain_targets: Array[Vector2i] = cast.command_selection.duplicate()
 		if cast.target_coord not in chain_targets:
 			chain_targets.push_front(cast.target_coord)
@@ -518,16 +505,17 @@ static func validate_area(cast: SpellCastContext) -> bool:
 			cast.hud.add_log("Choose an adjacent hex to set the direction of %s." % str(cast.spell.get("name", "this spell")))
 			cast.highlight_reachable.call()
 			return false
-	if str(cast.spell.get("id", "")) == "conjure_animals" and (not cast.grid.has_tile(cast.target_coord) or cast.areas._is_occupied_hex(cast.caster, cast.target_coord)):
-		cast.hud.add_log("Choose an unoccupied space for the Conjure Animals pack.")
+	var unoccupied_req := str(cast.spell.get("requires_unoccupied_space", ""))
+	if unoccupied_req == "standard" and (not cast.grid.has_tile(cast.target_coord) or cast.areas._is_occupied_hex(cast.caster, cast.target_coord)):
+		cast.hud.add_log("Choose an unoccupied space for %s." % str(cast.spell.get("name", "the spell")))
 		cast.highlight_reachable.call()
 		return false
-	if str(cast.spell.get("id", "")) == "conjure_elemental" and not cast.areas._is_unoccupied_conjure_elemental_space(cast.target_coord):
-		cast.hud.add_log("Choose an unoccupied Large space for the Conjure Elemental spirit.")
+	if unoccupied_req == "large" and not cast.areas._is_unoccupied_conjure_elemental_space(cast.target_coord):
+		cast.hud.add_log("Choose an unoccupied Large space for %s." % str(cast.spell.get("name", "the spell")))
 		cast.highlight_reachable.call()
 		return false
-	if str(cast.spell.get("id", "")) == "conjure_fey" and not cast.areas._is_unoccupied_conjure_fey_space(cast.target_coord):
-		cast.hud.add_log("Choose an unoccupied space for the Conjure Fey spirit.")
+	if unoccupied_req == "fey" and not cast.areas._is_unoccupied_conjure_fey_space(cast.target_coord):
+		cast.hud.add_log("Choose an unoccupied space for %s." % str(cast.spell.get("name", "the spell")))
 		cast.highlight_reachable.call()
 		return false
 	# Validate self-targeted teleport destinations before spending a spell slot.

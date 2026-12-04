@@ -243,6 +243,9 @@ func _ready() -> void:
 	_run_group("spells", func(): Cxm30Checks.run_dispel_object(_assert))
 	_run_group("classes", func(): Cxm60Checks.run(_assert))
 	_run_group("persistence", func(): VerificationRepairsChecks.run(_assert))
+	_run_group("spells", func(): SpellSharedMigrationChecks.run(_assert))
+	_run_group("combat", func(): MonsterSharedActionChecks.run(_assert))
+	_run_group("ui", func(): UiDataDrivenChecks.run(_assert))
 	# Release the real per-turn attack cache before the scene harness exits.
 	CombatAction.reset_bounded_owner_turn_rider_locks()
 	SpellDamageRolls.clear_pending_requests()
@@ -2695,6 +2698,7 @@ func _test_spellcasting() -> void:
 	shielded_ray_target.spell_slots = {"1": 1}
 	shielded_ray_target.add_modifier("stat", "AC", -20, 5)
 	var shielded_ray_ac_before := shielded_ray_target.get_ac()
+	seed(202405)
 	var shielded_ray := CombatAction.resolve_spell(caster2, shielded_ray_target, ray, false, {"shield": true})
 	_assert(shielded_ray.get("shield_used", false) and shielded_ray.get("rays_hit", 0) == shielded_ray.get("ray_count", 0) and shielded_ray_target.get_ac() == shielded_ray_ac_before + 5 and not shielded_ray_target.reaction_available and int(shielded_ray_target.spell_slots.get("1", 0)) == 0 and shielded_ray_target.has_condition("shield"), "Scorching Ray checks later rays against Shield's +5 AC and spends one Reaction and slot")
 	var eldritch_blast_data: Dictionary = DataLoader.get_spell("eldritch_blast")
