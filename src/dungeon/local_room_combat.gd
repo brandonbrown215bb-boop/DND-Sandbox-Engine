@@ -98,6 +98,12 @@ static func capture_spell_zones(players: Array, active_zones: Dictionary) -> voi
 		var source_id := str(source_value)
 		var zone: Dictionary = active_zones[source_id]
 		var spell_id := str(zone.get("spell_id", ""))
+		var spell := DataLoader.get_spell(spell_id)
+		if SharedZones.persists_in_room(spell):
+			var shared_result := SharedZones.capture_to_room(state, players, zone, source_id)
+			if not shared_result.get("success", false):
+				push_warning("[LocalRoomCombat] Could not transfer %s to the saved room: %s" % [spell_id, str(shared_result.get("message", "unknown reason"))])
+			continue
 		var requires_concentration := bool(zone.get("concentration", false)) or spell_id == "moonbeam"
 		if spell_id not in ["spike_growth", "entangle", "cloud_of_daggers", "fog_cloud", "darkness", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"]:
 			continue
@@ -190,9 +196,17 @@ static func restore_spell_zones(players: Array) -> Dictionary:
 	var now := int(GameManager.campaign_elapsed_seconds)
 	LocalRoomAreas.expire(state, now)
 	for area in state.get("areas", []):
-		if not area is Dictionary or str(area.get("spell_id", "")) not in ["spike_growth", "entangle", "cloud_of_daggers", "fog_cloud", "darkness", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"]:
+		if not area is Dictionary:
 			continue
 		var spell_id := str(area.get("spell_id", ""))
+		var spell := DataLoader.get_spell(spell_id)
+		if bool(area.get("shared_zone", false)) or SharedZones.persists_in_room(spell):
+			var restored_shared := SharedZones.restore_from_room(state, players, area, now)
+			if not restored_shared.is_empty():
+				restored[str(restored_shared["source_id"])] = restored_shared
+			continue
+		if spell_id not in ["spike_growth", "entangle", "cloud_of_daggers", "fog_cloud", "darkness", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"]:
+			continue
 		var caster_id := str(area.get("caster_id", ""))
 		var source_id := str(area.get("concentration_source_id", ""))
 		var caster: Character = _character_by_id(players, caster_id)
@@ -266,11 +280,16 @@ static func restore_spell_zones(players: Array) -> Dictionary:
 static func remove_concentration(caster: Character, spell_id: String, source_id: String) -> int:
 	if caster == null or spell_id.is_empty() or source_id.is_empty():
 		return 0
+	var state := room()
+	for area in state.get("areas", []):
+		if area is Dictionary and str(area.get("spell_id", "")) == spell_id and str(area.get("caster_id", "")) == caster.character_id and str(area.get("concentration_source_id", "")) == source_id:
+			if bool(area.get("shared_zone", false)) or SharedZones.has_zone(DataLoader.get_spell(spell_id)):
+				SharedZones.remove_room_area_conditions(area)
 	if spell_id == "black_tentacles":
 		for character in PartyManager.characters.values():
 			if character is Character:
 				CombatAction.remove_condition_source(character, source_id, ["restrained"])
-	return LocalRoomAreas.remove_concentration(room(), caster.character_id, spell_id, source_id)
+	return LocalRoomAreas.remove_concentration(state, caster.character_id, spell_id, source_id)
 
 
 static func _character_by_id(players: Array, character_id: String) -> Character:

@@ -4460,6 +4460,33 @@
         "size_feet": 10
       }
     ],
+    "zone": {
+      "difficult_terrain": true,
+      "airborne_exempt": true,
+      "persist_in_room": true,
+      "save_marker": false,
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "end_turn"
+          ],
+          "save": "DEX",
+          "condition": "prone",
+          "condition_lasts": "persistent"
+        }
+      ],
+      "room_hazard": {
+        "on": [
+          "enter",
+          "end_turn"
+        ],
+        "save": "DEX",
+        "condition": "prone",
+        "condition_duration": 99,
+        "trigger_limit": 100
+      }
+    },
     "classes": [
       "sorcerer",
       "wizard"
@@ -4496,6 +4523,33 @@
         "radius": 4
       }
     ],
+    "zone": {
+      "difficult_terrain": true,
+      "persist_in_room": true,
+      "save_marker": true,
+      "triggers": [
+        {
+          "on": [
+            "move"
+          ],
+          "damage": "2d4",
+          "damage_type": "piercing"
+        }
+      ],
+      "room_hazard": {
+        "on": [
+          "move"
+        ],
+        "damage": "2d4",
+        "damage_type": "piercing",
+        "once_per_turn": false,
+        "trigger_limit": 100
+      },
+      "room_zone_transfer": {
+        "radius_hexes": 4,
+        "trigger_limit": 100
+      }
+    },
     "classes": [
       "druid",
       "ranger"
@@ -4531,6 +4585,18 @@
         "size_feet": 20
       }
     ],
+    "zone": {
+      "difficult_terrain": true,
+      "persist_in_room": true,
+      "save_marker": true,
+      "escape_check": {
+        "ability": "STR",
+        "skill": "Athletics"
+      },
+      "room_zone_transfer": {
+        "trigger_limit": 1
+      }
+    },
     "classes": [
       "druid",
       "ranger"
@@ -4684,6 +4750,39 @@
         "radius": 4
       }
     ],
+    "zone": {
+      "difficult_terrain": true,
+      "obscured": "heavy",
+      "obscurement_kind": "fog",
+      "persist_in_room": true,
+      "save_marker": true,
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "start_turn"
+          ],
+          "save": "DEX",
+          "condition": "prone",
+          "condition_lasts": "persistent"
+        }
+      ],
+      "room_hazard": {
+        "on": [
+          "enter",
+          "end_turn"
+        ],
+        "save": "DEX",
+        "condition": "prone",
+        "condition_duration": 99,
+        "trigger_limit": 100
+      },
+      "room_zone_transfer": {
+        "height_feet": 40,
+        "douses_exposed_flames": true,
+        "radius_hexes": 4
+      }
+    },
     "classes": [
       "druid",
       "sorcerer",
@@ -4722,6 +4821,44 @@
     "upcast": {
       "starting_level": 2,
       "damage_per_level": "2d4"
+    },
+    "zone": {
+      "persist_in_room": true,
+      "save_marker": true,
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "end_turn"
+          ],
+          "damage": "4d4",
+          "damage_type": "slashing",
+          "upcast": {
+            "starting_level": 2,
+            "damage_per_level": "2d4"
+          }
+        }
+      ],
+      "room_hazard": {
+        "on": [
+          "enter",
+          "end_turn"
+        ],
+        "damage": "4d4",
+        "damage_type": "slashing",
+        "upcast": {
+          "starting_level": 2,
+          "damage_per_level": "2d4"
+        },
+        "trigger_limit": 100
+      },
+      "move": {
+        "action_cost": "magic_action",
+        "distance": 6
+      },
+      "room_zone_transfer": {
+        "trigger_limit": 100
+      }
     },
     "classes": [
       "bard",
@@ -5069,6 +5206,18 @@
       "starting_level": 1,
       "area_radius_increase": 4
     },
+    "zone": {
+      "obscured": "heavy",
+      "obscurement_kind": "fog",
+      "gas": true,
+      "persist_in_room": true,
+      "save_marker": true,
+      "room_zone_transfer": {
+        "area_condition": "fog_cloud_obscured",
+        "radius_hexes": 4,
+        "trigger_limit": 1
+      }
+    },
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
   },
@@ -5155,6 +5304,18 @@
     "area_radius": 3,
     "area_radius_feet": 15,
     "area_obscures": true,
+    "zone": {
+      "obscured": "heavy",
+      "obscurement_kind": "magical_darkness",
+      "persist_in_room": true,
+      "save_marker": true,
+      "room_zone_transfer": {
+        "footprint_mode": "radius",
+        "area_condition": "darkness_obscured",
+        "radius_hexes": 3,
+        "trigger_limit": 1
+      }
+    },
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
   },

@@ -20,36 +20,39 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 	if str(cast.spell.get("id", "")) == "black_tentacles" and not cast.interrupted:
 		cast.successful = true
 	# A shared zone is a valid cast even when no creature starts in it.
-	if SharedSpell.uses(cast.spell) and cast.spell.get("zone") is Dictionary and not cast.interrupted:
+	if SharedZones.has_zone(cast.spell) and not cast.interrupted:
 		cast.successful = true
 	SpellEffects.reconcile(SpellEncounterLifecycle._casters(cast), cast.areas._spell_effect_targets())
-	if SharedSpell.uses(cast.spell) and cast.spell.get("zone") is Dictionary and cast.successful:
-		SharedZones.create(cast)
-	if str(cast.spell.get("id", "")) == "grease" and cast.successful:
+	var spell_id := str(cast.spell.get("id", ""))
+	var bespoke_legacy_creator := not SharedSpell.uses(cast.spell) and spell_id in ["entangle", "black_tentacles", "wall_of_fire", "moonbeam", "darkness", "sleet_storm"]
+	var handled_by_shared_zone := false
+	if SharedZones.has_zone(cast.spell) and cast.successful and not bespoke_legacy_creator:
+		handled_by_shared_zone = not SharedZones.create(cast).is_empty()
+	if not handled_by_shared_zone and spell_id == "grease" and cast.successful:
 		SpellZoneTerrain._create_grease_zone(cast.areas, cast.caster, cast.target_coord)
-	if str(cast.spell.get("id", "")) == "spike_growth" and cast.successful:
+	if not handled_by_shared_zone and spell_id == "spike_growth" and cast.successful:
 		SpellZoneTerrain._create_spike_growth_zone(cast.areas, cast.caster, cast.target_coord, cast.slot_level_used)
-	if str(cast.spell.get("id", "")) == "entangle" and cast.successful:
+	if not handled_by_shared_zone and spell_id == "entangle" and cast.successful:
 		SpellZoneTerrain._create_entangle_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.restrained_targets)
-	if str(cast.spell.get("id", "")) == "black_tentacles" and cast.successful:
+	if not handled_by_shared_zone and spell_id == "black_tentacles" and cast.successful:
 		SpellZoneTerrain._create_black_tentacles_zone(cast.areas, cast.caster, cast.spell, cast.target_coord, cast.area_source_id, cast.restrained_targets, cast.targets, cast.slot_level_used)
-	if str(cast.spell.get("id", "")) == "sleet_storm" and cast.successful:
+	if not handled_by_shared_zone and spell_id == "sleet_storm" and cast.successful:
 		SpellZoneTerrain._create_sleet_storm_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, bool(cast.spell.get("_metamagic_extended", false)))
-	if str(cast.spell.get("id", "")) == "wall_of_fire" and cast.successful and cast.command_selection.size() == 1:
+	if not handled_by_shared_zone and spell_id == "wall_of_fire" and cast.successful and cast.command_selection.size() == 1:
 		SpellZoneTerrain._create_wall_of_fire_zone(cast.areas, cast.caster, cast.target_coord, cast.command_selection[0], cast.area_source_id, cast.slot_level_used, bool(cast.spell.get("_metamagic_extended", false)))
-	if str(cast.spell.get("id", "")) in ["cloud_of_daggers", "cloudkill"] and not cast.interrupted:
+	if not handled_by_shared_zone and spell_id in ["cloud_of_daggers", "cloudkill"] and not cast.interrupted:
 		cast.successful = true
-	if str(cast.spell.get("id", "")) == "cloud_of_daggers" and cast.successful:
+	if not handled_by_shared_zone and spell_id == "cloud_of_daggers" and cast.successful:
 		SpellZoneTerrain._create_cloud_of_daggers_zone(cast.areas, cast.caster, cast.target_coord, cast.slot_level_used, bool(cast.spell.get("_metamagic_extended", false)))
-	if str(cast.spell.get("id", "")) == "cloudkill" and cast.successful:
+	if not handled_by_shared_zone and spell_id == "cloudkill" and cast.successful:
 		SpellZoneTerrain._create_cloudkill_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.slot_level_used, bool(cast.spell.get("_metamagic_extended", false)))
-	if str(cast.spell.get("id", "")) == "fog_cloud" and not cast.interrupted:
+	if not handled_by_shared_zone and spell_id == "fog_cloud" and not cast.interrupted:
 		cast.successful = true
-	if str(cast.spell.get("id", "")) == "fog_cloud" and cast.successful:
+	if not handled_by_shared_zone and spell_id == "fog_cloud" and cast.successful:
 		SpellZoneTerrain._create_fog_cloud_zone(cast.areas, cast.caster, cast.target_coord, cast.slot_level_used, bool(cast.spell.get("_metamagic_extended", false)))
-	if str(cast.spell.get("id", "")) == "darkness" and not cast.interrupted:
+	if not handled_by_shared_zone and spell_id == "darkness" and not cast.interrupted:
 		cast.successful = true
-	if str(cast.spell.get("id", "")) == "darkness" and cast.successful:
+	if not handled_by_shared_zone and spell_id == "darkness" and cast.successful:
 		SpellZoneTerrain._create_darkness_zone(cast.areas, cast.caster, cast.target_coord, bool(cast.spell.get("_metamagic_extended", false)))
 	if str(cast.spell.get("id", "")) == "conjure_animals" and not cast.interrupted:
 		cast.successful = true

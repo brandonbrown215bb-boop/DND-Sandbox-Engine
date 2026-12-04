@@ -9,7 +9,16 @@ static var _source_end_events: Array[Dictionary] = []
 static var _repeat_save_turn_locks: Dictionary = {}
 static var _repeat_save_turn_serial := -1
 
+static func is_persisted_area_marker(spell_id_or_dict) -> bool:
+	var spell: Dictionary = spell_id_or_dict if spell_id_or_dict is Dictionary else DataLoader.get_spell(str(spell_id_or_dict))
+	var spell_id := str(spell.get("id", "")) if spell_id_or_dict is Dictionary else str(spell_id_or_dict)
+	if SharedZones.uses_save_marker(spell):
+		return true
+	return spell_id in PERSISTED_AREA_MARKER_SPELLS
+
 static func manages(spell: Dictionary) -> bool:
+	if SharedZones.uses_save_marker(spell):
+		return true
 	if spell.has("execution"):
 		return SharedSpell.manages(spell)
 	return str(spell.get("id", "")) in MANAGED_SPELLS or spell.get("room_effect", {}).get("type") == "remote_sensor"
@@ -640,7 +649,7 @@ static func prune(target) -> void:
 			continue # This benefit is represented by the source record, not a condition.
 		if str(record.get("spell_id", "")) == "identify" and record.has("identify_target"):
 			continue # This record tracks concentration during its one-minute casting.
-		if str(record.get("spell_id", "")) in PERSISTED_AREA_MARKER_SPELLS and bool(record.get("concentration", false)) and record["conditions"].is_empty():
+		if is_persisted_area_marker(str(record.get("spell_id", ""))) and bool(record.get("concentration", false)) and record["conditions"].is_empty():
 			continue # The saved source marker owns a transferred area zone.
 		if bool(record.get("concentration", false)) and DataLoader.get_spell(str(record.get("spell_id", ""))).has("retarget"):
 			continue # A dropped `retarget` target keeps its record until the mark moves or ends.
@@ -676,7 +685,7 @@ static func reconcile(casters: Array, targets: Array) -> void:
 			end_concentration(caster, targets)
 			continue
 		var caster_record: Dictionary = records(caster).get(source, {})
-		if str(caster_record.get("spell_id", "")) in PERSISTED_AREA_MARKER_SPELLS and caster_record["conditions"].is_empty():
+		if is_persisted_area_marker(str(caster_record.get("spell_id", ""))) and caster_record["conditions"].is_empty():
 			# The source record belongs to the caster but is not a creature target.
 			# Keep Concentration without storing a self-reference in `targets`.
 			caster.concentrating_on["targets"] = []
@@ -720,6 +729,33 @@ static func saved_concentration(caster: Character) -> Dictionary:
 
 
 static func saved_state_error(dto: Dictionary) -> String:
+	var state: Variant = dto.get("spell_effects", {})
+	if state is Dictionary:
+		var marker_sources: Array[String] = []
+		for source in state:
+			var record: Variant = state[source]
+			if not source is String or not record is Dictionary: continue
+			var spell_id := str(record.get("spell_id", ""))
+			if spell_id in PERSISTED_AREA_MARKER_SPELLS: continue
+			if not SharedZones.uses_save_marker(DataLoader.get_spell(spell_id)): continue
+			if str(record.get("source_id", "")) != source or str(record.get("caster_id", "")).is_empty():
+				return "invalid saved spell effect identity"
+			var remaining: Variant = record.get("remaining_seconds", null)
+			var until_dispelled := bool(record.get("until_dispelled", false))
+			if not (remaining is int or remaining is float) or not is_finite(float(remaining)) or float(remaining) != floor(float(remaining)) or (int(remaining) <= 0 and not (until_dispelled and float(remaining) == -1.0)) or int(remaining) > 172800:
+				return "invalid saved spell effect duration"
+			var save_dc: Variant = record.get("save_dc", null)
+			if not (save_dc is int or save_dc is float) or not is_finite(float(save_dc)) or float(save_dc) != floor(float(save_dc)) or int(save_dc) < 0 or int(save_dc) > 100:
+				return "invalid saved spell effect rules"
+			var saved_phase := str(record.get("expiry_phase", ""))
+			if saved_phase not in ["start", "end"] or not record.get("conditions", null) is Array or not record["conditions"].is_empty() or not bool(record.get("concentration", false)):
+				return "invalid saved spell effect rules"
+			marker_sources.append(source)
+		if not marker_sources.is_empty():
+			var filtered := dto.duplicate(true)
+			for source in marker_sources:
+				filtered["spell_effects"].erase(source)
+			return SpellEffectPersistence.saved_state_error(filtered)
 	return SpellEffectPersistence.saved_state_error(dto)
 
 

@@ -2672,6 +2672,8 @@ class SpellAdapter:
 						break
 			elif cast.target is Dictionary:
 				target_coord = cast.target.get("hex_position", Vector2i.ZERO)
+			elif cast.target is Vector2i:
+				target_coord = cast.target
 			if target_coord == Vector2i.ZERO and cast.decisions.has("spell_visibility"):
 				target_coord = cast.decisions["spell_visibility"].get("target_position", Vector2i.ZERO)
 

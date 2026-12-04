@@ -4216,6 +4216,17 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 				hud.add_log("%s: select an adjacent enemy." % unarmed_label)
 				_highlight_unarmed_targets()
 				return
+			if str(feature.get("executor", "")) == "class_feature" and str(feature.get("target", "self")) != "self":
+				var avail := ClassFeature.availability(active_character, feature, turn_budget, str(feature.get("source_instance_id", "")), int(feature.get("selected_pool_quantity", 0)))
+				if not avail.get("available", false):
+					hud.add_log(str(avail.get("reason", "Feature unavailable.")))
+					return
+				pending_action_type = "class_feature_target"
+				pending_feature_data = feature.duplicate(true)
+				var target_label := str(feature.get("target", "creature"))
+				hud.add_log("%s: select a valid %s target." % [str(feature.get("name", "Feature")), target_label])
+				_highlight_class_feature_targets(feature)
+				return
 			await _execute_class_feature(feature)
 		"use_item":
 			var item: Dictionary = extra_data.get("item", {})
@@ -5030,6 +5041,63 @@ func _highlight_unarmed_targets() -> void:
 	hex_grid.set_highlights(highlights)
 
 
+func _class_feature_range_hexes(feature: Dictionary) -> int:
+	if not feature.has("range_feet"):
+		return 0 if str(feature.get("target", "self")) == "area" else 1
+	return maxi(0, int(floor(float(feature["range_feet"]) / 5.0)))
+
+
+func _class_feature_area_hexes(feature: Dictionary, origin: Vector2i, coord: Vector2i) -> Array[Vector2i]:
+	var shape := str(feature.get("shape", "sphere"))
+	var size_hexes := maxi(1, int(round(float(feature.get("area_radius_feet", 10)) / 5.0)))
+	var hexes: Array[Vector2i] = []
+	match shape:
+		"cone":
+			hexes = Targeting.get_cone_targets(origin, coord, size_hexes, hex_grid)
+			hexes = hexes.filter(func(h): return Targeting.has_line_of_sight(origin, h, hex_grid))
+		"cube":
+			hexes = Targeting.get_cube_targets(origin, coord, size_hexes, hex_grid)
+			hexes = hexes.filter(func(h): return Targeting.has_line_of_sight(origin, h, hex_grid))
+		_:
+			hexes = Targeting.get_sphere_targets(coord, size_hexes, hex_grid)
+			hexes = hexes.filter(func(h): return Targeting.has_line_of_sight(coord, h, hex_grid))
+	return hexes
+
+
+func _highlight_class_feature_targets(feature: Dictionary) -> void:
+	hex_grid.clear_highlights()
+	var origin: Vector2i = player_entities[current_player_idx]["hex_position"]
+	var target_mode := str(feature.get("target", "creature"))
+	var range_hexes := _class_feature_range_hexes(feature)
+	var highlights := {}
+	if target_mode == "area":
+		var shape := str(feature.get("shape", "sphere"))
+		var span := maxi(1, int(round(float(feature.get("area_radius_feet", 10)) / 5.0))) if (range_hexes == 0 and shape in ["cone", "cube"]) else range_hexes
+		for h in HexUtils.get_hexes_in_range(origin, span):
+			if not hex_grid.is_valid_hex(h):
+				continue
+			if range_hexes == 0 and shape in ["cone", "cube"] and h == origin:
+				continue
+			highlights[h] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL]
+	else:
+		if target_mode in ["enemy", "creature"]:
+			for monster in monster_entities:
+				if not monster.get("is_alive", false):
+					continue
+				var target_hex: Vector2i = monster.get("hex_position", Vector2i.ZERO)
+				if Targeting.is_in_range(origin, target_hex, range_hexes) and Targeting.has_line_of_effect(origin, target_hex, hex_grid):
+					highlights[target_hex] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.ATTACK]
+		if target_mode in ["ally", "creature"]:
+			for player in player_entities:
+				var ch: Character = player.get("character")
+				if ch == null or ch.is_dead():
+					continue
+				var target_hex: Vector2i = player.get("hex_position", Vector2i.ZERO)
+				if Targeting.is_in_range(origin, target_hex, range_hexes):
+					highlights[target_hex] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL]
+	hex_grid.set_highlights(highlights)
+
+
 func _on_hex_clicked(coord: Vector2i) -> void:
 	if ready_actions.choose_hex(coord): return
 	if ready_actions.delivering: return
@@ -5473,6 +5541,77 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		await ready_actions.publish(self, {"type":"action", "actor":active_character, "position":player_pos})
 		if not is_inside_tree() or _battle_ending: return
 		hud.update_hud(active_character, tracker)
+		_highlight_reachable()
+		return
+
+	if pending_action_type == "class_feature_target":
+		var feature_data: Dictionary = pending_feature_data.duplicate(true)
+		var target_mode := str(feature_data.get("target", "creature"))
+		var range_hexes := _class_feature_range_hexes(feature_data)
+		var resolved_target: Variant = null
+		var exec_decisions := {
+			"grid": hex_grid,
+			"players": player_entities,
+			"monsters": monster_entities,
+			"hud": hud,
+			"tracker": tracker,
+			"cast_context": _spell_cast_context(),
+			"spell_visibility": {"caster_position": player_pos, "target_position": coord},
+		}
+		if target_mode == "area":
+			var shape := str(feature_data.get("shape", "sphere"))
+			var directional_origin: bool = range_hexes == 0 and shape in ["cone", "cube"]
+			if directional_origin and coord == player_pos:
+				return
+			if not directional_origin and not Targeting.is_in_range(player_pos, coord, range_hexes):
+				hud.add_log("Target area is out of range.")
+				return
+			var area_hexes := _class_feature_area_hexes(feature_data, player_pos, coord)
+			var area_targets: Array = []
+			for player in player_entities:
+				var ch: Character = player.get("character")
+				if ch != null and not ch.is_dead() and player.get("hex_position", Vector2i.ZERO) in area_hexes:
+					area_targets.append(ch)
+			for monster in monster_entities:
+				if bool(monster.get("is_alive", false)) and monster.get("hex_position", Vector2i.ZERO) in area_hexes:
+					area_targets.append(monster)
+			exec_decisions["area_targets"] = area_targets
+			resolved_target = area_targets
+		else:
+			if not Targeting.is_in_range(player_pos, coord, range_hexes):
+				hud.add_log("Target is out of range.")
+				return
+			if target_mode in ["enemy", "creature"]:
+				for monster in monster_entities:
+					if bool(monster.get("is_alive", false)) and monster.get("hex_position", Vector2i.ZERO) == coord:
+						resolved_target = monster
+						break
+			if resolved_target == null and target_mode in ["ally", "creature"]:
+				for player in player_entities:
+					var ch: Character = player.get("character")
+					if ch != null and not ch.is_dead() and player.get("hex_position", Vector2i.ZERO) == coord:
+						resolved_target = ch
+						break
+			if resolved_target == null:
+				return
+			if resolved_target is Dictionary and not Targeting.has_line_of_effect(player_pos, coord, hex_grid):
+				hud.add_log("Line of effect is blocked.")
+				return
+		pending_action_type = ""
+		pending_feature_data = {}
+		var cf_result := ClassFeature.execute(active_character, feature_data, resolved_target, turn_budget, str(feature_data.get("source_instance_id", "")), int(feature_data.get("selected_pool_quantity", 0)), exec_decisions)
+		if not cf_result.get("success", false):
+			hud.add_log(str(cf_result.get("message", "Feature unavailable.")))
+			_highlight_reachable()
+			return
+		for effect_result in cf_result.get("results", []):
+			if not str(effect_result.get("message", "")).is_empty():
+				hud.add_log(str(effect_result.get("message", "")))
+		_update_grid_entities()
+		if str(feature_data.get("action_cost", "action")) not in ["free", "none"]:
+			await _completed_player_action()
+		hud.update_hud(active_character, tracker)
+		_check_battle_end_conditions()
 		_highlight_reachable()
 		return
 
@@ -6493,6 +6632,16 @@ func _on_hex_hovered(coord: Vector2i) -> void:
 
 		for hex in aoe_list:
 			hex_grid.add_highlight(hex, HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL])
+	elif pending_action_type == "class_feature_target" and str(pending_feature_data.get("target", "")) == "area":
+		var origin: Vector2i = player_entities[current_player_idx]["hex_position"]
+		var range_hexes := _class_feature_range_hexes(pending_feature_data)
+		var shape := str(pending_feature_data.get("shape", "sphere"))
+		var directional_origin: bool = range_hexes == 0 and shape in ["cone", "cube"]
+		if (directional_origin and coord == origin) or (not directional_origin and not Targeting.is_in_range(origin, coord, range_hexes)):
+			return
+		_highlight_class_feature_targets(pending_feature_data)
+		for hex in _class_feature_area_hexes(pending_feature_data, origin, coord):
+			hex_grid.add_highlight(hex, HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL])
 
 
 ## Chill Touch expires at the end of the caster's next turn, regardless of
@@ -6932,7 +7081,15 @@ func _execute_class_feature(feature: Dictionary) -> void:
 		await _execute_cleric_turn_undead(feature)
 		return
 	if feature.has("executor"):
-		var result := ClassFeature.execute(active_character, feature, null, turn_budget, str(feature.get("source_instance_id", "")), int(feature.get("selected_pool_quantity", 0)))
+		var self_decisions := {
+			"grid": hex_grid,
+			"players": player_entities,
+			"monsters": monster_entities,
+			"hud": hud,
+			"tracker": tracker,
+			"cast_context": _spell_cast_context(),
+		}
+		var result := ClassFeature.execute(active_character, feature, null, turn_budget, str(feature.get("source_instance_id", "")), int(feature.get("selected_pool_quantity", 0)), self_decisions)
 		if not result.get("success", false):
 			hud.add_log(result.get("message", "Feature unavailable."))
 			return

@@ -5,6 +5,9 @@ extends RefCounted
 
 ## Common self-targeted class activations use the same costs, budgets and
 ## effect vocabulary. Targeted combat actions keep their existing resolvers.
+const SUPPORTED_TARGETS := ["self", "creature", "ally", "enemy", "area"]
+const SUPPORTED_AREA_SHAPES := ["sphere", "cone", "cube"]
+
 const COMMON_SELF_EFFECTS := [
 	"heal", "heal_self", "temporary_hp", "full_heal",
 	"grant_condition", "apply_condition", "remove_condition",
@@ -24,8 +27,31 @@ static func content_error(feature: Dictionary) -> String:
 	if feature.has("transfer_grant"): return CapturedGrantRules.content_error(feature)
 	if feature.get("executor", "") != "class_feature":
 		return "Unknown feature executor"
-	if feature.get("type", "") != "active" or feature.get("target", "self") != "self":
-		return "Common class activations must target the user"
+	if feature.get("type", "") != "active":
+		return "Common class activations must be active"
+	var target_mode := str(feature.get("target", "self"))
+	if target_mode not in SUPPORTED_TARGETS:
+		return "Unsupported class feature target '%s'." % target_mode
+	if feature.has("range_feet") and not ResourcePoolRules._integer(feature["range_feet"], 0, 1000):
+		return "Class feature range_feet must be an integer from 0 to 1000."
+	if feature.has("area_radius_feet") and not ResourcePoolRules._integer(feature["area_radius_feet"], 1, 300):
+		return "Class feature area_radius_feet must be an integer from 1 to 300."
+	if feature.has("shape") and (not feature["shape"] is String or str(feature["shape"]) not in SUPPORTED_AREA_SHAPES):
+		return "Class feature shape must be sphere, cone, or cube."
+	if feature.has("save_ability") and (not feature["save_ability"] is String or str(feature["save_ability"]) not in SharedStepExecutor.ABILITIES):
+		return "Class feature save_ability must be a supported ability."
+	if feature.has("dc_ability") and (not feature["dc_ability"] is String or str(feature["dc_ability"]) not in SharedStepExecutor.ABILITIES):
+		return "Class feature dc_ability must be a supported ability."
+	if feature.has("dc_formula"):
+		if feature.has("dc_ability"):
+			return "Class feature cannot declare both dc_formula and dc_ability."
+		var dc_formula_err := SharedStepExecutor.formula_content_error(feature["dc_formula"])
+		if not dc_formula_err.is_empty():
+			return "Invalid class feature dc_formula: %s" % dc_formula_err
+		var dc_actor_err := ResourcePoolRules._actor_formula_error(feature["dc_formula"])
+		if not dc_actor_err.is_empty():
+			return dc_actor_err
+	var has_steps := feature.has("steps")
 	var has_exchange := feature.has("resource_exchange")
 	if has_exchange:
 		var exchange: Variant = feature["resource_exchange"]
@@ -56,6 +82,14 @@ static func content_error(feature: Dictionary) -> String:
 				return "An exchange activation uses only its authored exchange payment."
 		if not feature.get("effects", []) is Array or not feature.get("effects", []).is_empty():
 			return "An exchange activation uses only its authored exchange payment."
+		if has_steps:
+			return "An exchange activation cannot declare steps."
+	if has_steps:
+		if not feature["steps"] is Array or feature["steps"].is_empty():
+			return "Class feature steps must be a non-empty array."
+		var step_err := SharedStepExecutor.validate_steps(_normalized_steps(feature), "spell")
+		if not step_err.is_empty():
+			return step_err
 	if feature.has("resource_pool"):
 		for field in ["resource_id", "uses", "uses_by_level", "uses_ability", "uses_per", "minimum_uses", "short_rest_recovery"]:
 			if feature.has(field):
@@ -78,17 +112,18 @@ static func content_error(feature: Dictionary) -> String:
 	var cost: Variant = feature.get("resource_cost", 1)
 	if not (cost is int or cost is float) or float(cost) != float(int(cost)) or int(cost) < 1 or int(cost) > 100:
 		return "Resource cost must be a positive integer up to 100"
-	if not feature.get("effects", []) is Array or (feature.get("effects", []).is_empty() and not has_exchange):
+	var effects_list: Array = feature.get("effects", []) if feature.get("effects", []) is Array else []
+	if not feature.get("effects", []) is Array or (effects_list.is_empty() and not has_exchange and not has_steps):
 		return "Common class activations require an effect"
 	var protection_count := 0
-	for effect in feature["effects"]:
+	for effect in effects_list:
 		if effect is Dictionary and effect.get("type")=="timed_protection": protection_count+=1
-	if protection_count>0 and (feature["effects"].size()!=1 or not feature.has("resource_pool")):
+	if protection_count>0 and (effects_list.size()!=1 or not feature.has("resource_pool")):
 		return "Protection activation requires one effect and its exact resource pool."
 	var timed_grant_count := 0
 	var next_hit_grant_count := 0
 	var timed_temporary_hp_grant_count := 0
-	for effect in feature["effects"]:
+	for effect in effects_list:
 		var error := _effect_content_error(effect, feature)
 		if not error.is_empty():
 			return error
@@ -106,14 +141,14 @@ static func content_error(feature: Dictionary) -> String:
 	if timed_temporary_hp_grant_count > 1:
 		return "An activation supports at most one timed Temporary HP grant per source."
 	var pool_roll_heal_count := 0
-	for effect in feature["effects"]:
+	for effect in effects_list:
 		if str(effect.get("type", "")) == "heal_by_pool_rolls":
 			pool_roll_heal_count += 1
-	if feature.get("resource_pool", {}).has("die_size") and pool_roll_heal_count != 1:
+	if feature.get("resource_pool", {}).has("die_size") and not has_steps and pool_roll_heal_count != 1:
 		return "This dice-pool slice requires exactly one pool-roll healing effect."
 	if not feature.get("resource_pool", {}).has("die_size") and pool_roll_heal_count > 0:
 		return "Pool-roll healing requires a dice pool."
-	if pool_roll_heal_count > 0 and feature["effects"].size() != 1:
+	if pool_roll_heal_count > 0 and effects_list.size() != 1:
 		return "Pool-roll healing must be the activation's only effect."
 	var passive_effects: Variant = feature.get("passive_effects", [])
 	if feature.get("resource_pool", {}).has("die_size") and (not passive_effects is Array or not passive_effects.is_empty()):
@@ -410,7 +445,7 @@ static func availability(character: Character, feature: Dictionary, budget: Comb
 	var exact_source_id := source_instance_id if not source_instance_id.is_empty() else str(owned.get("source_instance_id", ""))
 	var pool := str(owned.get("resource_id", owned.get("id", "")))
 	var pool_state := ResourcePoolRules.availability(character, exact_source_id) if owned.has("resource_pool") else {}
-	var remaining := int(pool_state.get("current", character.feature_uses.get(pool, 0)))
+	var remaining := int(pool_state.get("spendable", pool_state.get("current", 0))) if owned.has("resource_pool") else int(character.feature_uses.get(pool, 0))
 	var cost := int(owned.get("resource_cost", 1))
 	var pool_definition: Variant = owned.get("resource_pool", {})
 	var is_dice_pool: bool = pool_definition is Dictionary and pool_definition.has("die_size")
@@ -491,7 +526,7 @@ static func availability(character: Character, feature: Dictionary, budget: Comb
 
 ## Execute an active class feature on a character.
 ## Returns a result dictionary describing what happened.
-static func execute(character: Character, feature: Dictionary, target = null, budget: CombatTurnBudget = null, source_instance_id: String = "", selected_pool_quantity: int = 0) -> Dictionary:
+static func execute(character: Character, feature: Dictionary, target = null, budget: CombatTurnBudget = null, source_instance_id: String = "", selected_pool_quantity: int = 0, decisions: Dictionary = {}) -> Dictionary:
 	var exact_source_id := source_instance_id if not source_instance_id.is_empty() else str(feature.get("source_instance_id", ""))
 	var selected_payment_source_id := str(feature.get("selected_payment_source_instance_id", ""))
 	var selected_restoration_source_id := str(feature.get("selected_restoration_source_instance_id", ""))
@@ -511,13 +546,37 @@ static func execute(character: Character, feature: Dictionary, target = null, bu
 		return {"success": false, "message": "Innate Sorcery is already active."}
 	if sorcery_incarnate_reactivation and character.get_sorcery_points() < 2:
 		return {"success": false, "message": "Sorcery Incarnate can reactivate Innate Sorcery for 2 Sorcery Points."}
+	var normalized_steps: Array = []
+	var exec_decisions: Dictionary = decisions.duplicate(false)
+	var save_dc_override: Variant = null
 	if feature.has("executor"):
 		var pool_definition: Variant = feature.get("resource_pool", {})
 		if pool_definition is Dictionary and pool_definition.has("die_size") and selected_pool_quantity <= 0:
 			return {"success": false, "message": "Choose a positive amount within this dice pool's spend range."}
 		var available := availability(character, feature, budget, exact_source_id, selected_pool_quantity)
-		if (not available["available"] and not sorcery_incarnate_reactivation) or (target != null and target != character):
-			return {"success": false, "message": available["reason"] if not available["available"] else "This feature can only target its user."}
+		if not available["available"] and not sorcery_incarnate_reactivation:
+			return {"success": false, "message": available["reason"]}
+		var target_err := _validate_target(character, feature, target, exec_decisions)
+		if not target_err.is_empty():
+			return {"success": false, "message": target_err}
+		if feature.has("steps"):
+			normalized_steps = _normalized_steps(feature)
+			var step_err := SharedStepExecutor.validate_steps(normalized_steps, "spell")
+			if not step_err.is_empty():
+				return {"success": false, "refused": true, "message": step_err}
+			var dc_info := _resolve_save_dc(character, feature)
+			if not dc_info.get("success", false):
+				return {"success": false, "refused": true, "message": str(dc_info.get("message", "Unable to resolve feature save DC."))}
+			save_dc_override = dc_info.get("value", null)
+			if target is Array:
+				exec_decisions["area_targets"] = target
+			elif target is Vector2i:
+				var vis: Dictionary = exec_decisions.get("spell_visibility", {}).duplicate()
+				vis["target_position"] = target
+				exec_decisions["spell_visibility"] = vis
+			var spatial_err := SharedStepExecutor.validate_spatial_context_for_steps(normalized_steps, exec_decisions)
+			if not spatial_err.is_empty():
+				return {"success": false, "refused": true, "message": spatial_err}
 		if feature.has("resource_exchange"):
 			var payment_source_id := str(feature.get("selected_payment_source_instance_id", ""))
 			var restoration_source_id := str(feature.get("selected_restoration_source_instance_id", ""))
@@ -560,6 +619,9 @@ static func execute(character: Character, feature: Dictionary, target = null, bu
 		return {"success": false, "message": "No uses remaining for %s!" % feature_name}
 	if budget != null and not sorcery_incarnate_reactivation:
 		budget.spend(str(feature.get("action_cost", "action")))
+
+	if feature.has("steps"):
+		return _execute_steps(character, feature, normalized_steps, target, exec_decisions, exact_source_id, save_dc_override, pool_activation)
 
 	var effects: Array = feature.get("effects", [])
 	var results: Array[Dictionary] = []
@@ -619,6 +681,140 @@ static func execute(character: Character, feature: Dictionary, target = null, bu
 	}
 
 
+static func _normalized_steps(feature: Dictionary) -> Array:
+	var raw_steps: Variant = feature.get("steps", [])
+	if not raw_steps is Array:
+		return []
+	var target_mode := str(feature.get("target", "self"))
+	var default_shape := str(feature.get("shape", "sphere"))
+	var default_area_hexes := maxi(1, int(round(float(feature.get("area_radius_feet", 10)) / 5.0)))
+	var out: Array = []
+	for raw_step in raw_steps:
+		if not raw_step is Dictionary:
+			out.append(raw_step)
+			continue
+		var step: Dictionary = raw_step.duplicate(true)
+		if not step.has("target"):
+			if target_mode == "area":
+				step["target"] = "area"
+			elif target_mode == "self":
+				step["target"] = "self"
+		if str(step.get("target", "target")) == "area":
+			if not step.has("shape"):
+				step["shape"] = default_shape
+			var geom_key := "radius" if str(step.get("shape", "sphere")) == "sphere" else "size"
+			if not step.has(geom_key) and feature.has("area_radius_feet"):
+				step[geom_key] = default_area_hexes
+		if str(step.get("type", "")) == "save" and not step.has("save") and feature.has("save_ability"):
+			step["save"] = str(feature["save_ability"])
+		out.append(step)
+	return out
+
+
+static func _validate_target(character: Character, feature: Dictionary, target, decisions: Dictionary) -> String:
+	var target_mode := str(feature.get("target", "self"))
+	match target_mode:
+		"self":
+			if target != null and target != character:
+				return "This feature can only target its user."
+			return ""
+		"creature", "ally", "enemy":
+			if target == null or not (target is Character or target is Dictionary):
+				return "This feature requires a valid target creature."
+			if target is Character and target.is_dead():
+				return "Cannot target a dead creature."
+			if target is Dictionary and not bool(target.get("is_alive", true)):
+				return "Cannot target a defeated creature."
+			if target_mode == "ally" and not (target is Character):
+				return "This feature requires an allied target."
+			if target_mode == "enemy" and not (target is Dictionary):
+				return "This feature requires an enemy target."
+			return ""
+		"area":
+			if target is Array:
+				return ""
+			if target is Vector2i or target is Character or target is Dictionary:
+				return ""
+			if decisions.has("area_targets") or decisions.has("grid"):
+				return ""
+			return "This area feature requires targets or a target area."
+	return "Unsupported class feature target '%s'." % target_mode
+
+
+static func _resolve_save_dc(character: Character, feature: Dictionary) -> Dictionary:
+	if feature.has("dc_formula"):
+		var evaluated := SharedStepExecutor.evaluate_actor_formula(feature["dc_formula"], character)
+		if not evaluated.get("success", false):
+			return {"success": false, "message": "Unable to evaluate class feature save DC formula."}
+		return {"success": true, "value": int(evaluated["value"])}
+	if feature.has("dc_ability"):
+		var dc: int = 8 + int(character.proficiency_bonus) + int(character.ability_scores.get_ability_modifier(str(feature["dc_ability"])))
+		return {"success": true, "value": dc}
+	return {"success": true, "value": null}
+
+
+static func _build_step_payload(feature: Dictionary, steps: Array, save_dc_override: Variant) -> Dictionary:
+	var payload := {
+		"id": str(feature.get("id", "")),
+		"name": str(feature.get("name", "Class Feature")),
+		"target": str(feature.get("target", "self")),
+		"execution": "shared",
+		"duration": int(feature.get("duration", 1)),
+		"steps": steps,
+	}
+	if save_dc_override != null:
+		payload["_save_dc_override"] = int(save_dc_override)
+	if feature.has("range_feet"):
+		payload["range"] = maxi(0, int(floor(float(feature["range_feet"]) / 5.0)))
+	if feature.has("area_radius_feet"):
+		payload["area_radius"] = maxi(1, int(round(float(feature["area_radius_feet"]) / 5.0)))
+	if feature.has("shape"):
+		payload["shape"] = str(feature["shape"])
+	return payload
+
+
+static func _execute_steps(character: Character, feature: Dictionary, steps: Array, target, exec_decisions: Dictionary, exact_source_id: String, save_dc_override: Variant, pool_activation: Dictionary) -> Dictionary:
+	var feature_id := str(feature.get("id", ""))
+	var feature_name := str(feature.get("name", "Unknown"))
+	var cast := SpellResolutionContext.new()
+	cast.caster = character
+	if target is Array:
+		cast.target = target[0] if not target.is_empty() else null
+	elif target == null and str(feature.get("target", "self")) == "self":
+		cast.target = character
+	else:
+		cast.target = target
+	cast.spell = _build_step_payload(feature, steps, save_dc_override)
+	cast.effect_cast = SpellEffects.begin_cast(character, cast.spell)
+	cast.decisions = exec_decisions
+	cast.spatial_host = exec_decisions.get("cast_context", null)
+	cast.slot_level = 0
+	cast.source_definition_id = feature_id
+	cast.source_instance_id = exact_source_id
+	cast.source_owner_id = character.character_id
+	cast.action_id = feature_id
+	var adapter := SharedStepExecutor.SpellAdapter.new(cast)
+	var step_exec := SharedStepExecutor.execute_steps(steps, adapter)
+	var results: Array[Dictionary] = []
+	for msg in step_exec.get("messages", []):
+		if not str(msg).is_empty():
+			results.append({"message": str(msg)})
+	if results.is_empty():
+		var fallback := str(step_exec.get("message", "%s used %s!" % [character.character_name, feature_name]))
+		if not fallback.is_empty():
+			results.append({"message": fallback})
+	var out: Dictionary = step_exec.duplicate(false)
+	out["success"] = bool(step_exec.get("success", true))
+	out["feature_name"] = feature_name
+	out["results"] = results
+	out["source_instance_id"] = exact_source_id
+	if not pool_activation.is_empty():
+		out["pool_activation"] = pool_activation
+	if not out.has("message") or str(out["message"]).is_empty():
+		out["message"] = "%s used %s!" % [character.character_name, feature_name]
+	return out
+
+
 ## Resolve a single feature effect.
 static func _resolve_feature_effect(character: Character, effect: Dictionary, target) -> Dictionary:
 	var effect_type: String = effect.get("type", "")
@@ -629,7 +825,8 @@ static func _resolve_feature_effect(character: Character, effect: Dictionary, ta
 
 		_:
 			# Pass through to EventResolver for common effects
-			return EventResolver._apply_single_effect(character, effect)
+			var recipient: Character = target if target is Character else character
+			return EventResolver._apply_single_effect(recipient, effect)
 
 
 ## Omitted event filters are unrestricted; present filters must be meaningful.

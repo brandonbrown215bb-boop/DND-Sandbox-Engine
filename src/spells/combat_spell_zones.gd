@@ -713,6 +713,8 @@ func _resolve_spell_zone_entries(target, from_hex: Vector2i, to_hex: Vector2i, a
 	for source_value in active_spell_zones.keys().duplicate():
 		var source_id := str(source_value)
 		var zone: Dictionary = active_spell_zones[source_id]
+		if bool(zone.get("shared_zone", false)):
+			continue
 		if str(zone.get("spell_id", "")) == "antilife_shell":
 			var shell_caster := _spell_zone_caster(zone)
 			if target is Character and target == shell_caster:
@@ -780,18 +782,22 @@ func _resolve_spell_zone_entries(target, from_hex: Vector2i, to_hex: Vector2i, a
 			results.append(await SpellZoneConjurations._resolve_conjure_elemental_save(self, target, zone))
 	if target is Character and _conjure_animals_zone_source_for_caster(target) != "":
 		_refresh_conjure_animals_strength_advantage(target)
-	# Shared zones: entry triggers, then conditions that follow being inside.
+	# Shared zones: aura follow, entry triggers, then conditions that follow being inside.
+	results.append_array(await SharedZones.follow_caster(self, target, from_hex, to_hex))
 	var entered := false
 	for zone in active_spell_zones.values():
 		if bool(zone.get("shared_zone", false)) and to_hex in zone.get("coords", []) and from_hex not in zone.get("coords", []): entered = true
-	if entered: results.append_array(await SharedZones.trigger(self, target, to_hex, "enter"))
+	if entered: results.append_array(await SharedZones.trigger(self, target, to_hex, "enter", airborne))
 	SharedZones.refresh_inside(self)
 	return results
 
 
 func _resolve_spell_zone_movement(target, to_hex: Vector2i) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
+	results.append_array(await SharedZones.trigger(self, target, to_hex, "move"))
 	for zone in active_spell_zones.values():
+		if bool(zone.get("shared_zone", false)):
+			continue
 		if str(zone.get("spell_id", "")) != "spike_growth" or to_hex not in zone.get("coords", []):
 			continue
 		var caster := _spell_zone_caster(zone)
@@ -847,6 +853,8 @@ func _resolve_spell_zone_end_turn(target, coord: Vector2i) -> Array[Dictionary]:
 	var heat := await _resolve_room_surface_heat(target, coord, event_id)
 	if not heat.is_empty(): results.append(heat)
 	for zone in active_spell_zones.values():
+		if bool(zone.get("shared_zone", false)):
+			continue
 		if str(zone.get("spell_id", "")) == "moonbeam" and coord in zone.get("coords", []):
 			results.append(await SpellZoneTerrain._resolve_moonbeam_zone_save(self, target, zone))
 		elif str(zone.get("spell_id", "")) == "grease" and coord in zone.get("coords", []):
@@ -919,6 +927,8 @@ func _resolve_spell_zone_start_turn(target, coord: Vector2i) -> Array[Dictionary
 	results.append_array(await _resolve_trigger_deliveries(target, room_deliveries))
 	for source_id_value in active_spell_zones.keys().duplicate():
 		var zone: Dictionary = active_spell_zones.get(str(source_id_value), {})
+		if bool(zone.get("shared_zone", false)):
+			continue
 		if str(zone.get("spell_id", "")) == "sleet_storm" and coord in zone.get("coords", []):
 			results.append(await SpellZoneTerrain._resolve_sleet_storm_zone_save(self, target, zone))
 		elif str(zone.get("spell_id", "")) == "conjure_elemental":
@@ -1039,20 +1049,25 @@ func _spell_effect_targets() -> Array:
 
 func end_area_concentration(caster: Character) -> void:
 	var spell_id := str(caster.concentrating_on.get("spell_id", ""))
+	var concentration_source := str(caster.concentrating_on.get("%s_source_id" % spell_id, ""))
+	var removed_shared := false
+	for source_value in active_spell_zones.keys().duplicate():
+		var shared_zone: Dictionary = active_spell_zones.get(str(source_value), {})
+		if bool(shared_zone.get("shared_zone", false)) and bool(shared_zone.get("concentration", false)) and str(shared_zone.get("spell_id", "")) == spell_id and str(shared_zone.get("caster_id", "")) == caster.character_id:
+			if concentration_source.is_empty() or str(source_value) == concentration_source:
+				_remove_spell_zone(str(source_value))
+				removed_shared = true
+	if removed_shared:
+		LocalRoomCombat.remove_concentration(caster, spell_id, concentration_source)
+		return
 	# Keep the existing ownership policies. Older areas use caster ownership;
 	# newer ones capture a source ID, with a fallback only for these spells.
 	var all_caster_areas := spell_id in ["spike_growth", "moonbeam", "entangle"]
 	var exact_source := spell_id in ["cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "wall_of_fire", "conjure_animals", "conjure_celestial", "antilife_shell"]
 	var source_with_fallback := spell_id in ["black_tentacles", "sleet_storm", "conjure_elemental", "conjure_fey", "conjure_woodland_beings", "spirit_guardians", "aura_of_life", "conjure_minor_elementals"]
 	if not (all_caster_areas or exact_source or source_with_fallback):
-		LocalRoomCombat.remove_concentration(caster, spell_id, str(caster.concentrating_on.get("%s_source_id" % spell_id, "")))
-		# Shared zones end with their caster's Concentration.
-		for source_value in active_spell_zones.keys().duplicate():
-			var shared_zone: Dictionary = active_spell_zones.get(str(source_value), {})
-			if bool(shared_zone.get("shared_zone", false)) and bool(shared_zone.get("concentration", false)) and str(shared_zone.get("spell_id", "")) == spell_id and str(shared_zone.get("caster_id", "")) == caster.character_id:
-				_remove_spell_zone(str(source_value))
+		LocalRoomCombat.remove_concentration(caster, spell_id, concentration_source)
 		return
-	var concentration_source := str(caster.concentrating_on.get("%s_source_id" % spell_id, ""))
 	LocalRoomCombat.remove_concentration(caster, spell_id, concentration_source)
 	for source_value in active_spell_zones.keys().duplicate():
 		var source_id := str(source_value)
@@ -1093,6 +1108,7 @@ func source_for_caster(caster: Character, spell_id: String) -> String:
 func _enemy_movement_cost(coord: Vector2i, mover_id: String = "") -> float:
 	var cost := hex_grid.get_hex_cost(coord)
 	if not hex_grid.is_difficult_terrain(coord):
+		cost += SharedZones.enemy_extra_movement_cost(self, coord, mover_id)
 		for source_id_value in active_spell_zones:
 			var zone: Dictionary = active_spell_zones[source_id_value]
 			if str(zone.get("spell_id", "")) != "conjure_minor_elementals" or not bool(zone.get("enemy_difficult_terrain", false)):

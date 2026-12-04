@@ -1063,6 +1063,16 @@ func _show_feature_selection() -> void:
 			var available := ClassFeature.availability(active_character, f, null if _substitution_available(f) else turn_budget, source_instance_id)
 			disabled = not available["available"]
 			display_name = "%s %d/%d (%s)" % [f.get("name", f_id), available["remaining"], available["maximum"], str(available["action_cost"]).replace("_", " ").capitalize()]
+			var target_mode := str(f.get("target", "self"))
+			if target_mode != "self":
+				var range_ft := int(f.get("range_feet", 0))
+				if target_mode == "area":
+					var radius_ft := int(f.get("area_radius_feet", 0))
+					display_name += " [Area %dft]" % radius_ft if radius_ft > 0 else " [Area]"
+				elif range_ft > 0:
+					display_name += " [%s, %dft]" % [target_mode.capitalize(), range_ft]
+				else:
+					display_name += " [%s]" % target_mode.capitalize()
 			if f.has("resource_pool") and not source_instance_id.is_empty():
 				display_name += " [%s]" % source_instance_id
 			if f_id == "barbarian_rage" and active_character.has_condition("raging"):

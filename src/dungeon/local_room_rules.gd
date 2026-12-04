@@ -550,7 +550,17 @@ static func move(state: Dictionary, character: Character, destination: Vector2i,
 			else: entered.append(area)
 		if not character.is_alive or CombatAction.is_speed_zero(character) or character.has_condition("prone"): break
 		for area in state.get("areas", []):
-			if not area is Dictionary or area.has("trigger_policies") or str(area.get("spell_id", "")) != "spike_growth" or not LocalRoomAreas.contains(area, step_position):
+			if not area is Dictionary or area.has("trigger_policies") or not LocalRoomAreas.contains(area, step_position):
+				continue
+			var move_hazard := SharedZones.room_hazard_spec(area)
+			if not move_hazard.is_empty() and "move" in move_hazard.get("on", []):
+				var move_outcome := SharedZones.resolve_room_hazard(area, character, "move", party)
+				if not move_outcome.is_empty():
+					move_outcome["position"] = step_position
+					spike_growth_outcomes.append(move_outcome)
+					if not character.is_alive: break
+				continue
+			if str(area.get("spell_id", "")) != "spike_growth":
 				continue
 			var caster := _party_character(party, str(area.get("caster_id", "")))
 			var damage_formula := str(area.get("damage_formula", "2d4"))
@@ -621,6 +631,10 @@ static func resolve_area_entries(areas: Array, character: Character) -> Array[Di
 			var hazard := _resolve_aftermath_entry(area, character)
 			if not hazard.is_empty(): results.append(hazard)
 		elif not character.is_alive: continue
+		elif not SharedZones.room_hazard_spec(area).is_empty():
+			var shared_outcome := SharedZones.resolve_room_hazard(area, character, "enter")
+			if not shared_outcome.is_empty():
+				results.append(shared_outcome)
 		elif spell_id == "grease":
 			if resolved_tentacle_area_ids.has(area_id):
 				continue
@@ -738,7 +752,14 @@ static func end_turn_area_saves(state: Dictionary, character: Character) -> Arra
 	var position := coord(state["party_positions"][character.character_id])
 	var turn_index := int(floor(float(GameManager.campaign_elapsed_seconds) / 6.0))
 	for area in state.get("areas", []):
-		if not area is Dictionary or area.has("trigger_policies") or str(area.get("spell_id", "")) not in ["cloud_of_daggers", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"] or not LocalRoomAreas.contains(area, position):
+		if not area is Dictionary or area.has("trigger_policies") or not LocalRoomAreas.contains(area, position):
+			continue
+		if not SharedZones.room_hazard_spec(area).is_empty():
+			var shared_outcome := SharedZones.resolve_room_hazard(area, character, "end_turn")
+			if not shared_outcome.is_empty():
+				outcomes.append(shared_outcome)
+			continue
+		if str(area.get("spell_id", "")) not in ["cloud_of_daggers", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"]:
 			continue
 		var checked_turns: Dictionary = area.get("check_turn_by_character", {})
 		var trigger_id := "%s:end" % character.character_id if str(area.get("spell_id", "")) == "wall_of_fire" else character.character_id
