@@ -1,20 +1,68 @@
 {
   "id": "halfling",
   "name": "Halfling",
-  "description": "Halfling race. Source: XPHB.",
+  "description": "Halflings are nimble, brave, and remarkably lucky adventurers.",
+  "rules_edition": "2024",
+  "creature_type": "humanoid",
   "ability_bonuses": {},
   "speed": 6,
   "size": "small",
+  "size_options": ["small"],
   "languages": [
     "Common"
   ],
   "proficiencies": [],
+  "darkvision": false,
+  "darkvision_feet": 0,
+  "species_choices": {},
+  "species_features_by_level": {
+    "1": [
+      {
+        "id": "halfling_brave",
+        "name": "Brave",
+        "type": "passive",
+        "description": "You have Advantage on saving throws you make to avoid or end the Frightened condition.",
+        "effects": [
+          {"type": "save_advantage", "condition": "frightened"}
+        ]
+      },
+      {
+        "id": "halfling_nimbleness",
+        "name": "Halfling Nimbleness",
+        "type": "passive",
+        "description": "You can move through the space of any creature that is a size larger than you, but you can't stop in the same space.",
+        "effects": [
+          {"type": "move_through_larger_creature"}
+        ]
+      },
+      {
+        "id": "halfling_luck",
+        "name": "Luck",
+        "type": "passive",
+        "description": "When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll.",
+        "effects": [
+          {"type": "reroll_natural_one"}
+        ]
+      },
+      {
+        "id": "halfling_naturally_stealthy",
+        "name": "Naturally Stealthy",
+        "type": "passive",
+        "description": "You can take the Hide action even when you are obscured only by a creature that is at least one size larger than you.",
+        "effects": [
+          {"type": "hide_behind_larger_creature"}
+        ]
+      }
+    ]
+  },
   "traits": [
     {
       "id": "halfling_brave",
       "name": "Brave",
       "description": "You have Advantage on saving throws you make to avoid or end the Frightened condition.",
-      "effects": []
+      "effects": [
+        {"type": "save_advantage", "condition": "frightened"}
+      ]
     },
     {
       "id": "halfling_halfling_nimbleness",
@@ -31,10 +79,8 @@
     {
       "id": "halfling_naturally_stealthy",
       "name": "Naturally Stealthy",
-      "description": "You can take the {@action Hide} action even when you are obscured only by a creature that is at least one size larger than you.",
+      "description": "You can take the Hide action even when you are obscured only by a creature that is at least one size larger than you.",
       "effects": []
     }
-  ],
-  "darkvision": false,
-  "darkvision_feet": 0
+  ]
 }

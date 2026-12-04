@@ -1,40 +1,84 @@
 {
   "id": "dwarf",
   "name": "Dwarf",
-  "description": "Dwarf race. Source: XPHB.",
+  "description": "Dwarves are stout, resilient folk blessed with stonecunning, poison resilience, and extra toughness.",
+  "rules_edition": "2024",
+  "creature_type": "humanoid",
   "ability_bonuses": {},
   "speed": 6,
   "size": "medium",
+  "size_options": ["medium"],
+  "max_hp_per_level": 1,
   "languages": [
     "Common"
   ],
   "proficiencies": [],
+  "darkvision": true,
+  "darkvision_feet": 120,
+  "species_choices": {},
+  "species_features_by_level": {
+    "1": [
+      {
+        "id": "dwarf_dwarven_resilience",
+        "name": "Dwarven Resilience",
+        "type": "passive",
+        "description": "You have Resistance to Poison damage and Advantage on saving throws to avoid or end the Poisoned condition.",
+        "effects": [
+          {"type": "damage_resistance", "damage_type": "poison"},
+          {"type": "save_advantage", "condition": "poisoned"}
+        ]
+      },
+      {
+        "id": "dwarf_dwarven_toughness",
+        "name": "Dwarven Toughness",
+        "type": "passive",
+        "description": "Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.",
+        "effects": [
+          {"type": "species_max_hp_per_level", "amount": 1}
+        ]
+      },
+      {
+        "id": "dwarf_stonecunning",
+        "name": "Stonecunning",
+        "type": "active",
+        "action_cost": "bonus_action",
+        "uses_expression": "proficiency_bonus",
+        "uses_per": "long_rest",
+        "duration_seconds": 600,
+        "description": "As a Bonus Action, gain Tremorsense out to 60 feet for 10 minutes while on or touching stone. PB uses per Long Rest.",
+        "effects": [
+          {"type": "tremorsense", "range_feet": 60, "duration_seconds": 600, "requires_surface": "stone"}
+        ]
+      }
+    ]
+  },
   "traits": [
     {
       "id": "dwarf_darkvision",
       "name": "Darkvision",
-      "description": "You have {@sense Darkvision} with a range of 120 feet.",
+      "description": "You have Darkvision with a range of 120 feet.",
       "effects": []
     },
     {
       "id": "dwarf_dwarven_resilience",
       "name": "Dwarven Resilience",
       "description": "You have Resistance to Poison damage. You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
-      "effects": []
+      "effects": [
+        {"type": "damage_resistance", "damage_type": "poison"},
+        {"type": "save_advantage", "condition": "poisoned"}
+      ]
     },
     {
       "id": "dwarf_dwarven_toughness",
       "name": "Dwarven Toughness",
-      "description": "Your Hit Points Point maximum increases by 1, and it increases by 1 again whenever you gain a level.",
+      "description": "Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.",
       "effects": []
     },
     {
       "id": "dwarf_stonecunning",
       "name": "Stonecunning",
-      "description": "As a Bonus Action, you gain {@sense Tremorsense} with a range of 60 feet for 10 minutes. You must be on a stone surface or touching a stone surface to use this {@sense Tremorsense}. The stone can be natural or worked. You can use this Bonus Action a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.",
+      "description": "As a Bonus Action, you gain Tremorsense with a range of 60 feet for 10 minutes while touching stone (PB uses per Long Rest).",
       "effects": []
     }
-  ],
-  "darkvision": true,
-  "darkvision_feet": 120
+  ]
 }

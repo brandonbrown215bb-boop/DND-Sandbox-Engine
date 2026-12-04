@@ -108,10 +108,12 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 	if GameManager.current_state == GameManager.GameState.COMBAT:
 		return
 	_build_permanent_level(c, refresh)
+	_build_multiclass_panel(c, refresh)
+	_build_species_summary(c)
 	_build_source_equipment(c, refresh)
 	_build_wild_shape_form_choices(c, refresh)
 	var available := DataLoader.get_subclasses_for_class(c.class_id)
-	if c.subclass_id.is_empty() and c.level >= int(DataLoader.get_character_class(c.class_id).get("subclass_level", 3)) and not available.is_empty():
+	if c.subclass_id.is_empty() and c.get_class_level(c.class_id) >= int(DataLoader.get_character_class(c.class_id).get("subclass_level", 3)) and not available.is_empty():
 		var row := HBoxContainer.new()
 		add_child(row)
 		var options := OptionButton.new()
@@ -1334,3 +1336,101 @@ func _build_permanent_level(c: Character, refresh: Callable) -> void:
 	)
 	row.add_child(button)
 	row.add_child(refusal)
+
+
+func _build_multiclass_panel(c: Character, refresh: Callable) -> void:
+	if c == null or c.class_id.is_empty() or PermanentProgressionRules.enabled(c.class_id):
+		return
+	var alloc := MulticlassRules.class_allocation(c)
+	if alloc.size() > 1:
+		var summary := Label.new()
+		summary.name = "MulticlassSummary"
+		summary.text = "Classes: %s (Total Level %d)" % [MulticlassRules.class_summary(c), c.level]
+		add_child(summary)
+	# Offer secondary subclass choices once a secondary class reaches its subclass_level.
+	for raw_cid in alloc:
+		var cid := str(raw_cid)
+		if cid == c.class_id:
+			continue
+		var cls_data := DataLoader.get_character_class(cid)
+		var sub_lvl := int(cls_data.get("subclass_level", 3))
+		var subs := DataLoader.get_subclasses_for_class(cid)
+		if int(alloc[raw_cid]) >= sub_lvl and MulticlassRules.secondary_subclass_id(c, cid).is_empty() and not subs.is_empty():
+			var sub_row := HBoxContainer.new()
+			sub_row.name = "SecondarySubclassRow_%s" % cid
+			add_child(sub_row)
+			var sub_sel := OptionButton.new()
+			sub_sel.name = "SecondarySubclassPicker_%s" % cid
+			for s in subs:
+				sub_sel.add_item(str(s.get("name", s.get("id", ""))))
+				sub_sel.set_item_metadata(sub_sel.item_count - 1, str(s.get("id", "")))
+			sub_row.add_child(sub_sel)
+			var sub_btn := Button.new()
+			sub_btn.name = "SecondarySubclassBtn_%s" % cid
+			sub_btn.text = "Choose %s subclass" % str(cls_data.get("name", cid))
+			sub_btn.pressed.connect(func():
+				if sub_sel.selected >= 0 and MulticlassRules.choose_subclass(c, cid, str(sub_sel.get_item_metadata(sub_sel.selected))):
+					refresh.call()
+			)
+			sub_row.add_child(sub_btn)
+	if c.level >= MulticlassRules.MAX_TOTAL_LEVEL:
+		return
+	var eligible := MulticlassRules.available_classes(c)
+	var all_classes: Array[String] = []
+	for raw_id in DataLoader.classes:
+		var cid := str(raw_id)
+		if cid in ["familiar", "created_actor", "created_creature"] or PermanentProgressionRules.enabled(cid):
+			continue
+		all_classes.append(cid)
+	all_classes.sort()
+	if all_classes.is_empty():
+		return
+	var row := HBoxContainer.new()
+	row.name = "MulticlassRow"
+	add_child(row)
+	var picker := OptionButton.new()
+	picker.name = "MulticlassClassPicker"
+	for cid in all_classes:
+		var cname := str(DataLoader.get_character_class(cid).get("name", cid))
+		var tag := "" if cid in eligible else " (prereq unmet)"
+		picker.add_item("%s%s" % [cname, tag])
+		picker.set_item_metadata(picker.item_count - 1, cid)
+	row.add_child(picker)
+	var status := Label.new()
+	status.name = "MulticlassStatus"
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var btn := Button.new()
+	btn.name = "MulticlassAdvanceButton"
+	btn.text = "Advance class level"
+	btn.pressed.connect(func():
+		if picker.selected < 0:
+			return
+		var chosen_id := str(picker.get_item_metadata(picker.selected))
+		var res := MulticlassRules.advance_level(c, chosen_id)
+		if bool(res.get("success", false)):
+			refresh.call()
+		else:
+			status.text = str(res.get("message", "Could not gain level."))
+	)
+	row.add_child(btn)
+	add_child(status)
+
+
+func _build_species_summary(c: Character) -> void:
+	if c == null or not SpeciesRules.has_species_state(c):
+		return
+	var state := SpeciesRules.get_state(c)
+	var parts: Array[String] = []
+	var sz := SpeciesRules.effective_size(c)
+	if not sz.is_empty():
+		parts.append("Size: %s" % sz.capitalize())
+	if not str(state.get("lineage", "")).is_empty():
+		parts.append("Lineage: %s" % str(state["lineage"]).replace("_", " ").capitalize())
+	var res := SpeciesRules.species_resistances(c)
+	if not res.is_empty():
+		parts.append("Resist: %s" % ", ".join(res))
+	if not parts.is_empty():
+		var lbl := Label.new()
+		lbl.name = "SpeciesTraitsSummary"
+		lbl.text = "Species: %s" % " · ".join(parts)
+		add_child(lbl)

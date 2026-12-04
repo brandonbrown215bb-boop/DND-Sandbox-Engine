@@ -1,0 +1,80 @@
+{
+  "id": "orc",
+  "name": "Orc",
+  "description": "Orcs are resilient travelers and warriors endowed with bursts of adrenaline and relentless endurance.",
+  "rules_edition": "2024",
+  "creature_type": "humanoid",
+  "ability_bonuses": {},
+  "speed": 6,
+  "size": "medium",
+  "size_options": ["medium"],
+  "languages": [
+    "Common"
+  ],
+  "proficiencies": [],
+  "darkvision": true,
+  "darkvision_feet": 120,
+  "species_choices": {},
+  "species_features_by_level": {
+    "1": [
+      {
+        "id": "orc_adrenaline_rush",
+        "name": "Adrenaline Rush",
+        "type": "active",
+        "action_cost": "bonus_action",
+        "uses_expression": "proficiency_bonus",
+        "uses_per": "short_or_long_rest",
+        "description": "You can take the Dash action as a Bonus Action. When you do so, you gain Temporary Hit Points equal to your Proficiency Bonus. Uses equal your Proficiency Bonus per Short or Long Rest.",
+        "effects": [
+          {"type": "dash_with_temp_hp", "temp_hp_expression": "proficiency_bonus"}
+        ]
+      },
+      {
+        "id": "orc_relentless_endurance",
+        "name": "Relentless Endurance",
+        "type": "zero_hp_replacement",
+        "trigger": "zero_hp",
+        "source_instance_id": "species:orc_relentless_endurance",
+        "bypass_outright_death": true,
+        "optional": false,
+        "payment": {
+          "source_instance_id": "species:orc_relentless_endurance",
+          "amount": 1,
+          "on": "success"
+        },
+        "steps": [
+          {"id": "drop_to_1", "type": "replace_hp", "replacement_hp": 1}
+        ],
+        "resource_pool": {
+          "id": "species_relentless_endurance",
+          "capacity_formula": 1,
+          "initial_quantity": 1,
+          "recovery": {
+            "long_rest_completed": {"mode": "restore_to_capacity"}
+          }
+        },
+        "description": "When you are reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead. Once per Long Rest."
+      }
+    ]
+  },
+  "traits": [
+    {
+      "id": "orc_darkvision",
+      "name": "Darkvision",
+      "description": "You have Darkvision with a range of 120 feet.",
+      "effects": []
+    },
+    {
+      "id": "orc_adrenaline_rush",
+      "name": "Adrenaline Rush",
+      "description": "Take the Dash action as a Bonus Action and gain Temporary Hit Points equal to your Proficiency Bonus (PB uses per Short or Long Rest).",
+      "effects": []
+    },
+    {
+      "id": "orc_relentless_endurance",
+      "name": "Relentless Endurance",
+      "description": "When reduced to 0 Hit Points but not killed outright, drop to 1 Hit Point instead once per Long Rest.",
+      "effects": []
+    }
+  ]
+}

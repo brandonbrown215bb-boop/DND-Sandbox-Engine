@@ -71,6 +71,9 @@ var selected_background_id := ""
 var background_choices := {"abilities": {}, "tools": [], "equipment": "equipment"}
 var _background_panel: ScrollContainer
 var _background_list: VBoxContainer
+## CXM-62: data-driven 2024 species choices (size, lineage, spellcasting ability, skill, extra origin feat).
+var selected_species_choices := {}
+var _species_choices_box: VBoxContainer
 
 # List of loaded data
 var races_data: Array = []
@@ -270,6 +273,10 @@ func _build_grimoire_spread() -> void:
 	_detail_text.bbcode_enabled = true
 	_detail_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_detail_text)
+	_species_choices_box = VBoxContainer.new()
+	_species_choices_box.name = "SpeciesChoicesBox"
+	_species_choices_box.visible = false
+	box.add_child(_species_choices_box)
 	_live_summary = Label.new()
 	_live_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_live_summary)
@@ -346,6 +353,7 @@ func _start_player_creation() -> void:
 	_reset_origin_feat_spell_picks()
 	selected_background_id = ""
 	background_choices = {"abilities": {}, "tools": [], "equipment": "equipment"}
+	selected_species_choices = {}
 	if _generation_assignment_row != null: _generation_assignment_row.hide()
 	selected_equipment.clear()
 	cleric_creation_choices = {"skills": ["", ""], "tools": [], "equipment": "equipment"}
@@ -380,24 +388,31 @@ func _update_step_ui() -> void:
 			step_label.text = "Step 1: Choose Race"
 			race_panel.visible = true
 			_build_race_selection_ui()
+			if _species_choices_box != null:
+				_species_choices_box.visible = not selected_race_id.is_empty() and _species_choices_box.get_child_count() > 0
 		CreationStep.CLASS:
+			if _species_choices_box != null: _species_choices_box.visible = false
 			step_label.text = "Step 2: Choose Class"
 			class_panel.visible = true
 			_build_class_selection_ui()
 		CreationStep.BACKGROUND:
+			if _species_choices_box != null: _species_choices_box.visible = false
 			step_label.text = "Step 3: Choose Background"
 			_background_panel.visible = true
 			_build_background_ui()
 		CreationStep.STATS:
+			if _species_choices_box != null: _species_choices_box.visible = false
 			step_label.text = "Step 4: Distribute Ability Scores (Point Buy)"
 			stats_panel.visible = true
 			_build_stats_point_buy_ui()
 		CreationStep.EQUIPMENT:
+			if _species_choices_box != null: _species_choices_box.visible = false
 			step_label.text = equipment_step_title(DataLoader.get_character_class(selected_class_id))
 			equip_panel.visible = true
 			_build_equipment_ui()
 			_refresh_spread()
 		CreationStep.SUMMARY:
+			if _species_choices_box != null: _species_choices_box.visible = false
 			step_label.text = "Step 6: Review Summary"
 			summary_panel.visible = true
 			_build_summary_ui()
@@ -438,6 +453,7 @@ func _build_race_selection_ui() -> void:
 	if race_grid.get_child_count() > 0:
 		for button in race_grid.get_children():
 			button.theme_type_variation = "PrimaryButton" if button.get_meta("choice_id") == selected_race_id else "Button"
+		_build_species_choices_ui()
 		return
 	for record in races_data:
 		var id := str(record.get("id", ""))
@@ -450,10 +466,113 @@ func _build_race_selection_ui() -> void:
 		button.set_meta("choice_id", id)
 		button.tooltip_text = str(record.get("description", ""))
 		button.pressed.connect(func():
-			selected_race_id = id
+			if selected_race_id != id:
+				selected_race_id = id
+				selected_species_choices = SpeciesRules.default_choices(id)
 			_update_step_ui()
 		)
 		race_grid.add_child(button)
+	_build_species_choices_ui()
+
+
+func _build_species_choices_ui() -> void:
+	if _species_choices_box == null:
+		return
+	for child in _species_choices_box.get_children():
+		_species_choices_box.remove_child(child)
+		child.queue_free()
+	if selected_race_id.is_empty():
+		return
+	if selected_species_choices.is_empty():
+		selected_species_choices = SpeciesRules.default_choices(selected_race_id)
+	var sizes := SpeciesRules.size_options(selected_race_id)
+	if sizes.size() > 1:
+		var lbl := Label.new()
+		lbl.text = "Size"
+		_species_choices_box.add_child(lbl)
+		var size_sel := OptionButton.new()
+		size_sel.name = "SpeciesSize"
+		for s in sizes:
+			size_sel.add_item(s.capitalize())
+			size_sel.set_item_metadata(size_sel.item_count - 1, s)
+			if str(selected_species_choices.get("size", "")) == s:
+				size_sel.select(size_sel.item_count - 1)
+		size_sel.item_selected.connect(func(idx: int):
+			selected_species_choices["size"] = str(size_sel.get_item_metadata(idx))
+			_check_next_step_validity()
+		)
+		_species_choices_box.add_child(size_sel)
+	var lineages := SpeciesRules.lineage_options(selected_race_id)
+	if not lineages.is_empty():
+		var lbl := Label.new()
+		lbl.text = str(SpeciesRules.choice_schema(selected_race_id).get("lineage", {}).get("label", "Lineage"))
+		_species_choices_box.add_child(lbl)
+		var lin_sel := OptionButton.new()
+		lin_sel.name = "SpeciesLineage"
+		var keys: Array = lineages.keys()
+		keys.sort()
+		for k in keys:
+			var opt: Dictionary = lineages[k]
+			lin_sel.add_item(str(opt.get("name", k)))
+			lin_sel.set_item_metadata(lin_sel.item_count - 1, str(k))
+			if str(selected_species_choices.get("lineage", "")) == str(k):
+				lin_sel.select(lin_sel.item_count - 1)
+		lin_sel.item_selected.connect(func(idx: int):
+			selected_species_choices["lineage"] = str(lin_sel.get_item_metadata(idx))
+			_check_next_step_validity()
+		)
+		_species_choices_box.add_child(lin_sel)
+	var abilities := SpeciesRules.spellcasting_ability_options(selected_race_id)
+	if not abilities.is_empty():
+		var lbl := Label.new()
+		lbl.text = "Lineage Spellcasting Ability"
+		_species_choices_box.add_child(lbl)
+		var ab_sel := OptionButton.new()
+		ab_sel.name = "SpeciesSpellcastingAbility"
+		for a in abilities:
+			ab_sel.add_item(a)
+			ab_sel.set_item_metadata(ab_sel.item_count - 1, a)
+			if str(selected_species_choices.get("spellcasting_ability", "")) == a:
+				ab_sel.select(ab_sel.item_count - 1)
+		ab_sel.item_selected.connect(func(idx: int):
+			selected_species_choices["spellcasting_ability"] = str(ab_sel.get_item_metadata(idx))
+			_check_next_step_validity()
+		)
+		_species_choices_box.add_child(ab_sel)
+	var skills := SpeciesRules.skill_options(selected_race_id)
+	if not skills.is_empty():
+		var lbl := Label.new()
+		lbl.text = str(SpeciesRules.choice_schema(selected_race_id).get("skill", {}).get("label", "Species Skill"))
+		_species_choices_box.add_child(lbl)
+		var sk_sel := OptionButton.new()
+		sk_sel.name = "SpeciesSkill"
+		for sk in skills:
+			sk_sel.add_item(sk)
+			sk_sel.set_item_metadata(sk_sel.item_count - 1, sk)
+			if str(selected_species_choices.get("skill", "")) == sk:
+				sk_sel.select(sk_sel.item_count - 1)
+		sk_sel.item_selected.connect(func(idx: int):
+			selected_species_choices["skill"] = str(sk_sel.get_item_metadata(idx))
+			_check_next_step_validity()
+		)
+		_species_choices_box.add_child(sk_sel)
+	var feat_opts := SpeciesRules.origin_feat_options(selected_race_id)
+	if not feat_opts.is_empty():
+		var lbl := Label.new()
+		lbl.text = str(SpeciesRules.choice_schema(selected_race_id).get("origin_feat", {}).get("label", "Species Origin Feat"))
+		_species_choices_box.add_child(lbl)
+		var ft_sel := OptionButton.new()
+		ft_sel.name = "SpeciesOriginFeat"
+		for f in feat_opts:
+			ft_sel.add_item(FeatRules.label(f))
+			ft_sel.set_item_metadata(ft_sel.item_count - 1, f)
+			if str(selected_species_choices.get("origin_feat", "")) == f:
+				ft_sel.select(ft_sel.item_count - 1)
+		ft_sel.item_selected.connect(func(idx: int):
+			selected_species_choices["origin_feat"] = str(ft_sel.get_item_metadata(idx))
+			_check_next_step_validity()
+		)
+		_species_choices_box.add_child(ft_sel)
 
 
 func _build_class_selection_ui() -> void:
@@ -1352,6 +1471,11 @@ func _confirm_and_save_character() -> void:
 		current_step = CreationStep.EQUIPMENT # Refused before the character joins the party.
 		_update_step_ui()
 		return
+	if SpeciesRules.is_2024_species(selected_race_id):
+		var sp_choices := selected_species_choices.duplicate(true)
+		if sp_choices.is_empty():
+			sp_choices = SpeciesRules.default_choices(selected_race_id, character.skill_proficiencies, character.origin_feat)
+		SpeciesRules.apply_creation(character, sp_choices)
 	PlayerManager.set_player_character(current_player_idx, character)
 	PartyManager.register_player_character(current_player_idx, character)
 	print("[CharacterCreation] Saved character for player %d: %s (%s %s)" % [current_player_idx, selected_name, character.race_id, character.class_id])
@@ -1400,6 +1524,7 @@ func _on_randomize_pressed() -> void:
 			"spells": s_pool.slice(0, int(bg_spell_choice.get("spells", 0))),
 		}
 	var taken_skills: Array = random_race.get("proficiencies", []) + random_background.get("skills", [])
+	selected_species_choices = SpeciesRules.default_choices(selected_race_id, taken_skills, str(random_background.get("origin_feat", "")))
 
 	# Randomize using a method permitted by this campaign.
 	var allowed_methods: Array = GameManager.active_campaign.get("ability_generation_methods", ["point_buy", "standard_array", "random_4d6"])

@@ -1,34 +1,86 @@
 {
   "id": "tiefling",
   "name": "Tiefling",
-  "description": "Tiefling race. Source: XPHB.",
+  "description": "Tieflings carry an otherworldly fiendish legacy granting elemental resistance and innate spells as they grow.",
+  "rules_edition": "2024",
+  "creature_type": "humanoid",
   "ability_bonuses": {},
   "speed": 6,
-  "size": "small",
+  "size": "medium",
+  "size_options": ["medium", "small"],
   "languages": [
     "Common"
   ],
   "proficiencies": [],
+  "darkvision": true,
+  "darkvision_feet": 60,
+  "species_choices": {
+    "size": ["medium", "small"],
+    "lineage": {
+      "label": "Fiendish Legacy",
+      "spellcasting_ability_options": ["INT", "WIS", "CHA"],
+      "options": {
+        "abyssal": {
+          "name": "Abyssal",
+          "damage_resistance": "poison",
+          "cantrips": ["poison_spray"],
+          "level_spells": {
+            "3": [{"spell_id": "ray_of_sickness", "free_uses": 1, "uses_per": "long_rest"}],
+            "5": [{"spell_id": "hold_person", "free_uses": 1, "uses_per": "long_rest"}]
+          }
+        },
+        "chthonic": {
+          "name": "Chthonic",
+          "damage_resistance": "necrotic",
+          "cantrips": ["chill_touch"],
+          "level_spells": {
+            "3": [{"spell_id": "false_life", "free_uses": 1, "uses_per": "long_rest"}],
+            "5": [{"spell_id": "ray_of_enfeeblement", "free_uses": 1, "uses_per": "long_rest"}]
+          }
+        },
+        "infernal": {
+          "name": "Infernal",
+          "damage_resistance": "fire",
+          "cantrips": ["fire_bolt"],
+          "level_spells": {
+            "3": [{"spell_id": "hellish_rebuke", "free_uses": 1, "uses_per": "long_rest"}],
+            "5": [{"spell_id": "darkness", "free_uses": 1, "uses_per": "long_rest"}]
+          }
+        }
+      }
+    }
+  },
+  "species_features_by_level": {
+    "1": [
+      {
+        "id": "tiefling_otherworldly_presence",
+        "name": "Otherworldly Presence",
+        "type": "passive",
+        "description": "You know the Thaumaturgy cantrip using your Fiendish Legacy spellcasting ability.",
+        "effects": [
+          {"type": "species_cantrip_grant", "cantrips": ["thaumaturgy"]}
+        ]
+      }
+    ]
+  },
   "traits": [
     {
       "id": "tiefling_darkvision",
       "name": "Darkvision",
-      "description": "You have {@sense Darkvision} with a range of 60 feet.",
+      "description": "You have Darkvision with a range of 60 feet.",
       "effects": []
     },
     {
       "id": "tiefling_fiendish_legacy",
       "name": "Fiendish Legacy",
-      "description": "You are the recipient of a legacy that grants you supernatural abilities. Choose a legacy from the Fiendish Legacies table. You gain the level 1 benefit of the chosen legacy. When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level. Intelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the legacy). {'type': 'table', 'caption': 'Fiendish Legacies', 'colLabels': ['Legacy', 'Level 1', 'Level 3', 'Level 5'], 'colStyles': ['col-2', 'col-6', 'col-2', 'col-2'], 'rows': [['Abyssal', 'You have Resistance to Poison damage. You also know the Poison Spray cantrip.', 'Ray of Sickness', 'Hold Person'], ['Chthonic', 'You have Resistance to Necrotic damage. You also know the Chill Touch cantrip.', 'False Life', 'Ray of Enfeeblement'], ['Infernal', 'You have Resistance to Fire damage. You also know the Fire Bolt cantrip.', 'Hellish Rebuke', 'Darkness']]}",
+      "description": "Choose Abyssal, Chthonic, or Infernal legacy for resistance, a cantrip, and spells at character levels 3 and 5.",
       "effects": []
     },
     {
       "id": "tiefling_otherworldly_presence",
       "name": "Otherworldly Presence",
-      "description": "You know the Thaumaturgy cantrip. When you cast it with this trait, the spell uses the same spellcasting ability you use for your Fiendish Legacy Trait.",
+      "description": "You know the Thaumaturgy cantrip.",
       "effects": []
     }
-  ],
-  "darkvision": true,
-  "darkvision_feet": 60
+  ]
 }

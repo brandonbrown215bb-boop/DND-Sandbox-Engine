@@ -1,7 +1,9 @@
 {
   "id": "human",
   "name": "Human",
-  "description": "Versatile and ambitious, humans are the most adaptable of all races.",
+  "description": "Versatile and resourceful, humans gain Heroic Inspiration after a Long Rest, an extra skill, and an extra Origin feat.",
+  "rules_edition": "2024",
+  "creature_type": "humanoid",
   "ability_bonuses": {
     "STR": 1,
     "DEX": 1,
@@ -12,24 +14,64 @@
   },
   "speed": 6,
   "size": "medium",
+  "size_options": ["medium", "small"],
+  "long_rest_heroic_inspiration": true,
   "languages": [
     "Common",
     "Choice"
   ],
   "proficiencies": [],
+  "darkvision": false,
+  "darkvision_feet": 0,
+  "species_choices": {
+    "size": ["medium", "small"],
+    "skill": {
+      "label": "Skillful",
+      "pick": 1,
+      "from": "any"
+    },
+    "origin_feat": {
+      "label": "Versatile (Origin Feat)",
+      "pick": 1,
+      "category": "origin"
+    }
+  },
+  "species_features_by_level": {
+    "1": [
+      {
+        "id": "human_resourceful",
+        "name": "Resourceful",
+        "type": "passive",
+        "description": "You gain Heroic Inspiration whenever you finish a Long Rest.",
+        "effects": [
+          {"type": "long_rest_heroic_inspiration"}
+        ]
+      }
+    ]
+  },
   "traits": [
     {
-      "id": "human_versatility",
-      "name": "Versatile",
-      "description": "+1 to all ability scores. Gain proficiency in one extra skill of your choice.",
+      "id": "human_resourceful",
+      "name": "Resourceful",
+      "description": "You gain Heroic Inspiration whenever you finish a Long Rest.",
+      "effects": []
+    },
+    {
+      "id": "human_skillful",
+      "name": "Skillful",
+      "description": "You gain proficiency in one skill of your choice.",
       "effects": [
         {
           "type": "bonus_skill_proficiency",
           "count": 1
         }
       ]
+    },
+    {
+      "id": "human_versatility",
+      "name": "Versatile",
+      "description": "You gain an Origin feat of your choice.",
+      "effects": []
     }
-  ],
-  "darkvision": false,
-  "darkvision_feet": 0
+  ]
 }

@@ -1,13 +1,16 @@
 {
   "id": "elf",
   "name": "Elf",
-  "description": "Elves are a graceful people with keen senses and a deep connection to nature and magic.",
+  "description": "Elves are a graceful people with keen senses, fey ancestry, and supernatural elven lineages.",
+  "rules_edition": "2024",
+  "creature_type": "humanoid",
   "ability_bonuses": {
     "DEX": 2,
     "INT": 1
   },
   "speed": 6,
   "size": "medium",
+  "size_options": ["medium"],
   "languages": [
     "Common",
     "Elvish"
@@ -15,11 +18,76 @@
   "proficiencies": [
     "Perception"
   ],
+  "darkvision": true,
+  "darkvision_feet": 60,
+  "species_choices": {
+    "skill": {
+      "label": "Keen Senses",
+      "pick": 1,
+      "from": ["Insight", "Perception", "Survival"]
+    },
+    "lineage": {
+      "label": "Elven Lineage",
+      "spellcasting_ability_options": ["INT", "WIS", "CHA"],
+      "options": {
+        "drow": {
+          "name": "Drow",
+          "darkvision_feet": 120,
+          "cantrips": ["dancing_lights"],
+          "level_spells": {
+            "3": [{"spell_id": "faerie_fire", "free_uses": 1, "uses_per": "long_rest"}],
+            "5": [{"spell_id": "darkness", "free_uses": 1, "uses_per": "long_rest"}]
+          }
+        },
+        "high_elf": {
+          "name": "High Elf",
+          "cantrips": ["prestidigitation"],
+          "cantrip_replacement_list": "wizard",
+          "level_spells": {
+            "3": [{"spell_id": "detect_magic", "free_uses": 1, "uses_per": "long_rest"}],
+            "5": [{"spell_id": "misty_step", "free_uses": 1, "uses_per": "long_rest"}]
+          }
+        },
+        "wood_elf": {
+          "name": "Wood Elf",
+          "speed": 7,
+          "cantrips": ["druidcraft"],
+          "level_spells": {
+            "3": [{"spell_id": "longstrider", "free_uses": 1, "uses_per": "long_rest"}],
+            "5": [{"spell_id": "pass_without_trace", "free_uses": 1, "uses_per": "long_rest"}]
+          }
+        }
+      }
+    }
+  },
+  "species_features_by_level": {
+    "1": [
+      {
+        "id": "elf_fey_ancestry",
+        "name": "Fey Ancestry",
+        "type": "passive",
+        "description": "You have Advantage on saving throws you make to avoid or end the Charmed condition.",
+        "effects": [
+          {"type": "save_advantage", "condition": "charmed"}
+        ]
+      },
+      {
+        "id": "elf_trance",
+        "name": "Trance",
+        "type": "passive",
+        "description": "You don't need to sleep, magic can't put you to sleep, and you can finish a Long Rest in 4 hours of meditation.",
+        "effects": [
+          {"type": "immunity", "condition": "magical_sleep"},
+          {"type": "rest_advantage", "long_rest_duration_seconds": 14400}
+        ]
+      }
+    ]
+  },
   "traits": [
     {
       "id": "darkvision",
       "name": "Darkvision",
-      "description": "You can see in dim light within 60 feet as if it were bright light. Grants +1 vision range on the overworld.",
+      "description": "You can see in dim light within 60 feet as if it were bright light (120 feet for Drow).",
       "effects": [
         {
           "type": "vision_bonus",
@@ -45,31 +113,13 @@
     {
       "id": "trance",
       "name": "Trance",
-      "description": "Elves don't need to sleep. During rest events, you remain alert and can keep watch.",
+      "description": "Elves don't need to sleep. You can finish a Long Rest in 4 hours of trancelike meditation.",
       "effects": [
         {
           "type": "rest_advantage",
           "long_rest_duration_seconds": 14400
         }
       ]
-    },
-    {
-      "id": "elf_weapon_training",
-      "name": "Elf Weapon Training",
-      "description": "You have proficiency with longswords, shortswords, shortbows, and longbows.",
-      "effects": [
-        {
-          "type": "weapon_proficiency",
-          "weapons": [
-            "longsword",
-            "shortsword",
-            "shortbow",
-            "longbow"
-          ]
-        }
-      ]
     }
-  ],
-  "darkvision": true,
-  "darkvision_feet": 60
+  ]
 }

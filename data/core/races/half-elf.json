@@ -2,6 +2,8 @@
   "id": "half-elf",
   "name": "Half-Elf",
   "description": "Half-Elf race. Source: PHB.",
+  "legacy": true,
+  "rules_edition": "2014",
   "ability_bonuses": {
     "CHA": 2
   },

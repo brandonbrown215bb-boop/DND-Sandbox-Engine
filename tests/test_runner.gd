@@ -246,6 +246,9 @@ func _ready() -> void:
 	_run_group("spells", func(): SpellSharedMigrationChecks.run(_assert))
 	_run_group("combat", func(): MonsterSharedActionChecks.run(_assert))
 	_run_group("ui", func(): UiDataDrivenChecks.run(_assert))
+	_run_group("ui", func(): PlaytestRegressionChecks.run(_assert))
+	_run_group("classes", func(): Step30Checks.run(_assert))
+	_run_group("classes", func(): Step31Checks.run(_assert))
 	# Release the real per-turn attack cache before the scene harness exits.
 	CombatAction.reset_bounded_owner_turn_rider_locks()
 	SpellDamageRolls.clear_pending_requests()
@@ -867,7 +870,7 @@ func _test_data_loader() -> void:
 	slot_only_counterspeller.spell_slots = {"4": 1}
 	var saved_counterspell_decisions := {"counterspell:%s" % slot_only_counterspeller.character_name: true}
 	var counterspell_save_result := CombatAction.resolve_spell(saved_counterspell_caster, counterspell_target, DataLoader.get_spell("magic_missile"), false, saved_counterspell_decisions, [slot_only_counterspeller])
-	_assert(counterspell_save_result.get("success", false) and saved_counterspell_decisions.get("counterspell_saved_by", "") == slot_only_counterspeller.character_name and not slot_only_counterspeller.reaction_available and int(slot_only_counterspeller.spell_slots.get("4", 0)) == 0, "A successful Counterspell save lets the incoming spell continue after spending a higher-level slot and Reaction")
+	_assert(counterspell_save_result.get("success", false) and saved_counterspell_decisions.get("counterspell_saved_by", "") == saved_counterspell_caster.character_name and not slot_only_counterspeller.reaction_available and int(slot_only_counterspeller.spell_slots.get("4", 0)) == 0, "A successful Counterspell save lets the incoming spell continue after spending a higher-level slot and Reaction")
 	_assert(SpellSupport.is_available(DataLoader.get_spell("counterspell")), "Counterspell is available through its Constitution-save reaction resolver")
 	print("COUNTERSPELL_SAVE_AND_REFUND_CHECKS_COMPLETE")
 	var fighter: Character = _fresh_char("Fighter", "human", "fighter",

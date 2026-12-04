@@ -415,7 +415,8 @@ static func resolve_cancellation(cast: SpellResolutionContext) -> Dictionary:
 			cast.decisions["counterspell_save_total"] = save_total
 			cast.decisions["counterspell_save_dc"] = dc
 			if not stopped:
-				cast.decisions["counterspell_saved_by"] = observer_name
+				var saving_caster_name: String = cast.caster.character_name if cast.caster != null and not cast.caster.character_name.is_empty() else "The caster"
+				cast.decisions["counterspell_saved_by"] = saving_caster_name
 		elif contest_type == "check":
 			var ability := str(contest_rule.get("ability", "spellcasting")).to_upper()
 			if ability == "SPELLCASTING": ability = SpellPermissionRules.selected_ability(stopping_spell, observer.get_spellcasting_ability())

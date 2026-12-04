@@ -1,0 +1,161 @@
+{
+  "id": "goliath",
+  "name": "Goliath",
+  "description": "Goliaths are towering descendants of giants, blessed with supernatural strength and giant ancestry.",
+  "rules_edition": "2024",
+  "creature_type": "humanoid",
+  "ability_bonuses": {},
+  "speed": 7,
+  "size": "medium",
+  "size_options": ["medium"],
+  "carrying_size_offset": 1,
+  "languages": [
+    "Common"
+  ],
+  "proficiencies": [],
+  "darkvision": false,
+  "darkvision_feet": 0,
+  "species_choices": {
+    "lineage": {
+      "label": "Giant Ancestry",
+      "options": {
+        "cloud": {
+          "name": "Cloud's Jaunt (Cloud Giant)",
+          "granted_feature": {
+            "id": "goliath_clouds_jaunt",
+            "name": "Cloud's Jaunt",
+            "type": "active",
+            "action_cost": "bonus_action",
+            "uses_expression": "proficiency_bonus",
+            "uses_per": "long_rest",
+            "description": "As a Bonus Action, you magically teleport up to 30 feet to an unoccupied space you can see.",
+            "effects": [
+              {"type": "species_teleport", "range_feet": 30}
+            ]
+          }
+        },
+        "fire": {
+          "name": "Fire's Burn (Fire Giant)",
+          "granted_feature": {
+            "id": "goliath_fires_burn",
+            "name": "Fire's Burn",
+            "type": "triggered",
+            "uses_expression": "proficiency_bonus",
+            "uses_per": "long_rest",
+            "description": "When you hit a target with an attack roll and deal damage to it, you can also deal 1d10 Fire damage to that target.",
+            "effects": [
+              {"type": "bonus_damage_on_hit", "damage": "1d10", "damage_type": "fire"}
+            ]
+          }
+        },
+        "frost": {
+          "name": "Frost's Chill (Frost Giant)",
+          "granted_feature": {
+            "id": "goliath_frosts_chill",
+            "name": "Frost's Chill",
+            "type": "triggered",
+            "uses_expression": "proficiency_bonus",
+            "uses_per": "long_rest",
+            "description": "When you hit a target with an attack roll and deal damage to it, you can also deal 1d6 Cold damage and reduce its Speed by 10 feet until the start of your next turn.",
+            "effects": [
+              {"type": "bonus_damage_on_hit", "damage": "1d6", "damage_type": "cold", "speed_reduction_feet": 10}
+            ]
+          }
+        },
+        "hill": {
+          "name": "Hill's Tumble (Hill Giant)",
+          "granted_feature": {
+            "id": "goliath_hills_tumble",
+            "name": "Hill's Tumble",
+            "type": "triggered",
+            "uses_expression": "proficiency_bonus",
+            "uses_per": "long_rest",
+            "description": "When you hit a Large or smaller creature with an attack roll and deal damage to it, you can give that target the Prone condition.",
+            "effects": [
+              {"type": "apply_condition_on_hit", "condition": "prone", "max_target_size": "large"}
+            ]
+          }
+        },
+        "stone": {
+          "name": "Stone's Endurance (Stone Giant)",
+          "granted_feature": {
+            "id": "goliath_stones_endurance",
+            "name": "Stone's Endurance",
+            "type": "triggered",
+            "action_cost": "reaction",
+            "uses_expression": "proficiency_bonus",
+            "uses_per": "long_rest",
+            "description": "When you take damage, you can take a Reaction to roll 1d12 + CON modifier and reduce the damage by that total.",
+            "effects": [
+              {"type": "damage_reduction_reaction", "dice": "1d12", "ability": "CON"}
+            ]
+          }
+        },
+        "storm": {
+          "name": "Storm's Thunder (Storm Giant)",
+          "granted_feature": {
+            "id": "goliath_storms_thunder",
+            "name": "Storm's Thunder",
+            "type": "triggered",
+            "action_cost": "reaction",
+            "uses_expression": "proficiency_bonus",
+            "uses_per": "long_rest",
+            "description": "When you take damage from a creature within 60 feet, you can take a Reaction to deal 1d8 Thunder damage to that creature.",
+            "effects": [
+              {"type": "retaliation_damage_reaction", "damage": "1d8", "damage_type": "thunder", "range_feet": 60}
+            ]
+          }
+        }
+      }
+    }
+  },
+  "species_features_by_level": {
+    "1": [
+      {
+        "id": "goliath_powerful_build",
+        "name": "Powerful Build",
+        "type": "passive",
+        "description": "You have Advantage on any ability check you make to end the Grappled condition. You also count as one size larger when determining your carrying capacity.",
+        "effects": [
+          {"type": "check_advantage", "reason": "end_grappled"},
+          {"type": "carrying_size_offset", "value": 1}
+        ]
+      }
+    ],
+    "5": [
+      {
+        "id": "goliath_large_form",
+        "name": "Large Form",
+        "type": "active",
+        "action_cost": "bonus_action",
+        "uses": 1,
+        "uses_per": "long_rest",
+        "duration_seconds": 600,
+        "description": "Starting at character level 5, you can change your size to Large as a Bonus Action for 10 minutes if there is enough space. You have Advantage on Strength checks and your Speed increases by 10 feet.",
+        "effects": [
+          {"type": "size_form_shift", "target_size": "large", "speed_bonus_feet": 10, "check_advantage_ability": "STR", "duration_seconds": 600}
+        ]
+      }
+    ]
+  },
+  "traits": [
+    {
+      "id": "goliath_giant_ancestry",
+      "name": "Giant Ancestry",
+      "description": "Choose a supernatural boon from your giant ancestry. You can use it a number of times equal to your Proficiency Bonus per Long Rest.",
+      "effects": []
+    },
+    {
+      "id": "goliath_powerful_build",
+      "name": "Powerful Build",
+      "description": "You have Advantage on any ability check you make to end the Grappled condition, and you count as one size larger for carrying capacity.",
+      "effects": []
+    },
+    {
+      "id": "goliath_large_form",
+      "name": "Large Form",
+      "description": "At character level 5, become Large for 10 minutes as a Bonus Action once per Long Rest (+10 feet Speed, Advantage on Strength checks).",
+      "effects": []
+    }
+  ]
+}

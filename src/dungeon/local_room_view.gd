@@ -12,7 +12,9 @@ var hud: DungeonHUD
 var flush: Callable
 var last_action_result: Dictionary = {}
 var room_strike_pending := false
+var panel_scroll: ScrollContainer
 var panel: VBoxContainer
+var _shell_root: Control
 var actors: OptionButton
 var movement_modes: OptionButton
 var objects: OptionButton
@@ -99,15 +101,30 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	flush = save_callback
 	var margin := hud.find_child("DockBox", true, false).get_child(0)
 	var system_row := margin.get_child(0)
+	panel_scroll = ScrollContainer.new()
+	panel_scroll.name = "LocalRoomScroll"
+	panel_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	panel_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(panel_scroll)
 	panel = VBoxContainer.new()
 	panel.name = "LocalRoomActions"
-	margin.add_child(panel)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_scroll.add_child(panel)
 	system_row.reparent(panel)
+	_shell_root = hud.get_node_or_null("Root") as Control
+	if _shell_root != null and not _shell_root.resized.is_connected(_update_panel_height):
+		_shell_root.resized.connect(_update_panel_height)
+	_update_panel_height()
+	if not hud.child_entered_tree.is_connected(_on_hud_child_entered_tree):
+		hud.child_entered_tree.connect(_on_hud_child_entered_tree)
 	var instructions := Label.new()
 	instructions.text = "Click a space to move, or choose an object to interact. Each hex is five feet."
 	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(instructions)
-	var party_row := HBoxContainer.new()
+	var party_row := HFlowContainer.new()
+	party_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_child(party_row)
 	actors = OptionButton.new()
 	actors.fit_to_longest_item = false
@@ -180,7 +197,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	objects = OptionButton.new()
 	objects.fit_to_longest_item = false
 	objects.clip_text = true
-	objects.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	objects.custom_minimum_size.x = 160
 	party_row.add_child(objects)
 	objects.item_selected.connect(func(_index): refresh())
 	var study_row := HFlowContainer.new()
@@ -224,19 +241,25 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	aftermath_row = HFlowContainer.new()
 	aftermath_row.name = "RoomSourceEndChildren"
 	panel.add_child(aftermath_row)
-	var item_row := HBoxContainer.new()
+	var item_row := HFlowContainer.new()
+	item_row.name = "RoomItemRow"
+	item_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_child(item_row)
-	var item_action_row := HBoxContainer.new()
+	var item_action_row := HFlowContainer.new()
+	item_action_row.name = "RoomItemActionRow"
+	item_action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	containment_item_rows = [item_row, item_action_row]
 	panel.add_child(item_action_row)
 	items = OptionButton.new()
 	items.fit_to_longest_item = false
 	items.clip_text = true
-	items.custom_minimum_size.x = 140
-	items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	items.custom_minimum_size.x = 180
 	item_row.add_child(items)
 	items.item_selected.connect(func(_index): _refresh_item_actions())
 	slots = OptionButton.new()
+	slots.fit_to_longest_item = false
+	slots.clip_text = true
+	slots.custom_minimum_size.x = 100
 	for slot in Inventory.Slot.keys(): slots.add_item(slot.capitalize())
 	item_row.add_child(slots)
 	_add_button(item_row, "Equip", func():
@@ -1627,12 +1650,47 @@ func stop() -> void:
 	save_exit_serial += 1
 	_finish_save_exit_choice("")
 	item_lifecycle_serial += 1
+	if is_instance_valid(_shell_root) and _shell_root.resized.is_connected(_update_panel_height):
+		_shell_root.resized.disconnect(_update_panel_height)
+	_shell_root = null
+	if is_instance_valid(hud) and hud.child_entered_tree.is_connected(_on_hud_child_entered_tree):
+		hud.child_entered_tree.disconnect(_on_hud_child_entered_tree)
 	hud.btn_rest.disabled = false
 	hud.btn_sheet.disabled = false
-	if is_instance_valid(panel):
+	if is_instance_valid(panel_scroll) and is_instance_valid(panel):
+		panel.get_child(0).reparent(panel_scroll.get_parent())
+		panel_scroll.get_parent().remove_child(panel_scroll)
+		panel_scroll.queue_free()
+	elif is_instance_valid(panel):
 		panel.get_child(0).reparent(panel.get_parent())
 		panel.get_parent().remove_child(panel)
 		panel.queue_free()
+	panel_scroll = null
+
+
+func _update_panel_height() -> void:
+	if panel_scroll == null or not is_instance_valid(panel_scroll):
+		return
+	var available_height := _shell_root.size.y if is_instance_valid(_shell_root) and _shell_root.size.y > 0.0 else 720.0
+	panel_scroll.custom_minimum_size.y = clampf(floorf(available_height * 0.36), 180.0, 320.0)
+
+
+func _on_hud_child_entered_tree(node: Node) -> void:
+	if node == null or (not str(node.name).begins_with("HitDiceRecoveryModalOverlay") and not node.has_meta("spend_buttons")):
+		return
+	var spend_buttons: Variant = node.get_meta("spend_buttons", {})
+	if spend_buttons is Dictionary:
+		for button in spend_buttons.values():
+			if button is BaseButton and not button.pressed.is_connected(_on_hit_die_spent):
+				button.pressed.connect(_on_hit_die_spent)
+
+
+func _on_hit_die_spent() -> void:
+	if not is_instance_valid(panel) or not is_instance_valid(hud):
+		return
+	if flush.is_valid():
+		flush.call()
+	refresh()
 
 
 func _on_condition_consequence(character: Character, consequence: String) -> void:

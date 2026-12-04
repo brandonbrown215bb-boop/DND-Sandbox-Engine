@@ -1240,10 +1240,7 @@ func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: A
 	if not class_id.is_empty(): return # Confirmed creation (and its starting items) is granted once per character.
 	var managed := PermanentProgressionRules.enabled(p_class_id)
 	if managed:
-		var definition := DataLoader.get_character_class(p_class_id)
-		if not PermanentProgressionRules.definition_error(definition).is_empty(): return
-		var initial := PermanentProgressionRules.expected_receipts([p_class_id])
-		if not PermanentProgressionRules.can_fit(self, initial): return
+		if not PermanentProgressionRules.preflight_initial_error(self, p_class_id, scores).is_empty(): return
 	var choices := selected_creation_choices.duplicate(true)
 	if not managed and ClassProgression.uses_creation_choices(p_class_id):
 		if choices.is_empty():
@@ -3396,6 +3393,7 @@ func from_dict(data: Dictionary) -> void:
 	extra_attacks = 0
 	for l in range(1, maxi(0, get_class_level()) + 1):
 		_unlock_features_for_level(l, false)
+	PermanentProgressionRules.restore_features(self)
 	ClassProgression.apply_feature_choice_grants(self)
 	if weapon_masteries.is_empty() and class_id == "fighter":
 		for mastery_id in fighter_training.get("masteries", []):
@@ -3464,7 +3462,7 @@ func from_dict(data: Dictionary) -> void:
 	FeatureModeRules.restore(self, data)
 	barbarian_relentless_rage_enabled = bool(data.get("barbarian_relentless_rage_enabled", true))
 	for feature in features:
-		if feature.get("type", "") in ["active", "triggered", "resource", "mode_choice"]:
+		if feature.get("type", "") in ["active", "triggered", "resource", "mode_choice"] and not feature.has("resource_pool"):
 			var pool := str(feature.get("resource_id", feature["id"]))
 			if not feature_uses.has(pool) and feature.get("effects", []).any(func(effect): return effect.has("recoverable_feature_use")):
 				feature_uses[pool] = 0 if int(feature_uses.get("short_rest_recharge_used:%s" % str(feature.id), 0)) > 0 else get_feature_max_uses(pool)

@@ -2,6 +2,8 @@
   "id": "half-orc",
   "name": "Half-Orc",
   "description": "Half-Orc race. Source: PHB.",
+  "legacy": true,
+  "rules_edition": "2014",
   "ability_bonuses": {
     "STR": 2,
     "CON": 1
