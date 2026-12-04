@@ -2149,36 +2149,58 @@ func _execute_monster_actor_action(monster: Dictionary, target_name: String, act
 	if not intent.is_valid(monster, player_entities, hex_grid, _all_live_combat_entities()): return
 	var action: Dictionary = monster.actions[action_idx].duplicate(true)
 	var target := AICommand._target_character(target_name, player_entities)
-	var save_step: Dictionary = action.steps.filter(func(step): return step.type == "save")[0]
+	var action_target := str(action.get("target", "target"))
+	var save_steps: Array = action.get("steps", []).filter(func(step): return step is Dictionary and str(step.get("type", "")) == "save")
 	var decisions := {}
-	if not CombatAction.save_auto_fails(target, str(save_step.save)):
-		decisions = await _collect_roll_token_decision(target, "save", "%s saving throw against %s" % [str(save_step.save), str(action.name)])
-	decisions.merge(await _collect_projected_ward_decision(target, decisions), true)
-	var zero_live := SharedStepExecutor.zero_hp_options(target)
-	if not zero_live.is_empty():
-		var selected := await SpellCastResults.choose_zero_hp_source(hud, target, zero_live.duplicate(true))
-		for rule in zero_live:
-			if str(rule.source_instance_id) == selected:
-				decisions["zero_hp_choice"] = {"rule": rule.duplicate(true), "live_rule": rule, "target": target, "used": false}
-	if not _monster_ai_current(turn, monster) or not intent.is_valid(monster, player_entities, hex_grid, _all_live_combat_entities()) or monster.actions[action_idx] != action or AICommand._target_character(target_name, player_entities) != target: return
+	if action_target != "self" and target != null:
+		if not save_steps.is_empty():
+			var save_step: Dictionary = save_steps[0]
+			if not CombatAction.save_auto_fails(target, str(save_step.save)):
+				decisions = await _collect_roll_token_decision(target, "save", "%s saving throw against %s" % [str(save_step.save), str(action.name)])
+		decisions.merge(await _collect_projected_ward_decision(target, decisions), true)
+		var zero_live := SharedStepExecutor.zero_hp_options(target)
+		if not zero_live.is_empty():
+			var selected := await SpellCastResults.choose_zero_hp_source(hud, target, zero_live.duplicate(true))
+			for rule in zero_live:
+				if str(rule.source_instance_id) == selected:
+					decisions["zero_hp_choice"] = {"rule": rule.duplicate(true), "live_rule": rule, "target": target, "used": false}
+	if not _monster_ai_current(turn, monster) or not intent.is_valid(monster, player_entities, hex_grid, _all_live_combat_entities()) or monster.actions[action_idx] != action or (action_target != "self" and AICommand._target_character(target_name, player_entities) != target): return
 	if action.has("resource_pool_id"):
 		var owner := _monster_action_actor(monster)
 		var source := SharedActorAction.resource_source(owner, action)
 		if source.is_empty() or not ResourcePoolRules.spend(owner, source).get("success", false): return
 	decisions.merge({"players": player_entities, "monsters": monster_entities, "damage_source_actor_id": str(monster.get("id", "")), "damage_source_instance_id": str(monster.get("id", ""))}, true)
-	var targets: Array = [target]
-	if str(action.get("target", "target")) == "area":
-		targets.clear()
+	var monster_actor := _make_temp_monster_character(monster)
+	monster_actor.max_hp = int(monster.get("max_hp", monster_actor.max_hp))
+	monster_actor.current_hp = int(monster.get("current_hp", monster_actor.max_hp))
+	monster_actor.temp_hp = int(monster.get("temp_hp", 0))
+	monster_actor.is_alive = bool(monster.get("is_alive", true))
+	var targets: Array = []
+	if action_target == "self":
+		targets = [monster_actor]
+	elif action_target == "area":
 		var area_cells := SharedActorAction.area_hexes(action, monster.get("hex_position", Vector2i.ZERO), AICommand._target_position(target_name, player_entities), hex_grid)
 		for p in player_entities:
 			var pc: Character = p.get("character")
 			if pc != null and pc.is_alive and p.get("hex_position", Vector2i.ZERO) in area_cells:
 				targets.append(pc)
-		if targets.is_empty(): targets.append(target)
-	var result := SharedActorAction.execute(_make_temp_monster_character(monster), targets, action, decisions)
+		if targets.is_empty() and target != null: targets.append(target)
+	elif target != null:
+		targets = [target]
+	var result := SharedActorAction.execute(monster_actor, targets, action, decisions, monster)
 	if not result.get("success", false):
 		hud.add_log(str(result.get("message", "The action failed.")))
 		return
+	if action.has("recharge_min"):
+		SharedActorAction.spend_recharge(_monster_action_actor(monster), action, monster)
+	var has_self_step: bool = action_target == "self" or action.get("steps", []).any(func(step): return step is Dictionary and str(step.get("target", action_target)) == "self")
+	if has_self_step:
+		monster["current_hp"] = monster_actor.current_hp
+		monster["temp_hp"] = monster_actor.temp_hp
+		monster["is_alive"] = monster_actor.is_alive
+		monster["conditions"] = monster_actor.conditions.duplicate(true)
+		monster["condition_sources"] = monster_actor.condition_sources.duplicate(true)
+		monster["spell_effects"] = monster_actor.spell_effects.duplicate(true)
 	action_history.record_action(monster)
 	hud.add_log(str(result.get("message", "")))
 	var damaged_by_target := {}
@@ -2195,7 +2217,7 @@ func _execute_monster_actor_action(monster: Dictionary, target_name: String, act
 			if recipient != null and amount > 0:
 				damaged_by_target[recipient] = int(damaged_by_target.get(recipient, 0)) + amount
 	for recipient in targets:
-		if not (recipient is Character): continue
+		if not (recipient is Character) or recipient == monster_actor: continue
 		var resolved := int(damaged_by_target.get(recipient, 0))
 		if resolved > 0 and recipient.is_alive:
 			await _check_concentration_save(recipient, resolved)

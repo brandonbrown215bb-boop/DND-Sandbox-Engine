@@ -301,6 +301,8 @@ var race_id: String = ""
 var class_id: String = ""
 ## Explicit represented allocation. Empty retains existing single-class state.
 var class_levels: Dictionary = {}
+## Earned campaign-milestone level-ups available to spend via class advancement.
+var pending_level_ups: int = 0
 ## Class-keyed exact Hit Dice pools; absent in legacy saves means unknown and unavailable.
 var hit_dice_pools: Dictionary = {}
 var subclass_id: String = ""
@@ -1390,13 +1392,30 @@ func award_xp(amount: int) -> Dictionary:
 	return PermanentProgressionRules.award_xp(self, amount)
 
 
+## Grant earned campaign-milestone level-up opportunities (capped at total level 20).
+func grant_pending_level_up(count: int = 1) -> void:
+	if count <= 0:
+		return
+	var max_additional := maxi(0, 20 - level - pending_level_ups)
+	pending_level_ups = maxi(0, pending_level_ups + mini(count, max_additional))
+
+
+## Validate saved pending_level_ups field; absent in legacy saves defaults to 0.
+static func saved_pending_level_ups_error(data: Dictionary) -> String:
+	if not data.has("pending_level_ups"):
+		return ""
+	if not _saved_integer(data.get("pending_level_ups"), 0, 20):
+		return "Saved pending_level_ups must be an integer between 0 and 20."
+	return ""
+
+
 ## Level up this character (milestone-based).
 func level_up() -> void:
 	if PermanentProgressionRules.enabled(class_id):
 		PermanentProgressionRules.request_level(self)
 		return
 	if not class_levels.is_empty():
-		push_warning("Explicit class allocations require an authored level update; native leveling is unavailable.")
+		grant_pending_level_up(1)
 		return
 	var previous_focus_maximum := get_max_focus_points()
 	if level >= 20:
@@ -3032,6 +3051,7 @@ func to_dict() -> Dictionary:
 		"race_id": race_id,
 		"class_id": class_id,
 		"class_levels": class_levels.duplicate(true),
+		"pending_level_ups": pending_level_ups,
 		"hit_dice_pools": hit_dice_pools.duplicate(true),
 		"permanent_progression": permanent_progression.duplicate(true),
 		"subclass_id": subclass_id,
@@ -3204,6 +3224,8 @@ func from_dict(data: Dictionary) -> void:
 		hit_dice_pools = HitDiceRules.legacy_untracked_pools(data)
 	var saved_character_level: Variant = data.get("level", 1)
 	level = int(saved_character_level) if _saved_integer(saved_character_level, 1, 20) else 1
+	var saved_pending_level_ups: Variant = data.get("pending_level_ups", 0)
+	pending_level_ups = int(saved_pending_level_ups) if _saved_integer(saved_pending_level_ups, 0, 20) else 0
 	subclass_id = str(data.get("subclass_id", DataLoader.get_character_class(class_id).get("legacy_subclass", "") if level >= int(DataLoader.get_character_class(class_id).get("subclass_level", 3)) else ""))
 	feature_choices = data.get("feature_choices", {}).duplicate(true)
 	xp = int(data.get("xp", 0))

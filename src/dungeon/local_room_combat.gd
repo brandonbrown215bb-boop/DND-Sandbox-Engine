@@ -48,7 +48,7 @@ static func enter_room_areas(target, from_hex: Vector2i, to_hex: Vector2i, event
 
 static func capture(players: Array, ground_items: Array = [], monsters: Array = []) -> void:
 	var state := room()
-	if state.is_empty(): return
+	if state.is_empty() or not state.has("party_positions"): return
 	var altitudes: Dictionary = state.get("party_altitudes", {}).duplicate(true)
 	var altitude_modes: Dictionary = state.get("party_altitude_modes", {}).duplicate(true)
 	var created_positions: Dictionary = state.get("created_actor_positions", {}).duplicate(true)

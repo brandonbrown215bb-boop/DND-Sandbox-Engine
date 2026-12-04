@@ -831,6 +831,9 @@ func _resolve_spell_zone_path(target, path: Array) -> Array[Dictionary]:
 
 func finish_ground_fire() -> void:
 	var room := LocalRoomCombat.room()
+	if room.is_empty():
+		ground_fire_deadlines.clear()
+		return
 	for area in room.get("areas", []):
 		if ground_fire_deadlines.has(area.id):
 			area.expires_at_seconds = int(ground_fire_deadlines[area.id].room_deadline)

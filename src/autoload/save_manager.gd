@@ -449,6 +449,8 @@ func _validate_character_data(character_data: Dictionary, campaign_seconds: int)
 	if not progression_error.is_empty(): return progression_error
 	var allocation_error := Character.saved_class_levels_error(character_data)
 	if not allocation_error.is_empty(): return allocation_error
+	var pending_level_ups_error := Character.saved_pending_level_ups_error(character_data)
+	if not pending_level_ups_error.is_empty(): return pending_level_ups_error
 	var hit_dice_error := HitDiceRules.saved_state_error(character_data)
 	if not hit_dice_error.is_empty(): return hit_dice_error
 	var pact_slots_error := Character.saved_pact_spell_slots_error(character_data)

@@ -230,8 +230,16 @@ func _trigger_event_ui(event_data: Dictionary) -> void:
 	if recipient == null or is_instance_valid(GameManager.active_event_dialog):
 		return
 	var origin := PartyManager.get_exploration_position()
+	var dialog_layer := CanvasLayer.new()
+	dialog_layer.name = "EventDialogLayer"
+	dialog_layer.layer = 30
+	add_child(dialog_layer)
 	var dialog: EventDialog = event_dialog_scene.instantiate()
-	add_child(dialog)
+	dialog_layer.add_child(dialog)
+	dialog.tree_exited.connect(func():
+		if is_instance_valid(dialog_layer) and not dialog_layer.is_queued_for_deletion():
+			dialog_layer.queue_free()
+	, CONNECT_ONE_SHOT)
 	dialog.popup_event(recipient, event_data)
 	
 	# Block grid clicks until event is closed

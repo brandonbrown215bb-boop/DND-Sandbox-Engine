@@ -132,8 +132,11 @@ static func tool_options_for_entry(c: Character, target_class_id: String) -> Arr
 
 
 ## Gain a level in target_class_id (either primary or a secondary class).
-## options: {"hp_mode": "average"|"roll", "skill": String, "tool": String, "subclass_id": String}
+## options: {"hp_mode": "average"|"roll", "skill": String, "tool": String, "subclass_id": String, "require_earned_opportunity": bool}
 static func advance_level(c: Character, target_class_id: String, options: Dictionary = {}) -> Dictionary:
+	var require_earned := bool(options.get("require_earned_opportunity", false))
+	if require_earned and (c == null or c.pending_level_ups <= 0):
+		return {"success": false, "message": "No earned level-up available. Reach a campaign milestone first."}
 	var err := prerequisite_error(c, target_class_id)
 	if not err.is_empty():
 		return {"success": false, "message": err}
@@ -238,7 +241,9 @@ static func advance_level(c: Character, target_class_id: String, options: Dictio
 	# 8. Recalculate non-stacking base AC.
 	c._recalculate_ac()
 
-	# 9. Record durable receipt and ordered history.
+	# 9. Consume earned opportunity (when gated) and record durable receipt.
+	if require_earned:
+		c.pending_level_ups = maxi(0, c.pending_level_ups - 1)
 	state["history"].append(target_class_id)
 	var receipt_key := "%s|%d" % [target_class_id, new_class_level]
 	state["receipts"][receipt_key] = {

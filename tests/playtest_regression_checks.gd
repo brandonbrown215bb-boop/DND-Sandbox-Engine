@@ -8,6 +8,9 @@ const DUNGEON_SCENE := preload("res://scenes/dungeon.tscn")
 static func run(_assert: Callable) -> void:
 	_check_counterspell_chronicle_actor(_assert)
 	_check_local_room_layout_and_hit_die_refresh(_assert)
+	_check_ordinary_arena_cleanup_no_room_crash(_assert)
+	_check_goblin_chief_non_save_actor_actions(_assert)
+	_check_spell_effects_reconcile_missing_concentration(_assert)
 
 
 static func _check_counterspell_chronicle_actor(_assert: Callable) -> void:
@@ -311,3 +314,120 @@ static func _sidebar_hp_text(hud: DungeonHUD, target: Character) -> String:
 				if txt.begins_with("HP:"):
 					return txt
 	return ""
+
+
+static func _check_ordinary_arena_cleanup_no_room_crash(_assert: Callable) -> void:
+	var past_transition: Dictionary = GameManager.transition_context
+	var empty_room := {}
+	GameManager.transition_context = {"local_room": empty_room}
+
+	var zones := CombatSpellZones.new()
+	zones.ground_fire_deadlines["fire_1"] = {"owner": "hero", "round": 1, "room_deadline": 120}
+	zones.finish_ground_fire()
+	_assert.call(
+		zones.ground_fire_deadlines.is_empty(),
+		"Crown playtest: finish_ground_fire clears ground_fire_deadlines even without a local room"
+	)
+	_assert.call(
+		empty_room.is_empty(),
+		"Crown playtest: finish_ground_fire does not mutate an empty local_room dict with an areas key"
+	)
+
+	var hero := _make_caster("Arena Hero", "fighter", 14, 10)
+	LocalRoomCombat.capture([{"character": hero, "hex_position": Vector2i(1, 1)}], [], [])
+	_assert.call(true, "Crown playtest: LocalRoomCombat.capture handles an empty local_room without crashing")
+
+	GameManager.transition_context = {"local_room": {"areas": []}}
+	LocalRoomCombat.capture([{"character": hero, "hex_position": Vector2i(1, 1)}], [], [])
+	_assert.call(true, "Crown playtest: LocalRoomCombat.capture ignores a partial local_room lacking party_positions")
+
+	GameManager.transition_context = past_transition
+
+
+static func _check_goblin_chief_non_save_actor_actions(_assert: Callable) -> void:
+	var past_activity := ActivityHistory.prepare_snapshot(ActivityHistory.serialize())
+	var past_state := GameManager.current_state
+	GameManager.current_state = GameManager.GameState.COMBAT
+
+	var cs := CombatState.new()
+	var grid := HexGrid.new()
+	grid.generate_procedural(6, 6)
+	var log_hud := CombatHUD.new()
+	var log_label := RichTextLabel.new()
+	log_hud.add_child(log_label)
+	log_hud.log_text = log_label
+	cs.hud = log_hud
+	cs.hex_grid = grid
+
+	var hero := _make_caster("Chief Target", "fighter", 14, 10)
+	hero.reaction_available = false
+	var chief := DataLoader.get_monster("goblin_chief").duplicate(true)
+	chief["id"] = "goblin_chief_0"
+	chief["current_hp"] = 25
+	chief["max_hp"] = 25
+	chief["is_alive"] = true
+	chief["hex_position"] = Vector2i(2, 3)
+	chief["conditions"] = {}
+
+	cs.player_entities = [{"character": hero, "name": hero.character_name, "hex_position": Vector2i(2, 2)}]
+	cs.monster_entities = [chief]
+	cs.active_combatant = {"is_player": false, "entity": chief}
+
+	var strike_idx := -1
+	var rally_idx := -1
+	for i in range(chief.get("actions", []).size()):
+		var act_id := str(chief["actions"][i].get("id", ""))
+		if act_id == "morningstar_strike":
+			strike_idx = i
+		elif act_id == "rally_cry":
+			rally_idx = i
+	_assert.call(strike_idx >= 0 and rally_idx >= 0, "Crown playtest: goblin_chief exposes morningstar_strike and rally_cry actions")
+
+	if strike_idx >= 0:
+		cs._execute_monster_actor_action(chief, hero.character_name, strike_idx)
+		_assert.call(
+			not log_label.text.is_empty(),
+			"Crown playtest: goblin_chief morningstar_strike executes without save-step index crash"
+		)
+
+	if rally_idx >= 0:
+		cs._execute_monster_actor_action(chief, hero.character_name, rally_idx)
+		_assert.call(
+			int(chief.get("temp_hp", 0)) == 5,
+			"Crown playtest: goblin_chief rally_cry grants 5 temporary HP to the monster dict"
+		)
+		_assert.call(
+			not SharedActorAction.is_recharged(chief.get("_action_actor"), chief["actions"][rally_idx], chief),
+			"Crown playtest: goblin_chief rally_cry spends its recharge after executing"
+		)
+
+	log_hud.free()
+	grid.free()
+	cs.free()
+	ActivityHistory.apply_prepared_snapshot(past_activity)
+	GameManager.current_state = past_state
+
+
+static func _check_spell_effects_reconcile_missing_concentration(_assert: Callable) -> void:
+	var caster := _make_caster("Reconcile Caster", "wizard", 12, 14)
+	var target := _make_caster("Reconcile Target", "fighter", 14, 10)
+	target.spell_effects["actor_action:test"] = {
+		"source_id": "actor_action:test",
+		"spell_id": "rally_cry",
+		"remaining_seconds": 60,
+		"conditions": ["blessed"],
+	}
+	target.conditions["blessed"] = 10
+	target.condition_sources["blessed"] = {"actor_action:test": 10}
+
+	SpellEffects.reconcile([caster], [target])
+	_assert.call(
+		target.spell_effects.has("actor_action:test"),
+		"Crown playtest: SpellEffects.reconcile tolerates records missing concentration and caster_id keys"
+	)
+
+	SpellEffects.grant(target, {"source_id": "actor_action:grant_test", "spell_id": "test_effect", "remaining_seconds": 60}, "poisoned")
+	_assert.call(
+		target.spell_effects.has("actor_action:grant_test") and target.spell_effects["actor_action:grant_test"].has("concentration"),
+		"Crown playtest: SpellEffects.grant defaults missing concentration key to false"
+	)

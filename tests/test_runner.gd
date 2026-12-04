@@ -247,6 +247,7 @@ func _ready() -> void:
 	_run_group("combat", func(): MonsterSharedActionChecks.run(_assert))
 	_run_group("ui", func(): UiDataDrivenChecks.run(_assert))
 	_run_group("ui", func(): PlaytestRegressionChecks.run(_assert))
+	_run_group("world", func(): RouteDefeatEventChecks.run(_assert))
 	_run_group("classes", func(): Step30Checks.run(_assert))
 	_run_group("classes", func(): Step31Checks.run(_assert))
 	# Release the real per-turn attack cache before the scene harness exits.

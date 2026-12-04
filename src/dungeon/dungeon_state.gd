@@ -293,8 +293,16 @@ func _trigger_dungeon_event_ui(event_data: Dictionary, room: Room) -> void:
 	var recipient: Character = PlayerManager.get_active_player().get("character")
 	if recipient == null or is_instance_valid(GameManager.active_event_dialog):
 		return
+	var dialog_layer := CanvasLayer.new()
+	dialog_layer.name = "EventDialogLayer"
+	dialog_layer.layer = 30
+	add_child(dialog_layer)
 	var dialog: EventDialog = event_dialog_scene.instantiate()
-	add_child(dialog)
+	dialog_layer.add_child(dialog)
+	dialog.tree_exited.connect(func():
+		if is_instance_valid(dialog_layer) and not dialog_layer.is_queued_for_deletion():
+			dialog_layer.queue_free()
+	, CONNECT_ONE_SHOT)
 	dialog.popup_event(recipient, event_data)
 	
 	dialog.event_resolved.connect(func(result: Dictionary):

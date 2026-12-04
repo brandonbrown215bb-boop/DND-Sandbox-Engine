@@ -63,11 +63,98 @@ plate, and running a path through it dealt 4 damage once. At the default
 1280 × 720 window size, the local-room panel pushed the board and lower
 controls out of view. Maximizing exposed the board for this run. The Step 24
 playtest also completed the 60-second Alarm cast. Mending, Identify, ritual
-Alarm, trap disarming and the plate's checkpoint/revisit behavior still need
+Alarm, trap disarming and the plate's checkpoint behavior still need
 playtest. Adapting the remaining native casts and the Inn rest ruling remain
 open. See [work sites](../mechanics/work-sites.md),
 [rest rules](../mechanics/core-rules-status.md#rest-and-hit-dice-implementation-boundary-2026-11-03)
 and [positioned traps](../mechanics/ordinary-actions.md#positioned-room-traps).
+
+A follow-up opened the Ashvale side passage and antechamber through the normal
+controls at 1280 × 720. The board, Search, Room map and guardian controls fit
+with the lower controls in a scrolling area. The pressure plate took Brog from
+17 to 13 HP, did no additional damage on the return crossing, and took him to
+9 HP on a new visit. The Ashvale entrance quicksave loaded in a new Godot
+process with all four members at level 2. That save preceded the plate trigger.
+Disarm, post-trigger recovery from disk and Prayer's Hit Die refresh still need
+live checks.
+
+<a id="crown-journey-follow-up"></a>
+
+**Crown journey follow-up (one-seat completion, CXM-71 remains open).** A fresh
+one-seat party recruited all three companions in Elderwick. The Dwarf Cleric
+run earned the Ashvale entry milestone and
+restored all four level-2 characters at the Ashvale entrance from Continue
+after a full Godot relaunch. Input automation from that checkpoint used the
+production movement, combat, event and result controls with ordinary characters,
+enemies and dice. One branch beat the Ashvale Guardian and Chief Skullcrush
+and saved the first two fragments and three milestones at the Gloom entrance.
+Brog and Rowan had died in Gloom. Aldric and Mira survived, but leaving Gloom
+invoked the local-player-only wipe check. It requested Defeat while entering
+Overworld and left the route stalled on the overworld map.
+
+A later branch kept Brog and Aldric alive through Gloom and reached the Tower
+with all four milestones and both fragments, saved at the Tower entrance.
+The normal Lich King rolled 144 HP at AC 17. He interrupted three casts
+with Counterspell and defeated the remaining clerics. Continue returned to the
+dungeon and the game rejected the overlapping Defeat transition, leaving the
+party on the dungeon map.
+
+A fresh-process retry of the Tower entrance checkpoint used normal spell
+preparation and took a Long Rest before the boss room. The Lich King rolled
+125 HP at AC 17 and interrupted three casts with Counterspell. Aldric
+finished him with Sacred Flame in round 23 after Brog died. The boss took
+several turns without dealing damage to Aldric. The normal combat result
+Continue returned to the Tower, paid the third fragment and entered the campaign
+completion scene with all four milestones, all three cleared dungeons and the
+Lich King defeat recorded. Arena cleanup still logged the room-capture error.
+This proves the route and reward through one normal-stat, one-seat run using
+automated controls after the live Ashvale checkpoint. It leaves a clean live
+run, the other seat counts, the player's Counterspell Chronicle and refund,
+and outstanding catalog promotion open.
+
+The first live branch stopped before Ashvale on a forest event that opened
+behind the lower-right HUD at both default and maximized sizes. Map input was
+blocked and Save correctly refused during the event. The retry reached
+Ashvale by selecting the entrance directly from Elderwick. The scripted
+branches could invoke the event controls. That does not verify their live
+layout.
+
+Ordinary arena victory and defeat logged an invalid `party_positions` read in
+[room combat capture](../../src/dungeon/local_room_combat.gd). Ground-fire
+cleanup calls the room-area expiry function on the empty arena room, leaving
+an `areas` key that makes the room look present to capture. The Ashvale and
+Gloom victories still reached the result and reward flow. Chief Skullcrush's
+action also repeatedly hit an empty save-step lookup in
+[combat state](../../src/combat/combat_state.gd), so his turn behavior remains
+unverified even where the reward settled.
+
+**Follow-up defect fixes (code + logic checks, awaiting live re-playtest).**
+All five route, combat and HUD defects above are now fixed in code and covered
+by automated logic checks (`PlaytestRegressionChecks`, `RouteDefeatEventChecks`):
+ordinary arena ground-fire cleanup and [room combat capture](../../src/dungeon/local_room_combat.gd)
+no longer mutate or crash on an empty arena room; [combat state](../../src/combat/combat_state.gd)
+executes non-save and self-targeted monster `SharedActorAction`s (including
+Chief Skullcrush's `morningstar_strike` and `rally_cry` temporary HP/recharge)
+without save-step crashes; [spell effects](../../src/spells/spell_effects.gd)
+tolerates and defaults missing `concentration`/`caster_id` keys during
+`reconcile()`; `PlayerManager.is_party_wiped()` checks all active
+`PartyManager` members (including recruited companions) and `GameManager`
+queues overlapping `DEFEAT` transitions (plus routes `exit_combat("defeat")`
+directly to `DEFEAT`); and Overworld/Dungeon `EventDialog` instances mount on a
+dedicated `CanvasLayer` above the HUD and clean up on exit. All five await a
+live re-playtest.
+
+**Step 31 (CXM-63) live failure.** In the separate Goliath run, before any
+milestone, the sheet offered Cleric to a level-1 Sorcerer with the required
+scores. Selecting Cleric and pressing Advance class level immediately gave
+Cleric 1 / Sorcerer 1 and raised maximum HP from 7 to 13. Keep this result
+outside the normal journey tally. Class selection needs to spend an earned
+advancement opportunity. The species summary and Cloud's Jaunt ownership
+loaded in the sheet. Activation and recovery were not verified. **Fix status:**
+earned-milestone multiclass gating (`pending_level_ups` on `Character` with
+`SaveManager` validation, `GameManager` milestone grants, gated
+`MulticlassRules.advance_level()`, and `ClassTraining` UI gating) is now fixed
+in code and verified in `Step31Checks`, awaiting live re-playtest.
 
 **CXM-24:** Ordinary and Monk Unarmed Strikes offer Grapple and Shove. Exact actor
 grips support release, escape, and monster hit or save actions. Rope, Net, and

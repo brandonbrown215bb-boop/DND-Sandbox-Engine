@@ -1375,6 +1375,13 @@ func _build_multiclass_panel(c: Character, refresh: Callable) -> void:
 			sub_row.add_child(sub_btn)
 	if c.level >= MulticlassRules.MAX_TOTAL_LEVEL:
 		return
+	if c.pending_level_ups <= 0:
+		var locked := Label.new()
+		locked.name = "MulticlassStatus"
+		locked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		locked.text = "Next class level unlocks at your next campaign milestone."
+		add_child(locked)
+		return
 	var eligible := MulticlassRules.available_classes(c)
 	var all_classes: Array[String] = []
 	for raw_id in DataLoader.classes:
@@ -1385,6 +1392,10 @@ func _build_multiclass_panel(c: Character, refresh: Callable) -> void:
 	all_classes.sort()
 	if all_classes.is_empty():
 		return
+	var earned := Label.new()
+	earned.name = "MulticlassEarnedLabel"
+	earned.text = "Earned level-ups available: %d" % c.pending_level_ups
+	add_child(earned)
 	var row := HBoxContainer.new()
 	row.name = "MulticlassRow"
 	add_child(row)
@@ -1406,7 +1417,7 @@ func _build_multiclass_panel(c: Character, refresh: Callable) -> void:
 		if picker.selected < 0:
 			return
 		var chosen_id := str(picker.get_item_metadata(picker.selected))
-		var res := MulticlassRules.advance_level(c, chosen_id)
+		var res := MulticlassRules.advance_level(c, chosen_id, {"require_earned_opportunity": true})
 		if bool(res.get("success", false)):
 			refresh.call()
 		else:

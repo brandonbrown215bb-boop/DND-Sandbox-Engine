@@ -35,6 +35,7 @@ static func run(_assert: Callable) -> void:
 	_check_zero_species_id_branches(_assert)
 	_check_backgrounds_cxm04(_assert)
 	_check_multiclass_cxm63(_assert)
+	_check_multiclass_earned_gate(_assert)
 	_check_ui_panels_no_leaks(_assert)
 
 
@@ -301,14 +302,66 @@ static func _check_multiclass_cxm63(_assert: Callable) -> void:
 	_assert.call(restored.level == 5 and restored.class_levels == {"wizard": 3, "warlock": 2} and restored.spell_slots == {"1": 4, "2": 2} and restored.pact_spell_slots == {"1": 2} and restored.max_hp == lockwiz.max_hp and HitDiceRules.remaining_pool(restored, "warlock") == 2, "Step31 CXM-63: save/load round-trip retains class levels, Hit Dice, ordinary & Pact slots, and HP without replaying grants")
 
 
+static func _check_multiclass_earned_gate(_assert: Callable) -> void:
+	# Playtest regression: level-1 Goliath Sorcerer with WIS >= 13 and no earned level-up
+	# must be refused by gated advance_level and must not see an active MulticlassAdvanceButton.
+	var gol_sorc := _make_char("GoliathSorc", "goliath", "sorcerer", {"WIS": 14, "CHA": 16}, "", {}, {"size": "medium", "lineage": "cloud"})
+	var hp_before := gol_sorc.max_hp
+	_assert.call(gol_sorc.level == 1 and gol_sorc.pending_level_ups == 0, "Step31 Gate: new Goliath Sorcerer starts at level 1 with 0 pending level-ups")
+	var blocked := MulticlassRules.advance_level(gol_sorc, "cleric", {"require_earned_opportunity": true})
+	_assert.call(not bool(blocked.get("success", true)) and gol_sorc.level == 1 and gol_sorc.max_hp == hp_before and gol_sorc.class_levels.is_empty(), "Step31 Gate: advance_level with require_earned_opportunity refuses when pending_level_ups == 0 without mutating character")
+
+	var panel := ClassTraining.new()
+	panel.configure(gol_sorc, func(): pass)
+	_assert.call(panel.find_child("MulticlassAdvanceButton", true, false) == null and panel.find_child("MulticlassClassPicker", true, false) == null, "Step31 Gate: ClassTraining hides MulticlassAdvanceButton when pending_level_ups == 0")
+
+	# Grant 1 earned level-up, verify persistence + SaveManager validation, then spend it once.
+	gol_sorc.grant_pending_level_up(1)
+	_assert.call(gol_sorc.pending_level_ups == 1, "Step31 Gate: grant_pending_level_up(1) sets pending_level_ups to 1")
+	var live_dto := gol_sorc.to_dict()
+	var dto: Dictionary = JSON.parse_string(JSON.stringify(live_dto))
+	_assert.call(int(dto.get("pending_level_ups", -1)) == 1 and SaveManager._validate_character_data(dto, 0).is_empty(), "Step31 Gate: pending_level_ups serializes cleanly and passes SaveManager validation")
+	var legacy_dto := dto.duplicate(true)
+	legacy_dto.erase("pending_level_ups")
+	_assert.call(SaveManager._validate_character_data(legacy_dto, 0).is_empty(), "Step31 Gate: legacy save omitting pending_level_ups remains valid")
+	var bad_neg := dto.duplicate(true)
+	bad_neg["pending_level_ups"] = -1
+	var bad_hi := dto.duplicate(true)
+	bad_hi["pending_level_ups"] = 21
+	_assert.call(not SaveManager._validate_character_data(bad_neg, 0).is_empty() and not SaveManager._validate_character_data(bad_hi, 0).is_empty(), "Step31 Gate: SaveManager rejects tampered negative or >20 pending_level_ups")
+	var restored := Character.new()
+	restored.from_dict(dto)
+	_assert.call(restored.pending_level_ups == 1, "Step31 Gate: Character.from_dict restores pending_level_ups")
+	var legacy_restored := Character.new()
+	legacy_restored.from_dict(legacy_dto)
+	_assert.call(legacy_restored.pending_level_ups == 0, "Step31 Gate: legacy save without pending_level_ups restores to 0")
+
+	panel.configure(gol_sorc, func(): pass)
+	_assert.call(panel.find_child("MulticlassAdvanceButton", true, false) != null and panel.find_child("MulticlassEarnedLabel", true, false) != null, "Step31 Gate: ClassTraining exposes MulticlassAdvanceButton once an earned level-up is granted")
+	panel.free()
+
+	var ok := MulticlassRules.advance_level(gol_sorc, "cleric", {"require_earned_opportunity": true})
+	_assert.call(bool(ok.get("success", false)) and gol_sorc.level == 2 and gol_sorc.class_levels == {"sorcerer": 1, "cleric": 1} and gol_sorc.pending_level_ups == 0, "Step31 Gate: spending earned level-up advances into Cleric 1 / Sorcerer 1 and decrements pending_level_ups to 0")
+	var blocked2 := MulticlassRules.advance_level(gol_sorc, "cleric", {"require_earned_opportunity": true})
+	_assert.call(not bool(blocked2.get("success", true)) and gol_sorc.level == 2, "Step31 Gate: second gated advance is refused once pending_level_ups returns to 0")
+
+	# Multiclassed character calling level_up() earns a pending level-up instead of dropping the milestone.
+	gol_sorc.level_up()
+	_assert.call(gol_sorc.pending_level_ups == 1 and gol_sorc.level == 2, "Step31 Gate: Character.level_up() on multiclassed character grants a pending level-up")
+
+
 static func _check_ui_panels_no_leaks(_assert: Callable) -> void:
 	# Instantiate ClassTraining panel, configure on a multiclassed 2024 species character, verify controls, then free cleanly!
 	var hero := _make_char("PanelHero", "dragonborn", "fighter", {"STR": 14, "INT": 14}, "", {}, {"size": "medium", "lineage": "gold"})
 	MulticlassRules.advance_level(hero, "wizard")
 	var panel := ClassTraining.new()
 	panel.configure(hero, func(): pass)
-	var picker := panel.find_child("MulticlassClassPicker", true, false)
 	var summary := panel.find_child("MulticlassSummary", true, false)
 	var sp_summary := panel.find_child("SpeciesTraitsSummary", true, false)
-	_assert.call(picker != null and summary != null and sp_summary != null, "Step31 UI: ClassTraining builds MulticlassClassPicker, MulticlassSummary, and SpeciesTraitsSummary")
+	_assert.call(summary != null and sp_summary != null and panel.find_child("MulticlassAdvanceButton", true, false) == null, "Step31 UI: ClassTraining shows MulticlassSummary and SpeciesTraitsSummary while hiding MulticlassAdvanceButton without earned level-ups")
+	hero.grant_pending_level_up(1)
+	panel.configure(hero, func(): pass)
+	var picker := panel.find_child("MulticlassClassPicker", true, false)
+	var adv_btn := panel.find_child("MulticlassAdvanceButton", true, false)
+	_assert.call(picker != null and adv_btn != null, "Step31 UI: ClassTraining builds MulticlassClassPicker and MulticlassAdvanceButton when pending_level_ups > 0")
 	panel.free()

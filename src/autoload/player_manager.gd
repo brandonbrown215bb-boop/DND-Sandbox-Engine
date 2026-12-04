@@ -273,8 +273,14 @@ func is_player_alive(player: Dictionary) -> bool:
 	return player.get("is_alive", true)
 
 
-## Check if the entire party is wiped (all players with characters are dead).
+## Check if the entire party is wiped (all active party members are dead).
 func is_party_wiped() -> bool:
+	var active_characters := PartyManager.get_active_characters()
+	if not active_characters.is_empty():
+		for character in active_characters:
+			if character != null and character.is_alive:
+				return false
+		return true
 	if players.is_empty():
 		return false
 	for player in players:

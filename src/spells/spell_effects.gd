@@ -118,6 +118,10 @@ static func grant(target, cast: Dictionary, condition: String, expiry_phase: Str
 	var source := str(cast["source_id"])
 	var previous: Dictionary = records(target).get(source, {})
 	var record: Dictionary = previous.duplicate(true) if not previous.is_empty() else cast.duplicate(true)
+	if not record.has("concentration"):
+		record["concentration"] = false
+	if not record.has("caster_id"):
+		record["caster_id"] = ""
 	record["recipient_id"] = caster_id(target) if target is Character else str(target.get("id", "")) if target is Dictionary else ""
 	record["expiry_phase"] = expiry_phase
 	if seconds >= 0:
@@ -359,7 +363,11 @@ static func payload_record(actor: Character, cast: Dictionary) -> Dictionary:
 static func start_damage_budget(caster: Character, cast: Dictionary) -> void:
 	if damage_budget_cap(cast) <= 0: return
 	var source := str(cast.get("source_id", ""))
-	if not source.is_empty() and not caster.spell_effects.has(source): caster.spell_effects[source] = cast.duplicate(true)
+	if not source.is_empty() and not caster.spell_effects.has(source):
+		var record := cast.duplicate(true)
+		if not record.has("concentration"):
+			record["concentration"] = false
+		caster.spell_effects[source] = record
 
 static func record_damage_budget(source, source_instance_id: String, amount: int, target_actor_id: String = "", recipients: Array = []) -> Array[Dictionary]:
 	var ended: Array[Dictionary] = []
@@ -526,10 +534,10 @@ static func tick_boundary(targets: Array, owner: String, phase: String) -> void:
 	for target in targets:
 		for source in records(target).keys():
 			var record: Dictionary = records(target)[source]
-			if str(record["caster_id"]) == owner and str(record["expiry_phase"]) == phase:
+			if str(record.get("caster_id", "")) == owner and str(record.get("expiry_phase", "")) == phase:
 				_advance(target, str(source), 6)
 			# Recipient-relative expiry ("until the start/end of its next turn").
-			elif str(record.get("recipient_id", "")) == owner and str(record["expiry_phase"]) == "recipient_" + phase and records(target).has(source):
+			elif str(record.get("recipient_id", "")) == owner and str(record.get("expiry_phase", "")) == "recipient_" + phase and records(target).has(source):
 				_advance(target, str(source), 6)
 
 ## Authored magnitude for a source-owned condition (e.g. speed_reduced hexes).
@@ -670,11 +678,11 @@ static func reconcile(casters: Array, targets: Array) -> void:
 		prune(target)
 		for source in records(target).keys():
 			var record: Dictionary = records(target)[source]
-			var owner: Character = owners.get(str(record["caster_id"]))
+			var owner: Character = owners.get(str(record.get("caster_id", "")))
 			if record.has("damage_budget_total") and owner != null and not owner.spell_effects.has(source):
 				remove(target, str(source))
 				continue
-			if bool(record["concentration"]) and (owner == null or str(owner.concentrating_on.get("effect_source", "")) != source):
+			if bool(record.get("concentration", false)) and (owner == null or str(owner.concentrating_on.get("effect_source", "")) != source):
 				remove(target, str(source))
 	for caster: Character in casters:
 		TetherRules.prune(caster)

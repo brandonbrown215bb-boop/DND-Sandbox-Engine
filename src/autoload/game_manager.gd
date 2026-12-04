@@ -70,6 +70,9 @@ const STATE_SCENES := {
 var transition_context: Dictionary = {}
 var active_event_dialog: Node
 var _transition_overlay: CanvasLayer
+var _has_queued_transition: bool = false
+var _queued_state: GameState = GameState.MAIN_MENU
+var _queued_context: Dictionary = {}
 
 ## Whether the game is currently in progress.
 var game_in_progress: bool = false
@@ -86,7 +89,10 @@ func _ready() -> void:
 ## Transition to a new game state with fade animation.
 func change_state(new_state: GameState, context: Dictionary = {}) -> void:
 	if is_transitioning():
-		push_warning("[GameManager] Ignored overlapping state transition to %s while transitioning to %s" % [GameState.keys()[new_state], GameState.keys()[current_state]])
+		_has_queued_transition = true
+		_queued_state = new_state
+		_queued_context = context
+		print("[GameManager] Queued state transition to %s while transitioning to %s" % [GameState.keys()[new_state], GameState.keys()[current_state]])
 		return
 	var old_state := current_state
 	current_state = new_state
@@ -111,7 +117,7 @@ func change_state(new_state: GameState, context: Dictionary = {}) -> void:
 	add_child(cl)
 
 	# Fade to black
-	var tween := create_tween()
+	var tween := cl.create_tween()
 	tween.tween_property(cr, "color:a", 1.0, 0.25)
 	await tween.finished
 
@@ -124,7 +130,7 @@ func change_state(new_state: GameState, context: Dictionary = {}) -> void:
 	await get_tree().create_timer(0.05).timeout
 
 	# Fade from black
-	var tween_out := create_tween()
+	var tween_out := cl.create_tween()
 	tween_out.tween_property(cr, "color:a", 0.0, 0.25)
 	await tween_out.finished
 
@@ -133,9 +139,24 @@ func change_state(new_state: GameState, context: Dictionary = {}) -> void:
 	if _transition_overlay == cl:
 		_transition_overlay = null
 
+	if _dispatch_queued_transition():
+		return
+
 	# Check campaign victory if we transitioned to overworld or dungeon
 	if current_state in [GameState.OVERWORLD, GameState.DUNGEON]:
 		check_campaign_victory()
+
+
+func _dispatch_queued_transition() -> bool:
+	if not _has_queued_transition:
+		return false
+	var next_state := _queued_state
+	var next_context := _queued_context
+	_has_queued_transition = false
+	_queued_state = GameState.MAIN_MENU
+	_queued_context = {}
+	change_state(next_state, next_context)
+	return true
 
 
 func is_transitioning() -> bool:
@@ -225,6 +246,13 @@ func settle_event_combat(encounter: Dictionary, outcome: String) -> String:
 ## Exit combat and return to the previous state.
 func exit_combat(result: String, reward_message: String = "") -> void:
 	var return_state: GameState = transition_context.get("return_state", GameState.OVERWORLD)
+	if result == "defeat":
+		var reason := "The party was defeated in the dungeon." if return_state == GameState.DUNGEON else "The party was defeated."
+		if game_in_progress:
+			end_game(false, reason)
+		else:
+			change_state(GameState.DEFEAT, {"victory": false, "reason": reason})
+		return
 	change_state(return_state, {"combat_result": result, "event_reward_message": reward_message, "overworld_turn": transition_context.get("overworld_turn", {})})
 
 
@@ -571,10 +599,24 @@ func _apply_milestone_effect(effect: Dictionary) -> void:
 	var effect_type: String = effect.get("type", "")
 	match effect_type:
 		"level_up":
+			var seat_characters: Array = []
+			for player in PlayerManager.players:
+				var seat_char: Variant = player.get("character")
+				if seat_char != null:
+					seat_characters.append(seat_char)
 			# Level up every active party member, including recruited companions.
 			for character in PartyManager.get_active_characters():
-				character.level_up()
-				print("[GameManager] %s leveled up!" % character.character_name)
+				if character == null:
+					continue
+				if PermanentProgressionRules.enabled(character.class_id):
+					character.level_up()
+					print("[GameManager] %s leveled up!" % character.character_name)
+				elif character in seat_characters and character.has_method("grant_pending_level_up"):
+					character.grant_pending_level_up(1)
+					print("[GameManager] %s earned a level-up!" % character.character_name)
+				else:
+					character.level_up()
+					print("[GameManager] %s leveled up!" % character.character_name)
 		_:
 			push_warning("[GameManager] Unknown milestone effect type: %s" % effect_type)
 
