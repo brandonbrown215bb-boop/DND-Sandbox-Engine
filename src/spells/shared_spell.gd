@@ -22,7 +22,7 @@ const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition",
 const STEP_FIELDS := ["id", "type", "gate", "gate_step", "target", "shape", "radius", "size", "attack_type", "damage", "damage_type", "damage_components", "component_id", "scaling", "upcast", "save", "half_on_save", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "effects", "incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"]
 const STEP_TYPES := ["attack", "save", "damage", "effect"]
 const STEP_GATES := ["always", "hit", "miss", "failed_save", "successful_save"]
-const FIELDS := ["shape_shift", "containment_targeting", "object_mark", "requires_target_see_or_hear", "outlines_objects", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "required_weapon_kinds", "ritual", "rules_source", "rules_status", "rules_completeness", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "after_hit", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp", "combat_castable", "combat_unavailable_reason", "allows_downed_target", "corpse_action", "target_must_have_zero_hp", "revival_window_seconds", "preserves_caster_invisibility", "requires_living_target", "requires_willing_party_target", "requires_unarmored_target", "requires_nonmagical_weapon_target", "bypasses_resilient_sphere", "destroys_resilient_sphere", "cast_targets_clear_on_cast", "area_target_limit", "target_selection_mode", "chain_targeting", "accepts_extra_targets", "requires_unoccupied_space", "choice_schema"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
+const FIELDS := ["shape_shift", "containment_targeting", "object_mark", "requires_target_see_or_hear", "outlines_objects", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "bonus_damage_creature_types", "bonus_damage_dice", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "required_weapon_kinds", "ritual", "rules_source", "rules_status", "rules_completeness", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "on_damage_repeat_save", "after_hit", "post_hit_cast", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp", "combat_castable", "combat_unavailable_reason", "allows_downed_target", "corpse_action", "target_must_have_zero_hp", "revival_window_seconds", "preserves_caster_invisibility", "requires_living_target", "requires_willing_party_target", "requires_unarmored_target", "requires_nonmagical_weapon_target", "bypasses_resilient_sphere", "destroys_resilient_sphere", "cast_targets_clear_on_cast", "area_target_limit", "target_selection_mode", "chain_targeting", "accepts_extra_targets", "requires_unoccupied_space", "choice_schema"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
 
 static func damage_dice_policy_error(value: Variant) -> String:
 	if not value is Dictionary or value.is_empty():
@@ -493,7 +493,7 @@ static func content_error(spell: Dictionary) -> String:
 		if not dice_error.is_empty(): return dice_error
 	if spell.has("damage_result_multiplier"):
 		var multiplier_error := damage_multiplier_error(spell["damage_result_multiplier"])
-	if spell.get("casting_time", "action") not in ["action", "bonus_action", "reaction", "minute", "hour"] or not str(spell.get("trigger", "")).is_empty():
+	if spell.get("casting_time", "action") not in ["action", "bonus_action", "reaction", "minute", "hour"] or (not str(spell.get("trigger", "")).is_empty() and not spell.has("after_hit") and not spell.has("post_hit_cast")):
 		return "Shared spells support Action, Bonus Action, Reaction, minute or hour casts."
 	if spell.get("casting_time", "action") == "reaction" and not spell.has("cancellation_rule") and not spell.has("stopping_cost_policy") and not spell.has("reaction_trigger"):
 		return "Shared reaction spells require a cancellation_rule, stopping_cost_policy or reaction_trigger." # Batch 065: or a data-declared trigger.
@@ -656,8 +656,15 @@ static func content_error(spell: Dictionary) -> String:
 	if not zone_rule_error.is_empty(): return zone_rule_error
 	var after_hit_rule_error := after_hit_error(spell)
 	if not after_hit_rule_error.is_empty(): return after_hit_rule_error
+	var post_hit_rule_error := post_hit_cast_error(spell)
+	if not post_hit_rule_error.is_empty(): return post_hit_rule_error
+	var bonus_dmg_error := bonus_damage_error(spell)
+	if not bonus_dmg_error.is_empty(): return bonus_dmg_error
 	if spell.has("repeat_save_on_damage") and (not spell.has("repeat_save") or not spell["repeat_save_on_damage"] is Dictionary or spell["repeat_save_on_damage"].keys().any(func(k): return str(k) != "advantage") or not spell["repeat_save_on_damage"].get("advantage", false) is bool):
 		return "repeat_save_on_damage needs a repeat_save and accepts only advantage (Boolean)."
+	if spell.has("on_damage_repeat_save"):
+		var odrs_err := SpellEffects.on_damage_repeat_save_error(spell["on_damage_repeat_save"])
+		if not odrs_err.is_empty(): return odrs_err
 	if bool(spell.get("repeat_save_out_of_sight", false)) and not spell.has("repeat_save"):
 		return "repeat_save_out_of_sight needs a repeat_save."
 	if spell.has("save_advantage_sizes") and (not spell.has("save") or not spell["save_advantage_sizes"] is Array or spell["save_advantage_sizes"].is_empty() or spell["save_advantage_sizes"].any(func(s): return str(s) not in ["tiny", "small", "medium", "large", "huge", "gargantuan"])):
@@ -787,18 +794,110 @@ static func turn_start_damage_error(tick: Variant) -> String:
 	if tick.has("then_save") and str(tick.then_save) not in ABILITIES: return "turn_start_damage then_save must be an ability."
 	return ""
 
-## Batch 008: `after_hit` makes a Bonus Action spell castable only right after
-## its caster hits a creature: "melee_or_unarmed" (a melee weapon or an Unarmed
-## Strike) or "weapon" (any weapon). The hit's target receives the payload.
-const AFTER_HIT_KINDS := ["melee_or_unarmed", "weapon"]
+## Batch 008 / CXM-15: `after_hit` / `post_hit_cast` makes a Bonus Action spell
+## castable only right after its caster hits a creature with a qualifying attack:
+## "melee_or_unarmed", "weapon", or "pact_weapon". The hit's target receives the payload.
+const AFTER_HIT_KINDS := ["melee_or_unarmed", "weapon", "pact_weapon"]
+const POST_HIT_SLOT_POOLS := ["any", "pact"]
+
+static func post_hit_rule(spell: Dictionary) -> Dictionary:
+	if spell.has("post_hit_cast") and spell["post_hit_cast"] is Dictionary:
+		return spell["post_hit_cast"]
+	if spell.has("after_hit") and spell["after_hit"] is Dictionary:
+		return spell["after_hit"]
+	return {}
+
+static func is_post_hit_cast(spell: Dictionary) -> bool:
+	return not post_hit_rule(spell).is_empty()
 
 static func after_hit_error(spell: Dictionary) -> String:
 	if not spell.has("after_hit"): return ""
 	var rule: Variant = spell["after_hit"]
-	if not rule is Dictionary or rule.keys().any(func(k): return str(k) != "attack") or str(rule.get("attack", "")) not in AFTER_HIT_KINDS: return "after_hit needs attack melee_or_unarmed or weapon."
+	if not rule is Dictionary or rule.keys().any(func(k): return str(k) not in ["attack", "slot_pool", "joins_hit"]) or str(rule.get("attack", "")) not in AFTER_HIT_KINDS: return "after_hit needs attack melee_or_unarmed, weapon or pact_weapon."
+	if rule.has("slot_pool") and str(rule["slot_pool"]) not in POST_HIT_SLOT_POOLS: return "after_hit slot_pool must be any or pact."
+	if rule.has("joins_hit") and not rule["joins_hit"] is bool: return "after_hit joins_hit must be Boolean."
 	if str(spell.get("casting_time", "")) != "bonus_action" or str(spell.get("target", "")) != "single": return "after_hit spells are single-target Bonus Action casts."
 	if spell.has("steps") or spell.has("projectiles") or str(spell.get("attack_type", "none")) != "none": return "after_hit spells resolve a flat damage/save payload."
 	return ""
+
+static func post_hit_cast_error(spell: Dictionary) -> String:
+	if not spell.has("post_hit_cast"): return ""
+	var rule: Variant = spell["post_hit_cast"]
+	if not rule is Dictionary or rule.keys().any(func(k): return str(k) not in ["attack", "slot_pool", "joins_hit"]) or str(rule.get("attack", "")) not in AFTER_HIT_KINDS:
+		return "post_hit_cast needs attack melee_or_unarmed, weapon or pact_weapon."
+	if rule.has("slot_pool") and str(rule["slot_pool"]) not in POST_HIT_SLOT_POOLS:
+		return "post_hit_cast slot_pool must be any or pact."
+	if rule.has("joins_hit") and not rule["joins_hit"] is bool:
+		return "post_hit_cast joins_hit must be Boolean."
+	if str(spell.get("casting_time", "")) != "bonus_action" or str(spell.get("target", "")) != "single":
+		return "post_hit_cast spells are single-target Bonus Action casts."
+	if spell.has("steps") or spell.has("projectiles") or str(spell.get("attack_type", "none")) != "none":
+		return "post_hit_cast spells resolve a flat damage/save payload."
+	return ""
+
+static func bonus_damage_error(spell: Dictionary) -> String:
+	if not spell.has("bonus_damage_creature_types") and not spell.has("bonus_damage_dice"):
+		return ""
+	if not spell.has("damage"):
+		return "bonus_damage_creature_types requires a damage payload."
+	var types: Variant = spell.get("bonus_damage_creature_types", [])
+	if not types is Array or types.is_empty():
+		return "bonus_damage_creature_types must be a nonempty array of creature types."
+	for creature_type in types:
+		if not creature_type is String or str(creature_type) not in CreatedActorRules.CREATURE_TYPES:
+			return "bonus_damage_creature_types entries must be known creature types."
+	var bonus_dice: Variant = spell.get("bonus_damage_dice", 1)
+	if not _integer(bonus_dice, 1, 10) and not (bonus_dice is String and _dice_formula(str(bonus_dice))):
+		return "bonus_damage_dice must be an integer 1..10 or a dice formula."
+	return ""
+
+static func doubled_dice_formula(formula: String) -> String:
+	var pattern := RegEx.create_from_string("(\\d+)[dD](\\d+)")
+	var out := formula
+	var matches := pattern.search_all(formula)
+	for i in range(matches.size() - 1, -1, -1):
+		var m := matches[i]
+		var replacement := "%dd%s" % [int(m.get_string(1)) * 2, m.get_string(2)]
+		out = out.substr(0, m.get_start()) + replacement + out.substr(m.get_end())
+	return out
+
+static func _simplify_same_die_formula(formula: String) -> String:
+	var compact := formula.replace(" ", "")
+	var parts := compact.split("+", false)
+	if parts.size() <= 1:
+		return compact
+	var total_dice := 0
+	var sides := ""
+	var pattern := RegEx.create_from_string("^(\\d+)[dD](\\d+)$")
+	for part in parts:
+		var m := pattern.search(part)
+		if m == null:
+			return formula
+		if sides.is_empty():
+			sides = m.get_string(2)
+		elif sides != m.get_string(2):
+			return formula
+		total_dice += int(m.get_string(1))
+	return "%dd%s" % [total_dice, sides] if total_dice > 0 and not sides.is_empty() else formula
+
+static func post_hit_damage_formula(caster: Character, target, spell: Dictionary, slot_level: int, critical: bool = false) -> String:
+	var formula := SpellDamageRolls.spell_damage_formula(caster, spell, slot_level)
+	var bonus_types: Array = spell.get("bonus_damage_creature_types", [])
+	if not bonus_types.is_empty() and target != null:
+		var creature_type: String = target.get_creature_type() if target is Character else (str(target.get("creature_type", "")) if target is Dictionary else "")
+		if creature_type.to_lower() in bonus_types:
+			var bonus_spec: Variant = spell.get("bonus_damage_dice", 1)
+			if bonus_spec is String and _dice_formula(str(bonus_spec)):
+				formula += " + " + str(bonus_spec)
+			else:
+				var sides := damage_die_sides(spell)
+				var extra_count := int(bonus_spec)
+				if sides > 0 and extra_count > 0:
+					formula += " + %dd%d" % [extra_count, sides]
+	formula = _simplify_same_die_formula(formula)
+	if critical:
+		formula = doubled_dice_formula(formula)
+	return formula
 
 static func source_damage_rider_error(rider: Variant) -> String:
 	if not rider is Dictionary: return "source_damage_rider must be an object."
@@ -1082,11 +1181,15 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	elif cast.spell.get("attack_type", "none") != "none":
 		result = SpellAttackResolver.resolve(cast)
 	elif cast.has_damage_payload:
-		var formula := SpellDamageRolls.spell_damage_formula(cast.caster, cast.spell, cast.slot_level)
+		var is_post_hit := is_post_hit_cast(cast.spell)
+		var join_crit := is_post_hit and bool(cast.decisions.get("post_hit_critical", false)) and bool(post_hit_rule(cast.spell).get("joins_hit", true))
+		var formula := post_hit_damage_formula(cast.caster, cast.target, cast.spell, cast.slot_level, join_crit) if (is_post_hit or cast.spell.has("bonus_damage_creature_types")) else SpellDamageRolls.spell_damage_formula(cast.caster, cast.spell, cast.slot_level)
 		var roll := SpellDamageRolls._roll_spell_damage(cast.caster, formula, 1, cast.decisions, cast.spell.get("damage_dice_policy", {}))
 		cast.decisions["damage_result_multiplier"] = cast.spell.get("damage_result_multiplier", {})
 		cast.decisions["_shared_component_id"] = str(cast.spell.get("component_id", "%s:1" % str(cast.spell["damage_type"])))
-		result = SpellDamageRolls._finish_spell_damage(cast.caster, cast.target, roll, CombatAction.spell_damage_bonus(cast.caster, cast.spell), 1.0, str(cast.spell["damage_type"]), cast.decisions, {"success": true, "hit": true, "effect_cast": cast.effect_cast, "message": "%s deals {damage} %s damage." % [cast.spell["name"], cast.spell["damage_type"]]}, 1, [], cast.spell.get("damage_reductions", []), cast.spell.get("damage_bypasses", []))
+		result = SpellDamageRolls._finish_spell_damage(cast.caster, cast.target, roll, CombatAction.spell_damage_bonus(cast.caster, cast.spell), 1.0, str(cast.spell["damage_type"]), cast.decisions, {"success": true, "hit": true, "damage_formula": formula, "damage_type": str(cast.spell["damage_type"]), "effect_cast": cast.effect_cast, "message": "%s deals {damage} %s damage." % [cast.spell["name"], cast.spell["damage_type"]]}, 1, [], cast.spell.get("damage_reductions", []), cast.spell.get("damage_bypasses", []))
+		result["damage_formula"] = formula
+		result["damage_type"] = str(cast.spell["damage_type"])
 	else:
 		result = {"success": true, "hit": true, "damage": 0, "effect_cast": cast.effect_cast, "message": str(cast.spell["name"]) + " resolves."}
 	result["slot_level"] = cast.slot_level

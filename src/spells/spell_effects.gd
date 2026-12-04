@@ -8,6 +8,9 @@ const PERSISTED_AREA_MARKER_SPELLS := ["fog_cloud", "darkness", "black_tentacles
 static var _source_end_events: Array[Dictionary] = []
 static var _repeat_save_turn_locks: Dictionary = {}
 static var _repeat_save_turn_serial := -1
+static var last_damage_repeat_saves: Array[Dictionary] = []
+static var _damage_repeat_save_occurrences: Dictionary = {}
+const DAMAGE_REPEAT_SAVE_ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
 
 static func is_persisted_area_marker(spell_id_or_dict) -> bool:
 	var spell: Dictionary = spell_id_or_dict if spell_id_or_dict is Dictionary else DataLoader.get_spell(str(spell_id_or_dict))
@@ -93,6 +96,14 @@ static func begin_cast(caster: Character, spell: Dictionary, cast_facts: Diction
 			record["repeat_save_next_at_seconds"] = int(GameManager.campaign_elapsed_seconds) + int(spell.get("repeat_save_interval_seconds", 1))
 		if spell.has("repeat_save_stages"): record["repeat_save_stages"] = spell["repeat_save_stages"].duplicate(true)
 		if spell.has("repeat_save_dc_progression"): record["repeat_save_dc_progression"] = spell["repeat_save_dc_progression"].duplicate(true)
+	var damage_repeat_gate: Variant = spell.get("on_damage_repeat_save", null)
+	if damage_repeat_gate is Dictionary and on_damage_repeat_save_error(damage_repeat_gate).is_empty():
+		record["on_damage_repeat_save"] = damage_repeat_gate.duplicate(true)
+		if not record.has("repeat_save_attempts"):
+			record["repeat_save_attempts"] = 0
+			record["repeat_save_dc_adjustment"] = 0
+			record["repeat_save_context"] = spell.get("save_context", {}).duplicate(true)
+			record["repeat_save_purpose"] = str(spell.get("save_context", {}).get("purpose_id", "repeat_save"))
 	var rules: Variant = spell.get("source_end_rules", [])
 	if rules is Array and not rules.is_empty():
 		record["source_end_rules"] = rules.duplicate(true)
@@ -323,6 +334,44 @@ static func source_end_events() -> Array[Dictionary]:
 static func clear_source_end_events() -> void:
 	_source_end_events.clear()
 
+static func clear_damage_repeat_save_history() -> void:
+	last_damage_repeat_saves.clear()
+	_damage_repeat_save_occurrences.clear()
+
+static func on_damage_repeat_save_error(value: Variant) -> String:
+	if not value is Dictionary or value.is_empty():
+		return "on_damage_repeat_save must be a nonempty object."
+	for key in value:
+		if str(key) not in ["ability", "advantage", "prevent_self_end_prone", "min_damage", "damage_types"]:
+			return "on_damage_repeat_save has unsupported field '%s'." % str(key)
+	if value.has("ability") and str(value["ability"]) not in DAMAGE_REPEAT_SAVE_ABILITIES:
+		return "on_damage_repeat_save ability must be a valid ability score."
+	if value.has("advantage") and not value["advantage"] is bool:
+		return "on_damage_repeat_save advantage must be Boolean."
+	if value.has("prevent_self_end_prone") and not value["prevent_self_end_prone"] is bool:
+		return "on_damage_repeat_save prevent_self_end_prone must be Boolean."
+	if value.has("min_damage"):
+		var m: Variant = value["min_damage"]
+		if not (m is int or m is float) or m is bool or not is_finite(float(m)) or float(m) != floor(float(m)) or int(m) < 1:
+			return "on_damage_repeat_save min_damage must be a positive integer."
+	if value.has("damage_types"):
+		var types: Variant = value["damage_types"]
+		if not types is Array or types.any(func(t): return not t is String or str(t) not in DataLoader.VALID_DAMAGE_TYPES):
+			return "on_damage_repeat_save damage_types must list known damage types."
+	return ""
+
+static func prevents_self_end_prone(target) -> bool:
+	if target == null: return false
+	for source in records(target):
+		var record: Dictionary = records(target)[source]
+		if not has_grant(target, str(source), "prone"): continue
+		var gate: Variant = record.get("on_damage_repeat_save", null)
+		if not gate is Dictionary:
+			gate = DataLoader.get_spell(str(record.get("spell_id", ""))).get("on_damage_repeat_save", null)
+		if gate is Dictionary and bool(gate.get("prevent_self_end_prone", false)):
+			return true
+	return false
+
 ## Evaluate source-owned termination rules against a canonical completed event.
 ## A matching event ends each source at most once; unrelated records are retained.
 static func publish_event(target, event: Dictionary) -> Array[Dictionary]:
@@ -340,7 +389,71 @@ static func publish_event(target, event: Dictionary) -> Array[Dictionary]:
 		var reason := str(event.get("type", "event"))
 		var end_event := remove(target, str(source), reason, canonical_event)
 		if not end_event.is_empty(): ended.append(end_event)
+	if str(event.get("type", "")) == "damage":
+		_resolve_on_damage_repeat_saves(target, canonical_event, ended)
 	return ended
+
+static func _resolve_on_damage_repeat_saves(target, canonical_event: Dictionary, ended: Array[Dictionary]) -> void:
+	last_damage_repeat_saves.clear()
+	if not CombatAction.is_alive_entity(target):
+		return
+	var settled_amount := 1
+	if canonical_event.has("resolved"):
+		settled_amount = int(canonical_event["resolved"])
+	elif canonical_event.has("amount"):
+		settled_amount = int(canonical_event["amount"])
+	if settled_amount <= 0:
+		return
+	var occurrence_id := int(canonical_event.get("damage_occurrence_id", canonical_event.get("occurrence_id", 0)))
+	var damage_type := str(canonical_event.get("damage_type", "")).to_lower()
+	var subject_id := str(canonical_event.get("subject_id", ""))
+	for source in records(target).keys().duplicate():
+		var source_id := str(source)
+		var record: Dictionary = records(target).get(source_id, {})
+		if record.is_empty(): continue
+		var spell := DataLoader.get_spell(str(record.get("spell_id", "")))
+		var gate: Variant = record.get("on_damage_repeat_save", null)
+		if not gate is Dictionary:
+			gate = spell.get("on_damage_repeat_save", null)
+		if not gate is Dictionary or not on_damage_repeat_save_error(gate).is_empty(): continue
+		if repeat_save_stage_final(target, source_id): continue
+		if settled_amount < int(gate.get("min_damage", 1)): continue
+		var allowed_types: Variant = gate.get("damage_types", [])
+		if allowed_types is Array and not allowed_types.is_empty() and not damage_type.is_empty() and damage_type not in allowed_types:
+			continue
+		if occurrence_id > 0:
+			var occ_key := "%s|%s|%d" % [source_id, subject_id, occurrence_id]
+			if _damage_repeat_save_occurrences.has(occ_key):
+				continue
+			_damage_repeat_save_occurrences[occ_key] = true
+			if _damage_repeat_save_occurrences.size() > 256:
+				var oldest = _damage_repeat_save_occurrences.keys()[0]
+				_damage_repeat_save_occurrences.erase(oldest)
+		var ability := str(gate.get("ability", spell.get("repeat_save", "WIS")))
+		var advantage := bool(gate.get("advantage", false))
+		var dc := int(record.get("save_dc", 10)) + int(record.get("repeat_save_dc_adjustment", 0))
+		var total: int = int(target.saving_throw_test_to_dc(ability, dc, advantage).get("total", 0)) if target is Character else BarbarianRules.roll_monster_save(target, ability, null, advantage)
+		var saved := total >= dc
+		var progress := record_shared_repeat_save(target, source_id, saved, total, dc)
+		var was_ended := not records(target).has(source_id)
+		var save_receipt := {
+			"success": true,
+			"saved": saved,
+			"total": total,
+			"save_dc": dc,
+			"ability": ability,
+			"advantage": advantage,
+			"spell_id": str(record.get("spell_id", "")),
+			"source_id": source_id,
+			"caster_id": str(record.get("caster_id", "")),
+			"recipient_id": str(record.get("recipient_id", subject_id)),
+			"damage_occurrence_id": occurrence_id,
+			"attempt": int(progress.get("attempt", 0)),
+			"ended": was_ended,
+		}
+		last_damage_repeat_saves.append(save_receipt)
+		if was_ended:
+			ended.append({"source_id": source_id, "reason": "repeat_save_succeeded", "save": save_receipt})
 
 
 ## Count final damage for the exact source record. The settled hit remains full;

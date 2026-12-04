@@ -34,6 +34,8 @@
     "description": "A flask of sticky liquid that ignites on contact with air. Thrown: 1d4 fire damage and the target starts burning.",
     "type": "consumable",
     "action_cost": "action",
+    "attack_unit_substitution": {"units": 1},
+    "consumable_attack": {"kind": "thrown_save", "range_hexes": 4, "save_ability": "DEX", "dc_ability": "DEX", "damage": "1d4", "damage_type": "fire", "apply_condition": "burning", "consume": true},
     "effects": [],
     "value": 50
   },
@@ -124,6 +126,9 @@
     "name": "Healer's Kit",
     "description": "A leather pouch of bandages, salves, and splints with ten uses. Used to stabilize a dying creature without a Medicine check.",
     "type": "tool",
+    "maximum_charges": 10,
+    "legacy_charge_state": "full",
+    "consumable_attack": {"kind": "stabilize_kit", "range_hexes": 1, "action_cost": "action", "charge_cost": 1, "requires_living_unconscious_zero_hp": true},
     "effects": [],
     "value": 5
   },
@@ -134,6 +139,8 @@
     "description": "A vial of corrosive acid. Thrown: 2d6 acid damage on a failed DEX save.",
     "type": "consumable",
     "action_cost": "action",
+    "attack_unit_substitution": {"units": 1},
+    "consumable_attack": {"kind": "thrown_save", "range_hexes": 4, "save_ability": "DEX", "dc_ability": "DEX", "damage": "2d6", "damage_type": "acid", "consume": true},
     "effects": [],
     "value": 25
   },
@@ -240,8 +247,19 @@
     "description": "A flask of lamp oil. Can be splashed and ignited for 5 fire damage, or used to refuel a lantern.",
     "type": "consumable",
     "action_cost": "action",
+    "attack_unit_substitution": {"units": 1},
+    "consumable_attack": {"kind": "thrown_save", "range_hexes": 4, "save_ability": "DEX", "dc_ability": "DEX", "apply_condition": "oiled", "fire_coating_damage": 5, "fire_coating_seconds": 60, "consume": true},
     "effects": [],
     "value": 1
+  },
+  {
+    "id": "book_of_shadows",
+    "name": "Book of Shadows",
+    "description": "A conjured Book of Shadows from Pact of the Tome granting 3 chosen cantrips and 2 level-1 rituals while on your person.",
+    "type": "tool",
+    "book_of_shadows": true,
+    "effects": [{"type": "book_of_shadows"}],
+    "value": 0
   },
   {
     "id": "gemstone_100gp",

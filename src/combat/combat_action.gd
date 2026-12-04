@@ -1270,6 +1270,12 @@ static func resolve_damage(target, amount: int, damage_type: String, reaction_de
 	var response_raw := maxi(0, original_raw_amount if original_raw_amount >= 0 else amount)
 	var incoming_replacement := DamageResponseRules.replacements(target, "incoming", resolved, response_raw, damage_type, reaction_decisions)
 	resolved = int(incoming_replacement.remaining)
+	var reaction_reduction := {}
+	if resolved > 0 and target is Character and not bool(reaction_decisions.get("_damage_reduction_reaction_checked", false)) and not bool(reaction_decisions.get("_damage_link_child", false)) and not bool(reaction_decisions.get("_damage_response_child", false)):
+		reaction_reduction = apply_damage_reduction_reaction(target, resolved, damage_type, reaction_decisions, false)
+		if bool(reaction_reduction.get("applied", false)):
+			resolved = int(reaction_reduction.get("after", resolved))
+			reduction_prevented += int(reaction_reduction.get("prevented", 0))
 	var resistance_spell_reduction := 0
 	if resolved > 0 and not bypass_layers.has("resistance") and target is Character and target.has_condition("resistance_spell") and target.resistance_last_turn_serial != active_turn_serial and target.resistance_damage_type == damage_type:
 		resistance_spell_reduction = mini(resolved, Dice.roll(4, target))
@@ -1376,7 +1382,7 @@ static func resolve_damage(target, amount: int, damage_type: String, reaction_de
 	if target is Character: ContainmentRules.settle_character_loss(target)
 	if target is Character and target.feature_uses.get("created_form_id", "") == "animated_object": AnimatedObjectRules.damage(target, created_hp_before, maxi(0, resolved - created_temp_hp_before))
 	if resolved > 0:
-		_end_damage_broken_spell_effects(target, source_character != null and not source_character.character_id.is_empty(), {"actor_id": source_character.character_id if source_character != null else "", "source_instance_id": str(reaction_decisions.get("damage_source_instance_id", source_character.character_id if source_character != null else "")), "resolved": resolved})
+		_end_damage_broken_spell_effects(target, source_character != null and not source_character.character_id.is_empty(), {"actor_id": source_character.character_id if source_character != null else "", "source_instance_id": str(reaction_decisions.get("damage_source_instance_id", source_character.character_id if source_character != null else "")), "resolved": resolved, "damage_occurrence_id": damage_occurrence_id, "damage_type": damage_type})
 		if source_character != null:
 			var damage_cause := {"actor_id": source_character.character_id, "source_instance_id": str(reaction_decisions.get("damage_source_instance_id", source_character.character_id))}
 			SpellEffects.consume_spell(source_character, "sanctuary", "damage", damage_cause)
@@ -1433,6 +1439,8 @@ static func resolve_damage(target, amount: int, damage_type: String, reaction_de
 	receipt["zero_hp_receipt"] = reaction_decisions.get("zero_hp_receipt", {}).duplicate(true)
 	reaction_decisions.erase("zero_hp_receipt")
 	receipt["zero_hp_aftermath"] = aftermath_receipt
+	if not reaction_reduction.is_empty():
+		receipt["damage_reduction_reaction"] = reaction_reduction.duplicate(true)
 	receipt["replacement_receipts"] = incoming_replacement.receipts + resolved_replacement.receipts
 	receipt["replacement_absorbed"] = int(incoming_replacement.replaced) + int(resolved_replacement.replaced)
 	receipt["absorbed"] += int(receipt["replacement_absorbed"])
@@ -1511,6 +1519,8 @@ static func end_markers_with(target, consequence: String) -> Array[String]:
 static func _end_damage_broken_spell_effects(target, party_damage: bool = true, cause: Dictionary = {}) -> void:
 	if target == null:
 		return
+	var prior_odrs_count := SpellEffects.last_damage_repeat_saves.size()
+	var prior_odrs_last: Dictionary = SpellEffects.last_damage_repeat_saves[prior_odrs_count - 1] if prior_odrs_count > 0 else {}
 	SpellEffects.publish_event(target, {"type": "damage"}.merged(cause, true))
 	for source in SpellEffects.records(target).keys():
 		var record: Dictionary = SpellEffects.records(target)[source]
@@ -1519,16 +1529,31 @@ static func _end_damage_broken_spell_effects(target, party_damage: bool = true, 
 		if bool(record.get("end_on_any_damage", false)) or (party_damage and bool(record.get("end_on_target_damage", false))):
 			SpellEffects.remove(target, str(source), "damage", cause)
 	end_markers_with(target, "ends_on_damage")
-	# Batch 008: a source whose spell declares repeat_save_on_damage repeats its
-	# save each time the holder takes damage (Hideous Laughter, with Advantage).
+	# Batch 008 / CXM-12: mirror SpellEffects on_damage_repeat_save receipts and
+	# only run legacy repeat_save_on_damage for sources not already handled.
 	last_damage_repeat_saves.clear()
+	var handled_repeat_sources: Array[String] = []
+	var after_odrs_count := SpellEffects.last_damage_repeat_saves.size()
+	var start_idx := prior_odrs_count
+	if after_odrs_count < prior_odrs_count or (after_odrs_count > 0 and after_odrs_count == prior_odrs_count and not is_same(SpellEffects.last_damage_repeat_saves[after_odrs_count - 1], prior_odrs_last)):
+		start_idx = 0
+	for idx in range(start_idx, after_odrs_count):
+		var entry: Dictionary = SpellEffects.last_damage_repeat_saves[idx]
+		last_damage_repeat_saves.append(entry)
+		var sid := str(entry.get("source_id", ""))
+		if not sid.is_empty():
+			handled_repeat_sources.append(sid)
 	if not is_alive_entity(target):
 		for source in SpellEffects.records(target).keys():
 			if bool(DataLoader.get_spell(str(SpellEffects.records(target)[source].get("spell_id", ""))).get("end_at_zero_hp", false)):
 				SpellEffects.remove(target, str(source), "zero_hp")
 	if is_alive_entity(target):
 		for source in SpellEffects.records(target).keys():
+			if str(source) in handled_repeat_sources:
+				continue
 			var damaged_record: Dictionary = SpellEffects.records(target).get(source, {})
+			if damaged_record.has("on_damage_repeat_save"):
+				continue
 			var rule: Variant = DataLoader.get_spell(str(damaged_record.get("spell_id", ""))).get("repeat_save_on_damage", null)
 			if rule is Dictionary:
 				var damage_save := resolve_condition_spell_repeat_save(target, str(source), bool(rule.get("advantage", false)))
@@ -1650,16 +1675,253 @@ static func resolve_stunning_strike(attacker: Character, target: Dictionary, dec
 	return {"success": true, "save_total": total, "dc": dc, "stunned": target.get("stunning_strike_stunned", false), "message": "Stunning Strike: %s (%d vs DC %d), until the Monk's next turn." % [outcome, total, dc]}
 
 
-static func resolve_deflect_redirect(monk: Character, target: Dictionary, damage_type: String) -> Dictionary:
-	if monk == null or not monk.has_feature("monk_deflect_attacks") or int(target.get("current_hp", 0)) <= 0 or not monk.spend_focus_points(1):
-		return {"success": false, "damage": 0}
-	var dc := 8 + monk.proficiency_bonus + monk.ability_scores.get_ability_modifier("WIS")
-	var save := BarbarianRules.roll_monster_save(target, "DEX")
+## CXM-18: Shared incoming damage-reduction Reaction window (Monk Deflect Attacks,
+## Goliath Stone's Endurance, and any renamed feature declaring `damage_reduction_reaction`).
+static func _damage_reduction_expands_all_types(target: Character) -> bool:
+	if target == null:
+		return false
+	if not target.get_feature_effects("damage_reduction_expand_types").is_empty():
+		return true
+	for feature in target.features:
+		if not feature is Dictionary:
+			continue
+		if str(feature.get("id", "")) == "monk_deflect_energy":
+			return true
+		for eff in feature.get("effects", []):
+			if eff is Dictionary and str(eff.get("reaction", "")) == "deflect_energy":
+				return true
+	return false
+
+
+static func _default_deflect_redirect_rule() -> Dictionary:
+	return {
+		"focus_cost": 1,
+		"melee_range_feet": 5,
+		"ranged_range_feet": 60,
+		"save_ability": "DEX",
+		"dc_ability": "WIS",
+		"damage_dice_source": "martial_arts_die",
+		"damage_dice_count": 2,
+		"damage_ability": "DEX",
+		"requires_sight": true,
+		"forbid_total_cover": true,
+	}
+
+
+static func _damage_reduction_options_from_features(target: Character) -> Array[Dictionary]:
+	var options: Array[Dictionary] = []
+	if target == null:
+		return options
+	var expands_all := _damage_reduction_expands_all_types(target)
+	for feature in target.features:
+		if not feature is Dictionary:
+			continue
+		var feature_id := str(feature.get("id", ""))
+		var feature_name := str(feature.get("name", feature_id))
+		var has_limited_uses := feature.has("uses_expression") or (feature.has("uses") and str(feature.get("uses_per", "")) in ["long_rest", "short_rest"])
+		var uses_pool := str(feature.get("resource_id", feature_id)) if has_limited_uses else ""
+		for eff in feature.get("effects", []):
+			if not eff is Dictionary:
+				continue
+			var eff_type := str(eff.get("type", ""))
+			if eff_type == "damage_reduction_reaction":
+				var types: Array = []
+				if not expands_all and eff.get("damage_types") is Array:
+					types = eff["damage_types"].duplicate()
+				var decision_key := str(eff.get("decision_key", feature_id))
+				var redirect_spec: Dictionary = eff.get("redirect", {}).duplicate(true) if eff.get("redirect") is Dictionary else {}
+				options.append({
+					"id": feature_id,
+					"feature_id": feature_id,
+					"name": feature_name,
+					"decision_key": decision_key,
+					"dice": str(eff.get("dice", "1d10")),
+					"ability": str(eff.get("ability", "CON")),
+					"add_level": bool(eff.get("add_level", false)),
+					"damage_types": types,
+					"uses_pool": uses_pool,
+					"redirect": redirect_spec,
+				})
+			elif eff_type == "reaction" and str(eff.get("reaction", "")) == "deflect_attacks":
+				options.append({
+					"id": feature_id,
+					"feature_id": feature_id,
+					"name": feature_name,
+					"decision_key": "deflect_attacks",
+					"dice": "1d10",
+					"ability": "DEX",
+					"add_level": true,
+					"damage_types": [] if expands_all else ["bludgeoning", "piercing", "slashing"],
+					"uses_pool": "",
+					"redirect": _default_deflect_redirect_rule(),
+				})
+	return options
+
+
+static func incoming_damage_reduction_options(target: Character, damage_type: String, has_physical_additional: bool = false) -> Array[Dictionary]:
+	var eligible: Array[Dictionary] = []
+	if target == null or not target.is_alive or not target.reaction_available or is_incapacitated(target):
+		return eligible
+	var normalized_type := damage_type.to_lower()
+	for option in _damage_reduction_options_from_features(target):
+		var uses_pool := str(option.get("uses_pool", ""))
+		if not uses_pool.is_empty() and int(target.feature_uses.get(uses_pool, 0)) <= 0:
+			continue
+		var allowed_types: Array = option.get("damage_types", [])
+		if not allowed_types.is_empty():
+			var matches_type := normalized_type in allowed_types
+			if not matches_type and has_physical_additional:
+				matches_type = allowed_types.any(func(t): return str(t) in ["bludgeoning", "piercing", "slashing"])
+			if not matches_type:
+				continue
+		eligible.append(option)
+	return eligible
+
+
+static func _damage_reduction_decision_matches(option: Dictionary, reaction_decisions: Dictionary) -> bool:
+	var generic: Variant = reaction_decisions.get("damage_reduction_reaction", null)
+	if generic is bool and generic:
+		return true
+	if generic is String and (generic == str(option.get("id", "")) or generic == str(option.get("feature_id", "")) or generic == str(option.get("decision_key", ""))):
+		return true
+	if generic is Dictionary and not generic.is_empty():
+		var wanted := str(generic.get("feature_id", generic.get("id", "")))
+		if wanted.is_empty() or wanted == str(option.get("id", "")) or wanted == str(option.get("feature_id", "")) or wanted == str(option.get("decision_key", "")):
+			return true
+	var dkey := str(option.get("decision_key", ""))
+	if not dkey.is_empty() and bool(reaction_decisions.get(dkey, false)):
+		return true
+	var fid := str(option.get("feature_id", ""))
+	if not fid.is_empty() and bool(reaction_decisions.get(fid, false)):
+		return true
+	if fid == "goliath_stones_endurance" and bool(reaction_decisions.get("stones_endurance", false)):
+		return true
+	return false
+
+
+static func apply_damage_reduction_reaction(target: Character, rolled_damage: int, damage_type: String, reaction_decisions: Dictionary, has_physical_additional: bool = false) -> Dictionary:
+	var options := incoming_damage_reduction_options(target, damage_type, has_physical_additional)
+	if options.is_empty():
+		return {"applied": false, "before": rolled_damage, "after": rolled_damage, "prevented": 0, "reduced_to_zero": false, "can_redirect": false}
+	var chosen: Dictionary = {}
+	for option in options:
+		if _damage_reduction_decision_matches(option, reaction_decisions):
+			chosen = option
+			break
+	if chosen.is_empty():
+		return {"applied": false, "before": rolled_damage, "after": rolled_damage, "prevented": 0, "reduced_to_zero": false, "can_redirect": false}
+	target.reaction_available = false
+	var uses_pool := str(chosen.get("uses_pool", ""))
+	if not uses_pool.is_empty():
+		target.feature_uses[uses_pool] = maxi(0, int(target.feature_uses.get(uses_pool, 0)) - 1)
+	var die_roll := Dice.parse_dice_string(str(chosen.get("dice", "1d10")), {}, target)
+	var ability_mod := target.ability_scores.get_ability_modifier(str(chosen.get("ability", "DEX"))) if not str(chosen.get("ability", "")).is_empty() else 0
+	var level_bonus := target.level if bool(chosen.get("add_level", false)) else 0
+	var reduction := maxi(0, die_roll + ability_mod + level_bonus)
+	var after := maxi(0, rolled_damage - reduction)
+	var prevented := mini(rolled_damage, reduction)
+	var redirect_rule: Dictionary = chosen.get("redirect", {})
+	var can_redirect := after == 0 and not redirect_rule.is_empty()
+	var label := str(chosen.get("name", "Damage Reduction"))
+	return {
+		"applied": true,
+		"feature_id": str(chosen.get("feature_id", "")),
+		"decision_key": str(chosen.get("decision_key", "")),
+		"name": label,
+		"dice_roll": die_roll,
+		"ability_mod": ability_mod,
+		"level_bonus": level_bonus,
+		"reduction": reduction,
+		"prevented": prevented,
+		"before": rolled_damage,
+		"after": after,
+		"reduced_to_zero": after == 0,
+		"can_redirect": can_redirect,
+		"redirect_rule": redirect_rule.duplicate(true),
+		"message": "%s uses %s to reduce damage by %d. " % [target.character_name, label, prevented],
+	}
+
+
+static func resolve_damage_redirect(actor: Character, target, damage_type: String, rule: Dictionary, context: Dictionary = {}) -> Dictionary:
+	if actor == null or target == null or rule.is_empty():
+		return {"success": false, "damage": 0, "refused": true, "reason": "unavailable", "message": "Damage redirection is unavailable."}
+	if context.has("reduced_to_zero") and not bool(context["reduced_to_zero"]):
+		return {"success": false, "damage": 0, "refused": true, "reason": "not_reduced_to_zero", "message": "Damage must be reduced to 0 before redirecting."}
+	if context.has("remaining_damage") and int(context["remaining_damage"]) > 0:
+		return {"success": false, "damage": 0, "refused": true, "reason": "not_reduced_to_zero", "message": "Damage must be reduced to 0 before redirecting."}
+	if not is_alive_entity(target):
+		return {"success": false, "damage": 0, "refused": true, "reason": "target_not_alive", "message": "Redirect target must be alive."}
+	var is_ranged := bool(context.get("is_ranged", int(context.get("attack_range", 1)) > 1))
+	var max_range_feet := int(rule.get("ranged_range_feet", 60)) if is_ranged else int(rule.get("melee_range_feet", 5))
+	var distance_feet := -1
+	if context.has("distance_feet"):
+		distance_feet = int(context["distance_feet"])
+	elif context.has("origin") and context.has("target_position"):
+		distance_feet = HexUtils.get_distance(context["origin"], context["target_position"]) * 5
+	if distance_feet >= 0 and distance_feet > max_range_feet:
+		return {"success": false, "damage": 0, "refused": true, "reason": "out_of_range", "message": "Redirect target is beyond %d feet." % max_range_feet}
+	var grid: HexGrid = context.get("grid", null) as HexGrid
+	var origin: Vector2i = context.get("origin", Vector2i.ZERO)
+	var target_pos: Vector2i = context.get("target_position", target.get("hex_position", Vector2i.ZERO) if target is Dictionary else Vector2i.ZERO)
+	if bool(rule.get("forbid_total_cover", true)):
+		if bool(context.get("total_cover", false)) or (grid != null and CoverRules.blocks_target(origin, target_pos, grid, CoverRules.source_plane(actor, grid))):
+			return {"success": false, "damage": 0, "refused": true, "reason": "total_cover", "message": "Redirect target has Total Cover."}
+	if bool(rule.get("requires_sight", true)):
+		if (context.has("can_see") and not bool(context["can_see"])) or (grid != null and not CombatPerception.can_see_target(actor, target, origin, target_pos, grid)):
+			return {"success": false, "damage": 0, "refused": true, "reason": "not_visible", "message": "Redirect target must be visible."}
+	var focus_cost := int(rule.get("focus_cost", 1))
+	if focus_cost > 0 and not actor.spend_focus_points(focus_cost):
+		return {"success": false, "damage": 0, "refused": true, "reason": "insufficient_focus", "message": "Not enough Focus Points to redirect."}
+	var dc_ability := str(rule.get("dc_ability", "WIS"))
+	var dc := 8 + actor.proficiency_bonus + actor.ability_scores.get_ability_modifier(dc_ability)
+	var save_ability := str(rule.get("save_ability", "DEX"))
+	var save := 0
+	var cover_bonus := 0
+	if grid != null and save_ability == "DEX":
+		var deg := CoverRules.degree(origin, target_pos, grid, CoverRules.source_plane(actor, grid))
+		cover_bonus = 2 if deg == 1 else (5 if deg == 2 else 0)
+	if target is Character:
+		save = target.saving_throw_to_dc(save_ability, dc) + cover_bonus
+	elif target is Dictionary:
+		save = BarbarianRules.roll_monster_save(target, save_ability) + cover_bonus
 	var rolled := 0
 	if save < dc:
-		rolled = maxi(0, Dice.parse_dice_string(monk.get_martial_arts_die()) + Dice.parse_dice_string(monk.get_martial_arts_die()) + monk.ability_scores.get_ability_modifier("DEX"))
-	var damage := int(resolve_damage(target, rolled, damage_type, {}, false, false, monk)["damage"])
-	return {"success": true, "damage": damage, "message": "Deflect Attacks redirects %d %s damage to %s (DEX %d vs DC %d)." % [damage, damage_type, target.get("name", "target"), save, dc]}
+		var dice_count := maxi(1, int(rule.get("damage_dice_count", 2)))
+		var die_expr := actor.get_martial_arts_die() if str(rule.get("damage_dice_source", "martial_arts_die")) == "martial_arts_die" else str(rule.get("damage_die", "1d6"))
+		for _i in dice_count:
+			rolled += Dice.parse_dice_string(die_expr, {}, actor)
+		var dmg_ability := str(rule.get("damage_ability", "DEX"))
+		if not dmg_ability.is_empty():
+			rolled += actor.ability_scores.get_ability_modifier(dmg_ability)
+		rolled = maxi(0, rolled)
+	var settlement := resolve_damage(target, rolled, damage_type, {}, false, false, actor) if rolled > 0 else {"damage": 0, "resolved": 0}
+	var damage := int(settlement.get("damage", 0))
+	var target_name: String = target.character_name if target is Character else str(target.get("name", "target"))
+	return {
+		"success": true,
+		"damage": damage,
+		"rolled": rolled,
+		"damage_type": damage_type,
+		"save_total": save,
+		"dc": dc,
+		"saved": save >= dc,
+		"focus_spent": focus_cost,
+		"message": "Deflect Attacks redirects %d %s damage to %s (%s %d vs DC %d)." % [damage, damage_type, target_name, save_ability, save, dc],
+	}
+
+
+static func resolve_deflect_redirect(monk: Character, target, damage_type: String, context: Dictionary = {}) -> Dictionary:
+	if monk == null or target == null:
+		return {"success": false, "damage": 0, "refused": true}
+	var rule: Dictionary = context.get("redirect_rule", {}) if context.get("redirect_rule") is Dictionary else {}
+	if rule.is_empty():
+		for option in _damage_reduction_options_from_features(monk):
+			if not option.get("redirect", {}).is_empty():
+				rule = option["redirect"]
+				break
+	if rule.is_empty():
+		return {"success": false, "damage": 0, "refused": true, "reason": "no_redirect_feature"}
+	return resolve_damage_redirect(monk, target, damage_type, rule, context)
 
 
 ## Costs belong to the validated command, not to individual strikes.
@@ -2590,14 +2852,26 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 		target_missing_hp_before_hit = int(target_entity.get("current_hp", 0)) < int(target_entity.get("max_hp", 0))
 	var mitigation: Array[Dictionary] = []
 	var deflected := false
+	var damage_reduction_receipt := {}
+	var deflect_redirect_receipt := {}
 	var has_physical_additional := additional_damage_packets.any(func(entry: Dictionary) -> bool: return str(entry["packet"].get("type", "")) in ["bludgeoning", "piercing", "slashing"])
-	if target_entity is Character and target_entity.is_alive and not target_entity.has_condition("stunned") and not target_entity.has_condition("paralyzed") and target_entity.reaction_available and target_entity.has_feature("monk_deflect_attacks") and (damage_type in ["bludgeoning", "piercing", "slashing"] or has_physical_additional or target_entity.has_feature("monk_deflect_energy")) and bool(reaction_decisions.get("deflect_attacks", false)):
-		target_entity.reaction_available = false
-		var reduction: int = Dice.roll(10) + target_entity.ability_scores.get_ability_modifier("DEX") + target_entity.level
-		damage_roll = maxi(0, damage_roll - reduction)
-		deflected = damage_roll == 0
-		mitigation.append({"label": "Deflect Attacks", "from": rolled_damage, "to": damage_roll})
-		reaction_msg += "%s deflects %d damage. " % [target_entity.character_name, mini(rolled_damage, reduction)]
+	if target_entity is Character:
+		damage_reduction_receipt = apply_damage_reduction_reaction(target_entity, damage_roll, damage_type, reaction_decisions, has_physical_additional)
+		if bool(damage_reduction_receipt.get("applied", false)):
+			damage_roll = int(damage_reduction_receipt["after"])
+			deflected = bool(damage_reduction_receipt.get("reduced_to_zero", false)) and not damage_reduction_receipt.get("redirect_rule", {}).is_empty()
+			mitigation.append({"label": str(damage_reduction_receipt.get("name", "Deflect Attacks")), "from": rolled_damage, "to": damage_roll})
+			reaction_msg += str(damage_reduction_receipt.get("message", ""))
+			if reaction_decisions.has("deflect_redirect") and reaction_decisions["deflect_redirect"] is Dictionary:
+				var redir_req: Dictionary = reaction_decisions["deflect_redirect"].duplicate(false)
+				redir_req["reduced_to_zero"] = bool(damage_reduction_receipt.get("reduced_to_zero", false))
+				redir_req["remaining_damage"] = damage_roll
+				redir_req["redirect_rule"] = damage_reduction_receipt.get("redirect_rule", {})
+				if not redir_req.has("is_ranged"):
+					redir_req["is_ranged"] = not _is_melee_weapon_attack(weapon_data)
+				deflect_redirect_receipt = resolve_deflect_redirect(target_entity, redir_req.get("target"), damage_type, redir_req)
+				if bool(deflect_redirect_receipt.get("success", false)):
+					reaction_msg += str(deflect_redirect_receipt.get("message", "")) + " "
 	# Uncanny Dodge Reaction
 	if target_entity is Character and target_entity.reaction_available and (target_entity.has_feature("uncanny_dodge") or target_entity.has_feature("rogue_uncanny_dodge")) and _reaction_accepted("uncanny_dodge", reaction_decisions):
 		target_entity.reaction_available = false
@@ -2613,6 +2887,7 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 	var remaining_additional_after_reactions := maxi(0, damage_roll - weapon_component_after_reactions)
 	var bypass_weapon_resistance := ClassProgression.has_epic_boon(attacker, "irresistible_offense") and damage_type in ["bludgeoning", "piercing", "slashing"]
 	var weapon_damage_decisions := reaction_decisions.duplicate()
+	weapon_damage_decisions["_damage_reduction_reaction_checked"] = true
 	weapon_damage_decisions["damage_is_critical"] = bool(attack_result["is_crit"])
 	if weapon_data.get("zero_hp_aftermath") is Dictionary:
 		weapon_damage_decisions["zero_hp_aftermath"] = weapon_data["zero_hp_aftermath"]
@@ -2683,7 +2958,10 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 		"ward_remaining_hp": int(weapon_settlement.get("ward_remaining_hp", 0)),
 		"ward_projected": bool(weapon_settlement.get("ward_projected", false)),
 		"damage_type": damage_type,
+		"damage_occurrence_id": damage_occurrence_id,
 		"deflected": deflected,
+		"damage_reduction_reaction": damage_reduction_receipt,
+		"deflect_redirect": deflect_redirect_receipt,
 		"attack_roll": attack_result["total"],
 		"target_ac": target_ac,
 		"bardic_bonus": bardic_bonus,
@@ -2755,14 +3033,36 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 	if sundering_bonus:
 		result["sundering_bonus"] = 5
 
-	# Divine Smite trigger wiring
-	var is_melee_hit: bool = _is_melee_weapon_attack(weapon_data)
-	var target_alive: bool = (target_entity is Character and target_entity.is_alive) or (target_entity is Dictionary and int(target_entity.get("current_hp", 0)) > 0)
-	var smite_spell: Dictionary = DataLoader.get_spell("divine_smite")
-	var can_smite: bool = is_melee_hit and target_alive and attacker is Character and not attacker.untrained_worn_armor() and attacker.has_feature("paladin_paladins_smite") and not is_incapacitated(attacker) and not attacker.has_condition("raging") and DruidRules.can_cast_spell(attacker, smite_spell) and (attacker.has_free_spell_cast("divine_smite") or get_spell_slot_level(attacker, smite_spell) > 0)
+	# CXM-15: Generic post-hit cast & post-hit rider trigger wiring
+	var eligible_post_hit: Array[String] = eligible_post_hit_spells(attacker, target_entity, weapon_data, result)
+	var can_smite: bool = "divine_smite" in eligible_post_hit
+	result["eligible_post_hit_spells"] = eligible_post_hit
 	result["can_divine_smite"] = can_smite
 	result["divine_smite_eligible"] = can_smite
-	if can_smite and reaction_decisions.has("divine_smite") and reaction_decisions["divine_smite"] != null:
+	var post_hit_ctx := {
+		"hit": true,
+		"crit": bool(attack_result["is_crit"]),
+		"attacker": attacker,
+		"target": target_entity,
+		"weapon_data": weapon_data,
+		"damage_occurrence_id": damage_occurrence_id,
+	}
+	if reaction_decisions.has("post_hit_cast") and reaction_decisions["post_hit_cast"] != null:
+		var ph_decision = reaction_decisions["post_hit_cast"]
+		if ph_decision is Callable:
+			ph_decision = ph_decision.call(attacker, target_entity, result)
+		if ph_decision is Dictionary and not ph_decision.is_empty():
+			var ph_spell: Dictionary = ph_decision["spell"] if ph_decision.get("spell") is Dictionary else DataLoader.get_spell(str(ph_decision.get("spell_id", "")))
+			var ph_reactions: Dictionary = ph_decision.get("reactions", reaction_decisions)
+			var ph_observers: Array = ph_decision.get("observers", [])
+			var ph_res := resolve_post_hit_cast(attacker, target_entity, ph_spell, post_hit_ctx, ph_decision, ph_reactions, ph_observers)
+			result["post_hit_cast"] = ph_res
+			if str(ph_spell.get("id", "")) == "divine_smite":
+				result["divine_smite"] = ph_res
+			if bool(ph_res.get("success", false)):
+				_merge_post_hit_damage(result, target_entity, ph_res, str(ph_spell.get("name", "Post-Hit Spell")))
+	elif can_smite and reaction_decisions.has("divine_smite") and reaction_decisions["divine_smite"] != null:
+		var smite_spell: Dictionary = DataLoader.get_spell("divine_smite")
 		var smite_decision = reaction_decisions["divine_smite"]
 		if smite_decision is Callable:
 			smite_decision = smite_decision.call(attacker, target_entity, result)
@@ -2771,28 +3071,39 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 			var slot_level: int = 1 if free_cast else get_spell_slot_level(attacker, smite_spell)
 			smite_decision = {"free_cast": free_cast, "slot_level": slot_level}
 		if smite_decision is Dictionary and not smite_decision.is_empty():
-			var slot_lvl: int = int(smite_decision.get("slot_level", 1))
-			var is_free: bool = bool(smite_decision.get("free_cast", false))
 			var smite_reactions: Dictionary = smite_decision.get("reactions", {}) if smite_decision.has("reactions") else reaction_decisions
-			smite_reactions["weapon_damage_profile"] = weapon_data
-			var smite_res := resolve_divine_smite(attacker, target_entity, slot_lvl, is_free, bool(attack_result["is_crit"]), smite_reactions)
+			var smite_res := resolve_post_hit_cast(attacker, target_entity, smite_spell, post_hit_ctx, smite_decision, smite_reactions)
 			result["divine_smite"] = smite_res
+			result["post_hit_cast"] = smite_res
 			if smite_res.get("success", false):
-				var added_dmg: int = int(smite_res.get("damage", 0))
-				result["damage"] = int(result.get("damage", 0)) + added_dmg
-				var detail: Dictionary = result.get("activity_damage", {})
-				for term in smite_res.get("activity_damage", {}).get("dice_terms", []):
-					var labeled: Dictionary = term.duplicate(true)
-					labeled["label"] = "Divine Smite — " + str(labeled.get("label", "d8"))
-					detail.get_or_add("dice_terms", []).append(labeled)
-				for field in ["rolled_total", "resolved_total", "applied"]:
-					detail[field] = int(detail.get(field, 0)) + int(smite_res.get("activity_damage", {}).get(field, added_dmg))
-				detail["final_total"] = detail["rolled_total"]
-				detail.get_or_add("mitigation", []).append_array(smite_res.get("activity_damage", {}).get("mitigation", []))
-				result.get_or_add("damage_components", []).append({"label": "Divine Smite", "value": added_dmg, "type": "radiant", "formula": smite_res.get("damage_formula", "")})
-				if added_dmg > 0:
-					ClericRules.clear_turning_after_damage(target_entity)
-				result["message"] = str(result.get("message", "")) + " " + str(smite_res.get("message", ""))
+				_merge_post_hit_damage(result, target_entity, smite_res, str(smite_spell.get("name", "Divine Smite")))
+	if reaction_decisions.has("post_hit_rider") and reaction_decisions["post_hit_rider"] != null:
+		var rider_decision = reaction_decisions["post_hit_rider"]
+		if rider_decision is Callable:
+			rider_decision = rider_decision.call(attacker, target_entity, result)
+		if rider_decision is Dictionary and not rider_decision.is_empty():
+			var rider_spec: Dictionary = rider_decision.get("spec", {})
+			var rider_res := resolve_post_hit_rider(attacker, target_entity, rider_spec, post_hit_ctx, rider_decision)
+			result["post_hit_rider"] = rider_res
+			if bool(rider_res.get("success", false)):
+				_merge_post_hit_damage(result, target_entity, rider_res, str(rider_spec.get("name", "Post-Hit Rider")))
+	elif reaction_decisions.has("eldritch_smite") and reaction_decisions["eldritch_smite"] != null:
+		var es_decision = reaction_decisions["eldritch_smite"]
+		if es_decision is Callable:
+			es_decision = es_decision.call(attacker, target_entity, result)
+		var es_slot := -1
+		var want_es := false
+		if es_decision is bool and es_decision:
+			want_es = true
+		elif es_decision is Dictionary and not es_decision.is_empty():
+			want_es = true
+			es_slot = int(es_decision.get("slot_level", -1))
+		if want_es:
+			var es_res := WarlockRules.resolve_eldritch_smite(attacker, target_entity, es_slot, post_hit_ctx)
+			result["eldritch_smite"] = es_res
+			result["post_hit_rider"] = es_res
+			if bool(es_res.get("success", false)):
+				_merge_post_hit_damage(result, target_entity, es_res, str(es_res.get("name", "Eldritch Smite")))
 	_record_attack_history(reaction_decisions, attacker, target_entity)
 	var attack_event := {"type": "attack", "actor_id": SpellEffects.caster_id(attacker), "recipient_id": SpellEffects.caster_id(target_entity) if target_entity is Character else str(target_entity.get("id", "")) if target_entity is Dictionary else "", "action": "attack", "weapon_id": str(weapon_data.get("id", "")), "hit": bool(result.get("hit", false))}
 	SpellEffects.publish_event(attacker, attack_event)
@@ -2941,81 +3252,306 @@ static func _critical_dice_formula(formula: String) -> String:
 	return "+".join(terms) if not terms.is_empty() else "0"
 
 
-## Apply Divine Smite after a confirmed melee hit; the caller owns its prompt.
-static func resolve_divine_smite(caster: Character, target_entity, slot_level: int = 0, free_cast: bool = false, critical: bool = false, reaction_decisions: Dictionary = {}, reaction_observers: Array = []) -> Dictionary:
-	if caster == null or not caster.has_feature("paladin_paladins_smite") or target_entity == null:
-		return {"success": false, "damage": 0, "message": "Divine Smite is unavailable."}
-	var spell_data := DataLoader.get_spell("divine_smite")
-	if spell_data.is_empty():
-		return {"success": false, "damage": 0, "message": "Divine Smite has no spell record."}
+static func _merge_post_hit_damage(result: Dictionary, target_entity, post_hit_res: Dictionary, label: String) -> void:
+	var added_dmg: int = int(post_hit_res.get("damage", 0))
+	if added_dmg > 0:
+		result["damage"] = int(result.get("damage", 0)) + added_dmg
+		ClericRules.clear_turning_after_damage(target_entity)
+	var detail: Dictionary = result.get("activity_damage", {})
+	var ph_detail: Dictionary = post_hit_res.get("activity_damage", {})
+	if not ph_detail.is_empty():
+		for term in ph_detail.get("dice_terms", []):
+			var labeled: Dictionary = term.duplicate(true)
+			labeled["label"] = "%s — %s" % [label, str(labeled.get("label", "d8"))]
+			detail.get_or_add("dice_terms", []).append(labeled)
+		for field in ["rolled_total", "resolved_total", "applied"]:
+			detail[field] = int(detail.get(field, 0)) + int(ph_detail.get(field, added_dmg))
+		detail["final_total"] = int(detail.get("rolled_total", 0))
+		detail.get_or_add("mitigation", []).append_array(ph_detail.get("mitigation", []))
+	var dmg_type := str(post_hit_res.get("damage_type", ""))
+	if added_dmg > 0 or not dmg_type.is_empty():
+		result.get_or_add("damage_components", []).append({
+			"label": label,
+			"value": added_dmg,
+			"type": dmg_type,
+			"formula": str(post_hit_res.get("damage_formula", "")),
+			"hit_occurrence_id": result.get("damage_occurrence_id", 0),
+			"critical": bool(result.get("crit", false)),
+		})
+	result["message"] = str(result.get("message", "")) + " " + str(post_hit_res.get("message", ""))
+
+
+## CXM-15: Check whether an attack's weapon profile satisfies a post-hit attack kind.
+static func post_hit_attack_qualifies(attacker: Character, weapon_data: Dictionary, attack_kind: String) -> bool:
+	match attack_kind:
+		"melee_or_unarmed":
+			return _is_melee_weapon_attack(weapon_data)
+		"weapon":
+			if str(weapon_data.get("id", "")) == "unarmed_strike":
+				return false
+			return str(weapon_data.get("type", "")) == "weapon" or not str(weapon_data.get("damage", "")).is_empty()
+		"pact_weapon":
+			return attacker != null and WarlockRules.is_pact_weapon(attacker, weapon_data)
+	return false
+
+
+## CXM-15: Return every shared post-hit spell the attacker can cast on this qualifying hit.
+static func eligible_post_hit_spells(attacker: Character, target_entity, weapon_data: Dictionary, hit_result: Dictionary) -> Array[String]:
+	var ids: Array[String] = []
+	if attacker == null or not bool(hit_result.get("hit", false)) or not is_alive_entity(target_entity):
+		return ids
+	if attacker.untrained_worn_armor() or is_incapacitated(attacker) or attacker.has_condition("raging"):
+		return ids
+	var candidate_ids: Array[String] = []
+	for sid in SpellPermissionRules.spell_ids(attacker):
+		if sid not in candidate_ids:
+			candidate_ids.append(sid)
+	for sid in attacker.known_spells:
+		if sid not in candidate_ids:
+			candidate_ids.append(sid)
+	for spell_id in candidate_ids:
+		var spell := DataLoader.get_spell(spell_id)
+		if not SharedSpell.uses(spell) or not SharedSpell.is_post_hit_cast(spell) or not SpellSupport.is_available(spell):
+			continue
+		var rule := SharedSpell.post_hit_rule(spell)
+		if not post_hit_attack_qualifies(attacker, weapon_data, str(rule.get("attack", ""))):
+			continue
+		if not DruidRules.can_cast_spell(attacker, spell):
+			continue
+		if not attacker.inventory.has_required_spell_component(spell, attacker.class_id):
+			continue
+		var slot_pool := str(rule.get("slot_pool", "any"))
+		var has_payment := attacker.has_free_spell_cast(spell_id)
+		if not has_payment:
+			if slot_pool == "pact":
+				has_payment = SpellSlotRules.available(attacker, maxi(1, int(spell.get("level", 1))), "pact")
+			else:
+				has_payment = get_spell_slot_level(attacker, spell) > 0
+		if has_payment:
+			ids.append(spell_id)
+	return ids
+
+
+static func _spend_pact_slot(caster: Character, min_level: int, requested_level: int = -1) -> int:
+	if caster == null:
+		return 0
+	if requested_level >= min_level and SpellSlotRules.remaining(caster, "pact", requested_level) > 0:
+		if SpellSlotRules.spend(caster, "pact", requested_level):
+			return requested_level
+		return 0
+	if requested_level > 0 and requested_level < min_level:
+		return 0
+	for lvl in range(maxi(1, min_level), 10):
+		if SpellSlotRules.remaining(caster, "pact", lvl) > 0:
+			if SpellSlotRules.spend(caster, "pact", lvl):
+				return lvl
+	return 0
+
+
+## CXM-15: Generic data-driven post-hit spell cast (Divine/Searing/Shining Smite,
+## Ensnaring Strike, and any renamed SharedSpell with post_hit_cast / after_hit).
+static func resolve_post_hit_cast(caster: Character, target_entity, spell_data: Dictionary, hit_context: Dictionary, payment: Dictionary = {}, reaction_decisions: Dictionary = {}, reaction_observers: Array = []) -> Dictionary:
+	if caster == null or target_entity == null or spell_data.is_empty():
+		return {"success": false, "damage": 0, "refused": true, "message": "Post-hit cast requires a caster, target, and spell."}
+	if not SharedSpell.uses(spell_data) or not SharedSpell.is_post_hit_cast(spell_data):
+		return {"success": false, "damage": 0, "refused": true, "message": "%s is not a shared post-hit spell." % str(spell_data.get("name", "This spell"))}
+	if not SharedSpell.content_error(spell_data).is_empty():
+		return {"success": false, "damage": 0, "refused": true, "message": SharedSpell.content_error(spell_data)}
+	if not bool(hit_context.get("hit", false)):
+		return {"success": false, "damage": 0, "refused": true, "reason": "no_qualifying_hit", "message": "%s requires a qualifying hit." % str(spell_data.get("name", "This spell"))}
+	if hit_context.has("attacker") and hit_context["attacker"] != caster:
+		return {"success": false, "damage": 0, "refused": true, "reason": "wrong_attacker", "message": "%s can only be cast on your own hit." % str(spell_data.get("name", "This spell"))}
+	if hit_context.has("target") and not is_same(hit_context["target"], target_entity):
+		return {"success": false, "damage": 0, "refused": true, "reason": "wrong_target", "message": "%s must target the creature you hit." % str(spell_data.get("name", "This spell"))}
+	var rule := SharedSpell.post_hit_rule(spell_data)
+	var weapon_data: Dictionary = hit_context.get("weapon_data", {}) if hit_context.get("weapon_data") is Dictionary else {}
+	if not weapon_data.is_empty() and not post_hit_attack_qualifies(caster, weapon_data, str(rule.get("attack", ""))):
+		return {"success": false, "damage": 0, "refused": true, "reason": "non_qualifying_attack", "message": "%s cannot be cast after this attack type." % str(spell_data.get("name", "This spell"))}
 	if is_incapacitated(caster) or caster.untrained_worn_armor() or caster.has_condition("raging") or not DruidRules.can_cast_spell(caster, spell_data):
-		return {"success": false, "damage": 0, "message": "You cannot cast Divine Smite in this state."}
+		return {"success": false, "damage": 0, "refused": true, "message": "You cannot cast %s in this state." % str(spell_data.get("name", "this spell"))}
 	if not caster.inventory.has_required_spell_component(spell_data, caster.class_id):
-		return {"success": false, "damage": 0, "message": "Divine Smite's components are unavailable."}
-	var bounded_level := 1
+		return {"success": false, "damage": 0, "refused": true, "message": "%s's components are unavailable." % str(spell_data.get("name", "This spell"))}
+
+	var spell_id := str(spell_data.get("id", ""))
+	var min_level := maxi(1, int(spell_data.get("level", 1)))
+	var requested_slot := int(payment.get("slot_level", 0))
+	var is_free := bool(payment.get("free_cast", false))
+	var already_paid := bool(payment.get("already_paid", false))
+	var slot_pool := str(payment.get("slot_pool", rule.get("slot_pool", "any")))
+	var bounded_level := maxi(min_level, requested_slot) if requested_slot > 0 else min_level
 	var incoming_slot_spent := false
-	if free_cast:
-		if not caster.spend_free_spell_cast("divine_smite"):
-			return {"success": false, "damage": 0, "message": "No free Divine Smite cast remains before a Long Rest."}
+
+	if already_paid:
+		bounded_level = maxi(min_level, requested_slot)
+	elif is_free:
+		if not caster.spend_free_spell_cast(spell_id):
+			return {"success": false, "damage": 0, "refused": true, "reason": "no_free_cast", "message": "No free %s cast remains before a Long Rest." % str(spell_data.get("name", spell_id))}
+		bounded_level = min_level
+	elif slot_pool == "pact":
+		var pact_level := _spend_pact_slot(caster, min_level, requested_slot if requested_slot > 0 else -1)
+		if pact_level <= 0:
+			return {"success": false, "damage": 0, "refused": true, "reason": "no_pact_slot", "message": "No Pact Magic spell slots remain for %s." % str(spell_data.get("name", spell_id))}
+		bounded_level = pact_level
+		incoming_slot_spent = true
 	else:
-		var slot_result := spend_spell_slot(caster, spell_data, slot_level)
+		var slot_result := spend_spell_slot(caster, spell_data, requested_slot)
 		if not slot_result.get("success", false):
-			return {"success": false, "damage": 0, "message": slot_result.get("message", "No spell slots remain for Divine Smite.")}
-		bounded_level = int(slot_result.get("slot_level", 1))
+			return {"success": false, "damage": 0, "refused": true, "reason": "no_slot", "message": str(slot_result.get("message", "No spell slots remain."))}
+		bounded_level = int(slot_result.get("slot_level", min_level))
 		incoming_slot_spent = not bool(slot_result.get("slot_recalled", false))
-	var damage_formula := str(spell_data.get("damage", "2d8"))
-	var dice_parts := damage_formula.to_lower().split("d", false, 1)
-	var dice_count := int(dice_parts[0]) if dice_parts.size() == 2 and dice_parts[0].is_valid_int() else 2
-	var upcast_data: Dictionary = spell_data.get("upcast", {})
-	dice_count += maxi(0, bounded_level - int(spell_data.get("level", 1))) * int(upcast_data.get("extra_dice_per_level", 1))
-	var creature_types: Array = spell_data.get("bonus_damage_creature_types", [])
-	var creature_type := str(target_entity.get("creature_type", "")) if target_entity is Dictionary else ""
-	if creature_type in creature_types:
-		dice_count += int(spell_data.get("bonus_damage_dice", 1))
-	var damage_type := str(spell_data.get("damage_type", "radiant"))
-	# Use the shared spell interruption boundary; the caller already confirmed a hit.
-	var cast := SpellResolutionContext.new()
-	cast.caster = caster
-	cast.target = target_entity
-	cast.spell = spell_data
-	cast.slot_level = bounded_level
-	cast.decisions = reaction_decisions
-	cast.observers = reaction_observers
-	cast.incoming_slot_spent = incoming_slot_spent
-	cast.incoming_slot_key = str(bounded_level)
-	SpellEffects.consume_spell(caster, "sanctuary", "cast", {"actor_id": SpellEffects.caster_id(caster), "spell_id": str(cast.spell.get("id", ""))})
-	SpellEffects.consume_spell(caster, "invisibility", "cast", {"actor_id": SpellEffects.caster_id(caster), "spell_id": str(cast.spell.get("id", ""))})
-	var interruption := SpellResolver._resolve_counterspell(cast)
-	if not interruption.is_empty():
-		interruption["cast_committed"] = true
-		return interruption
-	if critical:
+
+	var critical := bool(hit_context.get("crit", hit_context.get("critical", false)))
+	var cast_spell: Dictionary = spell_data.duplicate(true)
+	cast_spell["_after_hit_paid"] = true
+	cast_spell["_post_hit_paid"] = true
+	cast_spell["_selected_spell_slot_level"] = bounded_level
+	cast_spell["_incoming_slot_spent"] = incoming_slot_spent
+	if SpellEffects.manages(cast_spell) and not cast_spell.has("_effect_cast"):
+		cast_spell["_effect_cast"] = SpellEffects.begin_cast(caster, cast_spell)
+		cast_spell["_effect_cast"]["cast_level"] = bounded_level
+
+	var cast_decisions: Dictionary = reaction_decisions.duplicate()
+	cast_decisions["post_hit_critical"] = critical
+	cast_decisions["damage_is_critical"] = critical
+	if not weapon_data.is_empty():
+		cast_decisions["weapon_damage_profile"] = weapon_data
+	if hit_context.has("damage_occurrence_id"):
+		cast_decisions["hit_occurrence_id"] = hit_context["damage_occurrence_id"]
+
+	var res := resolve_spell(caster, target_entity, cast_spell, false, cast_decisions, reaction_observers, bounded_level, 0)
+	res["cast_committed"] = true
+	res["post_hit_cast"] = true
+	res["spell_id"] = spell_id
+	res["slot_level"] = bounded_level
+	res["free_cast"] = is_free
+	res["critical"] = critical
+	res["hit_occurrence_id"] = hit_context.get("damage_occurrence_id", 0)
+	if not res.has("damage_type"):
+		res["damage_type"] = str(spell_data.get("damage_type", ""))
+	if not res.has("damage_formula") and spell_data.has("damage"):
+		res["damage_formula"] = SharedSpell.post_hit_damage_formula(caster, target_entity, spell_data, bounded_level, critical and bool(rule.get("joins_hit", true)))
+	return res
+
+
+## CXM-15: Generic data-driven post-hit feature rider (Pact-slot-only Eldritch Smite
+## and any renamed feature declaring `post_hit_rider`).
+static func resolve_post_hit_rider(attacker: Character, target_entity, rider_spec: Dictionary, hit_context: Dictionary = {}, payment: Dictionary = {}) -> Dictionary:
+	if attacker == null or target_entity == null or rider_spec.is_empty():
+		return {"success": false, "damage": 0, "refused": true, "message": "Post-hit rider is unavailable."}
+	var label := str(rider_spec.get("name", "Post-Hit Rider"))
+	if not hit_context.is_empty():
+		if not bool(hit_context.get("hit", false)):
+			return {"success": false, "damage": 0, "refused": true, "reason": "no_qualifying_hit", "message": "%s requires a qualifying hit." % label}
+		if hit_context.has("attacker") and hit_context["attacker"] != attacker:
+			return {"success": false, "damage": 0, "refused": true, "reason": "wrong_attacker", "message": "%s can only trigger on your own hit." % label}
+		if hit_context.has("target") and not is_same(hit_context["target"], target_entity):
+			return {"success": false, "damage": 0, "refused": true, "reason": "wrong_target", "message": "%s must target the creature you hit." % label}
+		var weapon_data: Dictionary = hit_context.get("weapon_data", {}) if hit_context.get("weapon_data") is Dictionary else {}
+		if not weapon_data.is_empty():
+			var attack_kind := str(rider_spec.get("attack", ""))
+			if not attack_kind.is_empty() and not post_hit_attack_qualifies(attacker, weapon_data, attack_kind):
+				return {"success": false, "damage": 0, "refused": true, "reason": "non_qualifying_attack", "message": "%s requires a qualifying %s hit." % [label, attack_kind]}
+
+	var slot_pool := str(payment.get("slot_pool", rider_spec.get("slot_pool", "pact")))
+	var requested_slot := int(payment.get("slot_level", -1))
+	var spent_slot_level := 0
+	if slot_pool == "pact":
+		spent_slot_level = _spend_pact_slot(attacker, 1, requested_slot)
+		if spent_slot_level <= 0:
+			return {"success": false, "damage": 0, "refused": true, "reason": "no_pact_slot", "message": "No Pact Magic spell slots remain for %s." % label}
+	else:
+		var slot_res := spend_spell_slot(attacker, {"level": 1}, maxi(0, requested_slot))
+		if not bool(slot_res.get("success", false)):
+			return {"success": false, "damage": 0, "refused": true, "reason": "no_slot", "message": "No spell slots remain for %s." % label}
+		spent_slot_level = int(slot_res.get("slot_level", 1))
+
+	var base_dice := int(rider_spec.get("base_dice", 1))
+	var per_level := int(rider_spec.get("dice_per_slot_level", 1))
+	var die_sides := int(rider_spec.get("die_sides", 8))
+	var dice_count := maxi(1, base_dice + per_level * spent_slot_level)
+	var critical := bool(hit_context.get("crit", hit_context.get("critical", false)))
+	if critical and bool(rider_spec.get("joins_hit", true)):
 		dice_count *= 2
-	var damage_detail := Dice.parse_dice_details("%dd8" % dice_count)
-	var rolled_damage := int(damage_detail["final_total"]) + FighterRules.weapon_damage(caster, reaction_decisions.get("weapon_damage_profile", {}), damage_detail)
-	var settlement := resolve_damage(target_entity, rolled_damage, damage_type, {}, false, false, caster)
-	var actual := int(settlement["damage"])
-	var resolved := int(settlement["resolved"])
+	var formula := "%dd%d" % [dice_count, die_sides]
+	var damage_type := str(rider_spec.get("damage_type", "force"))
+	var damage_detail := Dice.parse_dice_details(formula, {}, attacker)
+	var rolled_damage := int(damage_detail.get("final_total", 0))
+	var settlement := resolve_damage(target_entity, rolled_damage, damage_type, {"damage_is_critical": critical}, false, false, attacker)
+	var actual := int(settlement.get("damage", 0))
+	var resolved := int(settlement.get("resolved", 0))
 	damage_detail["rolled_total"] = rolled_damage
 	damage_detail["applied"] = actual
 	damage_detail["resolved_total"] = resolved
 	damage_detail["type"] = damage_type
-	damage_detail["mitigation"] = [{"label": "Divine Smite mitigation", "from": rolled_damage, "to": resolved}] if resolved != rolled_damage else []
+	damage_detail["mitigation"] = [{"label": "%s mitigation" % label, "from": rolled_damage, "to": resolved}] if resolved != rolled_damage else []
+
+	var condition := str(rider_spec.get("condition", ""))
+	var condition_applied := false
+	if not condition.is_empty():
+		var size := str(target_entity.get("size", "medium")).to_lower() if target_entity is Dictionary else (str(DataLoader.get_race(target_entity.race_id).get("size", "medium")).to_lower() if target_entity is Character else "medium")
+		var max_size := str(rider_spec.get("max_target_size", "huge")).to_lower()
+		var size_order := ["tiny", "small", "medium", "large", "huge", "gargantuan"]
+		var target_idx := size_order.find(size)
+		if target_idx < 0:
+			target_idx = 5 if size == "g" else 2
+		var max_idx := size_order.find(max_size)
+		if max_idx < 0:
+			max_idx = 4
+		if target_idx <= max_idx:
+			if target_entity is Character:
+				target_entity.add_condition(condition, 99)
+				condition_applied = true
+			elif target_entity is Dictionary and condition not in target_entity.get("condition_immunities", []):
+				var conds: Dictionary = target_entity.get("conditions", {})
+				conds[condition] = 99
+				target_entity["conditions"] = conds
+				condition_applied = true
+
+	var target_name: String = target_entity.character_name if target_entity is Character else str(target_entity.get("name", "Target"))
+	var cond_msg := " and knocks it Prone" if (condition == "prone" and condition_applied) else (" and applies %s" % condition if condition_applied else "")
 	return {
 		"success": true,
-		"cast_committed": true,
-		"activity_damage": damage_detail,
+		"post_hit_rider": true,
+		"name": label,
 		"damage": actual,
+		"activity_damage": damage_detail,
+		"damage_formula": formula,
 		"damage_type": damage_type,
-		"damage_formula": "%dd8" % dice_count,
-		"slot_level": bounded_level,
-		"message": "Divine Smite deals %d %s damage %s." % [actual, damage_type, "as its free Long Rest cast" if free_cast else "using a level %d spell slot" % bounded_level]
+		"slot_level": spent_slot_level,
+		"slot_pool": slot_pool,
+		"critical": critical,
+		"hit_occurrence_id": hit_context.get("damage_occurrence_id", 0),
+		"knocked_prone": condition == "prone" and condition_applied,
+		"condition_applied": condition_applied,
+		"message": "%s deals %d %s damage to %s%s using a level %d %s slot." % [label, actual, damage_type, target_name, cond_msg, spent_slot_level, "Pact" if slot_pool == "pact" else "spell"],
 	}
 
 
+## Apply Divine Smite after a confirmed melee hit; backed by the shared post_hit_cast contract (CXM-15).
+static func resolve_divine_smite(caster: Character, target_entity, slot_level: int = 0, free_cast: bool = false, critical: bool = false, reaction_decisions: Dictionary = {}, reaction_observers: Array = []) -> Dictionary:
+	if caster == null or target_entity == null:
+		return {"success": false, "damage": 0, "message": "Divine Smite is unavailable."}
+	var spell_data := DataLoader.get_spell("divine_smite")
+	if spell_data.is_empty():
+		return {"success": false, "damage": 0, "message": "Divine Smite has no spell record."}
+	if "divine_smite" not in caster.known_spells and not caster.has_free_spell_cast("divine_smite"):
+		return {"success": false, "damage": 0, "message": "Divine Smite is unavailable."}
+	var hit_ctx := {
+		"hit": true,
+		"crit": critical,
+		"attacker": caster,
+		"target": target_entity,
+	}
+	var weapon_profile: Variant = reaction_decisions.get("weapon_damage_profile", {})
+	if weapon_profile is Dictionary and not weapon_profile.is_empty():
+		hit_ctx["weapon_data"] = weapon_profile
+	var payment := {"free_cast": free_cast, "slot_level": slot_level}
+	return resolve_post_hit_cast(caster, target_entity, spell_data, hit_ctx, payment, reaction_decisions, reaction_observers)
+
+
 ## Eldritch Smite: expend a Pact Magic slot on a pact weapon hit for (1 + slot_level)d8 force damage and knock prone.
-static func resolve_eldritch_smite(attacker: Character, target_entity, slot_level: int = -1) -> Dictionary:
-	return WarlockRules.resolve_eldritch_smite(attacker, target_entity, slot_level)
+static func resolve_eldritch_smite(attacker: Character, target_entity, slot_level: int = -1, hit_context: Dictionary = {}) -> Dictionary:
+	return WarlockRules.resolve_eldritch_smite(attacker, target_entity, slot_level, hit_context)
 
 
 ## Hurl Through Hell: transport target through the Lower Planes on hit.
@@ -3035,8 +3571,10 @@ static func validate_spell_target(caster: Character, target_entity, spell_data: 
 	var trigger_paid := bool(spell_data.get("_reaction_trigger_paid", false)) and not DataLoader.get_spell(str(spell_data.get("id", ""))).has("_reaction_trigger_paid")
 	if str(spell_data.get("casting_time", "action")) == "reaction" and not trigger_paid:
 		return {"success": false, "message": "%s resolves only through its reaction boundary." % spell_data.get("name", "This spell")}
-	# Batch 008: an after_hit spell is cast only from the post-hit offer, which marks its paid copy.
-	if spell_data.has("after_hit") and not (bool(spell_data.get("_after_hit_paid", false)) and not DataLoader.get_spell(str(spell_data.get("id", ""))).has("_after_hit_paid")):
+	# Batch 008 / CXM-15: a post_hit_cast / after_hit spell is cast only from a qualifying hit boundary.
+	var catalog_spell := DataLoader.get_spell(str(spell_data.get("id", "")))
+	var post_hit_paid := (bool(spell_data.get("_after_hit_paid", false)) and not catalog_spell.has("_after_hit_paid")) or (bool(spell_data.get("_post_hit_paid", false)) and not catalog_spell.has("_post_hit_paid"))
+	if SharedSpell.is_post_hit_cast(spell_data) and not post_hit_paid:
 		return {"success": false, "message": "%s is cast right after you hit a creature." % spell_data.get("name", "This spell")}
 	var recovery_spell_id := str(spell_data.get("id", ""))
 	if target_entity is Character and target_entity.is_dead() and recovery_spell_id not in ["revivify", "gentle_repose"]:

@@ -4719,3 +4719,28 @@ a successful save the Chronicle credited the Counterspell caster instead of
 the creature that rolled the save. The affected casts continued. The Chronicle
 name needs a fix and retest. The successful interruption and slot refund still
 need live verification.
+
+
+## Step 34 thrown items, Net, potions and spellbooks
+
+Implemented and verified in the logic suite (`Step34Checks`, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **CXM-33 (Consumable attack substitution, Net, Healer's Kit, Healing Potions):** `ConsumableAttackRules` implements data-driven Extra Attack 1-unit substitution with zero-spend cancel/stale handling for Acid, Holy Water, Alchemist's Fire and Oil (DEX save DC, exact copy consumption, creature-type filtering, burning/oiled states), Net throws (Large-or-smaller check, 0 weapon damage, exact `binding:<copy_id>` Restrained tether with rescue and slashing cut), Healer's Kit (1/10 charges only on living Unconscious 0-HP non-stable targets), and Bonus Action drink-self or 5-foot administer for all four Healing Potion grades (keeping Antidote distinct).
+- **CXM-59 (Wizard spellbooks & Pact of the Tome):** `copy_wizard_spell` preflights atomically, spends GP, and advances the campaign clock (`2 * spell_level` hours); Savant, Ritual Adept, and Short Rest `memorize_wizard_spell` enforce readable spellbook access; Book of Shadows supports conjuring/replacing/dropping/ending 3 cantrips + 2 rituals (non-slot casting) with Class Training UI support.
+
+
+## Step 35 smites and Deflect Attacks
+
+Implemented and verified in the logic suite (`Step35Checks` and `ConversionBatch008Checks`, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **CXM-15 (Post-hit casts & riders):** Generic data-driven `post_hit_cast` / `resolve_post_hit_cast` / `resolve_post_hit_rider` with upcast, creature-type bonus dice, and crit doubling (no spell/feature ID branches). `divine_smite` migrated to `execution: "shared"` and removed from `SpellSupport.AVAILABLE_SLICES` (0 shared-spell duplicates); `searing_smite`, `shining_smite`, and `ensnaring_strike` declare `post_hit_cast`; Paladin 1/LR free Divine Smite and Pact-slot-only Eldritch Smite (Huge-or-smaller Prone, crit doubling) run through the shared path.
+- **CXM-18 (Shared damage-reduction Reaction & Deflect redirect):** Data-driven incoming damage-reduction Reaction window shared by Monk Deflect Attacks (`1d10 + DEX + level`) and Goliath Stone's Endurance (`1d12 + CON`) across weapon attacks and `resolve_damage`. `resolve_deflect_redirect` enforces 0-damage gate, alive target, 5 ft melee / 60 ft ranged distance, sight, no Total Cover, post-gate 1 Focus spend, DEX save vs Monk WIS DC, and `2 × Martial Arts die + DEX` of the triggering damage type.
+
+
+## Step 39 repeat saves, copy damage and heal from damage
+
+Implemented and verified in the logic suite (`Step39Checks`, `ConversionBatch004Checks`, `ConversionBatch008Checks`, 0 failures, 0 script errors); awaiting owner playtest.
+
+- **CXM-12 (Damage-triggered repeat save):** Declarative `on_damage_repeat_save` on `SharedSpell` and `SpellEffects` (`ability`, `advantage`, `prevent_self_end_prone`, per-occurrence dedup, 0-damage skip, sibling Prone preservation), wired on `tashas_hideous_laughter` and `CombatAction._end_damage_broken_spell_effects`.
+- **CXM-16 (Copy-damage link):** `DamageLinkRules` `"copy"` operation settles full damage on target first, copies final settled typed damage once to the linked caster with independent defenses/Concentration/defeat, enforces 60 ft range, worn item requirement, caster 0 HP / recast end, and causal depth bounding; `warding_bond` wired as `execution: "shared"`.
+- **CXM-17 (Origin-side heal from settled damage):** `DamageResponseRules` `counter_heal` supports `"trigger_side": "origin"` (post-resistance/immunity/TempHP settled damage, bounded causal depth, recast replacement); `vampiric_touch` wired to grant and reuse the origin `counter_heal` across initial and repeat attacks.

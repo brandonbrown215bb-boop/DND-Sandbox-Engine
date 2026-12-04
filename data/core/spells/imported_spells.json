@@ -5315,7 +5315,28 @@
     "material_component_cost": 50,
     "material_component_role": "worn",
     "duration": "1 hour",
-    "concentration": false
+    "duration_seconds": 3600,
+    "concentration": false,
+    "requires_willing_party_target": true,
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "grant_damage_link",
+        "policy": {
+          "operation": "copy",
+          "share_percent": 100,
+          "rounding": "floor",
+          "fallback": "keep_original",
+          "require_willing": true,
+          "measure": "resolved",
+          "max_range_feet": 60,
+          "require_worn_item_id": "platinum_ring_50gp",
+          "end_on_caster_zero_hp": true,
+          "end_on_recast": true,
+          "max_depth": 1
+        }
+      }
+    ]
   },
   {
     "id": "water_breathing",

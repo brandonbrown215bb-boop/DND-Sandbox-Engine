@@ -823,9 +823,13 @@ static func school_spellbook_options(c: Character) -> Array[String]:
 	return options
 
 
+static func can_read_wizard_spellbook(c: Character) -> bool:
+	return c != null and c.inventory != null and c.inventory.has_item("spellbook")
+
+
 static func choose_school_spellbook(c: Character, spell_ids: Array[String]) -> bool:
 	var owed := school_spellbook_pending(c)
-	if owed.is_empty() or spell_ids.is_empty() or spell_ids.size() > int(owed.pending): return false
+	if owed.is_empty() or not can_read_wizard_spellbook(c) or spell_ids.is_empty() or spell_ids.size() > int(owed.pending): return false
 	var allowed := school_spellbook_options(c)
 	var seen: Array[String] = []
 	var above_cap := 0
@@ -900,13 +904,52 @@ static func choose_wizard_signature_spells(c: Character, spell_ids: Array[String
 	return true
 
 
-## Copying requires a real Wizard source book, a destination book, and the
-## 50-gp-per-spell-level transcription cost. The game has no downtime clock;
-## the result includes the SRD time requirement for the owner-facing UI.
+## Memorize Spell (Wizard level 5+): after a Short Rest, replace one prepared
+## level 1+ Wizard spell with another spell recorded in the owned spellbook.
+static func memorize_wizard_spell(c: Character, old_spell_id: String, new_spell_id: String) -> Dictionary:
+	if c == null or c.class_id != "wizard" or not c.has_feature("wizard_memorize_spell"):
+		return {"success": false, "message": "Memorize Spell is unavailable for this character."}
+	if not c.wizard_memorize_spell_pending:
+		return {"success": false, "message": "Memorize Spell requires finishing a Short Rest first."}
+	if not can_read_wizard_spellbook(c):
+		return {"success": false, "message": "Memorize Spell requires your spellbook in your inventory."}
+	if old_spell_id.is_empty() or new_spell_id.is_empty() or old_spell_id == new_spell_id:
+		return {"success": false, "message": "Choose a prepared spell to replace and a different spell from your spellbook."}
+	if new_spell_id not in c.wizard_spellbook:
+		return {"success": false, "message": "The replacement spell must be recorded in your spellbook."}
+	var old_spell := DataLoader.get_spell(old_spell_id)
+	var new_spell := DataLoader.get_spell(new_spell_id)
+	if int(old_spell.get("level", 0)) < 1 or int(new_spell.get("level", 0)) < 1 or int(new_spell.get("level", 99)) > c.get_max_spell_slot_level():
+		return {"success": false, "message": "Memorize Spell replaces a prepared level 1+ spell with an eligible level 1+ spellbook spell."}
+	var feature_id := c.get_spellcasting_feature_id()
+	var current: Array = c.feature_choices.get(feature_id, [])
+	if old_spell_id not in current or new_spell_id in current:
+		return {"success": false, "message": "Select one currently prepared spell and one unprepared spell from your spellbook."}
+	var updated: Array[String] = []
+	for id in current:
+		updated.append(new_spell_id if str(id) == old_spell_id else str(id))
+	var prev_pending := c.spell_choices_pending
+	c.spell_choices_pending = true
+	if not choose_spell_selection(c, updated):
+		c.spell_choices_pending = prev_pending
+		return {"success": false, "message": "Could not update prepared spells via Memorize Spell."}
+	return {
+		"success": true,
+		"replaced": old_spell_id,
+		"memorized": new_spell_id,
+		"message": "%s memorized %s in place of %s." % [c.character_name, str(new_spell.get("name", new_spell_id)), str(old_spell.get("name", old_spell_id))],
+	}
+
+
+## Copying requires a real Wizard source book, a destination book, 50 gp per
+## spell level, and 2 hours of campaign clock time per spell level (SRD 5.2.1).
+## Atomic preflight refuses before spending any GP or advancing campaign time.
 static func copy_wizard_spell(destination: Character, source: Character, spell_id: String) -> Dictionary:
 	if destination == null or source == null or destination == source or destination.class_id != "wizard" or source.class_id != "wizard":
 		return {"success": false, "message": "Copying requires two different Wizards."}
-	if not destination.has_feature("wizard_ritual_adept") or not destination.inventory.has_item("spellbook") or not source.inventory.has_item("spellbook"):
+	if GameManager.current_state == GameManager.GameState.COMBAT:
+		return {"success": false, "message": "Cannot transcribe spells into a spellbook during combat."}
+	if not destination.has_feature("wizard_ritual_adept") or not can_read_wizard_spellbook(destination) or not can_read_wizard_spellbook(source):
 		return {"success": false, "message": "Both Wizards must have their spellbooks."}
 	if spell_id in destination.wizard_spellbook:
 		return {"success": false, "message": "That spell is already in your spellbook."}
@@ -926,10 +969,178 @@ static func copy_wizard_spell(destination: Character, source: Character, spell_i
 	var cost := 50 * spell_level
 	if destination.inventory.gold < cost:
 		return {"success": false, "message": "Copying %s costs %d gp." % [spell.get("name", spell_id), cost]}
+	var hours := 2 * spell_level
+	var seconds := hours * 3600
 	destination.inventory.gold -= cost
+	GameManager.advance_campaign_time(seconds)
 	destination.wizard_spellbook.append(spell_id)
 	destination.refresh_spell_selection_from_choices()
-	return {"success": true, "cost": cost, "hours": 2 * spell_level, "message": "%s copied %s into the spellbook for %d gp (%d hours of transcription)." % [destination.character_name, spell.get("name", spell_id), cost, 2 * spell_level]}
+	return {"success": true, "cost": cost, "hours": hours, "seconds": seconds, "message": "%s copied %s into the spellbook for %d gp (%d hours of transcription)." % [destination.character_name, spell.get("name", spell_id), cost, hours]}
+
+
+## CXM-59: Warlock Pact of the Tome / Book of Shadows.
+## Exact on-person copy grants 3 chosen cantrips + 2 level-1 rituals (ritual-only,
+## never slot-cast permission). Short/Long Rest conjures or replaces the exact copy;
+## losing or ending the book immediately revokes access.
+static func book_of_shadows_record(c: Character) -> Dictionary:
+	if c == null or c.inventory == null or not WarlockRules.has_invocation(c, "pact_of_the_tome"):
+		return {}
+	c.inventory.copies.sync(c.inventory)
+	for instance_id in c.inventory.copies.backpack + c.inventory.copies.equipped.values():
+		var rec: Variant = c.inventory.copies.records.get(instance_id, {})
+		if not (rec is Dictionary):
+			continue
+		var item := DataLoader.get_item(str(rec.get("definition_id", "")))
+		if bool(item.get("book_of_shadows", false)) and str(rec.get("state", {}).get("tome_owner_id", "")) == c.character_id:
+			return rec
+	return {}
+
+
+static func has_book_of_shadows(c: Character) -> bool:
+	return not book_of_shadows_record(c).is_empty()
+
+
+static func book_of_shadows_cantrips(c: Character) -> Array[String]:
+	var rec := book_of_shadows_record(c)
+	var result: Array[String] = []
+	if rec.is_empty():
+		return result
+	for id in rec.get("state", {}).get("tome_cantrips", []):
+		result.append(str(id))
+	return result
+
+
+static func book_of_shadows_rituals(c: Character) -> Array[String]:
+	var rec := book_of_shadows_record(c)
+	var result: Array[String] = []
+	if rec.is_empty():
+		return result
+	for id in rec.get("state", {}).get("tome_rituals", []):
+		result.append(str(id))
+	return result
+
+
+static func book_of_shadows_eligible_cantrips() -> Array[String]:
+	var result: Array[String] = []
+	for spell in DataLoader.get_all_spells():
+		var id := str(spell.get("id", ""))
+		if int(spell.get("level", -1)) == 0 and not id.is_empty() and not spell.get("classes", []).is_empty():
+			result.append(id)
+	return result
+
+
+static func book_of_shadows_eligible_rituals() -> Array[String]:
+	var result: Array[String] = []
+	for spell in DataLoader.get_all_spells():
+		var id := str(spell.get("id", ""))
+		if int(spell.get("level", -1)) == 1 and bool(spell.get("ritual", false)) and not id.is_empty() and not spell.get("classes", []).is_empty():
+			result.append(id)
+	return result
+
+
+static func book_of_shadows_permission(c: Character, spell_id: String) -> Dictionary:
+	var rec := book_of_shadows_record(c)
+	if rec.is_empty() or spell_id.is_empty():
+		return {}
+	var copy_id := str(rec.get("instance_id", ""))
+	var ability := c.get_spellcasting_ability()
+	if spell_id in book_of_shadows_cantrips(c):
+		return {
+			"id": "book_of_shadows:%s" % copy_id,
+			"source_id": "book_of_shadows:" + copy_id,
+			"kind": "book",
+			"label": "Book of Shadows",
+			"ability": ability,
+			"spell_id": spell_id,
+			"slot_payment_allowed": false,
+			"free_payment_allowed": false,
+			"ritual_allowed": false,
+			"ritual_only": false,
+			"ritual_time_seconds": 600,
+			"instance_id": copy_id,
+		}
+	if spell_id in book_of_shadows_rituals(c):
+		return {
+			"id": "book_of_shadows:%s" % copy_id,
+			"source_id": "book_of_shadows:" + copy_id,
+			"kind": "ritual",
+			"label": "Book of Shadows",
+			"ability": ability,
+			"spell_id": spell_id,
+			"slot_payment_allowed": false,
+			"free_payment_allowed": false,
+			"ritual_allowed": true,
+			"ritual_only": true,
+			"ritual_time_seconds": 600,
+			"instance_id": copy_id,
+		}
+	return {}
+
+
+## Book of Shadows rituals are ritual-only and never grant spell-slot cast permission.
+static func book_of_shadows_can_cast_with_slot(_c: Character, _spell_id: String) -> bool:
+	return false
+
+
+static func conjure_book_of_shadows(c: Character, cantrip_ids: Array[String], ritual_ids: Array[String], rest_kind: String = "short_rest") -> Dictionary:
+	if c == null or c.inventory == null or not WarlockRules.has_invocation(c, "pact_of_the_tome"):
+		return {"success": false, "message": "Conjuring a Book of Shadows requires the Pact of the Tome invocation."}
+	if rest_kind not in ["short_rest", "long_rest"]:
+		return {"success": false, "message": "A Book of Shadows can only be conjured at the end of a Short or Long Rest."}
+	if GameManager.current_state == GameManager.GameState.COMBAT:
+		return {"success": false, "message": "Cannot conjure a Book of Shadows during combat."}
+	if cantrip_ids.size() != 3 or ritual_ids.size() != 2:
+		return {"success": false, "message": "Choose exactly 3 cantrips and 2 level-1 ritual spells for your Book of Shadows."}
+	var seen_cantrips: Array[String] = []
+	for id in cantrip_ids:
+		var spell := DataLoader.get_spell(id)
+		if spell.is_empty() or int(spell.get("level", -1)) != 0 or id in seen_cantrips:
+			return {"success": false, "message": "All 3 Book of Shadows cantrips must be distinct level-0 spells."}
+		seen_cantrips.append(id)
+	var seen_rituals: Array[String] = []
+	for id in ritual_ids:
+		var spell := DataLoader.get_spell(id)
+		if spell.is_empty() or int(spell.get("level", -1)) != 1 or not bool(spell.get("ritual", false)) or id in seen_rituals:
+			return {"success": false, "message": "Both Book of Shadows rituals must be distinct level-1 spells with the Ritual tag."}
+		seen_rituals.append(id)
+	var existing := book_of_shadows_record(c)
+	var existing_id := str(existing.get("instance_id", ""))
+	if existing_id.is_empty() and c.inventory.backpack.size() >= Inventory.MAX_BACKPACK_SIZE:
+		return {"success": false, "message": "Backpack is full; cannot hold the conjured Book of Shadows."}
+
+	# Atomic commit: vanish any prior Book of Shadows copy, then conjure the exact new copy.
+	if not existing_id.is_empty():
+		c.inventory.remove_exact(existing_id, "destruction")
+	if not c.inventory.add_item("book_of_shadows"):
+		return {"success": false, "message": "Could not add Book of Shadows to inventory."}
+	c.inventory.copies.sync(c.inventory)
+	var new_id := str(c.inventory.copies.backpack[c.inventory.copies.backpack.size() - 1])
+	var new_rec: Dictionary = c.inventory.copies.records.get(new_id, {})
+	var state: Dictionary = new_rec.get("state", {})
+	state["tome_owner_id"] = c.character_id
+	state["tome_cantrips"] = seen_cantrips.duplicate()
+	state["tome_rituals"] = seen_rituals.duplicate()
+	state["conjured_on"] = rest_kind
+	new_rec["state"] = state
+	c.inventory.copies.records[new_id] = new_rec
+	return {
+		"success": true,
+		"instance_id": new_id,
+		"replaced_instance_id": existing_id,
+		"rest_kind": rest_kind,
+		"cantrips": seen_cantrips.duplicate(),
+		"rituals": seen_rituals.duplicate(),
+		"message": "%s conjured a Book of Shadows (%s)." % [c.character_name, rest_kind.replace("_", " ")],
+	}
+
+
+static func end_book_of_shadows(c: Character) -> Dictionary:
+	var existing := book_of_shadows_record(c)
+	if existing.is_empty():
+		return {"ended": false, "removed_instance_id": ""}
+	var copy_id := str(existing.get("instance_id", ""))
+	c.inventory.remove_exact(copy_id, "destruction")
+	return {"ended": true, "removed_instance_id": copy_id}
 
 
 static func cast_wizard_ritual(c: Character, spell_id: String) -> Dictionary:
@@ -971,6 +1182,9 @@ static func cast_ritual(c: Character, spell_id: String, permission_id: String = 
 	if spell.is_empty() or spell_level < 1 or not bool(spell.get("ritual", false)):
 		return {"success": false, "message": "That spell is not an eligible ritual."}
 	var eligible := SpellPermissionRules.ritual_permissions(c, spell)
+	var tome_perm := book_of_shadows_permission(c, spell_id)
+	if not tome_perm.is_empty() and bool(tome_perm.get("ritual_allowed", false)):
+		eligible.append(tome_perm)
 	var ritual_only_sources := eligible.filter(func(row): return bool(row.get("ritual_only", false)))
 	if permission_id.is_empty() and ritual_only_sources.size() == 1: eligible = ritual_only_sources
 	if permission_id.is_empty() and eligible.size() != 1:
@@ -981,6 +1195,10 @@ static func cast_ritual(c: Character, spell_id: String, permission_id: String = 
 			permission = candidate
 			break
 	if permission.is_empty(): return {"success": false, "message": "That spell source cannot cast this ritual."}
+	if str(permission.get("source_id", "")) == "wizard_ritual_adept" and not can_read_wizard_spellbook(c):
+		return {"success": false, "message": "Ritual Adept requires your spellbook in your inventory."}
+	if str(permission.get("source_id", "")).begins_with("book_of_shadows:") and not has_book_of_shadows(c):
+		return {"success": false, "message": "Book of Shadows ritual casting requires your Book of Shadows on your person."}
 	if not expected_permission.is_empty() and permission != expected_permission:
 		return {"success": false, "message": "That ritual source changed. Reopen the character sheet and select it again."}
 	var host_error := ritual_host_error(spell)

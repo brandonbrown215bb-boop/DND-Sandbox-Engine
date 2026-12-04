@@ -119,12 +119,12 @@ exact.
 | 31 | 04 + 62 + 63 | Finish backgrounds + nine species + multiclassing *(logic checks through total level 5; live check found class advancement available before the first milestone — earned-milestone gating fixed in code and verified in `Step31Checks`, awaiting live re-playtest)* | 24 class pieces | 536 |
 | 32 | 64 | Five-mile travel and terrain | 7 | 543 |
 | 33 | 29 + 56 | Barriers + swallowing/cargo | 13 | 556 |
-| 34 | 33 + 59 | Thrown items/Net/potions + spellbooks | 13 | 569 |
-| 35 | 15 + 18 | Smites + Deflect Attacks | 13 | 582 |
+| 34 | 33 + 59 | [Thrown items/Net/potions + spellbooks](docs/planning/vocabulary-slices.md#step-34-thrown-items-net-potions-and-spellbooks) *(implemented and verified in logic suite, awaiting owner playtest)* | 13 | 569 |
+| 35 | 15 + 18 | [Smites + Deflect Attacks](docs/planning/vocabulary-slices.md#step-35-smites-and-deflect-attacks) *(implemented and verified in logic suite, awaiting owner playtest)* | 13 | 582 |
 | 36 | 69 | Companion origins and recruitment | 5 | 587 |
 | 37 | 34 | Potion mixing | 4 | 591 |
 | 38 | 45 | Stored casts | 3 | 594 |
-| 39 | 12 + 16 + 17 | Repeat saves, copy damage, heal from damage | 4 | 598 |
+| 39 | 12 + 16 + 17 | [Repeat saves, copy damage, heal from damage](docs/planning/vocabulary-slices.md#step-39-repeat-saves-copy-damage-and-heal-from-damage) *(implemented and verified in logic suite, awaiting owner playtest)* | 4 | 598 |
 | — | 70, 71 | Catalog promotion, then the full creation-to-finale run *(one-seat route reached completion with all milestones and fragments; the route, combat and HUD defects from the [journey follow-up](docs/planning/vocabulary-slices.md#crown-journey-follow-up) are fixed in code and covered by logic checks, awaiting live re-playtest)* | final checks | — |
 
 A late step can still be worth pulling forward when you want it for play

@@ -20,10 +20,14 @@ static func policy_error(value: Variant) -> String:
 		if str(value.get("operation", "")) not in ["absorb", "heal"]: return "Replacement operation must absorb or heal."
 		if value.has("limit") and not _integer(value.limit, 1, 100000): return "Replacement limit must be a positive integer."
 	else:
-		allowed.append_array(["recipient", "feedback", "max_depth", "response_type"])
+		allowed.append_array(["recipient", "feedback", "max_depth", "response_type", "trigger_side"])
 		if str(value.get("stage", "")) != "settled" or str(value.get("measure", "")) not in MEASURES: return "Countereffects require an explicit settled measure."
 		if str(value.get("recipient", "")) not in ["self", "origin"]: return "Countereffect recipient must be self or origin."
 		if str(value.get("feedback", "")) != "once_per_source_per_root" or not _integer(value.get("max_depth"), 1, 8): return "Countereffects require finite source/root feedback and a depth from 1 to 8."
+		if value.has("trigger_side"):
+			var side := str(value["trigger_side"])
+			if side not in ["target", "origin"]: return "Countereffect trigger_side must be target or origin."
+			if side == "origin" and kind != "counter_heal": return "Only counter_heal supports trigger_side origin."
 		if kind == "counter_damage" and str(value.get("response_type", "")) not in TYPES: return "Counter-damage requires a damage type."
 		if kind == "counter_heal" and value.has("response_type"): return "Healing cannot declare a damage type."
 	for key in value:
@@ -42,6 +46,16 @@ static func grant(target, cast: Dictionary, policy: Dictionary) -> bool:
 	var source := str(cast.get("source_id", ""))
 	if source.is_empty() or actor_id(target).is_empty(): return false
 	var owned := SpellEffects.records(target)
+	if str(policy.get("kind", "")) == "counter_heal" and str(policy.get("trigger_side", "target")) == "origin":
+		var spell_id := str(cast.get("spell_id", ""))
+		var caster_id := str(cast.get("caster_id", ""))
+		for existing in owned.keys().duplicate():
+			var sid := str(existing)
+			if sid == source: continue
+			var rec: Dictionary = owned.get(sid, {})
+			var rec_policy: Variant = rec.get(FIELD)
+			if rec_policy is Dictionary and str(rec_policy.get("kind", "")) == "counter_heal" and str(rec_policy.get("trigger_side", "target")) == "origin" and str(rec.get("spell_id", "")) == spell_id and str(rec.get("caster_id", "")) == caster_id:
+				SpellEffects.remove(target, sid, "recast", {"caster_id": caster_id, "spell_id": spell_id, "new_source_id": source})
 	var record: Dictionary = owned.get(source, cast.duplicate(true))
 	record["recipient_id"] = actor_id(target)
 	record[FIELD] = policy.duplicate(true)
@@ -59,7 +73,7 @@ static func begin(decisions: Dictionary, occurrence: int, source: Character) -> 
 static func actor_id(actor) -> String:
 	return actor.character_id if actor is Character else str(actor.get("id", "")) if actor is Dictionary else ""
 
-static func _sources(target, damage_type: String, kind: String) -> Array[Dictionary]:
+static func _sources(target, damage_type: String, kind: String, trigger_side: String = "target") -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for source in SpellEffects.records(target):
 		var record: Dictionary = SpellEffects.records(target)[source]
@@ -70,6 +84,7 @@ static func _sources(target, damage_type: String, kind: String) -> Array[Diction
 		# Definitions, never receipt/HUD metadata, own policy authority.
 		if not definition_has_policy(DataLoader.get_spell(str(record.get("spell_id", ""))), policy): continue
 		if str(policy.kind) != kind or str(policy.damage_type) != damage_type: continue
+		if str(policy.get("trigger_side", "target")) != trigger_side: continue
 		out.append({"source": str(source), "policy": policy.duplicate(true)})
 	out.sort_custom(func(a: Dictionary, b: Dictionary): return a.source < b.source)
 	return out
@@ -162,4 +177,28 @@ static func counters(target, origin, damage_type: String, settled: Dictionary, d
 			# This reference is transient; no causal state enters spell/save records.
 			if recipient is Character: receipt["recipient_actor"] = recipient
 		out.append(receipt)
+	if origin != null and not actor_id(origin).is_empty():
+		var origin_options := _sources(origin, damage_type, "counter_heal", "origin")
+		for option in origin_options:
+			var policy: Dictionary = option.policy
+			if SpellEffects.records(origin).get(str(option.source), {}).get(FIELD, {}) != policy: continue
+			var recipient = origin if str(policy.recipient) in ["self", "origin"] else target
+			if recipient == null or actor_id(recipient).is_empty(): continue
+			var measured := int(settled.get(str(policy.measure), 0))
+			var amount := scaled(measured, policy)
+			if amount <= 0: continue
+			var key := "%s|%s" % [actor_id(origin), option.source]
+			var depth := int(decisions.get("_response_depth", 0))
+			var receipt := identity(origin, str(option.source), decisions)
+			receipt.merge({"kind": policy.kind, "trigger_side": "origin", "stage": "settled", "measure": policy.measure, "measured": measured, "amount": amount, "recipient_id": actor_id(recipient), "depth": depth + 1})
+			if cause.used.has(key) or depth >= int(policy.max_depth):
+				receipt["limited"] = true
+				receipt["limit_reason"] = "source_already_used" if cause.used.has(key) else "max_depth"
+				out.append(receipt)
+				continue
+			cause.used[key] = true
+			cause.serial = int(cause.serial) + 1
+			receipt["consequence_id"] = int(cause.serial)
+			receipt["healed"] = heal(recipient, amount)
+			out.append(receipt)
 	return out

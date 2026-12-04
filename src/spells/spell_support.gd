@@ -8,7 +8,7 @@ const AVAILABLE_SLICES := [
 	"aid", "alter_self", "animal_friendship", "animal_messenger", "antilife_shell", "aura_of_life", "beacon_of_hope", "blade_ward", "detect_magic", "detect_evil_and_good", "detect_poison_and_disease", "goodberry",
 	"barkskin", "black_tentacles", "blight", "charm_monster", "cloud_of_daggers", "cloudkill", "command", "counterspell",
 	"conjure_animals", "conjure_celestial", "dancing_lights", "disintegrate",
-	"divine_smite", "entangle", "find_steed", "find_familiar", "fog_cloud", "darkness", "darkvision", "see_invisibility", "true_seeing", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
+	"entangle", "find_steed", "find_familiar", "fog_cloud", "darkness", "darkvision", "see_invisibility", "true_seeing", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
 	"grease", "guidance", "heal", "heroism",
 	"enhance_ability", "light", "mass_cure_wounds",
 	"jump", "longstrider", "mage_armor", "mage_hand", "meteor_swarm", "chain_lightning", "fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk", "wall_of_fire",

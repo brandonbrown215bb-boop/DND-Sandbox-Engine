@@ -6,6 +6,7 @@
     "description": "A vial of glowing red liquid. Heals 2d4 + 2 hit points.",
     "type": "consumable",
     "action_cost": "bonus_action",
+    "consumable_attack": {"kind": "healing_potion", "range_hexes": 1, "action_cost": "bonus_action", "allow_self": true, "allow_other": true, "consume": true},
     "effects": [{"type": "heal", "value": "2d4 + 2"}],
     "value": 50
   },
@@ -15,6 +16,7 @@
     "description": "A larger vial of potent red liquid. Heals 4d4 + 4 hit points.",
     "type": "consumable",
     "action_cost": "bonus_action",
+    "consumable_attack": {"kind": "healing_potion", "range_hexes": 1, "action_cost": "bonus_action", "allow_self": true, "allow_other": true, "consume": true},
     "effects": [{"type": "heal", "value": "4d4 + 4"}],
     "value": 150
   },
@@ -70,9 +72,11 @@
     "id": "holy_water",
     "weight": 1,
     "name": "Holy Water (Flask, 25 GP)",
-    "description": "A flask of Holy Water worth 25 GP. Consumed when casting Protection from Evil and Good.",
+    "description": "A flask of Holy Water worth 25 GP. Can be thrown at a Fiend or Undead (2d8 radiant on a failed DEX save) or consumed when casting Protection from Evil and Good.",
     "type": "consumable",
-    "action_cost": "free",
+    "action_cost": "action",
+    "attack_unit_substitution": {"units": 1},
+    "consumable_attack": {"kind": "thrown_save", "range_hexes": 4, "save_ability": "DEX", "dc_ability": "DEX", "damage": "2d8", "damage_type": "radiant", "target_creature_types": ["fiend", "undead"], "consume": true},
     "effects": [],
     "value": 25
   },

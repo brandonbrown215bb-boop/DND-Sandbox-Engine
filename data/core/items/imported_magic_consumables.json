@@ -755,6 +755,7 @@
     "description": "You regain 8d4 + 8 Hit Points when you drink this potion. The potion's red liquid glimmers when agitated.",
     "type": "consumable",
     "action_cost": "bonus_action",
+    "consumable_attack": {"kind": "healing_potion", "range_hexes": 1, "action_cost": "bonus_action", "allow_self": true, "allow_other": true, "consume": true},
     "effects": [
       {
         "type": "heal",
@@ -783,6 +784,7 @@
     "description": "You regain 10d4 + 20 Hit Points when you drink this potion. The potion's red liquid glimmers when agitated.",
     "type": "consumable",
     "action_cost": "bonus_action",
+    "consumable_attack": {"kind": "healing_potion", "range_hexes": 1, "action_cost": "bonus_action", "allow_self": true, "allow_other": true, "consume": true},
     "effects": [
       {
         "type": "heal",

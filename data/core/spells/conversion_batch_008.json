@@ -18,6 +18,7 @@
     "concentration": true,
     "repeat_save": "WIS",
     "repeat_save_on_damage": {"advantage": true},
+    "on_damage_repeat_save": {"ability": "WIS", "advantage": true, "prevent_self_end_prone": true},
     "effects": [
       {"type": "grant_condition", "condition": "prone", "on_failed_save": true, "remains_after_end": true},
       {"type": "grant_condition", "condition": "incapacitated", "on_failed_save": true}
@@ -60,6 +61,7 @@
     "school": "evocation",
     "casting_time": "bonus_action",
     "after_hit": {"attack": "melee_or_unarmed"},
+    "post_hit_cast": {"attack": "melee_or_unarmed", "joins_hit": true},
     "range": 0,
     "target": "single",
     "attack_type": "none",
@@ -86,6 +88,7 @@
     "school": "transmutation",
     "casting_time": "bonus_action",
     "after_hit": {"attack": "melee_or_unarmed"},
+    "post_hit_cast": {"attack": "melee_or_unarmed", "joins_hit": true},
     "range": 0,
     "target": "single",
     "attack_type": "none",
@@ -112,6 +115,7 @@
     "school": "conjuration",
     "casting_time": "bonus_action",
     "after_hit": {"attack": "weapon"},
+    "post_hit_cast": {"attack": "weapon", "joins_hit": true},
     "range": 0,
     "target": "single",
     "attack_type": "none",

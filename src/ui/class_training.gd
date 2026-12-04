@@ -166,6 +166,8 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 	_build_rituals(c, refresh, ritual_message)
 	if has_invocations(c):
 		_build_warlock_invocations(c, refresh)
+	if WarlockRules.has_invocation(c, "pact_of_the_tome"):
+		_build_book_of_shadows(c, refresh)
 	if has_mystic_arcanum(c):
 		_build_warlock_arcanum(c, refresh)
 	if has_font_of_magic(c):
@@ -890,12 +892,12 @@ func _build_wizard_signature_choices(c: Character, refresh: Callable) -> void:
 
 
 func _build_wizard_spell_copy(c: Character, refresh: Callable) -> void:
-	if not has_spellbook_casting(c) or GameManager.current_state == GameManager.GameState.COMBAT:
+	if not has_spellbook_casting(c) or not ClassProgression.can_read_wizard_spellbook(c) or GameManager.current_state == GameManager.GameState.COMBAT:
 		return
 	var sources: Array[Character] = []
 	for member in PartyManager.get_active_party_members():
 		var source: Character = member.get("character")
-		if source != null and source != c and has_spellbook_casting(source) and source.inventory.has_item("spellbook"):
+		if source != null and source != c and has_spellbook_casting(source) and ClassProgression.can_read_wizard_spellbook(source):
 			sources.append(source)
 	if sources.is_empty():
 		return
@@ -926,7 +928,8 @@ func _build_wizard_spell_copy(c: Character, refresh: Callable) -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(status)
 	var copy := Button.new()
-	copy.text = "Copy spell from party spellbook"
+	copy.text = "Copy spell from party spellbook (spends GP & hours)"
+	copy.tooltip_text = "Transcribes the selected spell into your spellbook for 50 gp and 2 campaign hours per spell level."
 	copy.pressed.connect(func():
 		if source_selector.selected < 0 or spell_selector.selected < 0:
 			status.text = "Choose a source Wizard and a spell you do not know."
@@ -941,7 +944,16 @@ func _build_wizard_spell_copy(c: Character, refresh: Callable) -> void:
 
 
 func _build_rituals(c: Character, _refresh: Callable, ritual_message: String = "") -> void:
-	var rituals := SpellPermissionRules.ritual_choices(c)
+	var rituals: Array = []
+	for choice in SpellPermissionRules.ritual_choices(c):
+		var perm: Dictionary = choice.get("permission", {})
+		if str(perm.get("source_id", "")) == "wizard_ritual_adept" and not ClassProgression.can_read_wizard_spellbook(c):
+			continue
+		rituals.append(choice)
+	for spell_id in ClassProgression.book_of_shadows_rituals(c):
+		var perm := ClassProgression.book_of_shadows_permission(c, spell_id)
+		if not perm.is_empty():
+			rituals.append({"spell_id": spell_id, "permission": perm})
 	if rituals.is_empty():
 		return
 	var title := Label.new()
@@ -972,6 +984,73 @@ func _build_rituals(c: Character, _refresh: Callable, ritual_message: String = "
 			if bool(result.get("success", false)): ritual_completed.emit(status.text)
 		)
 		row.add_child(cast)
+
+
+func _build_book_of_shadows(c: Character, refresh: Callable) -> void:
+	var header := Label.new()
+	var active := ClassProgression.has_book_of_shadows(c)
+	header.text = "Book of Shadows (Pact of the Tome): %s" % ("Active on person" if active else "Not conjured")
+	add_child(header)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(status)
+	var cantrip_options := ClassProgression.book_of_shadows_eligible_cantrips()
+	var ritual_options := ClassProgression.book_of_shadows_eligible_rituals()
+	if cantrip_options.size() < 3 or ritual_options.size() < 2:
+		return
+	var current_cantrips := ClassProgression.book_of_shadows_cantrips(c)
+	var current_rituals := ClassProgression.book_of_shadows_rituals(c)
+	var cantrip_selectors: Array[OptionButton] = []
+	for idx in 3:
+		var sel := OptionButton.new()
+		for id in cantrip_options:
+			sel.add_item(str(DataLoader.get_spell(id).get("name", id)))
+			sel.set_item_metadata(sel.item_count - 1, id)
+		var preset := current_cantrips[idx] if idx < current_cantrips.size() else cantrip_options[idx]
+		for i in sel.item_count:
+			if str(sel.get_item_metadata(i)) == preset:
+				sel.select(i)
+				break
+		cantrip_selectors.append(sel)
+		add_child(sel)
+	var ritual_selectors: Array[OptionButton] = []
+	for idx in 2:
+		var sel := OptionButton.new()
+		for id in ritual_options:
+			sel.add_item(str(DataLoader.get_spell(id).get("name", id)) + " (Ritual)")
+			sel.set_item_metadata(sel.item_count - 1, id)
+		var preset := current_rituals[idx] if idx < current_rituals.size() else ritual_options[idx]
+		for i in sel.item_count:
+			if str(sel.get_item_metadata(i)) == preset:
+				sel.select(i)
+				break
+		ritual_selectors.append(sel)
+		add_child(sel)
+	var row := HBoxContainer.new()
+	add_child(row)
+	var conjure := Button.new()
+	conjure.text = "Replace Book of Shadows (Rest)" if active else "Conjure Book of Shadows (Rest)"
+	conjure.pressed.connect(func():
+		var chosen_c: Array[String] = []
+		for sel in cantrip_selectors:
+			chosen_c.append(str(sel.get_item_metadata(sel.selected)))
+		var chosen_r: Array[String] = []
+		for sel in ritual_selectors:
+			chosen_r.append(str(sel.get_item_metadata(sel.selected)))
+		var res := ClassProgression.conjure_book_of_shadows(c, chosen_c, chosen_r, "short_rest")
+		status.text = str(res.get("message", ""))
+		if bool(res.get("success", false)):
+			refresh.call()
+	)
+	row.add_child(conjure)
+	if active:
+		var dismiss := Button.new()
+		dismiss.text = "End Book of Shadows"
+		dismiss.pressed.connect(func():
+			ClassProgression.end_book_of_shadows(c)
+			refresh.call()
+		)
+		row.add_child(dismiss)
 
 
 func _build_sorcerer_font_of_magic(c: Character, refresh: Callable) -> void:

@@ -46,6 +46,7 @@
     "casting_time": "action",
     "range": 1,
     "duration": "Concentration, up to 1 minute",
+    "duration_seconds": 60,
     "concentration": true,
     "components": [
       "V",
@@ -62,6 +63,29 @@
     "execution": "shared",
     "steps": [
       {
+        "id": "siphon",
+        "type": "effect",
+        "target": "self",
+        "effects": [
+          {
+            "type": "grant_damage_response",
+            "policy": {
+              "kind": "counter_heal",
+              "trigger_side": "origin",
+              "damage_type": "necrotic",
+              "stage": "settled",
+              "measure": "resolved",
+              "numerator": 1,
+              "denominator": 2,
+              "rounding": "floor",
+              "recipient": "self",
+              "feedback": "once_per_source_per_root",
+              "max_depth": 1
+            }
+          }
+        ]
+      },
+      {
         "id": "touch",
         "type": "attack",
         "target": "target",
@@ -72,32 +96,6 @@
           "starting_level": 3,
           "damage_per_level": "1d6"
         }
-      },
-      {
-        "id": "siphon",
-        "type": "effect",
-        "target": "self",
-        "effects": [
-          {
-            "type": "heal",
-            "value": {
-              "op": "floor_divide",
-              "left": {
-                "result_reduce": {
-                  "reducer": "sum",
-                  "steps": [
-                    "touch"
-                  ],
-                  "targets": "all",
-                  "component": "necrotic",
-                  "measure": "resolved",
-                  "empty": "zero"
-                }
-              },
-              "right": 2
-            }
-          }
-        ]
       }
     ],
     "granted_action": {
@@ -117,32 +115,6 @@
               "starting_level": 3,
               "damage_per_level": "1d6"
             }
-          },
-          {
-            "id": "siphon",
-            "type": "effect",
-            "target": "self",
-            "effects": [
-              {
-                "type": "heal",
-                "value": {
-                  "op": "floor_divide",
-                  "left": {
-                    "result_reduce": {
-                      "reducer": "sum",
-                      "steps": [
-                        "touch"
-                      ],
-                      "targets": "all",
-                      "component": "necrotic",
-                      "measure": "resolved",
-                      "empty": "zero"
-                    }
-                  },
-                  "right": 2
-                }
-              }
-            ]
           }
         ]
       }

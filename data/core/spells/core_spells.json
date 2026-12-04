@@ -470,6 +470,13 @@
     "level": 1,
     "school": "evocation",
     "casting_time": "bonus_action",
+    "after_hit": {
+      "attack": "melee_or_unarmed"
+    },
+    "post_hit_cast": {
+      "attack": "melee_or_unarmed",
+      "joins_hit": true
+    },
     "range": 0,
     "target": "single",
     "attack_type": "none",
@@ -483,14 +490,18 @@
     ],
     "trigger": "after_melee_weapon_or_unarmed_hit",
     "upcast": {
-      "extra_dice_per_level": 1
+      "starting_level": 1,
+      "damage_per_level": "1d8"
     },
     "bonus_damage_creature_types": [
       "fiend",
       "undead"
     ],
     "bonus_damage_dice": 1,
-    "duration": "Instantaneous"
+    "duration": "Instantaneous",
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial"
   },
   {
     "id": "mage_hand",

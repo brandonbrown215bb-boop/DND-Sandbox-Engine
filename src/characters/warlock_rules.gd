@@ -328,51 +328,40 @@ static func choose_pact_weapon_damage_type(c: Character, damage_type: String) ->
 	return true
 
 
-## Eldritch Smite: expend Pact Magic slot on pact weapon hit for (1 + slot_level)d8 force damage and prone.
-static func resolve_eldritch_smite(attacker: Character, target_entity, slot_level: int = -1) -> Dictionary:
-	if attacker == null or not has_invocation(attacker, "eldritch_smite") or target_entity == null:
-		return {"success": false, "damage": 0, "message": "Eldritch Smite is unavailable."}
-	var spent_slot_level := 0
-	if slot_level > 0 and int(attacker.spell_slots.get(str(slot_level), 0)) > 0:
-		attacker.spell_slots[str(slot_level)] -= 1
-		spent_slot_level = slot_level
-	else:
-		for lvl in [5, 4, 3, 2, 1]:
-			var key := str(lvl)
-			if int(attacker.spell_slots.get(key, 0)) > 0:
-				attacker.spell_slots[key] -= 1
-				spent_slot_level = lvl
-				break
-	if spent_slot_level <= 0:
-		return {"success": false, "damage": 0, "message": "No Pact Magic spell slots remain for Eldritch Smite."}
-
-	var dice_count := 1 + spent_slot_level
-	var rolled_damage := Dice.parse_dice_string("%dd8" % dice_count)
-	var settlement := CombatAction.resolve_damage(target_entity, rolled_damage, "force")
-	var actual := int(settlement.get("damage", 0))
-
-	var size := str(target_entity.get("size", "medium")).to_lower() if target_entity is Dictionary else "medium"
-	var knocked_prone := false
-	if size not in ["gargantuan", "g"]:
-		knocked_prone = true
-		if target_entity is Character:
-			target_entity.add_condition("prone", 99)
-		elif target_entity is Dictionary and "prone" not in target_entity.get("condition_immunities", []):
-			var conds: Dictionary = target_entity.get("conditions", {})
-			conds["prone"] = 99
-			target_entity["conditions"] = conds
-
-	var target_name: String = target_entity.character_name if target_entity is Character else str(target_entity.get("name", "Target"))
-	var prone_msg := " and knocks it Prone" if knocked_prone else ""
-	return {
-		"success": true,
-		"damage": actual,
-		"damage_formula": "%dd8" % dice_count,
-		"damage_type": "force",
-		"slot_level": spent_slot_level,
-		"knocked_prone": knocked_prone,
-		"message": "Eldritch Smite deals %d force damage to %s%s using a level %d Pact slot." % [actual, target_name, prone_msg, spent_slot_level]
+## Data-driven post-hit rider spec for Pact-slot smites (reads owned feature effects, never an invocation ID).
+static func eldritch_smite_spec(c: Character) -> Dictionary:
+	if c == null:
+		return {}
+	for effect in c.get_feature_effects("post_hit_rider"):
+		if str(effect.get("slot_pool", "")) == "pact" or str(effect.get("attack", "")) == "pact_weapon":
+			return effect.duplicate(true)
+	var legacy := granted(c, "eldritch_smite")
+	if legacy.is_empty():
+		return {}
+	var spec := {
+		"name": str(legacy.get("name", "Eldritch Smite")),
+		"attack": str(legacy.get("attack", "pact_weapon")),
+		"slot_pool": str(legacy.get("slot_pool", "pact")),
+		"base_dice": int(legacy.get("base_dice", 1)),
+		"dice_per_slot_level": int(legacy.get("dice_per_slot_level", 1)),
+		"die_sides": int(legacy.get("die_sides", 8)),
+		"damage_type": str(legacy.get("damage_type", "force")),
+		"joins_hit": bool(legacy.get("joins_hit", true)),
+		"condition": str(legacy.get("condition", "prone")),
+		"max_target_size": str(legacy.get("max_target_size", "huge")),
 	}
+	return spec
+
+
+## Eldritch Smite: expend Pact Magic slot on pact weapon hit for (1 + slot_level)d8 force damage and prone.
+## Backed by CombatAction.resolve_post_hit_rider (CXM-15).
+static func resolve_eldritch_smite(attacker: Character, target_entity, slot_level: int = -1, hit_context: Dictionary = {}) -> Dictionary:
+	if attacker == null or target_entity == null:
+		return {"success": false, "damage": 0, "message": "Eldritch Smite is unavailable."}
+	var spec := eldritch_smite_spec(attacker)
+	if spec.is_empty():
+		return {"success": false, "damage": 0, "message": "Eldritch Smite is unavailable."}
+	return CombatAction.resolve_post_hit_rider(attacker, target_entity, spec, hit_context, {"slot_level": slot_level, "slot_pool": str(spec.get("slot_pool", "pact"))})
 
 
 ## Lifedrinker: expends one Hit Die to heal 1d8 + CON modifier.
