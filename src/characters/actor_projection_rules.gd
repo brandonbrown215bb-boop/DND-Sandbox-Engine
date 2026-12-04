@@ -88,6 +88,96 @@ static func retains(actor, what: String) -> bool:
 	var a := active(actor)
 	return a.is_empty() or what in a.effect.get("retain", [])
 
+static func shape_change_error(actor: Character) -> String:
+	return "You can't shape-shift until you leave the Moonbeam Cylinder." if actor.has_condition("moonbeam_shape_lock") else ""
+
+
+static func movement_form(actor: Character) -> Dictionary:
+	var selected := FamiliarRules.selected_movement_form(actor)
+	return FamiliarRules.movement_forms(actor).get(selected, {}) if not selected.is_empty() else {}
+
+
+static func spell_shape_source(actor: Character) -> String:
+	for source in actor.spell_effects:
+		var spell := DataLoader.get_spell(str(actor.spell_effects[source].get("spell_id", "")))
+		if spell.get("shape_shift", false): return str(source)
+	return ""
+
+
+static func is_shape_shifted(actor: Character) -> bool:
+	return DruidRules.is_shaped(actor) or is_projected(actor) or not movement_form(actor).is_empty() or not spell_shape_source(actor).is_empty()
+
+
+static func end_shape(actor: Character) -> bool:
+	if DruidRules.revert(actor): return true
+	if not movement_form(actor).is_empty(): return FamiliarRules.change_movement_form(actor, "")
+	var source := str(active(actor).get("source", spell_shape_source(actor)))
+	if source.is_empty(): return false
+	SpellEffects.remove(actor, source, "shape_reverted")
+	# A cast can still own another recipient's shape (for example an upcast).
+	if str(actor.concentrating_on.get("effect_source", "")) == source:
+		var recipients: Array = actor.concentrating_on.get("targets", [])
+		recipients = recipients.filter(func(target): return target != actor and SpellEffects.records(target).has(source))
+		if recipients.is_empty(): actor.concentrating_on.clear()
+		else: actor.concentrating_on["targets"] = recipients
+	return true
+
+
+static func space_error(actor: Character, size: String, supplied_host: SpellCastContext) -> String:
+	if PlacementRules.footprint(size).size() <= PlacementRules.footprint(actor.get_creature_size()).size(): return ""
+	var host := supplied_host
+	if host == null:
+		var room := LocatedSourceEndRules.current_room()
+		if room.is_empty(): return ""
+		host = SpellCastContext.new()
+		host.ground_room = room
+	var origin: Variant = SaveExitPlacementRules.actor_position(host, actor)
+	if not origin is Vector2i: return "The actor's position is required to fit this form."
+	var temporary_grid: HexGrid
+	if host.grid == null:
+		var room := host.ground_room
+		temporary_grid = HexGrid.new()
+		for raw in room.get("cells", []):
+			var tile := HexTile.new()
+			tile.coord = LocalRoomRules.coord(raw)
+			temporary_grid.tiles[tile.coord] = tile
+		var room_host := SpellCastContext.new()
+		room_host.ground_room = room
+		room_host.grid = temporary_grid
+		for other in PartyManager.characters.values():
+			var position: Variant = room.get("party_positions", {}).get(other.character_id)
+			if position is Array:
+				room_host.players.append({"character": other, "hex_position": LocalRoomRules.coord(position)})
+		host = room_host
+	var error := SaveExitPlacementRules.chosen_error(host, actor, origin, origin, size, PhysicalFactsRules.get_plane(actor), {"range_hexes": 0})
+	if temporary_grid != null: temporary_grid.free()
+	return error
+
+
+static func body_snapshot(actor: Character, include_movement: bool = true) -> Dictionary:
+	var original := {"ability_scores": actor.ability_scores.to_dict(), "speed": actor.speed}
+	if include_movement: original["movement_speeds"] = actor.movement_speeds_feet.duplicate(true)
+	return original
+
+
+static func apply_body(actor: Character, ability_scores: Dictionary, speed: int, retain_mental: bool) -> void:
+	var scores := AbilityScores.new()
+	scores.from_dict(ability_scores)
+	if retain_mental:
+		for ability in MENTAL: scores.set_score(ability, actor.ability_scores.get_score(ability))
+	actor.ability_scores = scores
+	actor.speed = speed
+
+
+static func restore_body(actor: Character, original: Dictionary) -> void:
+	if not original.ability_scores.is_empty():
+		var scores := AbilityScores.new()
+		scores.from_dict(original.ability_scores)
+		actor.ability_scores = scores
+	actor.speed = int(original.speed)
+	if original.has("movement_speeds"): actor.movement_speeds_feet = original.movement_speeds.duplicate(true)
+
+
 ## Review R1: the same refusals apply() makes, checked before any cost is paid.
 static func cast_error(caster, spell: Dictionary, host: SpellCastContext = null) -> String:
 	var magic_error := MagicPropertyRules.cast_error(caster, spell) # Review 044 R1: refuse before the slot is spent.
@@ -96,7 +186,9 @@ static func cast_error(caster, spell: Dictionary, host: SpellCastContext = null)
 	if not tether_error.is_empty(): return tether_error
 	var effect := _effect(spell)
 	if effect.is_empty() or not caster is Character: return ""
-	if is_projected(caster) or DruidRules.is_shaped(caster): return "You are already in another form."
+	if is_shape_shifted(caster): return "You are already in another form."
+	var lock_error := shape_change_error(caster)
+	if not lock_error.is_empty(): return lock_error
 	if effect.get("forms", []).size() != 1 and _form(effect, str(spell.get("_projection_form_id", ""))).is_empty(): return "A declared form must be selected."
 	# Review 041 R1: equipment-policy refusals also come before cost.
 	var legal: Array = effect.get("equipment", [])
@@ -112,7 +204,9 @@ static func cast_error(caster, spell: Dictionary, host: SpellCastContext = null)
 static func apply(actor: Character, cast: Dictionary, effect: Dictionary, slot_level: int, spell: Dictionary, form_id: String, equipment_policy: String = "", host: SpellCastContext = null) -> Dictionary:
 	var source := str(cast.get("source_id", ""))
 	if actor == null or source.is_empty() or (actor.spell_effects.has(source) and not SpellEffects.can_add_budget_payload(actor, cast, "projection")) or not effect_error(effect).is_empty(): return {"projected": false, "reason": "invalid projection"}
-	if is_projected(actor) or DruidRules.is_shaped(actor): return {"projected": false, "reason": "already in another form"}
+	if is_shape_shifted(actor): return {"projected": false, "reason": "already in another form"}
+	var lock_error := shape_change_error(actor)
+	if not lock_error.is_empty(): return {"projected": false, "reason": lock_error}
 	if form_id.is_empty() and effect.forms.size() == 1: form_id = str(effect.forms[0].id)
 	var form := _form(effect, form_id)
 	if form.is_empty(): return {"projected": false, "reason": "a declared form must be selected"}
@@ -126,18 +220,13 @@ static func apply(actor: Character, cast: Dictionary, effect: Dictionary, slot_l
 	var level := maxi(0, slot_level - int(spell.get("level", 0)))
 	var granted := CreatedActorRules.value(form.temp_hp, level)
 	var record := SpellEffects.payload_record(actor, cast)
-	record["projection"] = {"form_id": form_id, "level": level, "original": {"ability_scores": actor.ability_scores.to_dict(), "speed": actor.speed}, "granted_temp_hp": granted, "suppressed_features": []}
+	record["projection"] = {"form_id": form_id, "level": level, "original": body_snapshot(actor, false), "granted_temp_hp": granted, "suppressed_features": []}
 	record.projection["temporary_hp_owned"] = granted > actor.temp_hp
-	var scores := AbilityScores.new()
-	scores.from_dict(form.ability_scores)
-	if "mental_scores" in effect.retain:
-		for ability in MENTAL: scores.set_score(ability, actor.ability_scores.get_score(ability))
 	var equipment_receipt := {}
 	if not legal.is_empty():
 		record.projection["equipment"] = _route_equipment(actor, equipment_policy, ground_plan)
 		equipment_receipt = record.projection.equipment.duplicate(true)
-	actor.ability_scores = scores
-	actor.speed = int(form.speed)
+	apply_body(actor, form.ability_scores, int(form.speed), "mental_scores" in effect.retain)
 	actor.temp_hp = maxi(actor.temp_hp, granted)
 	if "features" not in effect.retain:
 		record.projection.suppressed_features = actor.features.duplicate(true)
@@ -148,39 +237,40 @@ static func apply(actor: Character, cast: Dictionary, effect: Dictionary, slot_l
 ## S-164: merged copies keep their slot with effects suppressed; dropped
 ## copies move to the actual ground (blocked cursed copies stay worn); worn
 ## copies keep working.
-static func _route_equipment(actor: Character, policy: String, ground_plan: Dictionary = {}) -> Dictionary:
+static func _route_equipment(actor: Character, policy: String, ground_plan: Dictionary = {}, all_carried: bool = false) -> Dictionary:
 	var out := {"policy": policy, "merged": [], "dropped": []}
 	if policy == "dropped":
 		out.dropped = FormEquipmentGroundRules.commit(actor, ground_plan)
 		return out
 	actor.inventory.copies.sync(actor.inventory)
-	for slot in actor.inventory.copies.equipped.keys():
-		var id := str(actor.inventory.copies.equipped[slot])
-		if policy == "merged": out.merged.append(id)
-	actor.inventory.copies.sync(actor.inventory)
+	if policy == "merged":
+		out.merged = actor.inventory.copies.records.keys() if all_carried else actor.inventory.copies.equipped.values()
 	return out
 
 static func equipment_policy(actor) -> String:
+	if DruidRules.is_shaped(actor): return str(actor.wild_shape_state.get("equipment_mode", "merged"))
 	var a := active(actor)
 	return "" if a.is_empty() else str(a.record.projection.get("equipment", {}).get("policy", ""))
 
 ## True when this exact equipped copy is merged into the active form.
 static func merged(actor, instance_id: String) -> bool:
+	if DruidRules.is_shaped(actor) and equipment_policy(actor) == "merged":
+		return not actor.wild_shape_state.has("merged_copies") or instance_id in actor.wild_shape_state.merged_copies
 	var a := active(actor)
 	return not a.is_empty() and instance_id in a.record.projection.get("equipment", {}).get("merged", [])
 
 ## A merged or dropped form cannot don equipment.
 static func equip_error(actor) -> String:
-	return "" if equipment_policy(actor) in ["", "worn"] else "This form cannot don equipment."
+	if equipment_policy(actor) not in ["", "worn"]: return "This form cannot don equipment."
+	if DruidRules.is_shaped(actor) and not DruidRules.equipment_body_fits(actor, DruidRules.current_form(actor)):
+		return "This form cannot wear ordinary equipment."
+	return ""
 
 ## Revert from the ending record. Hit Points and resources stay as they are.
 static func revert(actor, record: Dictionary) -> Dictionary:
 	if not actor is Character or not record.get("projection") is Dictionary: return {}
 	var p: Dictionary = record.projection
-	var scores := AbilityScores.new()
-	scores.from_dict(p.original.ability_scores)
-	actor.ability_scores = scores
-	actor.speed = int(p.original.speed)
+	restore_body(actor, p.original)
 	if bool(p.get("temporary_hp_owned", false)): actor.temp_hp = 0
 	var present: Array = actor.features.map(func(f): return str(f.get("id", "")))
 	var restored := 0

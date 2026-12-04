@@ -61,6 +61,36 @@ static func _collect_spell_cast_reactions(cast: SpellCastContext) -> void:
 	cast.counterspell_pending = true
 
 
+# A cast has one interruption window, including when its area is empty.
+static func interrupt_before_effects(cast: SpellCastContext) -> bool:
+	if cast.counterspell_observers.is_empty(): return false
+	var context := SpellResolutionContext.new()
+	context.caster = cast.caster
+	context.spell = cast.spell
+	context.spell_definition_id = str(cast.spell.get("id", ""))
+	context.slot_level = cast.slot_level_used
+	context.spatial_host = cast
+	context.decisions = cast.counterspell_decisions
+	context.observers = cast.counterspell_observers
+	context.incoming_slot_spent = cast.incoming_slot_spent
+	context.incoming_slot_key = str(cast.slot_level_used)
+	context.incoming_slot_pool_id = cast.incoming_slot_pool_id
+	CastInterruptionRules.reserve_cast_payment(context, cast.spell)
+	var result := CastInterruptionRules.resolve_cancellation(context)
+	cast.counterspell_observers.clear()
+	cast.counterspell_decisions.erase("observed_cast_responses")
+	if not result.get("countered", false): return false
+	SpellCastResources.commit_material_components(cast)
+	var event := {"actor_id":SpellEffects.caster_id(cast.caster), "spell_id":str(cast.spell.id)}
+	SpellEffects.consume_spell(cast.caster, "sanctuary", "cast", event)
+	if str(cast.spell.id) != "invisibility": SpellEffects.consume_spell(cast.caster, "invisibility", "cast", event)
+	if cast.spell.get("concentration", false) and cast.end_concentration.is_valid(): cast.end_concentration.call(cast.caster)
+	cast.interrupted = true
+	cast.successful = false
+	cast.hud.add_log(str(result.get("message", "")))
+	return true
+
+
 static func choose_preparation_options(cast: SpellCastContext) -> void:
 	await _choose_authored_recipient_exemptions(cast)
 	if bool(cast.reaction_decisions.get("metamagic:empowered", false)):

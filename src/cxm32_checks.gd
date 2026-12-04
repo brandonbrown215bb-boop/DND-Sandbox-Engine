@@ -106,7 +106,7 @@ static func _hand_tasks(check: Callable) -> void:
 	var c := _character("Hand Worker")
 	var picks := _copy(c, "thieves_tools")
 	var trap := ToolRules.use(c, picks, "disarm_trap")
-	check.call(not bool(trap.success) and int(trap.seconds) == 0 and str(trap.message).contains("CXM-65"), "CXM-32 Disarm a trap is listed but refused before any roll until traps exist")
+	check.call(not bool(trap.success) and int(trap.seconds) == 0 and str(trap.message).contains("on the object"), "CXM-32 disarming requires the room trap target")
 	var lock := ToolRules.use(c, picks, "pick_lock")
 	check.call(not bool(lock.success) and int(lock.seconds) == 0, "CXM-32 room operations aren't usable from the tool's own menu")
 	var herbs := _copy(c, "herbalism_kit")

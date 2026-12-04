@@ -442,9 +442,9 @@ Consumers: Jump/Otherworldly Leap, Step of Wind/Second Story, Cat/Frog leaps, Ha
 
 Reuse: Combat mode/surface/terrain queries and initial zero-spend refusal; form-specific printed speeds.
 
-Deliver: Double-cost fallback climb/swim, crawl/voluntary stand/STR or declared DEX jumps; Jump spends10ft once-turn for up to30ft, not teleport. Moving footprints/room hosts only concrete consumers.
+Deliver: Remaining consumers include Step of the Wind jump scaling, Cat/Frog autonomous jumps, Halfling Nimbleness and eligible occupied-space passage, moving footprints, item-granted jumps and room-exploration jump controls.
 
-Source check (2026-11-09): Fallback climb/swim cost already exists in PhysicalFactsRules.attempt_movement_step (src/combat/physical_facts_rules.gd:734), but only checks call it. Wire it into production movement. Jump is native (src/combat/combat_state.gd:2793).
+Runtime status: Step 26 delivers the combat picker for fallback Climb and Swim, Crawl, Stand, Long Jump, High Jump and the Jump spell's paid turn option. Monster ground steps use the current route checks. Second-Story Work supplies its authored jump ability and Otherworldly Leap uses its existing Jump grant. See the [slice registry](../vocabulary-slices.md#step-26-combat-movement).
 
 Acceptance: Actual route at/under budget, running/standing jumps, DEX substitution, Prone/Speed0, hands/surface and larger creature passage. Refusal spends0; once-turn Jump/budget survives interruption; no overlap or invented OA immunity.
 
@@ -458,9 +458,9 @@ Consumers: Whispers/Command/Fear/Gust, Turn Undead; Champion critical/Tactical S
 
 Reuse: Open Hand15ft Push and shared/Thunderwave push delivered; ordinary child movement and actor budgets.
 
-Deliver: Whispers target Reaction safe route; Command five orders/Fear Dash/drop; Champion/Fighter/Rogue half-Speed no-OA; Repelling Blast and charge history. Every source owns budget and OA policy.
+Deliver: Verify the existing Command, monster Turn Undead and Repelling Blast paths. Fear has monster flee/drop support and still needs player Dash/drop and exact timing. Gust of Wind recurring force and directional costs, Boar/Elk charge history and Deer/Owl/Bubble Dash follow-ups still need their full production paths.
 
-Source check (2026-11-09): Command's orders (src/combat/combat_state.gd:1258) and Repelling Blast (src/spells/spell_effect_application.gd) are native. Dissonant Whispers and Fear are new.
+Runtime status: Step 26 delivers Dissonant Whispers through player and monster casting. Remarkable Athlete, Tactical Shift, Withdraw and Forceful Blow use live half-Speed destinations with explicit OA protection. Thunderwave and the existing forced push resolver supply crossing proofs. See the [slice registry](../vocabulary-slices.md#step-26-combat-movement).
 
 Acceptance: Actual input/AI safe/blocked/no-exit routes; Reaction belongs to target. Whispers can provoke under movement rules; Push neither provokes nor spends voluntary movement. Half-Speed moves and forced hazard crossings settle once, stale post-hit choices cannot replay.
 

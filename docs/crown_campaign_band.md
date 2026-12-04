@@ -10,7 +10,7 @@ Source: `data/core/campaigns/the_lost_crown.json`.
 The [Crown roadmap](../roadmap.md) selects the engine/content work
 needed to finish this band. Its [content scope](planning/crown-content-scope.md)
 pins the class, spell and reachable-world boundary; the
-[main roadmap](../roadmap.md#outside-crown) retains broader work. This campaign
+[main roadmap](../roadmap.md#not-in-crown-parked) retains broader work. This campaign
 inventory and the existing smoke check do not certify those rules packages.
 
 | Contract | Current inventory |

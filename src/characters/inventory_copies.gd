@@ -234,6 +234,14 @@ static func ownership_error(save: Dictionary) -> String:
 	if not active.is_empty(): dungeons[active["dungeon_id"]] = active
 	for dungeon in dungeons.values():
 		for room in dungeon.get("local_rooms", {}).values():
+			for area in room.get("areas", []):
+				var stock: Variant = area.get("recoverable_item", {})
+				if not stock is Dictionary: return "invalid deployed hazard copy"
+				if stock.is_empty(): continue
+				var id := str(stock.get("instance_id", ""))
+				if id.is_empty(): return "invalid deployed hazard identity"
+				if seen.has(id): return "deployed hazard copy has multiple owners"
+				seen[id] = true
 			for object in room["objects"]:
 				var records := {}
 				for item in object["contents"]: records[str(item.instance_id)] = item

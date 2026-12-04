@@ -327,6 +327,7 @@
     "level": 3,
     "school": "abjuration",
     "casting_time": "reaction",
+    "reaction_trigger": {"event": "on_observed_cast", "range_feet": 60, "requires_sight": true},
     "range": 12,
     "target": "single",
     "effects": [

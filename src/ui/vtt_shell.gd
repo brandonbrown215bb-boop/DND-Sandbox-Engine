@@ -21,6 +21,9 @@ var _camera: Camera2D
 var _last_rect := Rect2()
 var _menu: PopupPanel
 var _turn_status: Label
+var _last_turn_status_text := ""
+var _last_turn_status_tooltip := ""
+var _dice_tray: DiceTray3D
 var _combat_scene: Node
 
 func _ready() -> void:
@@ -105,6 +108,11 @@ func _ready() -> void:
 		# Retain the node for legacy hide calls, outside the visible rail.
 		dice.reparent(self)
 		if dice is DiceRollDisplay: dice.presentation_enabled = false
+	_dice_tray = DiceTray3D.new()
+	_dice_tray.name = "DiceTray3D"
+	add_child(_dice_tray)
+	if not Dice.dice_rolled.is_connected(_on_dice_rolled):
+		Dice.dice_rolled.connect(_on_dice_rolled)
 	_build_menu(context, legacy_party)
 	_configure_dock(dock, context)
 	for surface in [context, activity_panel]:
@@ -247,20 +255,38 @@ func _geometry_changed() -> void:
 		var selection := find_child(name, true, false) as Control
 		if selection != null:
 			selection.position = Vector2(rect.position.x + 12, rect.end.y - 270)
+	if _dice_tray != null:
+		var tray_size := Vector2(clampf(rect.size.x * 0.45, 280.0, 460.0), clampf(rect.size.y * 0.36, 180.0, 260.0))
+		_dice_tray.size = tray_size
+		_dice_tray.position = Vector2(rect.end.x - tray_size.x - 16.0, rect.end.y - tray_size.y - 12.0)
 	_update_camera()
+
+func _exit_tree() -> void:
+	if Dice.dice_rolled.is_connected(_on_dice_rolled):
+		Dice.dice_rolled.disconnect(_on_dice_rolled)
+
+func _on_dice_rolled(result: Dictionary) -> void:
+	if _dice_tray != null:
+		_dice_tray.show_roll(result)
 
 func _process(_delta: float) -> void:
 	_update_camera()
 	if _turn_status != null and _combat_scene != null:
 		var actor := active_character
 		var budget: CombatTurnBudget = _combat_scene.get("turn_budget")
+		var status_text := ""
 		if actor == null:
-			_turn_status.text = "Enemy turn"
+			status_text = "Enemy turn"
 		else:
-			_turn_status.text = "%s · Action %s · Bonus %s · Reaction %s · Move %s" % [actor.character_name.left(14), "✓" if budget.can_spend("action") else "–", "✓" if budget.bonus_action_available else "–", "✓" if actor.reaction_available else "–", snappedf(float(_combat_scene.get("remaining_speed")), 0.5)]
+			status_text = "%s · Action %s · Bonus %s · Reaction %s · Move %s" % [actor.character_name.left(14), "✓" if budget.can_spend("action") else "–", "✓" if budget.bonus_action_available else "–", "✓" if actor.reaction_available else "–", snappedf(float(_combat_scene.get("remaining_speed")), 0.5)]
 			if actor.get_max_focus_points() > 0:
-				_turn_status.text += " · Focus %d/%d" % [actor.get_focus_points(), actor.get_max_focus_points()]
-		_turn_status.tooltip_text = _turn_status.text
+				status_text += " · Focus %d/%d" % [actor.get_focus_points(), actor.get_max_focus_points()]
+		if status_text != _last_turn_status_text:
+			_last_turn_status_text = status_text
+			_turn_status.text = status_text
+		if status_text != _last_turn_status_tooltip:
+			_last_turn_status_tooltip = status_text
+			_turn_status.tooltip_text = status_text
 
 func _update_camera() -> void:
 	if _camera != null and board != null:

@@ -24,7 +24,15 @@ Done means the logic suite passes and a normal run works in-game
 
 ## Up next
 
-**Step 22: CXM-46 long casts + CXM-47 rest exceptions + CXM-65 traps.**
+**Steps 22–29 are implemented in their listed scopes and await owner playtest.**
+The [slice registry](docs/planning/vocabulary-slices.md) records the verified
+paths and remaining follow-ups for Steps 22–25 (native timed paths, form and
+ward follow-ups, Inn ruling), [Step 26](docs/planning/vocabulary-slices.md#step-26-combat-movement)
+(combat movement), [Step 27](docs/planning/vocabulary-slices.md#step-27-falling-and-phase)
+(falling and phase), [Step 28](docs/planning/vocabulary-slices.md#step-28-recoverable-hazards-and-breathing)
+(ground hazards and breathing), and [Step 29](docs/planning/vocabulary-slices.md#step-29-off-turn-spells)
+(off-turn spells).
+
 Step 17 is done with limits (see its row). Its leftovers wait on data or are
 utility-only: Heat Metal needs "what is metal" facts on Crown creatures and
 gear (your call on how to mark them); Unseen Servant, Tenser's Floating Disk,
@@ -38,9 +46,9 @@ New work follows ADR-0018: behavior comes from data blocks (`room_effect`,
 feature ID, and each new block gets a check that a renamed copy still
 works. Older native paths (`AVAILABLE_SLICES`, monk/sorcerer/champion
 feature names, Find Familiar, Eldritch Smite and similar invocations) stay
-until their own replacement lands. CXM-24 and CXM-48 await the owner
-playtest. CXM-41 still has Augury, forecasts and Suggestion rules with no
-spell using them (wire Augury through data when it lands), and
+until their own replacement lands. The CXM-24 drag and CXM-48 Wild Resurgence
+menu fixes await owner retest. CXM-41 still has Augury, forecasts and Suggestion
+rules with no spell using them (wire Augury through data when it lands), and
 attitudes/Charm aftermath untouched.
 
 After that, take the queue below in order. You can skip ahead when a later
@@ -67,7 +75,7 @@ outside single-class Sorcerer and separate repertoires wait on multiclassing) ·
 mastery/properties from item data · 60 Magic
 Initiate only · 66/67 event routing and bounties.
 
-**Not started**, ordered by how much content each step unblocks. "Unlocks"
+Steps are ordered by how much content each step unblocks. "Unlocks"
 counts the written Crown pieces (classes, spells, items, creatures, world
 pieces) that have nothing left to wait on once that step is done, out of
 about 600. Steps with several CXM numbers only pay off when all of them are
@@ -87,8 +95,8 @@ exact.
 | 7 | 20 | Recipient benefits *(done)* | 10 spells | 176 |
 | 8 | 11 | Roll choices (Bardic Inspiration, Cutting Words, Luck, Guidance, Tactical Mind) *(done)* | 10 | 186 |
 | 9 | 39 | Detection *(done)* | 10 spells | 196 |
-| 10 | 24 | Grapple/Shove *(done)* | 9 creatures | 206 |
-| 11 | 48 | Resource pools *(done)* | 10 class pieces | 216 |
+| 10 | 24 | Grapple/Shove *(drag fixed and logic checked, owner retest pending)* | 9 creatures | 206 |
+| 11 | 48 | Resource pools *(Wild Resurgence menu fixed and logic checked, owner retest and remaining live checks pending)* | 10 class pieces | 216 |
 | 12 | 41 | Authored answers/attitudes *(done with limits: Speak with Dead plays in rooms; other spell hookups, attitudes and Crown content wait)* | 9 | 225 |
 | 13 | 60 + 03 | All feat/option choices + finish starting kits *(done with limits: Fighting Style feats, Fighter swap, Metamagic/invocation replacement, Holy Symbol forms; background packages wait on CXM-04, Circle of the Land parked)* | 19 | 244 |
 | 14 | 30 | Object damage and ignition *(done with limits: Sorcerous Burst and Eldritch Blast hit objects, fire lights flammable ones; Starry Wisp/Faerie Fire wait for step 15, Heat Metal/Enlarge for their own spells)* | 10 | 254 |
@@ -99,14 +107,14 @@ exact.
 | 19 | 22 + 31 | Weapon enhancements/curses + repair/corrosion *(done with limits: Magic Weapon, Shillelagh, pact weapon and Sacred Weapon stick to one exact weapon copy; Remove Curse and Mending play in rooms; acid corrodes exact armor/weapon copies; Sacred Weapon has no light or radiant option, weapons do not corrode on hitting oozes)* | 21 | 335 |
 | 20 | 40 | Languages and messages *(done with limits: new characters get Common, species and class-secret languages; Comprehend Languages and Tongues change who understands whom; Sending and Magic Mouth play; Telepathic Bond, written languages, NPC message targets, the two chosen languages and Sending reply blocking are open)* | 9 spells | 344 |
 | 21 | 42 + 54 + 57 | Illusions + commands/mounts + death/revival *(started: Minor Illusion, Silent Image and Major Image are located images with per-observer Investigation in combat; Mirror Image, Sanctuary, Gentle Repose, Revivify, Animate Dead and Wight max-HP drain already play; Pact of the Chain: free Find Familiar with Imp/Pseudodragon/Quasit/Skeleton/Sprite forms and a borrowed familiar attack; Disguise Self, Phantasmal Force, Script, Investment of the Chain Master, Venomous Snake/Sphinx forms, delayed Zombie creation open)* | 22 | 366 |
-| 22 | 46 + 47 + 65 | Long casts + rest exceptions + traps | 26 | 392 |
-| 23 | 55 | Forms (Wild Shape and similar) | 8 | 400 |
-| 24 | 43 | Locks and glyphs | 8 | 408 |
-| 25 | 38 | Borrowed senses | 8 | 416 |
-| 26 | 25 + 26 | Climb/swim/jump + granted/forced movement | 13 | 429 |
-| 27 | 27 + 28 | Falling + teleport/phase | 35 creatures, 6 spells | 470 |
-| 28 | 35 + 50 | Hazards/burning + breathing | 27 | 497 |
-| 29 | 14 | Off-turn spells (Hellish Rebuke, Counterspell, Feather Fall) | 8 | 505 |
+| 22 | 46 + 47 + 65 | [Local-room long casts, rest exceptions and Ashvale pressure plate](docs/planning/vocabulary-slices.md#step-22-local-rooms) *(engine verified, owner playtest pending, native timed paths and Inn ruling open)* | 26 | 392 |
+| 23 | 55 | [Druid 2/4 Wild Shape, equipment and checkpoints](docs/planning/vocabulary-slices.md#cxm-55-retained-forms) *(engine verified, owner playtest pending, form follow-ups open)* | 8 | 400 |
+| 24 | 43 | [Local-room door and container wards](docs/planning/vocabulary-slices.md#step-24-local-room-wards) *(engine verified, owner playtest pending, broader ward hosts open)* | 8 | 408 |
+| 25 | 38 | [Borrowed senses](docs/planning/vocabulary-slices.md#borrowed-senses-and-cast-origins) *(engine verified, owner playtest pending)* | 8 | 416 |
+| 26 | 25 + 26 | [Climb/swim/jump + granted/forced movement](docs/planning/vocabulary-slices.md#step-26-combat-movement) *(combat scope implemented, owner playtest pending)* | 13 | 429 |
+| 27 | 27 + 28 | [Falling + teleport/phase](docs/planning/vocabulary-slices.md#step-27-falling-and-phase) *(bounded fall and phase implemented, owner playtest pending)* | 35 creatures, 6 spells | 470 |
+| 28 | 35 + 50 | Hazards/burning + breathing ([bounded proof](docs/planning/vocabulary-slices.md#step-28-recoverable-hazards-and-breathing)) | 27 | 497 |
+| 29 | 14 | [Off-turn spells](docs/planning/vocabulary-slices.md#step-29-off-turn-spells) *(combat HUD and monster paths, owner playtest pending)* | 8 | 505 |
 | 30 | 61 | Permanent feature/resource grants | 7 | 512 |
 | 31 | 04 + 62 + 63 | Finish backgrounds + nine species + multiclassing | 24 class pieces | 536 |
 | 32 | 64 | Five-mile travel and terrain | 7 | 543 |
@@ -120,8 +128,13 @@ exact.
 | — | 70, 71 | Catalog promotion, then the full creation-to-finale run | final checks | — |
 
 A late step can still be worth pulling forward when you want it for play
-rather than for content count. Smites (step 35), species (step 31) and
-off-turn spells (step 29) are the obvious candidates.
+rather than for content count. Smites (step 35) and species (step 31) are the
+obvious candidates.
+
+[Step 27's bounded fall and phase work](docs/planning/vocabulary-slices.md#step-27-falling-and-phase)
+leaves multi-creature Feather Fall, timed descent and Monk Slow Fall Reaction
+open (tracked in [Loose ends](#loose-ends-that-arent-cxm-items)).
+
 
 ## Loose ends that aren't CXM items
 
@@ -132,10 +145,13 @@ off-turn spells (step 29) are the obvious candidates.
 - **Crown corpse questions (campaign filler, do before CXM-70/71):** write a few
   remains in Crown dungeons with `knowledge` questions and answers so Speak with
   Dead has something to say. Needs your call on what each corpse knows.
-- **Prayer of Healing:** the last missing Hit Dice/rest piece (CXM-46/47).
 - **Content corrections:** the complete class starting packages.
 - **Container volume** isn't enforced (only weight is). We chose that on
   purpose, so leave it until something in Crown needs it.
+- **Falling follow-ups (from Steps 27/29):** multi-creature Feather Fall (up to
+  five falling creatures on one cast), sustained 60-foot-per-round timed descent
+  with expiry before landing, and the Monk Slow Fall Reaction (`5 × Monk level`
+  damage reduction).
 
 ## Decisions waiting on you
 
@@ -144,7 +160,6 @@ These block only the content they touch. The full list is in
 - Goblin Chief's Rally: range, recipients, cost and duration.
 - Lich King: what "duration 1" on Touch means, the phylactery and revival,
   and when Legendary Resistance refreshes.
-- Whether monster loot tables actually pay out, and how.
 - What the Town Healer's 25 GP cure covers. Inn/camp rest price and order.
 - Backgrounds, skills and subclasses for Aldric, Mira and Rowan.
 - Rolled vs. fixed HP on level-up.

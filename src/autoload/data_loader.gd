@@ -25,209 +25,6 @@ const CORE_PATH := "res://data/core/"
 const MODS_PATH := "res://data/mods/"
 const MANIFEST_PATH := "res://data/content_manifest.json"
 
-const CURATED_SPELL_ACCESS := {
-	"artificer": {
-		"0": ["fire_bolt"],
-		"1": ["cure_wounds"],
-		"2": ["misty_step"],
-	},
-	"bard": {
-		"0": ["blade_ward", "dancing_lights", "light", "mage_hand", "mending", "message", "minor_illusion", "prestidigitation", "starry_wisp", "true_strike", "vicious_mockery"],
-		"1": ["animal_friendship", "bane", "charm_person", "color_spray", "command", "comprehend_languages", "cure_wounds", "detect_magic", "disguise_self", "dissonant_whispers", "faerie_fire", "feather_fall", "healing_word", "heroism", "identify", "illusory_script", "longstrider", "silent_image", "sleep", "speak_with_animals", "tashas_hideous_laughter", "thunderwave", "unseen_servant"],
-		"2": ["aid", "animal_messenger", "blindness/deafness", "calm_emotions", "detect_thoughts", "enhance_ability", "enlarge/reduce", "enthrall", "heat_metal", "hold_person", "invisibility", "knock", "lesser_restoration", "locate_animals_or_plants", "locate_object", "magic_mouth", "mirror_image", "see_invisibility", "shatter", "silence", "suggestion", "zone_of_truth"],
-		"3": ["bestow_curse", "clairvoyance", "dispel_magic", "fear", "glyph_of_warding", "hypnotic_pattern", "leomunds_tiny_hut", "major_image", "mass_healing_word", "nondetection", "plant_growth", "sending", "slow", "speak_with_dead", "speak_with_plants", "stinking_cloud", "tongues"],
-		"4": ["charm_monster", "compulsion", "confusion", "dimension_door", "freedom_of_movement", "greater_invisibility", "hallucinatory_terrain", "locate_creature", "phantasmal_killer", "polymorph"],
-		"5": ["animate_objects", "awaken", "dominate_person", "dream", "geas", "greater_restoration", "hold_monster", "legend_lore", "mass_cure_wounds", "mislead", "modify_memory", "planar_binding", "raise_dead", "scrying", "seeming", "telepathic_bond", "teleportation_circle"],
-		"6": ["eyebite", "find_the_path", "guards_and_wards", "heroes_feast", "irresistible_dance", "mass_suggestion", "programmed_illusion", "true_seeing"],
-		"7": ["arcane_sword", "etherealness", "forcecage", "magnificent_mansion", "mirage_arcane", "prismatic_spray", "project_image", "regenerate", "resurrection", "symbol", "teleport"],
-		"8": ["antipathy_sympathy", "befuddlement", "dominate_monster", "glibness", "mind_blank", "power_word_stun"],
-		"9": ["foresight", "power_word_heal", "power_word_kill", "prismatic_wall", "true_polymorph"],
-	},
-	"cleric": {
-		"0": ["guidance", "light", "mending", "resistance", "sacred_flame", "spare_the_dying", "thaumaturgy"],
-		"1": ["bane", "bless", "command", "create_or_destroy_water", "cure_wounds", "detect_evil_and_good", "detect_magic", "detect_poison_and_disease", "guiding_bolt", "healing_word", "inflict_wounds", "protection_from_evil_and_good", "purify_food_and_drink", "sanctuary", "shield_of_faith"],
-		"2": ["aid", "augury", "blindness/deafness", "calm_emotions", "continual_flame", "enhance_ability", "find_traps", "gentle_repose", "hold_person", "lesser_restoration", "locate_object", "prayer_of_healing", "protection_from_poison", "silence", "spiritual_weapon", "warding_bond", "zone_of_truth"],
-		"3": ["animate_dead", "beacon_of_hope", "bestow_curse", "clairvoyance", "create_food_and_water", "daylight", "dispel_magic", "glyph_of_warding", "magic_circle", "mass_healing_word", "meld_into_stone", "protection_from_energy", "remove_curse", "revivify", "sending", "speak_with_dead", "spirit_guardians", "tongues", "water_walk"],
-		"4": ["aura_of_life", "banishment", "control_water", "death_ward", "divination", "freedom_of_movement", "guardian_of_faith", "locate_creature", "stone_shape"],
-		"5": ["commune", "contagion", "dispel_evil_and_good", "flame_strike", "geas", "greater_restoration", "hallow", "insect_plague", "legend_lore", "mass_cure_wounds", "planar_binding", "raise_dead", "scrying"],
-		"6": ["blade_barrier", "create_undead", "find_the_path", "forbiddance", "harm", "heal", "heroes_feast", "planar_ally", "sunbeam", "true_seeing", "word_of_recall"],
-		"7": ["conjure_celestial", "divine_word", "etherealness", "fire_storm", "plane_shift", "regenerate", "resurrection", "symbol"],
-		"8": ["antimagic_field", "control_weather", "earthquake", "holy_aura", "sunburst"],
-		"9": ["astral_projection", "gate", "mass_heal", "power_word_heal", "true_resurrection"],
-	},
-	"druid": {
-		"0": ["druidcraft", "elementalism", "guidance", "mending", "message", "poison_spray", "produce_flame", "resistance", "shillelagh", "spare_the_dying", "starry_wisp"],
-		"1": ["animal_friendship", "charm_person", "create_or_destroy_water", "cure_wounds", "detect_magic", "detect_poison_and_disease", "entangle", "faerie_fire", "fog_cloud", "goodberry", "healing_word", "ice_knife", "jump", "longstrider", "protection_from_evil_and_good", "purify_food_and_drink", "speak_with_animals", "thunderwave"],
-		"2": ["aid", "animal_messenger", "augury", "barkskin", "continual_flame", "darkvision", "enhance_ability", "enlarge/reduce", "find_traps", "flame_blade", "flaming_sphere", "gust_of_wind", "heat_metal", "hold_person", "lesser_restoration", "locate_animals_or_plants", "locate_object", "moonbeam", "pass_without_trace", "protection_from_poison", "spike_growth"],
-		"3": ["call_lightning", "conjure_animals", "daylight", "dispel_magic", "meld_into_stone", "plant_growth", "protection_from_energy", "revivify", "sleet_storm", "speak_with_plants", "water_breathing", "water_walk", "wind_wall"],
-		"4": ["blight", "charm_monster", "confusion", "conjure_minor_elementals", "conjure_woodland_beings", "control_water", "divination", "dominate_beast", "fire_shield", "freedom_of_movement", "giant_insect", "hallucinatory_terrain", "ice_storm", "locate_creature", "polymorph", "stone_shape", "stoneskin", "wall_of_fire"],
-		"5": ["antilife_shell", "awaken", "commune_with_nature", "cone_of_cold", "conjure_elemental", "contagion", "geas", "greater_restoration", "insect_plague", "mass_cure_wounds", "planar_binding", "reincarnate", "scrying", "tree_stride", "wall_of_stone"],
-		"6": ["conjure_fey", "find_the_path", "flesh_to_stone", "heal", "heroes_feast", "move_earth", "sunbeam", "transport_via_plants", "wall_of_thorns", "wind_walk"],
-		"7": ["fire_storm", "mirage_arcane", "plane_shift", "regenerate", "reverse_gravity", "symbol"],
-		"8": ["animal_shapes", "antipathy_sympathy", "befuddlement", "control_weather", "earthquake", "incendiary_cloud", "sunburst", "tsunami"],
-		"9": ["foresight", "shapechange", "storm_of_vengeance", "true_resurrection"],
-	},
-	"paladin": {
-		"1": ["bless", "command", "cure_wounds", "detect_evil_and_good", "detect_magic", "detect_poison_and_disease", "divine_favor", "divine_smite", "heroism", "protection_from_evil_and_good", "purify_food_and_drink", "searing_smite", "shield_of_faith"],
-		"2": ["aid", "find_steed", "gentle_repose", "lesser_restoration", "locate_object", "magic_weapon", "prayer_of_healing", "protection_from_poison", "shining_smite", "warding_bond", "zone_of_truth"],
-		"3": ["create_food_and_water", "daylight", "dispel_magic", "magic_circle", "remove_curse", "revivify"],
-		"4": ["aura_of_life", "banishment", "death_ward", "locate_creature"],
-		"5": ["dispel_evil_and_good", "geas", "greater_restoration", "raise_dead"],
-	},
-	"ranger": {
-		"1": ["alarm", "animal_friendship", "cure_wounds", "detect_magic", "detect_poison_and_disease", "ensnaring_strike", "entangle", "fog_cloud", "goodberry", "hunters_mark", "jump", "longstrider", "speak_with_animals"],
-		"2": ["aid", "animal_messenger", "barkskin", "darkvision", "enhance_ability", "find_traps", "gust_of_wind", "lesser_restoration", "locate_animals_or_plants", "locate_object", "magic_weapon", "pass_without_trace", "protection_from_poison", "silence", "spike_growth"],
-		"3": ["conjure_animals", "daylight", "dispel_magic", "meld_into_stone", "nondetection", "plant_growth", "protection_from_energy", "revivify", "speak_with_plants", "water_breathing", "water_walk", "wind_wall"],
-		"4": ["conjure_woodland_beings", "dominate_beast", "freedom_of_movement", "locate_creature", "stoneskin"],
-		"5": ["commune_with_nature", "greater_restoration", "tree_stride"],
-	},
-	"sorcerer": {
-		"0": ["acid_splash", "blade_ward", "chill_touch", "dancing_lights", "elementalism", "fire_bolt", "light", "mage_hand", "mending", "message", "minor_illusion", "poison_spray", "prestidigitation", "ray_of_frost", "shocking_grasp", "sorcerous_burst", "true_strike"],
-		"1": ["burning_hands", "charm_person", "chromatic_orb", "color_spray", "comprehend_languages", "detect_magic", "disguise_self", "expeditious_retreat", "false_life", "feather_fall", "fog_cloud", "grease", "ice_knife", "jump", "mage_armor", "magic_missile", "ray_of_sickness", "shield", "silent_image", "sleep", "thunderwave"],
-		"2": ["alter_self", "blindness/deafness", "blur", "darkness", "darkvision", "detect_thoughts", "dragons_breath", "enhance_ability", "enlarge/reduce", "flame_blade", "flaming_sphere", "gust_of_wind", "hold_person", "invisibility", "knock", "levitate", "magic_weapon", "mirror_image", "misty_step", "scorching_ray", "see_invisibility", "shatter", "spider_climb", "suggestion", "web", "mind_spike", "phantasmal_force"],
-		"3": ["blink", "clairvoyance", "counterspell", "daylight", "dispel_magic", "fear", "fireball", "fly", "gaseous_form", "haste", "hypnotic_pattern", "lightning_bolt", "major_image", "protection_from_energy", "sleet_storm", "slow", "stinking_cloud", "tongues", "vampiric_touch", "water_breathing", "water_walk"],
-		"4": ["banishment", "blight", "charm_monster", "confusion", "dimension_door", "dominate_beast", "fire_shield", "greater_invisibility", "ice_storm", "polymorph", "stoneskin", "vitriolic_sphere", "wall_of_fire"],
-		"5": ["animate_objects", "arcane_hand", "cloudkill", "cone_of_cold", "creation", "dominate_person", "hold_monster", "insect_plague", "seeming", "telekinesis", "teleportation_circle", "wall_of_stone"],
-		"6": ["chain_lightning", "circle_of_death", "disintegrate", "eyebite", "flesh_to_stone", "freezing_sphere", "globe_of_invulnerability", "mass_suggestion", "move_earth", "sunbeam", "true_seeing"],
-		"7": ["delayed_blast_fireball", "etherealness", "finger_of_death", "fire_storm", "plane_shift", "prismatic_spray", "reverse_gravity", "teleport"],
-		"8": ["demiplane", "dominate_monster", "earthquake", "incendiary_cloud", "power_word_stun", "sunburst"],
-		"9": ["gate", "meteor_swarm", "power_word_kill", "time_stop", "wish"],
-	},
-	"warlock": {
-		"0": ["blade_ward", "chill_touch", "eldritch_blast", "mage_hand", "minor_illusion", "poison_spray", "prestidigitation", "true_strike"],
-		"1": ["bane", "charm_person", "comprehend_languages", "detect_magic", "expeditious_retreat", "hellish_rebuke", "hex", "illusory_script", "protection_from_evil_and_good", "speak_with_animals", "tashas_hideous_laughter", "unseen_servant"],
-		"2": ["darkness", "enthrall", "hold_person", "invisibility", "mind_spike", "mirror_image", "misty_step", "ray_of_enfeeblement", "spider_climb", "suggestion"],
-		"3": ["counterspell", "dispel_magic", "fear", "fly", "gaseous_form", "hypnotic_pattern", "magic_circle", "major_image", "remove_curse", "tongues", "vampiric_touch"],
-		"4": ["banishment", "blight", "charm_monster", "dimension_door", "hallucinatory_terrain"],
-		"5": ["contact_other_plane", "dream", "hold_monster", "mislead", "planar_binding", "scrying", "teleportation_circle"],
-		"6": ["circle_of_death", "create_undead", "eyebite", "true_seeing"],
-		"7": ["etherealness", "finger_of_death", "forcecage", "plane_shift"],
-		"8": ["befuddlement", "demiplane", "dominate_monster", "glibness", "power_word_stun"],
-		"9": ["astral_projection", "foresight", "gate", "imprisonment", "power_word_kill", "true_polymorph", "weird"],
-	},
-	"wizard": {
-		"0": ["acid_splash", "blade_ward", "chill_touch", "dancing_lights", "elementalism", "fire_bolt", "light", "mage_hand", "mending", "message", "minor_illusion", "poison_spray", "prestidigitation", "ray_of_frost", "shocking_grasp", "true_strike"],
-		"1": ["alarm", "burning_hands", "charm_person", "chromatic_orb", "color_spray", "comprehend_languages", "detect_magic", "disguise_self", "expeditious_retreat", "false_life", "feather_fall", "find_familiar", "fog_cloud", "grease", "ice_knife", "identify", "illusory_script", "jump", "longstrider", "mage_armor", "magic_missile", "protection_from_evil_and_good", "ray_of_sickness", "shield", "silent_image", "sleep", "tashas_hideous_laughter", "tensers_floating_disk", "thunderwave", "unseen_servant"],
-		"2": ["alter_self", "arcane_lock", "augury", "blindness/deafness", "blur", "continual_flame", "darkness", "darkvision", "detect_thoughts", "dragons_breath", "enhance_ability", "enlarge/reduce", "flaming_sphere", "gentle_repose", "gust_of_wind", "hold_person", "invisibility", "knock", "levitate", "locate_object", "magic_mouth", "magic_weapon", "melfs_acid_arrow", "mind_spike", "mirror_image", "misty_step", "nystuls_magic_aura", "ray_of_enfeeblement", "rope_trick", "scorching_ray", "see_invisibility", "shatter", "spider_climb", "suggestion", "web", "phantasmal_force"],
-		"3": ["animate_dead", "bestow_curse", "blink", "clairvoyance", "counterspell", "dispel_magic", "fear", "fireball", "fly", "gaseous_form", "glyph_of_warding", "haste", "hypnotic_pattern", "leomunds_tiny_hut", "lightning_bolt", "magic_circle", "major_image", "nondetection", "phantom_steed", "protection_from_energy", "remove_curse", "sending", "sleet_storm", "slow", "speak_with_dead", "stinking_cloud", "tongues", "vampiric_touch", "water_breathing"],
-		"4": ["arcane_eye", "banishment", "black_tentacles", "blight", "charm_monster", "confusion", "conjure_minor_elementals", "control_water", "dimension_door", "divination", "fabricate", "faithful_hound", "fire_shield", "greater_invisibility", "hallucinatory_terrain", "ice_storm", "locate_creature", "phantasmal_killer", "polymorph", "private_sanctum", "resilient_sphere", "secret_chest", "stone_shape", "stoneskin", "vitriolic_sphere", "wall_of_fire"],
-		"5": ["animate_objects", "arcane_hand", "cloudkill", "cone_of_cold", "conjure_elemental", "contact_other_plane", "creation", "dominate_person", "dream", "geas", "hold_monster", "legend_lore", "mislead", "modify_memory", "passwall", "planar_binding", "scrying", "seeming", "summon_dragon", "telekinesis", "telepathic_bond", "teleportation_circle", "wall_of_force", "wall_of_stone"],
-		"6": ["chain_lightning", "circle_of_death", "contingency", "create_undead", "disintegrate", "eyebite", "flesh_to_stone", "freezing_sphere", "globe_of_invulnerability", "guards_and_wards", "instant_summons", "irresistible_dance", "magic_jar", "mass_suggestion", "move_earth", "programmed_illusion", "sunbeam", "true_seeing", "wall_of_ice"],
-		"7": ["arcane_sword", "delayed_blast_fireball", "etherealness", "finger_of_death", "forcecage", "magnificent_mansion", "mirage_arcane", "plane_shift", "prismatic_spray", "project_image", "reverse_gravity", "sequester", "simulacrum", "symbol", "teleport"],
-		"8": ["antimagic_field", "antipathy_sympathy", "befuddlement", "clone", "control_weather", "demiplane", "dominate_monster", "incendiary_cloud", "maze", "mind_blank", "power_word_stun", "sunburst"],
-		"9": ["astral_projection", "foresight", "gate", "imprisonment", "meteor_swarm", "power_word_kill", "prismatic_wall", "shapechange", "time_stop", "true_polymorph", "weird", "wish"],
-	},
-}
-
-const CURATED_PACT_MAGIC := {
-	"1": {"slot_level": 1, "slots": 1},
-	"2": {"slot_level": 1, "slots": 2},
-	"3": {"slot_level": 2, "slots": 2},
-	"4": {"slot_level": 2, "slots": 2},
-	"5": {"slot_level": 3, "slots": 2},
-	"6": {"slot_level": 3, "slots": 2},
-	"7": {"slot_level": 4, "slots": 2},
-	"8": {"slot_level": 4, "slots": 2},
-	"9": {"slot_level": 5, "slots": 2},
-	"10": {"slot_level": 5, "slots": 2},
-	"11": {"slot_level": 5, "slots": 3},
-	"12": {"slot_level": 5, "slots": 3},
-	"13": {"slot_level": 5, "slots": 3},
-	"14": {"slot_level": 5, "slots": 3},
-	"15": {"slot_level": 5, "slots": 3},
-	"16": {"slot_level": 5, "slots": 3},
-	"17": {"slot_level": 5, "slots": 4},
-	"18": {"slot_level": 5, "slots": 4},
-	"19": {"slot_level": 5, "slots": 4},
-	"20": {"slot_level": 5, "slots": 4},
-}
-
-const CURATED_FEATURE_EFFECTS := {
-	"fighter_second_wind": {"effects": [{"type": "heal_self", "value": "1d10+level"}], "uses_per": "long_rest"},
-	"fighter_action_surge": {"effects": [{"type": "grant_extra_action"}], "uses_per": "rest"},
-	"fighter_extra_attack": {"type": "passive", "effects": [{"type": "extra_attack", "count": 1}]},
-	"barbarian_unarmored_defense": {"type": "passive", "effects": [
-		{"type": "unarmored_defense", "ability": "CON", "allows_shield": true}
-	]},
-	"barbarian_reckless_attack": {"type": "passive", "effects": [
-		{"type": "reckless_attack"}
-	]},
-	"monk_patient_defense": {"type": "active", "effects": [{"type": "monk_bonus_action"}], "uses": 1, "uses_per": "turn", "action_cost": "bonus_action", "options": ["disengage", "disengage_dodge"]},
-	"monk_unarmored_defense": {"type": "passive", "effects": [{"type": "unarmored_defense"}]},
-	"monk_step_of_the_wind": {"type": "active", "effects": [{"type": "monk_bonus_action"}], "uses": 1, "uses_per": "turn", "action_cost": "bonus_action", "options": ["dash", "dash_disengage"]},
-	"monk_martial_arts": {"type": "passive", "effects": [{"type": "martial_arts"}]},
-	"monk_bonus_unarmed_strike": {"effects": [
-		{"type": "unarmed_attack"}
-	], "uses": 1, "uses_per": "turn", "action_cost": "bonus_action"},
-	"monk_flurry_of_blows": {"effects": [
-		{"type": "unarmed_attack", "count": 2}
-	], "uses": 1, "uses_per": "turn", "action_cost": "bonus_action", "focus_cost": 1},
-	"monk_monk's_focus": {"type": "passive", "effects": [{"type": "monk_focus"}]},
-	"monk_uncanny_metabolism": {"type": "passive", "effects": [{"type": "uncanny_metabolism"}]},
-	"monk_deflect_attacks": {"type": "passive", "effects": [{"type": "reaction", "reaction": "deflect_attacks"}]},
-	"monk_stunning_strike": {"type": "passive", "effects": [{"type": "stunning_strike"}]},
-	"monk_open_hand_technique": {"type": "passive", "effects": [{"type": "open_hand_technique"}]},
-	"monk_slow_fall": {"type": "active", "effects": [{"type": "slow_fall"}], "action_cost": "reaction", "uses_per": "combat"},
-	"monk_empowered_strikes": {"type": "passive", "effects": [{"type": "empowered_strikes"}]},
-	"monk_wholeness_of_body": {"type": "active", "effects": [{"type": "wholeness_of_body"}], "action_cost": "bonus_action", "uses_per": "long_rest"},
-	"monk_evasion": {"type": "passive", "effects": [{"type": "evasion"}]},
-	"monk_acrobatic_movement": {"type": "passive", "effects": [{"type": "acrobatic_movement"}]},
-	"monk_heightened_focus": {"type": "passive", "effects": [{"type": "heightened_focus"}]},
-	"monk_self_restoration": {"type": "passive", "effects": [{"type": "self_restoration"}]},
-	"monk_fleet_step": {"type": "passive", "effects": [{"type": "fleet_step"}]},
-	"monk_deflect_energy": {"type": "passive", "effects": [{"type": "deflect_energy"}]},
-	"monk_disciplined_survivor": {"type": "passive", "effects": [{"type": "disciplined_survivor"}]},
-	"monk_perfect_focus": {"type": "passive", "effects": [{"type": "perfect_focus"}]},
-	"monk_quivering_palm": {"type": "active", "effects": [{"type": "quivering_palm"}], "action_cost": "action", "focus_cost": 4},
-	"monk_superior_defense": {"type": "active", "effects": [{"type": "superior_defense"}], "action_cost": "free", "focus_cost": 3},
-	"paladin_divine_smite": {"type": "passive", "effects": [
-		{"type": "divine_smite", "base_dice": "2d8", "damage_type": "radiant"}
-	]},
-	"paladin_fighting_style": {"type": "passive", "effects": [
-		{"type": "defense_style", "ac_bonus": 1, "requires_armor": true}
-	]},
-	"ranger_fighting_style": {"type": "passive", "effects": [
-		{"type": "archery", "attack_bonus": 2, "requires_ranged": true}
-	]},
-	"paladin_lay_on_hands": {"effects": [
-		{"type": "lay_on_hands", "pool": "level_times_five"}
-	], "uses": 1, "uses_per": "long_rest", "action_cost": "bonus_action", "resource_formula": "level*5"},
-	"paladin_divine_sense": {"effects": [
-		{"type": "divine_sense", "duration": 2, "creature_types": ["celestial", "fiend", "undead"]}
-	]},
-	"bard_bardic_inspiration": {"effects": [
-		{"type": "bardic_inspiration", "die": "1d6", "range": 12}
-	]},
-	"ranger_favored_foe": {"type": "passive", "effects": [
-		{"type": "favored_foe", "base_dice": "1d4", "duration": 10}
-	]},
-	"barbarian_extra_attack": {"type": "passive", "effects": [{"type": "extra_attack", "count": 1}]},
-	"ranger_extra_attack": {"type": "passive", "effects": [{"type": "extra_attack", "count": 1}]},
-	"monk_extra_attack": {"type": "passive", "effects": [{"type": "extra_attack", "count": 1}]},
-	"paladin_extra_attack": {"type": "passive", "effects": [{"type": "extra_attack", "count": 1}]},
-	"rogue_sneak_attack": {"effects": [{"type": "sneak_attack", "dice": "1d6"}]},
-	"rogue_uncanny_dodge": {"effects": [{"type": "reaction", "reaction": "uncanny_dodge"}]},
-	"rogue_cunning_action": {"effects": [{"type": "cunning_action"}], "uses": 1, "uses_per": "turn", "action_cost": "bonus_action"},
-	"cleric_channel_divinity:_harness_divine_power": {"effects": [{"type": "recover_spell_slots"}]},
-	"warlock_pact_magic": {"type": "passive", "effects": [{"type": "pact_magic"}]},
-	"sorcerer_sorcery_points": {"type": "passive", "effects": [{"type": "sorcery_points"}]},
-	"sorcerer_metamagic": {"type": "passive", "effects": [{"type": "metamagic", "options": ["careful_spell", "distant_spell", "empowered_spell", "extended_spell", "heightened_spell", "quickened_spell", "seeking_spell", "subtle_spell", "transmuted_spell", "twinned_spell"]}]},
-	"artificer_tinker's_magic": {"type": "active", "effects": [{"type": "give_item", "item_id": "ball_bearings"}]},
-}
-
-const CURATED_SPELL_EFFECTS := {}
-
-const CURATED_MONSTER_TYPES := {
-	"goblin": "humanoid",
-	"goblin_chief": "humanoid",
-	"skeleton": "undead",
-	"zombie": "undead",
-	"wight": "undead",
-	"lich_king": "undead",
-	"ooze": "ooze",
-	"giant_spider": "beast",
-}
-
 # Imported weapon descriptions omit the traits used by Martial Arts eligibility.
 
 const VALID_SPELL_CASTING_TIMES := ["action", "bonus_action", "reaction", "minute", "hour"]
@@ -241,7 +38,13 @@ const DICE_FIELDS := ["damage", "damage_per_dart", "healing", "hit_points", "ver
 var _load_errors: Array[String] = []
 var _validation_warnings: Array[String] = []
 var _manifest: Dictionary = {}
+var _manifest_overrides_by_key: Dictionary = {}
 var _registered_sources: Dictionary = {}
+
+static var _context_token_regex: RegEx = null
+static var _dice_expr_regex: RegEx = null
+static var _rider_pool_id_regex: RegEx = null
+static var _rider_dice_regex: RegEx = null
 
 
 func _ready() -> void:
@@ -252,15 +55,16 @@ func load_all_data() -> void:
 	_load_errors.clear()
 	_validation_warnings.clear()
 	_registered_sources.clear()
+	_manifest_overrides_by_key.clear()
 	for registry in [classes, subclasses, races, feats, backgrounds, items, spells, monsters, events, campaigns]:
 		registry.clear()
 	_manifest = _read_manifest()
+	_index_manifest_overrides(_manifest)
 
 	_loading_all = true
 	_load_directory(CORE_PATH)
 	_load_directory(MODS_PATH)
 	_loading_all = false
-	_populate_class_spell_access()
 	_validate_cross_references()
 	for race_id in races.keys(): # Batch 050 bug 4: every layer is loaded, so feat references can be checked.
 		var missing := missing_feat_error(races[race_id], str(races[race_id].get("_source_record", "")))
@@ -387,21 +191,21 @@ func _load_json_file(file_path: String, content_type: String) -> void:
 		_load_errors.append("JSON parse error in %s line %d: %s" % [file_path, json.get_error_line(), json.get_error_message()])
 		return
 	if json.data is Dictionary:
-		_register_content(json.data, content_type, "%s#1" % file_path)
+		_register_content(json.data, content_type, "%s#1" % file_path, true)
 	elif json.data is Array:
 		var index := 0
 		for entry in json.data:
 			index += 1
 			if entry is Dictionary:
-				_register_content(entry, content_type, "%s#%d" % [file_path, index])
+				_register_content(entry, content_type, "%s#%d" % [file_path, index], true)
 			else:
 				_load_errors.append("Non-dictionary entry in array in %s" % file_path)
 	else:
 		_load_errors.append("Content root must be an object or array in %s" % file_path)
 
 
-func _register_content(raw_data: Dictionary, content_type: String, source_path: String) -> void:
-	var data := raw_data.duplicate(true)
+func _register_content(raw_data: Dictionary, content_type: String, source_path: String, owned: bool = false) -> void:
+	var data := raw_data if owned else raw_data.duplicate(true)
 	var id := str(data.get("id", data.get("table_id", "")))
 	if id.is_empty():
 		_load_errors.append("Missing 'id' or 'table_id' in %s" % source_path)
@@ -478,6 +282,10 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 		_load_errors.append("%s %s lift_multiplier must be a whole number from 2 to 10" % [source, data.id])
 		return false
 	if content_type == "item":
+		var hazard_error := GroundHazardRules.definition_error(data)
+		if not hazard_error.is_empty():
+			_load_errors.append("Item %s in %s: %s" % [data.id, source, hazard_error])
+			return false
 		var quantity_error := QuantityRules.definition_error(data)
 		if not quantity_error.is_empty():
 			_load_errors.append("Item %s in %s: %s" % [data.get("id", ""), source, quantity_error])
@@ -568,10 +376,7 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 			if not slots_error.is_empty():
 				_load_errors.append("Class in %s: %s" % [source, slots_error])
 				return false
-		_curate_feature_effects(data)
 		_sanitize_class_features(data, source)
-	if content_type == "spell":
-		_curate_spell_effects(data)
 	if content_type == "monster":
 		for attack in data.get("attacks", []):
 			var mastery_error := FighterRules.creature_attack_error(attack) if attack is Dictionary else ""
@@ -590,7 +395,6 @@ func _validate_content(data: Dictionary, content_type: String, source: String) -
 		if not insight_search_error.is_empty():
 			_load_errors.append("%s in %s" % [insight_search_error, source])
 			return false
-		_curate_monster_data(data)
 	if content_type == "item" and data.get("type", "") == "weapon":
 		# CXM-23: properties, category and mastery come from the item's own data.
 		var weapon_error := FighterRules.weapon_definition_error(data)
@@ -934,9 +738,10 @@ func _check_context_event_error(table: Dictionary) -> String:
 
 
 func _is_context_token(value: String) -> bool:
-	var pattern := RegEx.new()
-	pattern.compile("^[a-z][a-z0-9_]{0,63}$")
-	return pattern.search(value) != null
+	if _context_token_regex == null:
+		_context_token_regex = RegEx.new()
+		_context_token_regex.compile("^[a-z][a-z0-9_]{0,63}$")
+	return _context_token_regex.search(value) != null
 
 
 func _validate_enum(data: Dictionary, field: String, allowed: Array, content_type: String, source: String) -> bool:
@@ -955,9 +760,10 @@ func _validate_nested_values(value, source: String) -> bool:
 			var child = value[key]
 			if str(key) in DICE_FIELDS and child is String and not str(child).is_valid_float():
 				var expression := str(child).replace(" ", "")
-				var dice_pattern := RegEx.new()
-				dice_pattern.compile("^[0-9]*[dD][0-9]+([+-]([0-9]+|[A-Za-z_][A-Za-z0-9_]*))?$")
-				if dice_pattern.search(expression) == null:
+				if _dice_expr_regex == null:
+					_dice_expr_regex = RegEx.new()
+					_dice_expr_regex.compile("^[0-9]*[dD][0-9]+([+-]([0-9]+|[A-Za-z_][A-Za-z0-9_]*))?$")
+				if _dice_expr_regex.search(expression) == null:
 					_load_errors.append("Invalid dice expression '%s' in %s" % [child, source])
 					valid = false
 			if str(key) in ["uses", "duration", "count", "max_targets", "dart_count"] and child is int and int(child) < 0:
@@ -1885,43 +1691,23 @@ func _feature_content_error(feature: Dictionary) -> String:
 	return ""
 
 
-func _curate_feature_effects(data: Dictionary) -> void:
-	var by_level: Dictionary = data.get("features_by_level", {})
-	for level_key in by_level:
-		var raw_features = by_level[level_key]
-		if not raw_features is Array:
+func _index_manifest_overrides(manifest: Dictionary) -> void:
+	_manifest_overrides_by_key.clear()
+	for entry in manifest.get("overrides", []):
+		if not entry is Dictionary:
 			continue
-		for index in raw_features.size():
-			var feature = raw_features[index]
-			if not feature is Dictionary:
-				continue
-			var feature_id := str(feature.get("id", ""))
-			if feature_id not in CURATED_FEATURE_EFFECTS or not feature.get("effects", []).is_empty() or not feature.get("passive_effects", []).is_empty():
-				continue
-			var curated: Dictionary = CURATED_FEATURE_EFFECTS[feature_id]
-			feature.merge(curated, true)
-			raw_features[index] = feature
-
-
-func _curate_spell_effects(data: Dictionary) -> void:
-	var spell_id := str(data.get("id", ""))
-	if spell_id not in CURATED_SPELL_EFFECTS or not data.get("effects", []).is_empty():
-		return
-	data.merge(CURATED_SPELL_EFFECTS[spell_id], true)
-
-
-func _curate_monster_data(data: Dictionary) -> void:
-	var monster_id := str(data.get("id", ""))
-	if monster_id in CURATED_MONSTER_TYPES and not data.has("creature_type"):
-		data["creature_type"] = CURATED_MONSTER_TYPES[monster_id]
+		var key := "%s:%s" % [str(entry.get("type", "")), str(entry.get("id", ""))]
+		if not _manifest_overrides_by_key.has(key):
+			_manifest_overrides_by_key[key] = []
+		_manifest_overrides_by_key[key].append(entry)
 
 
 func _find_override(content_type: String, id: String, existing: String, candidate: String) -> Dictionary:
-	for entry in _manifest.get("overrides", []):
-		if entry is Dictionary and str(entry.get("type", "")) == content_type and str(entry.get("id", "")) == id:
-			var sources: Array = entry.get("replaces", [])
-			if str(entry.get("winner", "")) in [existing, candidate] and (existing in sources or candidate in sources):
-				return entry
+	var key := "%s:%s" % [content_type, id]
+	for entry in _manifest_overrides_by_key.get(key, []):
+		var sources: Array = entry.get("replaces", [])
+		if str(entry.get("winner", "")) in [existing, candidate] and (existing in sources or candidate in sources):
+			return entry
 	return {}
 
 
@@ -1966,24 +1752,6 @@ func _set_source(content_type: String, id: String, source: String) -> void:
 	if not _registered_sources.has(content_type):
 		_registered_sources[content_type] = {}
 	_registered_sources[content_type][id] = source
-
-
-func _populate_class_spell_access() -> void:
-	for class_id in CURATED_SPELL_ACCESS:
-		if not classes.has(class_id):
-			continue
-		var class_data: Dictionary = classes[class_id]
-		var access: Dictionary = CURATED_SPELL_ACCESS[class_id]
-		var known: Dictionary = {}
-		for level_key in access:
-			var ids: Array = access[level_key]
-			if level_key == "0":
-				class_data["cantrips_known"] = ids.duplicate()
-			else:
-				known[level_key] = ids.duplicate()
-		class_data["spells_known_by_level"] = known
-		if class_id == "warlock" and class_data.get("pact_magic_by_level", {}).is_empty():
-			class_data["pact_magic_by_level"] = CURATED_PACT_MAGIC.duplicate(true)
 
 
 func _validate_cross_references() -> void:
@@ -2239,9 +2007,10 @@ func _weapon_damage_rider_error(effect: Dictionary) -> String:
 		if effect.has("payment_waiver") or not effect.has("use_limit") or not replacement is Dictionary or replacement.size() != 2:
 			return "Rider payment replacement requires a bounded use and cannot combine with a waiver"
 		var pool_id := str(replacement.get("pool_id", ""))
-		var pool_id_pattern := RegEx.new()
-		pool_id_pattern.compile("^[a-z0-9_.:-]{1,100}$")
-		if pool_id_pattern.search(pool_id) == null or not ResourcePoolRules._integer(replacement.get("quantity", null), 1, 100):
+		if _rider_pool_id_regex == null:
+			_rider_pool_id_regex = RegEx.new()
+			_rider_pool_id_regex.compile("^[a-z0-9_.:-]{1,100}$")
+		if _rider_pool_id_regex.search(pool_id) == null or not ResourcePoolRules._integer(replacement.get("quantity", null), 1, 100):
 			return "Rider payment replacement requires a pool_id and quantity from 1 through 100"
 		for field in replacement:
 			if field not in ["pool_id", "quantity"]:
@@ -2249,9 +2018,10 @@ func _weapon_damage_rider_error(effect: Dictionary) -> String:
 	for key in dice_table:
 		if not str(key).is_valid_int() or str(int(key)) != str(key) or int(key) < 1 or int(key) > 20 or str(dice_table[key]).is_empty():
 			return "Weapon damage rider levels and dice are invalid"
-		var dice_pattern := RegEx.new()
-		dice_pattern.compile("^[1-9][0-9]?d(4|6|8|10|12|20)(\\+[0-9]{1,3})?$")
-		if dice_pattern.search(str(dice_table[key])) == null:
+		if _rider_dice_regex == null:
+			_rider_dice_regex = RegEx.new()
+			_rider_dice_regex.compile("^[1-9][0-9]?d(4|6|8|10|12|20)(\\+[0-9]{1,3})?$")
+		if _rider_dice_regex.search(str(dice_table[key])) == null:
 			return "Weapon damage rider dice must use a supported bounded damage expression"
 	if effect.has("use_limit") and (str(effect["use_limit"]) not in ["once_per_combat_turn", "once_per_target_per_combat_turn", "once_per_owner_turn_interval", "once_per_round", "once_per_roll", "once_per_active_instance"] or not str(effect.get("id", "")).is_valid_identifier()):
 		return "Weapon damage rider use_limit requires a supported bounded limit and option ID"

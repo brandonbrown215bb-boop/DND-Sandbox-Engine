@@ -31,6 +31,7 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 		cast.item_copy_validated = bool(invocation_host.component_copy_validated)
 		if invocation_host.action_history != null:
 			cast.decisions["combat_history"] = invocation_host.action_history
+		cast.decisions["spell_damage_host"] = invocation_host
 	# Exploration supplies a spatial host but still settles its own synchronous cast here.
 	var caller_owns_settlement := owned_host_valid and invocation_host.ground_room.is_empty()
 	var support := SpellSupport.availability(cast.spell)
@@ -92,6 +93,9 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 			var spatial := adapter.spatial_eligibility(cast.target, {})
 			if not spatial.get("eligible", false): return {"success":false,"refused":true,"message":spatial.get("reason", "Spatial requirements are not met.")}
 
+	if cast.target is Character and cast.spell.get("shape_shift", false):
+		var lock_error := ActorProjectionRules.shape_change_error(cast.target)
+		if not lock_error.is_empty(): return {"success": false, "refused": true, "message": lock_error}
 	var projection_error := ActorProjectionRules.cast_error(caster, cast.spell, cast.spatial_host)
 	if not projection_error.is_empty(): return {"success":false,"refused":true,"message":projection_error}
 	var max_hp_error := MaxHpSourceRules.cast_error(cast.target, cast.spell)

@@ -4,7 +4,12 @@
   "description": "Ranger class. 2024 SRD 5.2.1 progression; spell options remain curated.",
   "hit_die": "d10",
   "primary_ability": "DEX",
-  "multiclass_prerequisite": {"all": ["DEX", "WIS"]},
+  "multiclass_prerequisite": {
+    "all": [
+      "DEX",
+      "WIS"
+    ]
+  },
   "saving_throw_proficiencies": [
     "STR",
     "DEX"
@@ -36,9 +41,33 @@
     "druidic"
   ],
   "starting_equipment": [
-    "studded_leather_armor", "scimitar", "shortsword", "longbow",
-    "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows", "arrows",
-    "quiver", "sprig_of_mistletoe", "explorers_pack"
+    "studded_leather_armor",
+    "scimitar",
+    "shortsword",
+    "longbow",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "arrows",
+    "quiver",
+    "sprig_of_mistletoe",
+    "explorers_pack"
   ],
   "starting_gold": 7,
   "starting_gold_alternative": 150,
@@ -701,5 +730,65 @@
       }
     ]
   },
-  "subclass_level": 3
+  "subclass_level": 3,
+  "spells_known_by_level": {
+    "1": [
+      "alarm",
+      "animal_friendship",
+      "cure_wounds",
+      "detect_magic",
+      "detect_poison_and_disease",
+      "ensnaring_strike",
+      "entangle",
+      "fog_cloud",
+      "goodberry",
+      "hunters_mark",
+      "jump",
+      "longstrider",
+      "speak_with_animals"
+    ],
+    "2": [
+      "aid",
+      "animal_messenger",
+      "barkskin",
+      "darkvision",
+      "enhance_ability",
+      "find_traps",
+      "gust_of_wind",
+      "lesser_restoration",
+      "locate_animals_or_plants",
+      "locate_object",
+      "magic_weapon",
+      "pass_without_trace",
+      "protection_from_poison",
+      "silence",
+      "spike_growth"
+    ],
+    "3": [
+      "conjure_animals",
+      "daylight",
+      "dispel_magic",
+      "meld_into_stone",
+      "nondetection",
+      "plant_growth",
+      "protection_from_energy",
+      "revivify",
+      "speak_with_plants",
+      "water_breathing",
+      "water_walk",
+      "wind_wall"
+    ],
+    "4": [
+      "conjure_woodland_beings",
+      "dominate_beast",
+      "freedom_of_movement",
+      "locate_creature",
+      "stoneskin"
+    ],
+    "5": [
+      "commune_with_nature",
+      "greater_restoration",
+      "tree_stride"
+    ]
+  }
 }

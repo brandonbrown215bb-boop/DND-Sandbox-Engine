@@ -37,6 +37,7 @@ static func _resolve_spell_cast_movement(cast: SpellCastContext) -> bool:
 		if SpellCastMovement.refuse_teleport_destination(cast):
 			return true
 		CombatAction.resolve_movement_step(cast.players[cast.player_index], origin, cast.target_coord, "teleport")
+		LocalRoomCombat.ground(cast.players[cast.player_index], cast.target_coord)
 		cast.successful = true
 		cast.teleport_settled = true
 		var teleport_cost := str(cast.spell.get("casting_time", "action"))

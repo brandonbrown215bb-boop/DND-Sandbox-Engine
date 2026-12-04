@@ -3,6 +3,7 @@ class_name CombatPerception
 extends RefCounted
 
 const DARKVISION_FALLBACK_FEET := 60
+static var _darkvision_regex: RegEx
 
 
 static func configure_ambient_light(grid: HexGrid, illumination: String) -> void:
@@ -24,14 +25,19 @@ static func illumination_level_at(grid: HexGrid, position: Vector2i) -> String:
 	if level == "bright":
 		return level
 	for source in grid.entities if grid != null else []:
-		var distance := HexUtils.get_distance(source.get("hex_position", Vector2i.ZERO), position)
 		var bright_radius := int(source.get("bright_light_radius_hexes", 0))
 		var dim_radius := maxi(int(source.get("dim_light_radius_hexes", 0)), condition_dim_light_radius_hexes(source))
 		if source.get("world_object") is Dictionary:
 			var marked := ObjectMarkRules.light_hexes(source["world_object"])
 			bright_radius = maxi(bright_radius, int(marked.get("bright", 0)))
 			dim_radius = maxi(dim_radius, int(marked.get("dim", 0)))
-		if not Targeting.has_line_of_sight(source.get("hex_position", Vector2i.ZERO), position, grid):
+		if bright_radius <= 0 and dim_radius <= 0:
+			continue
+		var source_pos: Vector2i = source.get("hex_position", Vector2i.ZERO)
+		var distance := HexUtils.get_distance(source_pos, position)
+		if distance > maxi(bright_radius, dim_radius):
+			continue
+		if not Targeting.has_line_of_sight(source_pos, position, grid):
 			continue
 		if bright_radius > 0 and distance <= bright_radius:
 			return "bright"
@@ -56,23 +62,35 @@ static func condition_dim_light_radius_hexes(entity: Dictionary) -> int:
 static func can_see_target(observer, target, observer_position: Vector2i, target_position: Vector2i, grid: HexGrid) -> bool:
 	if observer == null or grid == null:
 		return false
-	if on_other_plane(observer, target): return false
-	if observer is Character and observer.familiar_senses != null:
-		var familiar: Character = observer.familiar_senses
-		var bond: Dictionary = FamiliarRules.state(observer)
-		if familiar.is_alive and not CombatAction.is_incapacitated(familiar) and not bond.is_empty() and not bool(bond.get("pocket", false)) and familiar.character_id == str(bond.get("creature_id", "")) and HexUtils.get_distance(observer_position, observer.familiar_senses_position) <= 20:
-			return can_see_target(familiar, target, observer.familiar_senses_position, target_position, grid)
-		observer.familiar_senses = null
-	return _can_see(observer, target, observer_position, target_position, grid)
+	if target != null and BorrowedSenses.plane(observer, grid) != BorrowedSenses.plane(target, grid): return false
+	if _can_see(observer, target, observer_position, target_position, grid): return true
+	if observer is Character:
+		for view in BorrowedSenses.viewpoints(observer, grid, "see"):
+			if _can_see(view.actor, target, view.position, target_position, grid, -1, false, "special" in view.get("policy", {}).get("senses", []), true): return true
+	return false
+
+
+## Render a phased actor's view without granting targeting across planes.
+static func can_perceive_target(observer, target, origin: Vector2i, destination: Vector2i, grid: HexGrid) -> bool:
+	if CombatAction.has_condition(observer, "ethereal") and BorrowedSenses.plane(target, grid) == grid.cover_plane:
+		return HexUtils.get_distance(origin, destination) <= 12 and _can_see(observer, target, origin, destination, grid)
+	return can_see_target(observer, target, origin, destination, grid)
 
 
 static func sight_is_lightly_obscured(observer, position: Vector2i, grid: HexGrid, distance_feet: int) -> bool:
-	if observer is Character and observer.familiar_senses != null:
-		return sight_is_lightly_obscured(observer.familiar_senses, position, grid, HexUtils.get_distance(observer.familiar_senses_position, position) * 5)
-	if _has_blindsight(observer, distance_feet) or _has_truesight(observer, distance_feet) or _sees_magical_darkness(observer, distance_feet, "", {}): return false
+	if observer is Character:
+		for view in BorrowedSenses.viewpoints(observer, grid, "see"):
+			var allow_special: bool = "special" in view.get("policy", {}).get("senses", [])
+			if _can_see(view.actor, null, view.position, position, grid, -1, false, allow_special, true) and not _direct_sight_is_lightly_obscured(view.actor, position, grid, HexUtils.get_distance(view.position, position) * 5, allow_special):
+				return false
+	return _direct_sight_is_lightly_obscured(observer, position, grid, distance_feet)
+
+
+static func _direct_sight_is_lightly_obscured(observer, position: Vector2i, grid: HexGrid, distance_feet: int, allow_special := true) -> bool:
+	if allow_special and (_has_blindsight(observer, distance_feet) or _has_truesight(observer, distance_feet) or _sees_magical_darkness(observer, distance_feet, "", {})): return false
 	var light := illumination_level_at(grid, position)
 	if light == "dark": return true
-	var darkvision := _darkvision_range_feet(observer)
+	var darkvision := _darkvision_range_feet(observer) if allow_special else 0
 	return light == "dim" and (darkvision <= 0 or darkvision < distance_feet)
 
 
@@ -81,14 +99,14 @@ static func can_see_before_hide(observer, target, origin: Vector2i, destination:
 	return _can_see(observer, target, origin, destination, grid, -1, true)
 
 
-static func _can_see(observer, target, origin: Vector2i, destination: Vector2i, grid: HexGrid, distance_override: int = -1, ignore_hidden: bool = false) -> bool:
+static func _can_see(observer, target, origin: Vector2i, destination: Vector2i, grid: HexGrid, distance_override: int = -1, ignore_hidden: bool = false, allow_special := true, borrowed := false) -> bool:
 	if observer == null:
 		return false
 	if grid != null and not Targeting.has_line_of_sight(origin, destination, grid):
 		return false
 	var feet := distance_override if distance_override >= 0 else HexUtils.get_distance(origin, destination) * 5
 	# Blindsight is sight without eyes; Truesight and See Invisibility still need eyes.
-	if _has_blindsight(observer, feet):
+	if allow_special and _has_blindsight(observer, feet):
 		return true
 	if _has_condition(observer, "blinded"):
 		return false
@@ -114,12 +132,12 @@ static func _can_see(observer, target, origin: Vector2i, destination: Vector2i, 
 		for source in grants:
 			if not darkness_sources.has(source): darkness_sources[source] = {}
 	for source in darkness_sources:
-		if not _has_truesight(observer, feet) and not _sees_magical_darkness(observer, feet, str(source), darkness_sources[source]):
+		if not allow_special or (not _has_truesight(observer, feet) and not _sees_magical_darkness(observer, feet, str(source), darkness_sources[source])):
 			return false
-	var sees_invisible := CombatAction.can_perceive_invisible(observer, feet)
-	if target != null and CombatAction.is_invisible(target, not ignore_hidden) and not sees_invisible and not CombatAction.knows_location_by_source(observer, target):
+	var sees_invisible := allow_special and CombatAction.can_perceive_invisible(observer, feet)
+	if target != null and CombatAction.is_invisible(target, not ignore_hidden) and not sees_invisible and (borrowed or not CombatAction.knows_location_by_source(observer, target)):
 		return false
-	return _target_is_illuminated(observer, destination, grid, feet)
+	return illumination_level_at(grid, destination) != "dark" or (allow_special and _sees_in_darkness(observer, feet))
 
 
 ## Location disclosure is encounter-local and belongs only to this observer.
@@ -141,7 +159,7 @@ static func on_other_plane(observer, target) -> bool:
 
 static func can_locate_target(observer, target, origin: Vector2i, destination: Vector2i, grid: HexGrid) -> bool:
 	if observer == null or target == null or grid == null: return false
-	if on_other_plane(observer, target): return false
+	if BorrowedSenses.plane(observer, grid) != BorrowedSenses.plane(target, grid): return false
 	if can_see_target(observer, target, origin, destination, grid) or has_required_sense(observer, target, origin, destination, grid, "tremorsense"):
 		reveal_location(observer, target, destination, grid)
 		return true
@@ -153,11 +171,13 @@ static func can_locate_target(observer, target, origin: Vector2i, destination: V
 	return known.get("position") == destination and known.get("revision", -1) == _concealment_revision(target)
 
 
-## Hearing: the observer isn't Deafened or Silenced and the target isn't
-## Silenced. Where the target is comes from can_locate_target; this adds no
-## sound-propagation model.
-static func can_hear_target(observer, target) -> bool:
-	if observer == null or target == null: return false
+## A represented speaking target uses the existing verbal sound route.
+## Legacy callers without a grid keep the endpoint condition check.
+static func can_hear_target(observer, target, origin: Vector2i = Vector2i.ZERO, destination: Vector2i = Vector2i.ZERO, grid: HexGrid = null) -> bool:
+	if observer == null or target == null or BorrowedSenses.plane(observer, grid) != BorrowedSenses.plane(target, grid): return false
+	if grid != null:
+		return not CombatNoiseRules.hearing_position(observer, origin, destination, grid,
+			CombatNoiseRules.VERBAL_SOUND, target, {"plane": grid.cover_plane}).is_empty()
 	return not (_has_condition(observer, "deafened") or _has_condition(observer, "silenced") or _has_condition(target, "silenced"))
 
 
@@ -206,24 +226,33 @@ static func attack_visibility(attacker, target, distance_feet: int, context: Dic
 ## Checks only senses with an existing production owner. Unknown sense names are
 ## unavailable instead of silently falling back to sight or a caller assertion.
 static func has_required_sense(observer, target, observer_position: Vector2i, target_position: Vector2i, grid: HexGrid, sense: String) -> bool:
+	if sense == "see": return can_see_target(observer, target, observer_position, target_position, grid)
+	if sense == "hear": return can_hear_target(observer, target, observer_position, target_position, grid)
+	if target != null and BorrowedSenses.plane(observer, grid) != BorrowedSenses.plane(target, grid): return false
+	if _has_direct_sense(observer, target, observer_position, target_position, grid, sense): return true
+	if observer is Character:
+		for view in BorrowedSenses.viewpoints(observer, grid, sense):
+			if _has_direct_sense(view.actor, target, view.position, target_position, grid, sense, true): return true
+	return false
+
+
+static func _has_direct_sense(observer, target, observer_position: Vector2i, target_position: Vector2i, grid: HexGrid, sense: String, borrowed := false) -> bool:
 	var distance_feet := HexUtils.get_distance(observer_position, target_position) * 5
 	match sense:
-		"see":
-			return can_see_target(observer, target, observer_position, target_position, grid)
 		"darkvision":
-			return _darkvision_range_feet(observer) >= distance_feet and _darkvision_range_feet(observer) > 0 and not _has_condition(observer, "blinded") and can_see_target(observer, target, observer_position, target_position, grid)
+			return _darkvision_range_feet(observer) >= distance_feet and _darkvision_range_feet(observer) > 0 and not _has_condition(observer, "blinded") and _can_see(observer, target, observer_position, target_position, grid, -1, false, true, borrowed)
 		"truesight":
-			return not _has_condition(observer, "blinded") and _has_truesight(observer, distance_feet) and can_see_target(observer, target, observer_position, target_position, grid)
+			return not _has_condition(observer, "blinded") and _has_truesight(observer, distance_feet) and _can_see(observer, target, observer_position, target_position, grid, -1, false, true, borrowed)
 		"blindsight":
-			return _sense_range(observer, sense) >= distance_feet and _sense_range(observer, sense) > 0 and can_see_target(observer, target, observer_position, target_position, grid)
+			return _sense_range(observer, sense) >= distance_feet and _sense_range(observer, sense) > 0 and _can_see(observer, target, observer_position, target_position, grid, -1, false, true, borrowed)
 		"tremorsense":
 			return grid != null and target != null and _sense_range(observer, sense) > 0 and distance_feet <= _sense_range(observer, sense) and _contact_surface(observer, observer_position, grid) != "" and _contact_surface(observer, observer_position, grid) == _contact_surface(target, target_position, grid)
 		_:
 			return false
 
 
-static func _target_is_illuminated(observer, target: Vector2i, grid: HexGrid, distance_feet: int) -> bool:
-	if illumination_level_at(grid, target) != "dark" or _has_truesight(observer, distance_feet) or _has_blindsight(observer, distance_feet) or _sees_magical_darkness(observer, distance_feet, "", {}):
+static func _sees_in_darkness(observer, distance_feet: int) -> bool:
+	if _has_truesight(observer, distance_feet) or _has_blindsight(observer, distance_feet) or _sees_magical_darkness(observer, distance_feet, "", {}):
 		return true
 	var darkvision_range := _darkvision_range_feet(observer)
 	return darkvision_range > 0 and distance_feet <= darkvision_range
@@ -236,6 +265,7 @@ static func _darkvision_range_feet(entity) -> int:
 	if SpellEffects.has_spell(entity, "darkvision"):
 		return maxi(150, declared)
 	if entity is Character:
+		if DruidRules.is_shaped(entity): return declared
 		var creature_range := int(entity.feature_uses.get("creature_darkvision_range_feet", 0))
 		if creature_range > 0:
 			return maxi(creature_range, declared)
@@ -249,9 +279,12 @@ static func _darkvision_range_feet(entity) -> int:
 				var trait_data: Dictionary = trait_value
 				if str(trait_data.get("name", "")).to_lower() != "darkvision":
 					continue
-				var expression := RegEx.new()
-				if expression.compile("range of ([0-9]+) feet") == OK:
-					var result := expression.search(str(trait_data.get("description", "")).to_lower())
+				if _darkvision_regex == null:
+					var compiled := RegEx.new()
+					if compiled.compile("range of ([0-9]+) feet") == OK:
+						_darkvision_regex = compiled
+				if _darkvision_regex != null:
+					var result := _darkvision_regex.search(str(trait_data.get("description", "")).to_lower())
 					if result != null:
 						return maxi(int(result.get_string(1)), declared)
 				return maxi(DARKVISION_FALLBACK_FEET, declared)
@@ -285,6 +318,7 @@ static func _sense_range(entity, sense: String) -> int:
 	if entity == null: return 0
 	var feet := 120 if sense == "truesight" and SpellEffects.has_spell(entity, "true_seeing") else 0
 	if entity is Character:
+		feet = maxi(feet, int(DruidRules.current_form(entity).get("senses", {}).get(sense, 0)))
 		feet = maxi(feet, int(entity.feature_uses.get("creature_" + sense + "_range_feet", 0)))
 		feet = maxi(feet, int(entity.feature_uses.get("monster_" + sense + "_range_feet", 0)))
 		for effect in ClassProgression.selected_feature_effects_of_type(entity, sense):

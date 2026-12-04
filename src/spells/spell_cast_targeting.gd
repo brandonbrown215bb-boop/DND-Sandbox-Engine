@@ -13,7 +13,7 @@ static func collect_targets(cast: SpellCastContext) -> void:
 	if cast.target_type == "area" or cast.spell.get("target") == "cone":
 		var radius := int(cast.area_selection.get("radius", 2))
 		var cone_size := int(cast.area_selection.get("size", 3))
-		var origin: Vector2i = cast.players[cast.player_index]["hex_position"]
+		var origin := cast.spell_origin
 		var area_centers: Array[Vector2i] = [cast.target_coord]
 		if int(cast.spell.get("area_point_count", 1)) > 1:
 			for center in cast.command_selection:
@@ -60,7 +60,7 @@ static func collect_targets(cast: SpellCastContext) -> void:
 
 	if str(cast.spell.get("id", "")) == "beacon_of_hope":
 		var beacon_candidates: Array[Dictionary] = []
-		var beacon_origin: Vector2i = cast.players[cast.player_index].get("hex_position", Vector2i.ZERO)
+		var beacon_origin := cast.spell_origin
 		var beacon_range := int(cast.spell.get("range", 6))
 		for player_entity in cast.players:
 			var candidate: Character = player_entity.get("character")
@@ -334,10 +334,10 @@ static func _valid_additional_spell_target(cast: SpellCastContext, first_target:
 		var primary_target := prior_targets[0] if not prior_targets.is_empty() else first_target
 		return Targeting.is_in_range(primary_target, candidate, 6)
 	if int(spell_data.get("base_targets", 1)) > 1 or int(spell_data.get("upcast", {}).get("additional_targets_per_level", 0)) > 0:
-		var origin := FamiliarSpellDelivery.origin(cast.caster, cast.players, spell_data, cast.players[cast.player_index].get("hex_position", Vector2i.ZERO))
+		var origin := BorrowedSenses.spell_origin(cast.caster, cast.players, spell_data, cast.players[cast.player_index].get("hex_position", Vector2i.ZERO), cast.grid)
 		return Targeting.is_in_range(origin, candidate, SpellCastTargeting._spell_target_range(cast, spell_data))
 	if int(spell_data.get("_metamagic_twinned_extra_targets", 0)) > 0:
-		var origin := FamiliarSpellDelivery.origin(cast.caster, cast.players, spell_data, cast.players[cast.player_index].get("hex_position", Vector2i.ZERO))
+		var origin := BorrowedSenses.spell_origin(cast.caster, cast.players, spell_data, cast.players[cast.player_index].get("hex_position", Vector2i.ZERO), cast.grid)
 		return Targeting.is_in_range(origin, candidate, SpellCastTargeting._spell_target_range(cast, spell_data))
 	return SpellCastTargeting._spell_grants_additional_target(cast, cast.caster, spell_data) and Targeting.is_in_range(first_target, candidate, 2)
 
@@ -375,7 +375,7 @@ static func _creature_at_coord_matches_types(cast: SpellCastContext, coord: Vect
 
 static func _spell_target_visible_to_active_character(cast: SpellCastContext, coord: Vector2i, spell_data: Dictionary) -> bool:
 	var origin: Vector2i = cast.players[cast.player_index].get("hex_position", Vector2i.ZERO)
-	var delivery_origin := FamiliarSpellDelivery.origin(cast.caster, cast.players, spell_data, origin)
+	var delivery_origin := BorrowedSenses.spell_origin(cast.caster, cast.players, spell_data, origin, cast.grid)
 	if not Targeting.has_line_of_effect(delivery_origin, coord, cast.grid):
 		return false
 	var requires_sight := bool(spell_data.get("requires_target_sight", false))
@@ -384,11 +384,20 @@ static func _spell_target_visible_to_active_character(cast: SpellCastContext, co
 	for player in cast.players:
 		var character: Character = player.get("character")
 		if player.get("hex_position", Vector2i.ZERO) == coord and character != null and (character.is_alive or can_target_downed(character, spell_data)):
-			return CombatPerception.can_see_target(cast.caster, character, origin, coord, cast.grid) if requires_sight else CombatPerception.can_locate_target(cast.caster, character, origin, coord, cast.grid)
+			return _senses_allow_spell_target(cast, character, origin, coord, spell_data)
 	for monster in cast.monsters:
 		if monster.get("hex_position", Vector2i.ZERO) == coord and monster.get("is_alive", false):
-			return CombatPerception.can_see_target(cast.caster, monster, origin, coord, cast.grid) if requires_sight else CombatPerception.can_locate_target(cast.caster, monster, origin, coord, cast.grid)
+			return _senses_allow_spell_target(cast, monster, origin, coord, spell_data)
 	return not requires_sight or CombatPerception.can_see_target(cast.caster, null, origin, coord, cast.grid)
+
+
+static func _senses_allow_spell_target(cast: SpellCastContext, target, origin: Vector2i, coord: Vector2i, spell: Dictionary) -> bool:
+	if bool(spell.get("requires_target_sight", false)):
+		return CombatPerception.can_see_target(cast.caster, target, origin, coord, cast.grid)
+	if not CombatPerception.can_locate_target(cast.caster, target, origin, coord, cast.grid): return false
+	return not bool(spell.get("requires_target_see_or_hear", false)) \
+		or CombatPerception.can_see_target(cast.caster, target, origin, coord, cast.grid) \
+		or CombatPerception.can_hear_target(cast.caster, target, origin, coord, cast.grid)
 
 
 static func _has_spell_creature_at(cast: SpellCastContext, coord: Vector2i, spell: Dictionary) -> bool:

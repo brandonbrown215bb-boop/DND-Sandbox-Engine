@@ -162,6 +162,7 @@ func _ready() -> void:
 	_run_group("spells", _test_barkskin_spell)
 	_run_group("spells", _test_mage_armor_spell)
 	_run_group("effects", func(): SpellEffectChecks.run(_assert))
+	_run_group("effects", func(): SourceBenefitExpansionChecks.run(_assert))
 	_run_group("effects", func(): Batch026Checks.run(_assert))
 	_run_group("effects", func(): SpellZoneChecks.run(_assert))
 	_run_group("barbarian", func(): BarbarianChecks.run(_assert))
@@ -196,9 +197,20 @@ func _ready() -> void:
 	_run_group("world", _test_hexutils)
 	_run_group("world", _test_dungeon_lifecycle)
 	_run_group("world", func(): LocalRoomChecks.run(_assert))
+	if _logic_groups.is_empty() or "all" in _logic_groups or "combat" in _logic_groups:
+		await Batch035Checks.run_owner_retests(_assert)
+		await preload("res://src/step26_checks.gd").run(self, _assert)
+		await preload("res://src/step27_checks.gd").run(self, _assert)
+		await preload("res://src/step29_checks.gd").run(self, _assert)
+	if _logic_groups.is_empty() or "all" in _logic_groups or "world" in _logic_groups:
+		await Step22Checks.run(self, _assert)
+		await preload("res://src/dungeon/step24_checks.gd").run(self, _assert)
+		await preload("res://src/step25_checks.gd").run(self, _assert)
+		await preload("res://src/step28_checks.gd").run(self, _assert)
 	_run_group("world", func(): WorldSearchFlow.logic(_assert))
 	_run_group("persistence", _test_activity_history)
 	_run_group("persistence", _test_save_load)
+	_run_group("persistence", func(): preload("res://src/step23_checks.gd").run(_assert))
 	_run_group("persistence", func(): PlaytestFixChecks.saved_coordinates(_assert))
 	_run_group("ui", _test_widgets)
 	_run_group("classes", func(): ClassFeatureChecks.run(_assert))
@@ -1452,7 +1464,7 @@ func _test_combat_action() -> void:
 	_assert(bard_for_test.get_spellcasting_capacity("prepared_spells") == 4 and bard_for_test.get_spellcasting_capacity("cantrips") == 2, "Bard Spellcasting exposes its level-1 prepared spell and cantrip limits")
 	var spell_choice_bard: Character = _fresh_char("Spell Choice Bard", "human", "bard",
 		{"STR": 10, "DEX": 14, "CON": 12, "INT": 10, "WIS": 10, "CHA": 16})
-	_assert(spell_choice_bard.spell_choices_pending and spell_choice_bard.known_spells.size() == 5 and spell_choice_bard.get_spell_option_ids(true).has("mage_hand"), "Bard starts with editable recommended spells and choices from its curated spell list")
+	_assert(spell_choice_bard.spell_choices_pending and spell_choice_bard.known_spells.size() == 6 and "dissonant_whispers" in spell_choice_bard.known_spells and spell_choice_bard.get_spell_option_ids(true).has("mage_hand"), "Bard starts with editable recommended spells and choices from its curated spell list")
 	var selected_bard_spells: Array[String] = ["mage_hand", "vicious_mockery", "charm_person", "healing_word", "sleep", "cure_wounds"]
 	_assert(ClassProgression.choose_spell_selection(spell_choice_bard, selected_bard_spells) and not spell_choice_bard.spell_choices_pending and spell_choice_bard.known_spells.size() == 6 and ClassProgression.saved_choices_error(spell_choice_bard.to_dict()).is_empty(), "Bard chooses its exact starting spell capacity and saves those choices")
 	spell_choice_bard.level_up()

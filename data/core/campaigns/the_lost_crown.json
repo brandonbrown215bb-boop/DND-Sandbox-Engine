@@ -371,6 +371,31 @@
         }
       ],
       "event_table": "dungeon_events",
+      "positioned_trap_room": {
+        "id": "lost_crown:ruins_of_ashvale:pressure_plate",
+        "name": "Ashvale side passage",
+        "cells": [[-3,0],[-3,1],[-2,-1],[-2,0],[-2,1],[-1,-1],[-1,0],[-1,1],[0,0],[1,0],[2,0],[3,0],[4,0],[5,0]],
+        "walls": [],
+        "party_spawns": [[-3,0],[-3,1],[-2,-1],[-2,0]],
+        "exits": [[-3,0],[-3,1],[-2,-1],[-2,0]],
+        "monster_spawns": [],
+        "encounter_monsters": [],
+        "objects": [
+          {
+            "id": "pressure_plate",
+            "name": "Concealed pressure plate",
+            "kind": "trap",
+            "position": [0,0],
+            "fixed": true,
+            "hp": 1,
+            "max_hp": 1,
+            "contents": [],
+            "discovery": {"dc": 13, "sense": "sight", "range_feet": 30},
+            "trap": {"trigger": "ground_entry", "damage": 4, "damage_type": "bludgeoning", "disarm_dc": 15, "reset": "revisit"},
+            "trap_state": "armed"
+          }
+        ]
+      },
       "tactical_rooms": {
         "1": {
           "id": "lost_crown:ruins_of_ashvale:1",

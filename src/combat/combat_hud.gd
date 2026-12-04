@@ -345,11 +345,19 @@ func set_movement_modes(character: Character, selected_mode: String, speed_overr
 	if movement_mode_picker == null:
 		return
 	movement_mode_picker.clear()
-	for mode in ["walk", "climb", "swim", "fly"]:
+	for mode in ["walk", "careful", "climb", "swim", "fly", "crawl", "stand", "long_jump", "high_jump", "spell_jump"]:
 		var speed_feet := int(speed_overrides.get(mode, character.movement_speed_feet(mode))) if character != null else 0
 		if speed_feet <= 0:
 			continue
-		movement_mode_picker.add_item("%s · %d ft" % [mode.capitalize(), speed_feet])
+		var label := str(mode).replace("_", " ").capitalize()
+		if mode == "careful":
+			movement_mode_picker.add_item("Slow crossing · double cost")
+		elif mode in ["stand", "long_jump", "high_jump"]:
+			movement_mode_picker.add_item(label)
+		elif mode == "spell_jump":
+			movement_mode_picker.add_item("Jump spell · 10 ft")
+		else:
+			movement_mode_picker.add_item("%s · %d ft" % [label, speed_feet])
 		movement_mode_picker.set_item_metadata(movement_mode_picker.item_count - 1, mode)
 		if mode == selected_mode:
 			movement_mode_picker.select(movement_mode_picker.item_count - 1)
@@ -466,7 +474,7 @@ func update_hud(active_char: Character, tracker: InitiativeTracker) -> void:
 		btn_dodge.disabled = true
 
 	if active_char != null:
-		var has_active := not FamiliarRules.state(active_char).is_empty()
+		var has_active := not FamiliarRules.state(active_char).is_empty() or not BorrowedSenses.commands(active_char).is_empty()
 		for f in active_char.features:
 			if f.get("type", "") in ["active", "triggered", "mode_choice"]:
 				has_active = true
@@ -856,9 +864,16 @@ func _show_feature_selection() -> void:
 			feature_list.set_item_disabled(feature_list.item_count - 1, light_disabled)
 			features_registered.append({"id": "consume_copy", "item_id": copy.definition_id, "instance_id": copy_id})
 			continue
+		if item.has("ground_hazard") and not LocalRoomCombat.room().is_empty():
+			feature_list.add_item("Deploy %s [%s] (Utilize)" % [item_name, copy_id])
+			features_registered.append({"id":"consume_copy", "item_id":copy.definition_id, "instance_id":copy_id})
+			continue
 		if not item.has("binding") and (item.get("type") != "consumable" or CombatChildActions.units(item) == 0): continue
 		feature_list.add_item("Use %s [%s]" % [item_name, copy_id])
 		features_registered.append({"id":"consume_copy", "item_id":copy.definition_id, "instance_id":copy_id})
+	if LocalRoomCombat.room().get("areas", []).any(func(area): return area.get("unlit", false)):
+		feature_list.add_item("Ignite ground oil (Utilize)")
+		features_registered.append({"id": "ground_ignite"})
 	for offer in ItemLifecycleControls.offers(active_character):
 		var blocked := ItemLifecycleControls.error(active_character, offer, _mode_budget())
 		feature_list.add_item(str(offer.text) + (" [%s]" % blocked if not blocked.is_empty() else ""))
@@ -929,6 +944,19 @@ func _show_feature_selection() -> void:
 		if f.get("type", "") != "active" and f.get("id", "") != "druid_wild_companion" and resource_slot_effect.is_empty() and ward_slot_effect.is_empty(): continue
 
 		var f_id = f["id"]
+		if f_id == "druid_wild_resurgence":
+			var available_mode := str(DruidRules.wild_resurgence_state(active_character).get("mode", ""))
+			var exchanges := {
+				"slot_to_wild_shape": ["Slot → Wild Shape", "Spend a spell slot to regain one Wild Shape use. Free, once per turn when the pool is empty."],
+				"wild_shape_to_slot": ["Wild Shape → Level 1 Slot", "Spend one Wild Shape use to create a level 1 slot. Free, once per Long Rest."]
+			}
+			for mode in exchanges:
+				var available := str(mode) == available_mode
+				feature_list.add_item("%s: %s (%s)" % [f.get("name", f_id), exchanges[mode][0], "Free" if available else "Unavailable"])
+				feature_list.set_item_disabled(feature_list.item_count - 1, not available)
+				feature_list.set_item_tooltip(feature_list.item_count - 1, exchanges[mode][1])
+				features_registered.append(f.merged({"wild_resurgence_mode": mode}))
+			continue
 		if f_id == "druid_wild_companion":
 			var has_slot := false
 			for remaining in active_character.spell_slots.values():
@@ -948,6 +976,11 @@ func _show_feature_selection() -> void:
 			var disabled := conversions.is_empty()
 			feature_list.add_item("Nature Magician (Free)" + (" [Unavailable]" if disabled else ""))
 			feature_list.set_item_disabled(feature_list.get_item_count() - 1, disabled)
+			features_registered.append(f)
+			continue
+		if f_id == "familiar_movement_form":
+			feature_list.add_item("Shape-Shift (Action)")
+			feature_list.set_item_disabled(feature_list.item_count - 1, turn_budget != null and not turn_budget.can_spend("action"))
 			features_registered.append(f)
 			continue
 		if f_id == "familiar_help":
@@ -1009,8 +1042,6 @@ func _show_feature_selection() -> void:
 		var disabled: bool = current_uses < int(f.get("resource_cost", 1)) or (f_id == "fighter_action_surge" and active_character.feature_uses.get("fighter_action_surge_used", false))
 		if f_id in ["cleric_divine_spark", "cleric_turn_undead"]:
 			disabled = disabled or not ClericRules.channel_divinity_error(active_character).is_empty()
-		if f_id == "druid_wild_resurgence":
-			disabled = DruidRules.wild_resurgence_state(active_character).is_empty()
 		if turn_budget != null and f.has("action_cost"):
 			disabled = disabled or not turn_budget.can_spend(str(f.get("action_cost", "action")))
 		if str(f_id).begins_with("monk_"):
@@ -1076,6 +1107,8 @@ func _show_feature_selection() -> void:
 		if carrier.kind != "cast": continue
 		feature_list.add_item("Dismiss %s (%s)" % [DataLoader.get_spell(carrier.definition_id).get("name", "benefit"), carrier.source_instance_id])
 		features_registered.append({"id":"dismiss_source_benefit", "source_instance_id":carrier.source_instance_id})
+	if active_character != null and CombatAction.has_marker(active_character, "gaseous_movement"):
+		features_registered.append({"id":"end_gaseous_form", "name":"End Gaseous Form (Magic)", "type":"active"})
 	for grant in active_character.active_campaign_modifier_grants():
 		var source_id := str(grant.get("source_instance_id", ""))
 		var grant_id := str(grant.get("grant_instance_id", ""))
@@ -1083,6 +1116,10 @@ func _show_feature_selection() -> void:
 		feature_list.add_item(display)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "Dismiss this active timed benefit now. Its source cooldown, if authored, starts at the current campaign time.")
 		features_registered.append({"id": "dismiss_timed_numeric_modifier", "name": display, "source_instance_id": source_id, "grant_instance_id": grant_id, "type": "active"})
+	for command in BorrowedSenses.commands(active_character):
+		feature_list.add_item("%s (%s)" % [command.name, str(command.action_cost).replace("_", " ").capitalize()])
+		feature_list.set_item_disabled(feature_list.item_count - 1, turn_budget != null and not turn_budget.can_spend(command.action_cost))
+		features_registered.append(command)
 	var familiar_record := FamiliarRules.state(active_character)
 	for id in ["created_attack", "created_guard", "animated_attack", "animated_guard"]:
 		var command := CreatedCreatureRules.command_feature(active_character, id)
@@ -1125,6 +1162,9 @@ func _on_feature_selected(index: int) -> void:
 	var feature_turn := CombatAction.active_turn_serial
 	var feature := features_registered[index]
 	_hide_feature_selection()
+	if feature.has("wild_resurgence_mode"):
+		action_selected.emit("use_feature", {"feature": feature, "wild_resurgence_mode": feature.wild_resurgence_mode})
+		return
 	if str(feature.get("id", "")) == "item_lifecycle_control":
 		request_item_lifecycle(feature_owner, feature.offer)
 		return
@@ -1133,6 +1173,9 @@ func _on_feature_selected(index: int) -> void:
 		return
 	if str(feature.get("id", "")) == "feature_mode_control":
 		if not str(feature.kind).is_empty(): request_mode_control(feature_owner, feature)
+		return
+	if str(feature.get("id", "")) == "ground_ignite":
+		action_selected.emit("ground_ignite", {})
 		return
 	if str(feature.get("id", "")) == "consume_copy":
 		if active_character == feature_owner: action_selected.emit("use_item", {"item":{"id":feature.item_id, "instance_id":feature.instance_id}})
@@ -1157,6 +1200,9 @@ func _on_feature_selected(index: int) -> void:
 		return
 	if str(feature.get("id", "")) == "choose_protection":
 		if active_character==feature_owner: action_selected.emit("choose_protection",{"group":feature.get("group","")})
+		return
+	if str(feature.get("id", "")) == "end_gaseous_form":
+		if active_character == feature_owner: action_selected.emit("end_gaseous_form", {})
 		return
 	if str(feature.get("id", "")) == "dismiss_source_benefit":
 		if active_character == feature_owner:

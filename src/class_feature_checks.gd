@@ -598,7 +598,7 @@ static func _weapon_attack_numeric_bonus(check: Callable) -> void:
 	var familiar_cast := DruidRules.summon_wild_companion(companion_druid, "owl", "spell_slot")
 	var saved_companion := Character.new()
 	saved_companion.from_dict(companion_druid.to_dict())
-	check.call(familiar_forms.size() == 4 and familiar_cast.get("success", false) and companion_druid.spell_slots.get("1", 0) == companion_slots_before - 1 and DruidRules.wild_companion_state(saved_companion).get("id", "") == "owl", "Wild Companion offers four supported forms, expends a spell slot, and saves its familiar form")
+	check.call(familiar_forms.size() == 24 and familiar_cast.get("success", false) and companion_druid.spell_slots.get("1", 0) == companion_slots_before - 1 and DruidRules.wild_companion_state(saved_companion).get("id", "") == "owl", "Wild Companion offers all 24 staged familiar forms, expends a spell slot, and saves its familiar form")
 	var companion_shape_cast := DruidRules.summon_wild_companion(companion_druid, "rat", "wild_shape")
 	companion_druid.long_rest()
 	check.call(companion_shape_cast.get("success", false) and companion_druid.feature_uses["druid_wild_shape_uses"] == companion_druid.get_feature_max_uses("druid_wild_shape_uses") and DruidRules.wild_companion_state(companion_druid).is_empty(), "Wild Companion can expend Wild Shape and a Long Rest ends the familiar")

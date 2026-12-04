@@ -478,7 +478,7 @@ static func _resolve_moonbeam_zone_save(zones: CombatSpellZones, target, zone: D
 	if caster == null:
 		return {}
 	var spell_data: Dictionary = DataLoader.get_spell("moonbeam").duplicate(true)
-	var target_was_shape_shifted := target is Character and DruidRules.is_shaped(target)
+	var target_was_shape_shifted := target is Character and ActorProjectionRules.is_shape_shifted(target)
 	spell_data["_ongoing_zone_trigger"] = true
 	spell_data["_save_dc_override"] = int(zone.get("save_dc", caster.get_spell_save_dc()))
 	spell_data["_skip_counterspell"] = true
@@ -503,10 +503,9 @@ static func _resolve_moonbeam_zone_save(zones: CombatSpellZones, target, zone: D
 
 
 static func _apply_moonbeam_shape_change(zones: CombatSpellZones, target: Character, source_id: String, locked_targets: Array, was_shape_shifted: bool = false) -> bool:
-	if target == null or (not DruidRules.is_shaped(target) and not was_shape_shifted):
+	if target == null or (not ActorProjectionRules.is_shape_shifted(target) and not was_shape_shifted):
 		return false
-	if DruidRules.is_shaped(target):
-		DruidRules.revert(target)
+	ActorProjectionRules.end_shape(target)
 	CombatAction.apply_condition(target, "moonbeam_shape_lock", 99, "%s:shape_lock" % source_id)
 	if target not in locked_targets:
 		locked_targets.append(target)

@@ -36,7 +36,7 @@ static func run(check: Callable) -> void:
 		var invalid := owner.to_dict()
 		invalid["feature_uses"][FamiliarRules.STATE_KEY] = FamiliarRules.state(owner).merged(mutation, true)
 		check.call(not FamiliarRules.saved_error(invalid).is_empty(), "Malformed familiar checkpoint refuses: %s" % str(mutation))
-	for form_id in DruidRules.WILD_COMPANION_FORMS:
+	for form_id in ["cat", "owl", "rat", "spider"]:
 		var data := DataLoader.get_monster(form_id)
 		FamiliarRules.create(owner, form_id)
 		var creature := FamiliarRules.character(owner)

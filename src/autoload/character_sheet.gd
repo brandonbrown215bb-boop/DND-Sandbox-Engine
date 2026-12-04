@@ -34,7 +34,7 @@ const SKILL_ABILITY := {
 
 
 func _ensure_layer() -> void:
-	if _layer != null:
+	if is_instance_valid(_layer):
 		return
 	_layer = CanvasLayer.new()
 	_layer.name = "CharacterSheetLayer"
@@ -110,12 +110,17 @@ func show_active() -> void:
 	show_sheet(char_data)
 
 
-## Close the sheet.
+## Close the sheet. Safe to call when already closed or in headless mode.
 func close_sheet() -> void:
-	if _layer != null:
+	var was_open := _open_char != null
+	if is_instance_valid(_layer):
+		was_open = was_open or _layer.visible
 		_layer.visible = false
+	else:
+		_layer = null
 	_open_char = null
-	sheet_closed.emit()
+	if was_open:
+		sheet_closed.emit()
 
 
 ## Release the lazily-created overlay for isolated engine tests. Production
@@ -182,7 +187,7 @@ func _populate(c: Character, ritual_message: String = "") -> void:
 	willingness_choice.selected = ["unknown", "willing", "unwilling"].find(c.willingness)
 	willingness_choice.item_selected.connect(func(index: int): c.willingness = ["unknown", "willing", "unwilling"][index])
 	_content.add_child(willingness_choice)
-	if c.has_feature("druid_wild_shape"):
+	if c.has_feature("druid_wild_shape") and GameManager.current_state != GameManager.GameState.COMBAT:
 		var wild_shape_button := Button.new()
 		wild_shape_button.text = "Return to normal form" if DruidRules.is_shaped(c) else "Use Wild Shape"
 		wild_shape_button.tooltip_text = "Choose one of your learned Beast forms. Wild Shape uses recover through the normal Short Rest and Long Rest rules."
@@ -331,12 +336,30 @@ func _choose_wild_shape_form(character: Character) -> void:
 		if id == 0:
 			DruidRules.revert(character)
 		else:
-			DruidRules.transform(character, str(item_forms.get(id, "")))
+			_choose_wild_shape_equipment(character, str(item_forms.get(id, "")))
+			menu.queue_free()
+			return
 		_populate(character)
 		menu.queue_free()
 	)
 	menu.popup_hide.connect(func(): menu.queue_free())
 	menu.popup_centered(Vector2i(320, 200))
+
+
+func _choose_wild_shape_equipment(character: Character, form_id: String) -> void:
+	var menu := PopupMenu.new()
+	var options := DruidRules.equipment_options(character, DruidRules.form_data(form_id))
+	for index in options.size():
+		menu.add_item(SpellCastChoices.EQUIPMENT_LABELS[options[index]], index)
+	menu.id_pressed.connect(func(id: int):
+		if GameManager.current_state != GameManager.GameState.COMBAT:
+			var result := DruidRules.transform(character, form_id, options[id])
+			_populate(character, str(result.get("message", "")))
+		menu.queue_free()
+	)
+	menu.popup_hide.connect(menu.queue_free)
+	_content.add_child(menu)
+	menu.popup_centered(Vector2i(330, 160))
 
 
 func _add_section(header: String, lines: Array[String]) -> void:

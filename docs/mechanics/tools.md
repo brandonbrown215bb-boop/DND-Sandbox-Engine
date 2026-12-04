@@ -12,13 +12,15 @@ A tool item declares `tool_use`:
 ```json
 "tool_use": {"ability": "DEX", "tasks": [
   {"id": "pick_lock", "name": "Pick a lock", "dc": 15, "skills": ["Sleight of Hand"], "operation": "pick_lock"},
-  {"id": "disarm_trap", "name": "Disarm a trap", "dc": 15, "skills": ["Sleight of Hand"], "blocked": "room traps don't exist yet (CXM-65)"}
+  {"id": "disarm_trap", "name": "Disarm a trap", "dc": 15, "skills": ["Sleight of Hand"], "operation": "disarm_trap"}
 ]}
 ```
 
 - `ability`: STR/DEX/CON/INT/WIS/CHA, from the tool's SRD entry.
 - `dc`: the listed Utilize DC. A room object's own `lock_dc`, `pry_dc` or
   `seal_dc` replaces it; Arcane Lock still adds its bonus to picking and prying.
+  A [positioned trap](ordinary-actions.md#positioned-room-traps) supplies the
+  disarm DC for its own tool check.
 - `skills` (optional): which skill counts as "used with that check". The SRD
   leaves this to the GM, so these are Crown's authored picks.
 - At most one outcome:
@@ -81,7 +83,6 @@ products, and there is no general "craft any listed item" procedure.
 
 ## Not covered
 
-- Disarm a trap: blocked until room traps exist (CXM-65).
 - Cobbler's footwear Advantage: blocked until recipient benefits exist (CXM-20).
 - Plain-check tasks (identify a substance, draft a map, play a tune, and so on)
   report success or failure only. No world fact such as "this drink is poisoned"

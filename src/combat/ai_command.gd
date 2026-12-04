@@ -15,17 +15,17 @@ func _init(kind: String, data: Dictionary = {}) -> void:
 	payload = data.duplicate(true)
 
 
-static func from_decision(decision: Dictionary, monster: Dictionary, players: Array, grid: HexGrid, fear_candidates: Array = []) -> AICommand:
+static func from_decision(decision: Dictionary, monster: Dictionary, players: Array, grid: HexGrid, fear_candidates: Array = [], movement_cost: Callable = Callable()) -> AICommand:
 	var kind := str(decision.get("action", "none"))
 	if kind not in TYPES:
 		return null
 	var command := AICommand.new(kind, decision)
-	if not command.is_valid(monster, players, grid, fear_candidates):
+	if not command.is_valid(monster, players, grid, fear_candidates, false, movement_cost):
 		return null
 	return command
 
 
-func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidates: Array = [], ignore_attack_resource: bool = false) -> bool:
+func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidates: Array = [], ignore_attack_resource: bool = false, movement_cost: Callable = Callable()) -> bool:
 	var all_candidates := fear_candidates if not fear_candidates.is_empty() else players
 	if action_type == "none":
 		return true
@@ -126,7 +126,9 @@ func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidate
 		var current: Variant = monster.get("hex_position", Vector2i.ZERO)
 		if not current is Vector2i or HexUtils.get_distance(current, move_to_val) != 1:
 			return false
-		if not grid.has_tile(move_to_val) or not grid.is_hex_passable(move_to_val):
+		if movement_cost.is_valid():
+			if float(movement_cost.call(current, move_to_val)) > float(FighterRules.monster_speed(monster)): return false
+		elif not grid.is_hex_passable(move_to_val):
 			return false
 		if CombatAction.frightened_forbids_movement_closer(monster, current, move_to_val, all_candidates):
 			return false

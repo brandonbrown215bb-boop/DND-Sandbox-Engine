@@ -45,7 +45,7 @@ static func cast_find_familiar(state: Dictionary, owner: Character, party: Array
 	var chain := not pact.is_empty()
 	var chain_form := chain and form_id in FamiliarRules.pact_forms(owner)
 	if chain_form: creature_type = str(DataLoader.get_monster(form_id).get("creature_type", "fiend"))
-	if not (form_id in DruidRules.WILD_COMPANION_FORMS or chain_form) or creature_type not in ["celestial", "fey", "fiend", "dragon", "undead"] or (not chain_form and creature_type not in ["celestial", "fey", "fiend"]): return LocalRoomRules.failure("Choose a supported familiar form and creature type.")
+	if not (DruidRules.form_data(form_id).get("wild_companion", false) or chain_form) or creature_type not in ["celestial", "fey", "fiend", "dragon", "undead"] or (not chain_form and creature_type not in ["celestial", "fey", "fiend"]): return LocalRoomRules.failure("Choose a supported familiar form and creature type.")
 	var granted_spell := str(pact.get("grants_spell", ""))
 	if not granted_spell.is_empty() and granted_spell not in owner.known_spells: owner.known_spells.append(granted_spell) # the pact teaches the spell
 	var spell := DataLoader.get_spell("find_familiar")
@@ -62,7 +62,7 @@ static func cast_find_familiar(state: Dictionary, owner: Character, party: Array
 	owner.inventory.destroy_instance(component_id)
 	FamiliarRules.create(owner, form_id, "find_familiar", creature_type)
 	FamiliarRules.set_position(owner, str(state["id"]), destination)
-	return {"success": true, "seconds": 4200 if ritual else 3600, "message": "%s summons a %s %s%s, consuming 10 GP of incense. This familiar remains through Long Rests." % [owner.character_name, creature_type, DataLoader.get_monster(form_id).get("name", form_id), " as a ritual" if ritual else ""]}
+	return {"success": true, "seconds": 4200 if ritual else 3600, "message": "%s summons a %s %s%s, consuming 10 GP of incense. This familiar remains through Long Rests." % [owner.character_name, creature_type, FamiliarRules.form_data(form_id).get("name", form_id), " as a ritual" if ritual else ""]}
 
 static func change_presence(state: Dictionary, owner: Character, party: Array, mode: String) -> Dictionary:
 	if owner == null or not owner.is_alive or CombatAction.is_incapacitated(owner): return LocalRoomRules.failure("You cannot command your familiar right now.")

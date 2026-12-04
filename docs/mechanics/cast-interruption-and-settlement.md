@@ -18,7 +18,7 @@ When a spell begins resolution, `CastInterruptionRules.reserve_cast_payment(cast
 - `points`: Sorcery points or class pool points
 
 Declared policies:
-- `interruption_policy`: `"refund"` | `"commit"` (default: `"commit"`; canonical Counterspell refunds the actual target slot when no target policy overrides it)
+- `interruption_policy`: `"refund"` | `"commit"` (default: `"commit"`; canonical Counterspell refunds only an actual target slot when no target policy overrides it)
 - `failure_policy`: `"refund"` | `"commit"` (default: `"commit"`)
 - `empty_effect_policy`: `"commit"` | `"refund"` (default: `"commit"`)
 - `cast_settlement`: Fine-grained object specifying `on_success`, `on_failure`, `on_interrupted`, `on_negated` branches for each resource type.
@@ -137,3 +137,45 @@ The original build and acceptance reports overstate their button-control proof.
 Use the superseding [review and repairs](../../.artifacts/planning/vocabulary-reports/batch-029-030-review.md)
 for current evidence and limits. Legacy named magic-item activation paths and
 standalone deferred resolver helpers are not newly certified by this review.
+
+## Timed room casts
+
+The room host reserves the exact chosen payment before it advances time.
+It snapshots the spell declaration and uses the same settlement policy on
+cancellation, contact loss, concentration failure or completion. A ritual
+uses its selected ritual permission with no slot reservation. Slot-cast
+side effects and last-charge aftermath follow settlement, and consumed
+components stay with the caster until a successful effect. An open room cast
+blocks checkpoints. The native combat Identify path still tracks contact
+and duration with its existing concentration record. It does not yet use
+the deferred payment settlement from the room host.
+
+
+## Combat reaction windows
+
+`reaction_trigger` can describe `on_damaged_by_creature`, `on_observed_cast`
+or `on_creature_falls`. The active combat host supplies the actual source,
+recipient and geometry. Damage triggers use positive resolved damage, including
+damage taken by Temporary Hit Points. Weapon and initial spell damage can
+trigger a response after settlement. A hostile monster with a matching entry
+can use that entry's native slot, at-will or resource cost.
+
+The HUD checks the responder's current Reaction, sight, range and casting
+components. Confirming a spell selects a casting source and payment. Removing
+the source, moving out of range or cancelling the choice leaves the payment
+untouched. Counterspell rechecks the live cast and observer at settlement.
+A successful stop prevents the original effects across the entire cast,
+including an area with no creature targets. An eligible original slot is
+restored in its paid pool. A cantrip, at-will cast, feature use or item charge
+does not create a refund under Counterspell. The original Action remains
+spent. A successful Constitution save lets the original cast proceed.
+
+Monsters on the opposing side can interrupt player casts with eligible spells
+from their stat blocks. This host uses their normal spell cost and supports
+stopping spells with ordinary committed costs. Player-directed stopping spells
+retain their authored stopping-cost policies.
+
+A Step 27 combat drop offers Feather Fall from the falling creature's starting
+position. The caster can respond to their own fall even without sight. The
+current fall host immediately lands one creature and removes its protection on
+landing.

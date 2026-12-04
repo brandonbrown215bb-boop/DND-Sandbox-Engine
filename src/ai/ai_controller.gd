@@ -6,7 +6,7 @@ extends RefCounted
 
 ## Evaluate and return the chosen action for a monster.
 ## Returns {"action": String, "target_id": String, "move_to": Vector2i, "weapon_idx": int}
-static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex_grid: HexGrid, players: Array, fear_candidates: Array = []) -> Dictionary:
+static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex_grid: HexGrid, players: Array, fear_candidates: Array = [], movement_cost: Callable = Callable()) -> Dictionary:
 	var all_candidates := fear_candidates if not fear_candidates.is_empty() else players
 	var behavior: String = monster.get("ai_behavior", "aggressive")
 	var incapacitated := CombatAction.is_incapacitated(monster)
@@ -50,12 +50,12 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 		if speed_hexes <= 0:
 			return {"action": "none"}
 		if behavior == "defensive" and min_dist <= 2:
-			var retreat_hex := _best_retreat_step(monster, monster_coord, target_coord, min_dist, hex_grid, all_candidates)
+			var retreat_hex := _best_retreat_step(monster, monster_coord, target_coord, min_dist, hex_grid, all_candidates, movement_cost)
 			if retreat_hex != monster_coord:
 				return {"action": "move", "move_to": retreat_hex}
 			return {"action": "none"}
 		if min_dist > 1:
-			var approach_step := _next_approach_step(monster, monster_coord, target_coord, hex_grid, all_candidates)
+			var approach_step := _next_approach_step(monster, monster_coord, target_coord, hex_grid, all_candidates, movement_cost)
 			if approach_step != monster_coord:
 				return {"action": "move", "move_to": approach_step}
 		return {"action": "none"}
@@ -106,7 +106,7 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 		"defensive":
 			# If player is too close, try to move back and use ranged attack
 			if speed_hexes > 0 and min_dist <= 2:
-				var best_hex := _best_retreat_step(monster, monster_coord, target_coord, min_dist, hex_grid, all_candidates)
+				var best_hex := _best_retreat_step(monster, monster_coord, target_coord, min_dist, hex_grid, all_candidates, movement_cost)
 				# Move away and attack if possible
 				if best_hex != monster_coord:
 					if HexUtils.get_distance(best_hex, target_coord) > attack_range:
@@ -126,7 +126,7 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 					"attack_idx": chosen_attack_idx
 				}
 			elif speed_hexes > 0:
-				var step := _next_approach_step(monster, monster_coord, target_coord, hex_grid, all_candidates)
+				var step := _next_approach_step(monster, monster_coord, target_coord, hex_grid, all_candidates, movement_cost)
 				if step != monster_coord:
 					return {
 						"action": "move",
@@ -146,7 +146,7 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 			"attack_idx": chosen_attack_idx
 		}
 	elif speed_hexes > 0:
-		var step := _next_approach_step(monster, monster_coord, target_coord, hex_grid, all_candidates)
+		var step := _next_approach_step(monster, monster_coord, target_coord, hex_grid, all_candidates, movement_cost)
 		if step != monster_coord:
 			var new_dist := HexUtils.get_distance(step, target_coord)
 			if new_dist <= attack_range:
@@ -165,11 +165,11 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 	return {"action": "none"}
 
 
-static func _best_retreat_step(monster: Dictionary, monster_coord: Vector2i, target_coord: Vector2i, min_dist: int, hex_grid: HexGrid, players: Array) -> Vector2i:
+static func _best_retreat_step(monster: Dictionary, monster_coord: Vector2i, target_coord: Vector2i, min_dist: int, hex_grid: HexGrid, players: Array, movement_cost: Callable) -> Vector2i:
 	var best_hex := monster_coord
 	var max_d := min_dist
 	for n in HexUtils.get_neighbors(monster_coord):
-		if not hex_grid.is_hex_passable(n):
+		if not _can_move(monster, monster_coord, n, hex_grid, movement_cost):
 			continue
 		if CombatAction.frightened_forbids_movement_closer(monster, monster_coord, n, players):
 			continue
@@ -180,16 +180,19 @@ static func _best_retreat_step(monster: Dictionary, monster_coord: Vector2i, tar
 	return best_hex
 
 
-static func _next_approach_step(monster: Dictionary, monster_coord: Vector2i, target_coord: Vector2i, hex_grid: HexGrid, players: Array) -> Vector2i:
-	var path := hex_grid.find_path(monster_coord, target_coord)
+static func _next_approach_step(monster: Dictionary, monster_coord: Vector2i, target_coord: Vector2i, hex_grid: HexGrid, players: Array, movement_cost: Callable) -> Vector2i:
+	var can_enter := func(coord: Vector2i) -> bool: return hex_grid.has_tile(coord)
+	var approach_cost := func(from_hex: Vector2i, to_hex: Vector2i) -> float:
+		return 1.0 if to_hex == target_coord else float(movement_cost.call(from_hex, to_hex))
+	var path := HexUtils.find_path(monster_coord, target_coord, can_enter, hex_grid.get_hex_cost, 100, approach_cost) if movement_cost.is_valid() else hex_grid.find_path(monster_coord, target_coord)
 	if path.size() > 1:
 		var step: Vector2i = path[1]
-		if not CombatAction.frightened_forbids_movement_closer(monster, monster_coord, step, players):
+		if _can_move(monster, monster_coord, step, hex_grid, movement_cost) and not CombatAction.frightened_forbids_movement_closer(monster, monster_coord, step, players):
 			return step
 	var best_hex := monster_coord
 	var best_dist := HexUtils.get_distance(monster_coord, target_coord)
 	for n in HexUtils.get_neighbors(monster_coord):
-		if not hex_grid.is_hex_passable(n):
+		if not _can_move(monster, monster_coord, n, hex_grid, movement_cost):
 			continue
 		if CombatAction.frightened_forbids_movement_closer(monster, monster_coord, n, players):
 			continue
@@ -198,6 +201,12 @@ static func _next_approach_step(monster: Dictionary, monster_coord: Vector2i, ta
 			best_dist = d
 			best_hex = n
 	return best_hex
+
+
+static func _can_move(monster: Dictionary, from_hex: Vector2i, to_hex: Vector2i, grid: HexGrid, movement_cost: Callable) -> bool:
+	if movement_cost.is_valid():
+		return float(movement_cost.call(from_hex, to_hex)) <= float(FighterRules.monster_speed(monster))
+	return grid.is_hex_passable(to_hex)
 
 
 static func _is_charm_caster(monster: Dictionary, character_id: String) -> bool:

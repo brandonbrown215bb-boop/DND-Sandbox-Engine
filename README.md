@@ -42,8 +42,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run_tests.ps1 `
   'C:\path\to\Godot_v4.7-stable_win64_console.exe'
 ```
 
-Use `-Suite logic` for parsing, boot and logic checks. The default also runs
-the isolated integration matrix. See [testing](docs/testing.md) for focused runs.
+Use `-Suite logic` (`.\run_tests.ps1 -Suite logic`) as the routine gate for
+parsing, boot and logic checks. Integration scenes (`-Suite integration`) are
+retired from routine runs and kept on disk for one-off debugging only. See
+[testing](docs/testing.md) for focused runs.
 
 ## Current playable boundaries
 

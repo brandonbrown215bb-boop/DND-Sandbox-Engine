@@ -1,6 +1,8 @@
 {
   "id": "bard",
-  "spellcasting_focus_kinds": ["musical_instrument"],
+  "spellcasting_focus_kinds": [
+    "musical_instrument"
+  ],
   "name": "Bard",
   "description": "Bard class. Source: PHB.",
   "hit_die": "d8",
@@ -67,7 +69,19 @@
       2
     ]
   },
-  "cantrips_known": [],
+  "cantrips_known": [
+    "blade_ward",
+    "dancing_lights",
+    "light",
+    "mage_hand",
+    "mending",
+    "message",
+    "minor_illusion",
+    "prestidigitation",
+    "starry_wisp",
+    "true_strike",
+    "vicious_mockery"
+  ],
   "spell_list_ids": [
     "aid",
     "animal_friendship",
@@ -206,9 +220,143 @@
     "zone_of_truth"
   ],
   "spells_known_by_level": {
-    "1": [],
-    "2": [],
-    "3": []
+    "1": [
+      "animal_friendship",
+      "bane",
+      "charm_person",
+      "color_spray",
+      "command",
+      "comprehend_languages",
+      "cure_wounds",
+      "detect_magic",
+      "disguise_self",
+      "dissonant_whispers",
+      "faerie_fire",
+      "feather_fall",
+      "healing_word",
+      "heroism",
+      "identify",
+      "illusory_script",
+      "longstrider",
+      "silent_image",
+      "sleep",
+      "speak_with_animals",
+      "tashas_hideous_laughter",
+      "thunderwave",
+      "unseen_servant"
+    ],
+    "2": [
+      "aid",
+      "animal_messenger",
+      "blindness/deafness",
+      "calm_emotions",
+      "detect_thoughts",
+      "enhance_ability",
+      "enlarge/reduce",
+      "enthrall",
+      "heat_metal",
+      "hold_person",
+      "invisibility",
+      "knock",
+      "lesser_restoration",
+      "locate_animals_or_plants",
+      "locate_object",
+      "magic_mouth",
+      "mirror_image",
+      "see_invisibility",
+      "shatter",
+      "silence",
+      "suggestion",
+      "zone_of_truth"
+    ],
+    "3": [
+      "bestow_curse",
+      "clairvoyance",
+      "dispel_magic",
+      "fear",
+      "glyph_of_warding",
+      "hypnotic_pattern",
+      "leomunds_tiny_hut",
+      "major_image",
+      "mass_healing_word",
+      "nondetection",
+      "plant_growth",
+      "sending",
+      "slow",
+      "speak_with_dead",
+      "speak_with_plants",
+      "stinking_cloud",
+      "tongues"
+    ],
+    "4": [
+      "charm_monster",
+      "compulsion",
+      "confusion",
+      "dimension_door",
+      "freedom_of_movement",
+      "greater_invisibility",
+      "hallucinatory_terrain",
+      "locate_creature",
+      "phantasmal_killer",
+      "polymorph"
+    ],
+    "5": [
+      "animate_objects",
+      "awaken",
+      "dominate_person",
+      "dream",
+      "geas",
+      "greater_restoration",
+      "hold_monster",
+      "legend_lore",
+      "mass_cure_wounds",
+      "mislead",
+      "modify_memory",
+      "planar_binding",
+      "raise_dead",
+      "scrying",
+      "seeming",
+      "telepathic_bond",
+      "teleportation_circle"
+    ],
+    "6": [
+      "eyebite",
+      "find_the_path",
+      "guards_and_wards",
+      "heroes_feast",
+      "irresistible_dance",
+      "mass_suggestion",
+      "programmed_illusion",
+      "true_seeing"
+    ],
+    "7": [
+      "arcane_sword",
+      "etherealness",
+      "forcecage",
+      "magnificent_mansion",
+      "mirage_arcane",
+      "prismatic_spray",
+      "project_image",
+      "regenerate",
+      "resurrection",
+      "symbol",
+      "teleport"
+    ],
+    "8": [
+      "antipathy_sympathy",
+      "befuddlement",
+      "dominate_monster",
+      "glibness",
+      "mind_blank",
+      "power_word_stun"
+    ],
+    "9": [
+      "foresight",
+      "power_word_heal",
+      "power_word_kill",
+      "prismatic_wall",
+      "true_polymorph"
+    ]
   },
   "features_by_level": {
     "1": [
@@ -748,6 +896,21 @@
   "starting_gold": 19,
   "starting_gold_alternative": 90,
   "starting_equipment_choices": [
-    {"key": "instrument", "label": "Musical Instrument", "from": ["lute", "bagpipes", "drum", "dulcimer", "flute", "horn", "lyre", "pan_flute", "shawm", "viol"]}
+    {
+      "key": "instrument",
+      "label": "Musical Instrument",
+      "from": [
+        "lute",
+        "bagpipes",
+        "drum",
+        "dulcimer",
+        "flute",
+        "horn",
+        "lyre",
+        "pan_flute",
+        "shawm",
+        "viol"
+      ]
+    }
   ]
 }

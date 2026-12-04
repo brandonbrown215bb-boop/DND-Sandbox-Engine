@@ -30,8 +30,18 @@ static func revalidate_selection(cast: SpellCastContext) -> bool:
 	coords.append_array(cast.command_selection)
 	if cast.additional_target_coord != Vector2i(9999, 9999): coords.append(cast.additional_target_coord)
 	var caster_position: Vector2i = cast.players[cast.player_index].get("hex_position", Vector2i.ZERO)
-	var origin := FamiliarSpellDelivery.origin(cast.caster, cast.players, cast.spell, caster_position)
+	cast.spell_origin = SpellGrantedActions.origin(cast.caster, cast.spell, caster_position)
+	if not BorrowedSenses.validate_cast_origin(cast): return false
+	var origin := cast.spell_origin
+	var remote := cast.spell.has("_borrowed_origin") or bool(cast.spell.get("_familiar_delivery", false))
 	for coord in coords:
+		if remote:
+			var in_range := Targeting.is_in_range(origin, coord, SpellCastTargeting._spell_target_range(cast, cast.spell))
+			if coord != cast.target_coord and (str(cast.spell.get("id", "")) == "chain_lightning" or coord == cast.additional_target_coord):
+				in_range = SpellCastTargeting._valid_additional_spell_target(cast, cast.target_coord, coord, cast.spell)
+			if not in_range or not SpellCastTargeting._spell_target_visible_to_active_character(cast, coord, cast.spell):
+				cast.hud.add_log("The selected target is no longer reachable or perceptible from this spell origin.")
+				return false
 		if CoverRules.blocks_target(origin, coord, cast.grid):
 			cast.hud.add_log("Total Cover blocks this spell target.")
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION | SpellCastContext.CLEAR_SPELL)

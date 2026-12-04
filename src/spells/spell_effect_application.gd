@@ -8,6 +8,12 @@ static func apply(cast: SpellCastContext, p_target: Character = null, m_target: 
 		SharedSpell.apply(cast.caster, p_target if p_target != null else m_target, spell_data, resolution, cast)
 		_schedule_delayed_damage(cast, p_target, m_target, spell_data, resolution)
 		await _apply_push(cast, p_target, m_target, spell_data, origin, target_coord, resolution) # shared `push` effect (gated by on_failed_save)
+		if resolution.get("success", false) and not resolution.get("saved", true) and not resolution.get("reaction_move_settled", false) and cast.resolve_reaction_move.is_valid():
+			for effect in spell_data.get("effects", []):
+				if str(effect.get("type", "")) != "reaction_move": continue
+				resolution["reaction_move_settled"] = true
+				await cast.resolve_reaction_move.call(p_target if p_target != null else m_target, origin, effect)
+				break
 		await _apply_repelling_blast(cast, m_target, spell_data, origin, resolution)
 		return
 	_apply_spell_specific(cast, p_target, m_target, spell_data, origin, resolution)

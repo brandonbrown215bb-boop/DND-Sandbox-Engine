@@ -100,12 +100,15 @@
     "duration": "8 hours",
     "concentration": false,
     "duration_seconds": 28800,
+    "room_effect": {"type": "object_alarm", "mental_range_feet": 5280, "audible_radius_feet": 60, "audible_duration_seconds": 10},
+    "interruption_policy": "refund",
     "ritual": true,
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
   },
   {
     "id": "alter_self",
+    "shape_shift": true,
     "name": "Alter Self",
     "description": "You alter your physical form for up to 1 hour while you concentrate. Choose Aquatic Adaptation to breathe underwater and gain a Swim Speed equal to your Speed; Change Appearance to change your appearance without changing your statistics, size, or basic shape; or Natural Weapons to grow claws (Slashing), fangs (Piercing), horns, or hooves (Bludgeoning). Natural Weapons make your Unarmed Strike deal 1d6 damage of its type and use your spellcasting ability modifier for its attack and damage rolls instead of Strength. You can replace your chosen option with a different one as a Magic action.",
     "level": 2,
@@ -251,7 +254,7 @@
   {
     "id": "arcane_lock",
     "name": "Arcane Lock",
-    "description": "You touch a closed door, window, gate, chest, or other entryway, and it becomes locked for the duration. You and the creatures you designate when you cast this spell can open the object normally. You can also set a password that, when spoken within 5 feet of the object, suppresses this spell for 1 m...",
+    "description": "Magically lock a closed door or container. You and creatures you designate can operate the object normally. An optional password spoken within 5 feet releases the magical lock for 1 minute.",
     "level": 2,
     "school": "abjuration",
     "casting_time": "action",
@@ -271,7 +274,10 @@
     "material_component_cost": 25,
     "material_component_consumed": true,
     "duration": "Until dispelled",
-    "concentration": false
+    "concentration": false,
+    "targets_objects": true,
+    "object_mark": {"lock": 60},
+    "execution": "shared"
   },
   {
     "id": "armor_of_agathys",
@@ -816,10 +822,22 @@
   {
     "id": "clairvoyance",
     "name": "Clairvoyance",
-    "description": "You create an invisible sensor within range in a location familiar to you (a place you have visited or seen before) or in an obvious location that is unfamiliar to you (such as behind a door, around a corner, or in a grove of trees). The sensor remains in place for the duration, and it can't be atta...",
+    "description": "Create a fixed invisible sensor at a familiar or obvious location. Choose sight or hearing through it and switch with a Bonus Action.",
     "level": 3,
     "school": "divination",
     "casting_time": "minute",
+    "cast_time_seconds": 600,
+    "duration_seconds": 600,
+    "room_effect": {
+      "type": "remote_sensor",
+      "same_plane": true,
+      "placement": "familiar_or_obvious",
+      "switch_cost": "bonus_action",
+      "focus_by_sense": {
+        "see": "clairvoyance_glass_eye_100gp",
+        "hear": "clairvoyance_jeweled_horn_100gp"
+      }
+    },
     "range": 1056,
     "target": "single",
     "attack_type": "none",
@@ -1489,17 +1507,9 @@
   {
     "id": "dissonant_whispers",
     "name": "Dissonant Whispers",
-    "description": "You whisper a discordant melody that only one creature of your choice within range can hear, wracking it with terrible pain. The target must make a Wisdom saving throw. On a failed save, it takes 3d6 psychic damage and must immediately use its reaction, if available, to move as far as its speed allo...",
+    "execution": "shared",
     "level": 1,
     "school": "enchantment",
-    "casting_time": "action",
-    "range": 12,
-    "target": "single",
-    "attack_type": "none",
-    "damage": "3d6",
-    "damage_type": "psychic",
-    "save": "WIS",
-    "half_on_save": true,
     "classes": [
       "bard"
     ],
@@ -1507,7 +1517,30 @@
       "V"
     ],
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "rules_source": "SRD 5.2.1",
+    "rules_status": "2024-combat",
+    "range": 12,
+    "casting_time": "action",
+    "description": "One creature of your choice that you can see within range hears a discordant melody in its mind. The target makes a Wisdom saving throw. On a failed save, it takes 3d6 Psychic damage and must immediately use its Reaction, if available, to move as far away from you as it can, using the safest route. On a successful save, the target takes half as much damage only. Using a Higher-Level Spell Slot. The damage increases by 1d6 for each spell slot level above 1.",
+    "target": "single",
+    "damage": "3d6",
+    "damage_type": "psychic",
+    "requires_target_sight": true,
+    "upcast": {
+      "starting_level": 1,
+      "damage_per_level": "1d6"
+    },
+    "save": "WIS",
+    "half_on_save": true,
+    "effects": [
+      {
+        "type": "reaction_move",
+        "on_failed_save": true,
+        "avoid_danger": true,
+        "provokes": true
+      }
+    ]
   },
   {
     "id": "divine_favor",
@@ -1869,6 +1902,17 @@
   {
     "id": "find_familiar",
     "name": "Find Familiar",
+    "remote_link": {
+      "sensor_kind": "familiar",
+      "action_cost": "bonus_action",
+      "expiry_phase": "start",
+      "owner_boundaries": 1,
+      "link_range_feet": 100,
+      "same_plane": true,
+      "requires_conscious_sensor": true,
+      "senses": ["see", "hear", "special"],
+      "delivery": {"cast_permission": "touch", "sensor_cost": "reaction", "reach_feet": 5}
+    },
     "description": "You gain the service of a familiar, a spirit that takes an animal form you choose: bat, cat, crab, frog (toad), hawk, lizard, octopus, owl, poisonous snake, fish (quipper), rat, raven, sea horse, spider, or weasel. Appearing in an unoccupied space within range, the familiar has the statistics of the...",
     "level": 1,
     "school": "conjuration",
@@ -2073,7 +2117,19 @@
     "material": "a feather",
     "duration": "Concentration, up to 10 minutes",
     "duration_seconds": 600,
-    "concentration": true
+    "concentration": true,
+    "effects": [
+      {
+        "type": "grant_source_benefits",
+        "benefits": [
+          {
+            "movement_modes": {
+              "fly_feet": 60
+            }
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "fog_cloud",
@@ -2812,7 +2868,7 @@
   {
     "id": "knock",
     "name": "Knock",
-    "description": "Choose an object that you can see within range. The object can be a door, a box, a chest, a set of manacles, a padlock, or another object that contains a mundane or magical means that prevents access. A target that is held shut by a mundane lock or that is stuck or barred becomes unlocked, unstuck, ...",
+    "description": "Release one lock, bar, or jam on the chosen object, or suppress its Arcane Lock for 10 minutes. A loud knock emanates from that object and is audible up to 300 feet away.",
     "level": 2,
     "school": "transmutation",
     "casting_time": "action",
@@ -2828,7 +2884,11 @@
       "V"
     ],
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "targets_objects": true,
+    "object_mark": {"release_lock": 600},
+    "effect_noise": {"origin": "target", "volume": "loud", "range_feet": 300},
+    "execution": "shared"
   },
   {
     "id": "leomunds_tiny_hut",
@@ -2899,7 +2959,20 @@
     ],
     "material": "a metal spring",
     "duration": "Concentration, up to 10 minutes",
-    "concentration": true
+    "duration_seconds": 600,
+    "concentration": true,
+    "effects": [
+      {
+        "type": "grant_source_benefits",
+        "benefits": [
+          {
+            "movement_modes": {
+              "levitate": true
+            }
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "light",
@@ -3172,7 +3245,7 @@
   {
     "id": "magic_mouth",
     "name": "Magic Mouth",
-    "description": "You implant a message within an object in range, a message that is uttered when a trigger condition is met. Choose an object that you can see and that isn't being worn or carried by another creature. Then speak the message, which must be 25 words or less, though it can be delivered over as long as 1...",
+    "description": "Implant up to 25 words in an unattended object. It speaks when its chosen visual or audible trigger occurs within 30 feet. Choose whether it ends after speaking or repeats on later triggers.",
     "level": 2,
     "school": "illusion",
     "casting_time": "minute",
@@ -3197,9 +3270,12 @@
     "targets_objects": true,
     "object_mark": {
       "message": {
-        "max_words": 25
+        "max_words": 25,
+        "sense_range_feet": 30
       }
     },
+    "ritual": true,
+    "interruption_policy": "refund",
     "execution": "shared"
   },
   {
@@ -3286,6 +3362,8 @@
   },
   {
     "id": "meld_into_stone",
+    "duration_seconds": 28800,
+    "room_effect": {"type": "enter_solid", "material": "stone"},
     "name": "Meld into Stone",
     "description": "You step into a stone object or surface large enough to fully contain your body, melding yourself and all the equipment you carry with the stone for the duration. Using your movement, you step into the stone at a point you can touch. Nothing of your presence remains visible or otherwise detectable b...",
     "level": 3,
@@ -3680,7 +3758,7 @@
   {
     "id": "prayer_of_healing",
     "name": "Prayer of Healing",
-    "description": "Up to six creatures of your choice that you can see within range each regain hit points equal to 2d8 + your spellcasting ability modifier. This spell has no effect on undead or constructs.",
+    "description": "Up to five chosen creatures that stay within 30 feet throughout the ten-minute cast gain Short Rest benefits and regain 2d8 Hit Points. Each recipient must finish a Long Rest before benefiting again. Healing increases by 1d8 for each slot level above 2.",
     "level": 2,
     "school": "evocation",
     "casting_time": "minute",
@@ -3703,7 +3781,14 @@
     "duration": "Instantaneous",
     "concentration": false,
     "cast_time_seconds": 600,
-    "base_targets": 5
+    "interruption_policy": "refund",
+    "room_effect": {
+      "type": "rest_benefits",
+      "max_targets": 5,
+      "lock": "prayer_of_healing",
+      "healing_d8": 2,
+      "upcast_d8": 1
+    }
   },
   {
     "id": "prestidigitation",
@@ -4695,7 +4780,19 @@
     "material": "a drop of bitumen and a spider",
     "duration": "Concentration, up to 1 hour",
     "duration_seconds": 3600,
-    "concentration": true
+    "concentration": true,
+    "effects": [
+      {
+        "type": "grant_source_benefits",
+        "benefits": [
+          {
+            "movement_modes": {
+              "climb_equal_speed": true
+            }
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "spike_growth",
@@ -5125,7 +5222,8 @@
     "school": "transmutation",
     "casting_time": "action",
     "range": 6,
-    "target": "multi",
+    "target": "single_ally",
+    "requires_target_sight": true,
     "attack_type": "none",
     "classes": [
       "druid",
@@ -5139,7 +5237,10 @@
       "M"
     ],
     "material": "a short reed",
-    "duration": "24 hours",
+    "duration_seconds": 86400,
+    "execution": "shared",
+    "ritual": true,
+    "effects": [{"type": "grant_condition", "condition": "breathe_water"}],
     "concentration": false,
     "base_targets": 10
   },
@@ -5167,7 +5268,19 @@
     "material": "a piece of cork",
     "duration": "1 hour",
     "duration_seconds": 3600,
-    "concentration": false
+    "concentration": false,
+    "effects": [
+      {
+        "type": "grant_source_benefits",
+        "benefits": [
+          {
+            "movement_modes": {
+              "water_walk": true
+            }
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "web",

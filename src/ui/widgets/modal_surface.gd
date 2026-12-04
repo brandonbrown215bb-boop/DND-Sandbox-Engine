@@ -10,6 +10,10 @@ var _was_open := false
 var _opener: WeakRef
 var _opened_at := 0
 var center_in_play_area := false
+var _cached_shell: VttShell
+var _shell_looked_up := false
+var _last_available_rect := Rect2()
+var _last_content_min_size := Vector2(-1, -1)
 static var _open_counter := 0
 
 static func install(target: Control, close: Callable = Callable(), centered: bool = false) -> ModalSurface:
@@ -71,37 +75,61 @@ func _process(_delta: float) -> void:
 		queue_free()
 		return
 	var open := content.is_visible_in_tree()
+	if not open and not _was_open:
+		if visible:
+			visible = false
+		return
 	visible = open
-	if open and center_in_play_area:
-		_center_content()
 	if open and not _was_open:
 		_open_counter += 1
 		_opened_at = _open_counter
 		var focus := get_viewport().gui_get_focus_owner()
 		_opener = weakref(focus) if focus != null else null
+		if center_in_play_area:
+			_center_content(true)
 		var controls := _focusable(content)
 		if not controls.is_empty() and _top_surface() == self:
 			controls[0].grab_focus()
-	elif not open and _was_open and _opener != null:
-		var opener = _opener.get_ref()
-		if opener != null and opener.is_visible_in_tree():
-			opener.grab_focus()
+	elif open and center_in_play_area:
+		_center_content(false)
+	elif not open and _was_open:
+		_last_available_rect = Rect2()
+		_last_content_min_size = Vector2(-1, -1)
+		if _opener != null:
+			var opener = _opener.get_ref()
+			if opener != null and opener.is_visible_in_tree():
+				opener.grab_focus()
 	_was_open = open
 
 
-func _center_content() -> void:
+func _get_vtt_shell() -> VttShell:
+	if not _shell_looked_up or (_cached_shell != null and not is_instance_valid(_cached_shell)):
+		_cached_shell = null
+		var ancestor: Node = content.get_parent()
+		while ancestor != null:
+			var shell := ancestor.find_child("Root", true, false) as VttShell
+			if shell != null and shell.board != null:
+				_cached_shell = shell
+				break
+			ancestor = ancestor.get_parent()
+		_shell_looked_up = true
+	return _cached_shell
+
+
+func _center_content(force: bool = false) -> void:
+	var min_size := content.get_combined_minimum_size()
 	var available := get_viewport_rect().grow(-12)
-	var ancestor: Node = content.get_parent()
-	while ancestor != null:
-		var shell := ancestor.find_child("Root", true, false) as VttShell
-		if shell != null and shell.board != null:
-			var board_rect := shell.board.get_global_rect().grow(-12)
-			if board_rect.size.x >= content.get_combined_minimum_size().x and board_rect.size.y >= content.get_combined_minimum_size().y:
-				available = board_rect
-			break
-		ancestor = ancestor.get_parent()
+	var shell := _get_vtt_shell()
+	if shell != null and is_instance_valid(shell.board):
+		var board_rect := shell.board.get_global_rect().grow(-12)
+		if board_rect.size.x >= min_size.x and board_rect.size.y >= min_size.y:
+			available = board_rect
+	if not force and available == _last_available_rect and min_size == _last_content_min_size:
+		return
+	_last_available_rect = available
+	_last_content_min_size = min_size
 	content.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	content.size = content.get_combined_minimum_size().max(Vector2(560, 280)).min(available.size)
+	content.size = min_size.max(Vector2(560, 280)).min(available.size)
 	content.global_position = available.position + (available.size - content.size) / 2
 
 func _input(event: InputEvent) -> void:

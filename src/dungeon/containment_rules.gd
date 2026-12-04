@@ -49,6 +49,9 @@ static func policy(target) -> Dictionary:
 	return target.containment if target is Character else target.get("containment", {}) if target is Dictionary else {}
 
 static func relation(room: Dictionary, kind: String, id: String) -> Dictionary:
+	if kind == "character":
+		var solid: Dictionary = room.get("solid_occupants", {}).get(id, {})
+		if not solid.is_empty(): return {"container_kind": "object", "container_id": solid.host}
 	for row in room.get("containment_occupants", []):
 		if row.occupant_kind == kind and row.occupant_id == id: return row
 	return {}
@@ -57,7 +60,7 @@ static func occupants(room: Dictionary, kind: String, id: String) -> Array:
 	return room.get("containment_occupants", []).filter(func(r): return r.container_kind == kind and r.container_id == id)
 
 static func active(room: Dictionary) -> bool:
-	return not room.get("containment_occupants", []).is_empty()
+	return not room.get("containment_occupants", []).is_empty() or not room.get("solid_occupants", {}).is_empty()
 
 const TARGET_ROUTES := ["same_interior", "occupant_to_container", "external_to_occupant", "occupant_to_external"]
 
@@ -113,7 +116,7 @@ static func release_policy_error(value: Variant) -> String:
 	if value.has("fallback_range_hexes") and not SourceEndAftermathRules._int(value.fallback_range_hexes, int(value.range_hexes), 24): return "Fallback range must include the primary release range."
 	return ""
 
-static func placement_state(room: Dictionary, party: Array) -> Dictionary:
+static func placement_state(room: Dictionary, party: Array, ignore: Character = null) -> Dictionary:
 	var grid := HexGrid.new()
 	for cell in room.get("cells", []):
 		var tile := HexTile.new()
@@ -122,7 +125,7 @@ static func placement_state(room: Dictionary, party: Array) -> Dictionary:
 		grid.add_tile(tile)
 	var players: Array = []
 	for actor in party:
-		if actor is Character and room.get("party_positions", {}).has(actor.character_id) and relation(room, "character", actor.character_id).is_empty():
+		if actor is Character and actor != ignore and room.get("party_positions", {}).has(actor.character_id) and relation(room, "character", actor.character_id).is_empty():
 			# Downed bodies also require space when releasing living occupants.
 			players.append({"character": actor, "hex_position": LocalRoomRules.coord(room.party_positions[actor.character_id])})
 	var reserved: Array = []

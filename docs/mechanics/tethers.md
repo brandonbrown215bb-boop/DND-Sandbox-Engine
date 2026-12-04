@@ -102,9 +102,14 @@ rolls attacks against other creatures with Disadvantage. The captor can
 release a grip from its own hex. A victim can spend its Action on a chosen
 grip, using Athletics or Acrobatics against the original DC. Incapacity,
 separation and encounter exit release the affected grips. On ordinary movement
-a captor can pull an adjacent victim into its vacated space when placement
-allows. Movement costs one extra foot per foot unless the victim is Tiny or
-at least two sizes smaller.
+a captor pulls an adjacent victim into the vacated combat hex. A blocked pull
+refuses the step and keeps the grip, positions and movement allowance. A legal
+pull costs one extra foot per foot unless the victim is Tiny or at least two
+sizes smaller. The pulled creature neither makes an Opportunity Attack against
+its captor for that step nor provokes one by being pulled. A stationary enemy
+can react if the captor leaves its reach and the usual conditions are met.
+When holding two creatures, some turns around them need one-hex clicks so the
+next move can use their updated positions.
 
 Authored monster hit riders can declare a `grip_on_hit` effect with `dc`,
 `reach` in hexes, `maximum_size`, `body_part` and optional `restrained`.

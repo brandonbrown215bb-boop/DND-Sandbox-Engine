@@ -109,9 +109,21 @@ levels append only new tracked dice. Unknown class die definitions remain untrac
 preflight rejects tracked zero-sided pools and spending refuses unavailable dice
 before rolling, healing or changing the pool.
 
-This verifies only the Hit Dice/rest subset of S-071. Prayer of Healing's
-benefit-only recovery, its ten-minute casting, interruption, and daily recipient
-cap remain open, as do other benefit-only spell hosts. It does not accept S-071.
+The local-room `room_effect.type: "rest_benefits"` operation gives each eligible
+recipient the declared healing, ordinary Short Rest resource recovery, and
+the existing Hit Dice choice if injured. The effect declares `max_targets`,
+`healing_d8`, optional `upcast_d8` per slot level above the spell's level, and
+a persistent `lock` key. Prayer of Healing uses five recipients, 2d8, an
+extra d8 per slot above level 2, and a 30-foot range over the whole 600-second
+cast. A recipient who leaves range cannot rejoin the cast.
+
+This operation does not start or complete a rest. There is no additional
+hour, duration tick, completed-rest event, or recovery keyed to that event.
+The recipient's own completed Long Rest clears the lock. The same actor-specific
+duration rule already handles the Elf's four-hour Trance in a mixed party.
+The legacy Inn event still uses its reset operation. Duration, price and
+payment, heal/blessing order, and how camp ambushes count companions remain
+owner decisions. Other benefit-only effects remain open.
 
 Observer-relative sight/location, combat concealment and source-specific darkness
 exceptions now use the [perception contract](perception.md). The original

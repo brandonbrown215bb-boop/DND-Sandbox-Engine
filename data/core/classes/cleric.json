@@ -1,6 +1,8 @@
 {
   "id": "cleric",
-  "spellcasting_focus_kinds": ["holy"],
+  "spellcasting_focus_kinds": [
+    "holy"
+  ],
   "name": "Cleric",
   "description": "A divine spellcaster using Wisdom. Base-class rules follow SRD 5.2.1; supported spell and feat choices remain curated.",
   "hit_die": "d8",
@@ -56,7 +58,15 @@
       2
     ]
   },
-  "cantrips_known": [],
+  "cantrips_known": [
+    "guidance",
+    "light",
+    "mending",
+    "resistance",
+    "sacred_flame",
+    "spare_the_dying",
+    "thaumaturgy"
+  ],
   "spell_list_ids": [
     "aid",
     "animate_dead",
@@ -169,9 +179,126 @@
     "zone_of_truth"
   ],
   "spells_known_by_level": {
-    "1": [],
-    "2": [],
-    "3": []
+    "1": [
+      "bane",
+      "bless",
+      "command",
+      "create_or_destroy_water",
+      "cure_wounds",
+      "detect_evil_and_good",
+      "detect_magic",
+      "detect_poison_and_disease",
+      "guiding_bolt",
+      "healing_word",
+      "inflict_wounds",
+      "protection_from_evil_and_good",
+      "purify_food_and_drink",
+      "sanctuary",
+      "shield_of_faith"
+    ],
+    "2": [
+      "aid",
+      "augury",
+      "blindness/deafness",
+      "calm_emotions",
+      "continual_flame",
+      "enhance_ability",
+      "find_traps",
+      "gentle_repose",
+      "hold_person",
+      "lesser_restoration",
+      "locate_object",
+      "prayer_of_healing",
+      "protection_from_poison",
+      "silence",
+      "spiritual_weapon",
+      "warding_bond",
+      "zone_of_truth"
+    ],
+    "3": [
+      "animate_dead",
+      "beacon_of_hope",
+      "bestow_curse",
+      "clairvoyance",
+      "create_food_and_water",
+      "daylight",
+      "dispel_magic",
+      "glyph_of_warding",
+      "magic_circle",
+      "mass_healing_word",
+      "meld_into_stone",
+      "protection_from_energy",
+      "remove_curse",
+      "revivify",
+      "sending",
+      "speak_with_dead",
+      "spirit_guardians",
+      "tongues",
+      "water_walk"
+    ],
+    "4": [
+      "aura_of_life",
+      "banishment",
+      "control_water",
+      "death_ward",
+      "divination",
+      "freedom_of_movement",
+      "guardian_of_faith",
+      "locate_creature",
+      "stone_shape"
+    ],
+    "5": [
+      "commune",
+      "contagion",
+      "dispel_evil_and_good",
+      "flame_strike",
+      "geas",
+      "greater_restoration",
+      "hallow",
+      "insect_plague",
+      "legend_lore",
+      "mass_cure_wounds",
+      "planar_binding",
+      "raise_dead",
+      "scrying"
+    ],
+    "6": [
+      "blade_barrier",
+      "create_undead",
+      "find_the_path",
+      "forbiddance",
+      "harm",
+      "heal",
+      "heroes_feast",
+      "planar_ally",
+      "sunbeam",
+      "true_seeing",
+      "word_of_recall"
+    ],
+    "7": [
+      "conjure_celestial",
+      "divine_word",
+      "etherealness",
+      "fire_storm",
+      "plane_shift",
+      "regenerate",
+      "resurrection",
+      "symbol"
+    ],
+    "8": [
+      "antimagic_field",
+      "control_weather",
+      "earthquake",
+      "holy_aura",
+      "sunburst"
+    ],
+    "9": [
+      "astral_projection",
+      "gate",
+      "mass_heal",
+      "power_word_heal",
+      "true_resurrection"
+    ]
   },
   "features_by_level": {
     "1": [
@@ -719,6 +846,14 @@
   "starting_gold": 7,
   "starting_gold_alternative": 110,
   "starting_equipment_choices": [
-    {"key": "holy_symbol_form", "label": "Holy Symbol", "from": ["amulet", "emblem", "reliquary"]}
+    {
+      "key": "holy_symbol_form",
+      "label": "Holy Symbol",
+      "from": [
+        "amulet",
+        "emblem",
+        "reliquary"
+      ]
+    }
   ]
 }

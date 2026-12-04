@@ -11,9 +11,25 @@ extends Camera2D
 var _drag_start_pos := Vector2.ZERO
 var _is_dragging := false
 var target_position: Vector2
+var _cached_shell: VttShell
+var _cached_shell_parent: Node
+var _shell_looked_up := false
 
 func _ready() -> void:
 	target_position = position
+
+func _get_vtt_shell() -> VttShell:
+	var parent := get_parent()
+	if parent == null:
+		_cached_shell = null
+		_cached_shell_parent = null
+		_shell_looked_up = false
+		return null
+	if not _shell_looked_up or _cached_shell_parent != parent or (_cached_shell != null and not is_instance_valid(_cached_shell)):
+		_cached_shell_parent = parent
+		_cached_shell = parent.find_child("Root", true, false) as VttShell
+		_shell_looked_up = true
+	return _cached_shell
 
 func _process(delta: float) -> void:
 	if _is_dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
@@ -44,7 +60,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if ModalSurface.blocks_world():
 		return
-	var shell := get_parent().find_child("Root", true, false) as VttShell
+	var shell := _get_vtt_shell()
 	if shell != null and not shell.allows_world_point(get_viewport().get_mouse_position()):
 		return
 	# Drag panning (Middle Mouse Button or Right Mouse Button)

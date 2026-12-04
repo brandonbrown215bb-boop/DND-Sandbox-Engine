@@ -29,7 +29,7 @@ static func update_visibility(hex_grid: HexGrid) -> void:
 				vision_radius = 30
 			if char_data.inventory != null:
 				for light_record in char_data.inventory.owned_instances():
-					vision_radius = maxi(vision_radius, LightSourceRules.dim_radius_hexes(light_record))
+					vision_radius = maxi(vision_radius, LightSourceRules.dim_radius_hexes(light_record, char_data))
 			if (char_data.darkvision or char_data.darkvision_feet > 0) and not SpellEffects.has_spell(char_data, "darkvision"):
 				vision_radius += 1
 			if char_data.has_condition("fairy_luck"):

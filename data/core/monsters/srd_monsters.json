@@ -6407,6 +6407,8 @@
   },
   {
     "id": "imp",
+    "movement_forms": {"rat": {"walk": 20}, "raven": {"walk": 20, "fly": 60}, "spider": {"walk": 20, "climb": 20}},
+    "fly_speed_feet": 40,
     "name": "Imp",
     "description": "A tiny devil familiar that stings with poison and turns invisible.",
     "size": "tiny",
@@ -8298,6 +8300,7 @@
   },
   {
     "id": "quasit",
+    "movement_forms": {"bat": {"walk": 10, "fly": 40}, "centipede": {"walk": 40, "climb": 40}, "toad": {"walk": 40, "swim": 40}},
     "name": "Quasit",
     "description": "A tiny demon familiar that frightens foes and turns invisible.",
     "size": "tiny",

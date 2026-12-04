@@ -329,9 +329,8 @@ var rule_alternatives: Dictionary = {}
 var barbarian_relentless_rage_enabled: bool = true
 ## Temporary Beast statistics plus the Druid statistics needed to revert safely.
 var wild_shape_state: Dictionary = {}
-## Encounter-only borrowed senses; never written to a character checkpoint.
-var familiar_senses: Character
-var familiar_senses_position := Vector2i.ZERO
+## Encounter-only creature links. Fixed spell sensors live in their own spell records.
+var borrowed_senses: Dictionary = {}
 
 ## Level and experience.
 var level: int = 1
@@ -470,6 +469,7 @@ var water_drank_today_gallons: float = 0.0
 ## Current 2024 Exhaustion condition level and hazard causes that still block
 ## Long Rest removal until the character consumes a full daily portion.
 var exhaustion_level: int = 0
+var breath: Dictionary = {}
 var exhaustion_recovery_blockers: Array[String] = []
 var days_without_food: int = 0
 ## A spellcasting choice is offered at creation and after each class level gain.
@@ -583,13 +583,11 @@ var pact_weapon_copy_id: String = ""
 
 ## Merged projection equipment remains in inventory but is not worn.
 func worn_armor_id() -> String:
-	if DruidRules.is_shaped(self) and wild_shape_state.get("equipment_mode", "merged") == "merged": return ""
 	var id := inventory.get_armor()
 	return "" if not id.is_empty() and ActorProjectionRules.merged(self, str(inventory.copies.equipped.get(Inventory.Slot.BODY, ""))) else id
 
 
 func worn_shield_id() -> String:
-	if DruidRules.is_shaped(self) and wild_shape_state.get("equipment_mode", "merged") == "merged": return ""
 	var id := inventory.get_equipped(Inventory.Slot.SHIELD)
 	return "" if not id.is_empty() and ActorProjectionRules.merged(self, str(inventory.copies.equipped.get(Inventory.Slot.SHIELD, ""))) else id
 
@@ -597,18 +595,16 @@ func worn_shield_id() -> String:
 ## Worn armor facts are read live, so removing one source clears only its effects.
 func untrained_worn_armor() -> bool:
 	var armor_id := worn_armor_id()
-	if armor_id.is_empty() or DruidRules.is_shaped(self): return false
+	if armor_id.is_empty(): return false
 	var category := str(DataLoader.get_item(armor_id).get("armor_type", ""))
 	return category not in ["light", "medium", "heavy"] or category not in armor_proficiencies
 
 
 func armor_stealth_disadvantage() -> bool:
-	if DruidRules.is_shaped(self): return false
 	return bool(DataLoader.get_item(worn_armor_id()).get("stealth_disadvantage", false))
 
 
 func armor_speed_penalty() -> int:
-	if DruidRules.is_shaped(self): return 0
 	var requirement := int(DataLoader.get_item(worn_armor_id()).get("strength_requirement", 0))
 	return 2 if requirement > 0 and ability_scores.get_score("STR") < requirement else 0
 
@@ -624,10 +620,6 @@ func trained_shield_bonus() -> int:
 func get_speed(ignore_restrained: bool = false) -> int:
 	if CombatAction.is_speed_zero(self, ignore_restrained):
 		return 0
-	if DruidRules.is_shaped(self):
-		var form := DruidRules.current_form(self)
-		if not form.is_empty():
-			return _cap_load_speed(maxi(0, int(floor(float(form.get("speed_feet", 5)) / 5.0)) - exhaustion_level), 1)
 	var movement_bonus := 0
 	if has_condition("longstrider"):
 		movement_bonus += 2
@@ -645,7 +637,8 @@ func get_speed(ignore_restrained: bool = false) -> int:
 				if int(key) <= level and int(key) > threshold:
 					threshold = int(key)
 			movement_bonus += int(table[str(threshold)]) if threshold > 0 else int(effect.get("bonus", 0))
-	var effective_speed := maxi(0, speed + movement_bonus + SourceBenefitRules.total(self, "speed") + get_modifier("stat", "speed") - exhaustion_level - SpellEffects.condition_amount(self, "speed_reduced") - armor_speed_penalty() - FighterRules.creature_slow_penalty(self))
+	var walk := floori(float(ActorProjectionRules.movement_form(self).get("walk", speed * 5)) / 5.0)
+	var effective_speed := maxi(0, walk + movement_bonus + SourceBenefitRules.total(self, "speed") + get_modifier("stat", "speed") - exhaustion_level - SpellEffects.condition_amount(self, "speed_reduced") - armor_speed_penalty() - FighterRules.creature_slow_penalty(self))
 	return _cap_load_speed(CombatAction.marker_speed(self, effective_speed), 1)
 
 
@@ -657,18 +650,23 @@ func movement_speed_feet(mode: String = "walk", ignore_restrained: bool = false)
 	# Batch 009: a gaseous body's only movement is a 10-foot Fly Speed (it hovers).
 	if CombatAction.has_marker(self, "gaseous_movement"): return 0 if mode != "fly" or CombatAction.is_speed_zero(self, ignore_restrained) else 10
 	if mode == "walk": return get_speed(ignore_restrained) * 5
-	if mode not in ["climb", "swim", "fly"]: return 0
+	if mode not in ["climb", "swim", "fly", "burrow"]: return 0
 	if CombatAction.is_speed_zero(self, ignore_restrained): return 0
-	if mode == "fly" and SpellEffects.has_spell(self, "fly"): return _cap_load_speed(maxi(0, 60 - armor_speed_penalty() * 5), 5)
-	if mode == "climb" and SpellEffects.has_spell(self, "spider_climb"): return movement_speed_feet("walk", ignore_restrained)
+	var benefit_feet := SourceBenefitRules.movement_mode_feet(self, mode)
+	if benefit_feet > 0: return _cap_load_speed(maxi(0, benefit_feet - armor_speed_penalty() * 5), 5)
+	if SourceBenefitRules.movement_mode_equals_walk(self, mode): return movement_speed_feet("walk", ignore_restrained)
+	if mode == "fly" and (character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("fly")) and SpellEffects.has_spell(self, "fly"): return _cap_load_speed(maxi(0, 60 - armor_speed_penalty() * 5), 5)
+	if mode == "climb" and (character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("spider_climb")) and SpellEffects.has_spell(self, "spider_climb"): return movement_speed_feet("walk", ignore_restrained)
 	# Generic `speed_equals`: this mode's speed is another mode's current speed.
 	var equal_speed := 0
 	for effect in get_feature_effects("speed_equals"):
 		if str(effect.get("mode", "")) == mode and str(effect.get("equals", "")) != mode:
 			equal_speed = maxi(equal_speed, movement_speed_feet(str(effect.get("equals", "walk")), ignore_restrained))
 	if equal_speed > 0: return equal_speed
-	if mode == "swim" and SpellEffects.has_spell(self, "freedom_of_movement"): return movement_speed_feet("walk", ignore_restrained)
-	return _cap_load_speed(maxi(0, int(movement_speeds_feet.get(mode, 0)) - exhaustion_level * 5 - armor_speed_penalty() * 5), 5)
+	if mode == "swim" and (character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("freedom_of_movement")) and SpellEffects.has_spell(self, "freedom_of_movement"): return movement_speed_feet("walk", ignore_restrained)
+	var form_movement := ActorProjectionRules.movement_form(self)
+	var feet := int(movement_speeds_feet.get(mode, 0)) if form_movement.is_empty() else int(form_movement.get(mode, 0))
+	return _cap_load_speed(maxi(0, feet - exhaustion_level * 5 - armor_speed_penalty() * 5), 5)
 
 
 ## Generic `ability_substitution` with purpose `jump_distance`: the jump uses
@@ -707,7 +705,7 @@ func high_jump_feet(running_start: bool = true) -> int:
 
 
 func set_movement_speed_feet(mode: String, feet: int) -> void:
-	if mode in ["climb", "swim", "fly"] and feet >= 0 and feet % 5 == 0:
+	if mode in ["climb", "swim", "fly", "burrow"] and feet >= 0 and feet % 5 == 0:
 		movement_speeds_feet[mode] = feet
 
 
@@ -1050,7 +1048,6 @@ func get_skill_check_modifier(skill: String, ability: String) -> int:
 
 func get_creature_type() -> String:
 	if class_id == "familiar": return str(feature_uses.get("creature_type", "fey"))
-	if DruidRules.is_shaped(self): return "beast"
 	var projected_type := ActorProjectionRules.creature_type(self)
 	if not projected_type.is_empty(): return projected_type
 	if not creature_type.is_empty() and creature_type != "humanoid": return creature_type
@@ -1093,7 +1090,7 @@ func has_ability_check_advantage(ability: String) -> bool:
 
 
 func has_darkvision() -> bool:
-	return darkvision or darkvision_feet > 0 or SpellEffects.has_spell(self, "darkvision")
+	return CombatPerception._darkvision_range_feet(self) > 0
 
 
 func has_trait(trait_id: String) -> bool:
@@ -1883,9 +1880,11 @@ func get_ac() -> int:
 		var form_ac := DruidRules.armor_class(self)
 		if form_ac >= 0:
 			return form_ac
+	var ac_floor := SourceBenefitRules.ac_floor(self)
 	var projected_ac := ActorProjectionRules.ac(self)
 	if projected_ac >= 0:
-		return SpellEffects.effective_ac(self, projected_ac + trained_shield_bonus() + SourceBenefitRules.total(self, "AC"))
+		var resolved_projected := SpellEffects.effective_ac(self, projected_ac + trained_shield_bonus() + SourceBenefitRules.total(self, "AC"))
+		return maxi(resolved_projected, ac_floor) if ac_floor > 0 else resolved_projected
 	var template_actor := class_id in ["familiar", "created_actor", "created_creature"]
 	var armor_id := inventory.get_armor()
 	var live_defense := armor_id.is_empty() and features.any(func(f): return not RuleUpgradeRules._effect_of(self, f, "unarmored_defense").is_empty())
@@ -1915,7 +1914,8 @@ func get_ac() -> int:
 		ac += 1
 	ac += inventory.magic_item_saving_bonus(character_id)
 	ac -= ItemCorrosionRules.armor_penalty(self)
-	return SpellEffects.effective_ac(self, ac + SourceBenefitRules.total(self, "AC"))
+	var resolved_ac := SpellEffects.effective_ac(self, ac + SourceBenefitRules.total(self, "AC"))
+	return maxi(resolved_ac, ac_floor) if ac_floor > 0 else resolved_ac
 
 
 ## Take damage. Returns actual damage dealt after temp HP absorption.
@@ -1925,6 +1925,7 @@ func take_damage(amount: int, accepted_relentless_rage_inspiration: bool = false
 
 	TemporaryHPRules.prune(self, int(GameManager.campaign_elapsed_seconds))
 	var incoming_damage := amount
+	RoomTimedCast.on_damage(self, amount)
 	var absorbed := mini(amount, maxi(0, temp_hp))
 	absorb_temporary_hp(absorbed)
 	var hp_damage := amount - absorbed
@@ -2027,7 +2028,8 @@ func heal(amount: int) -> int:
 
 
 ## Check if this character has proficiency in a saving throw.
-func is_proficient_in_save(ability: String) -> bool:
+func is_proficient_in_save(ability: String, include_form: bool = true) -> bool:
+	if include_form and DruidRules.current_form(self).get("saving_throw_bonuses", {}).has(ability.to_upper()): return true
 	if has_feature("monk_disciplined_survivor"):
 		return true
 	if ability.to_upper() in saving_throw_proficiencies:
@@ -2073,8 +2075,10 @@ func make_saving_throw(ability: String, advantage: bool = false, disadvantage: b
 ## without losing proficiency, bonuses, or feature floors.
 func make_saving_throw_result(ability: String, advantage: bool = false, disadvantage: bool = false, decisions: Dictionary = {}) -> Dictionary:
 	var base_mod := ability_scores.get_ability_modifier(ability)
-	if is_proficient_in_save(ability):
+	if is_proficient_in_save(ability, false):
 		base_mod += proficiency_bonus
+	var form_saves: Dictionary = DruidRules.current_form(self).get("saving_throw_bonuses", {})
+	if form_saves.has(ability.to_upper()): base_mod = maxi(base_mod, int(form_saves[ability.to_upper()]))
 	base_mod += CoverRules.save_bonus(ability, decisions)
 	base_mod += AuraRules.saving_throw_bonus(self)
 	base_mod += TemporaryHPRules.bonus(self, "save_bonus") + AuraProtectionRules.bonus(self, "save_bonus")
@@ -2357,9 +2361,9 @@ func reset_combat_features() -> void:
 
 
 ## Restore features whose recharge cadence is a short rest.
-func short_rest() -> void:
+func short_rest(benefits_only := false) -> void:
 	if is_dead() or current_hp <= 0: return
-	BardicInspirationRules.advance_time(self, 3600)
+	if not benefits_only: BardicInspirationRules.advance_time(self, 3600)
 	_restore_wizard_signature_spells()
 	if class_id == "wizard" and has_feature("wizard_memorize_spell"):
 		wizard_memorize_spell_pending = true
@@ -2397,9 +2401,10 @@ func short_rest() -> void:
 	_restore_pact_magic_slots()
 	if get_max_focus_points() > 0:
 		feature_uses["focus_points"] = get_max_focus_points()
-	RollTokenRules.generate_for_rest(self, "short_rest")
-	FeatureModeRules.on_rest(self, "short_rest")
-	ClassProgression.on_rest(self, "short_rest")
+	if not benefits_only:
+		RollTokenRules.generate_for_rest(self, "short_rest")
+		FeatureModeRules.on_rest(self, "short_rest")
+		ClassProgression.on_rest(self, "short_rest")
 
 
 ## Restore long-rest resources and the character's normal between-encounter state.
@@ -2412,6 +2417,7 @@ func long_rest(recover_hit_dice: bool = false) -> void:
 	BardicInspirationRules.advance_time(self, 28800)
 	if exhaustion_level > 0 and exhaustion_recovery_blockers.is_empty():
 		exhaustion_level -= 1
+		BreathRules.reconcile_exhaustion(self)
 		if exhaustion_level == 0:
 			conditions.erase("exhaustion")
 		else:
@@ -2559,7 +2565,9 @@ var concealment_revision := 0
 func add_condition(condition_name: String, duration: int, source: String = "") -> void:
 	if CombatAction.is_immune_to_condition(self, condition_name):
 		return
-	if condition_name == "frightened" and SpellEffects.has_spell(self, "heroism"):
+	if SourceBenefitRules.is_immune_to_condition(self, condition_name, source):
+		return
+	if condition_name == "frightened" and (character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("heroism")) and SpellEffects.has_spell(self, "heroism"):
 		return
 	if condition_name.is_empty():
 		return
@@ -2642,6 +2650,7 @@ func tick_conditions() -> void:
 	tick_modifiers()
 	BarbarianRules.advance_rage_time(self, 6)
 	BardicInspirationRules.advance_time(self, 6)
+	DruidRules.advance_time(self, 6)
 
 
 func end_rage() -> void:
@@ -3089,6 +3098,7 @@ func to_dict() -> Dictionary:
 		"food_eaten_today_pounds": food_eaten_today_pounds,
 		"water_drank_today_gallons": water_drank_today_gallons,
 		"exhaustion_level": exhaustion_level,
+		"breath": breath.duplicate(),
 		"exhaustion_recovery_blockers": exhaustion_recovery_blockers.duplicate(),
 		"days_without_food": days_without_food,
 		"spell_choices_pending": spell_choices_pending,
@@ -3172,7 +3182,7 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	ammunition_spent.clear()
 	ammunition_recovery = data.get("ammunition_recovery", []).duplicate(true)
-	familiar_senses = null
+	borrowed_senses.clear()
 	protection_grants.clear()
 	protection_selections.clear()
 	pending_protection_choice.clear()
@@ -3214,7 +3224,8 @@ func from_dict(data: Dictionary) -> void:
 	movement_speeds_feet = {"climb": 0, "swim": 0, "fly": 0}
 	var saved_movement_speeds: Variant = data.get("movement_speeds_feet", {})
 	if saved_movement_speeds is Dictionary:
-		for mode in ["climb", "swim", "fly"]:
+		for mode in ["climb", "swim", "fly", "burrow"]:
+			if mode == "burrow" and not saved_movement_speeds.has(mode): continue
 			var feet: Variant = saved_movement_speeds.get(mode, 0)
 			if (feet is int or feet is float) and is_finite(float(feet)) and float(feet) == floor(float(feet)) and int(feet) >= 0 and int(feet) <= 1000 and int(feet) % 5 == 0:
 				movement_speeds_feet[mode] = int(feet)
@@ -3295,6 +3306,7 @@ func from_dict(data: Dictionary) -> void:
 	food_eaten_today_pounds = maxf(0.0, float(data.get("food_eaten_today_pounds", 0.0)))
 	water_drank_today_gallons = maxf(0.0, float(data.get("water_drank_today_gallons", 0.0)))
 	exhaustion_level = clampi(int(data.get("exhaustion_level", data.get("conditions", {}).get("exhaustion", 0))), 0, 6)
+	breath = data.get("breath", {}).duplicate()
 	exhaustion_recovery_blockers.clear()
 	for blocker in data.get("exhaustion_recovery_blockers", []):
 		if str(blocker) in ["malnutrition", "dehydration"] and str(blocker) not in exhaustion_recovery_blockers:

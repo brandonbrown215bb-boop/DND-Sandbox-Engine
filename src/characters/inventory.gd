@@ -180,6 +180,8 @@ static func spell_material_requirement(spell_data: Dictionary) -> Dictionary:
 		if not str(item_id).is_empty() and str(item_id) not in item_ids: item_ids.append(str(item_id))
 	var primary := str(spell_data.get("material_component_item_id", spell_data.get("consumed_material_item_id", "")))
 	if not primary.is_empty() and primary not in item_ids: item_ids.push_front(primary)
+	var sensor_focus := str(spell_data.get("_remote_sensor_focus", ""))
+	if sensor_focus in item_ids: item_ids = [sensor_focus]
 	var consumed := bool(spell_data.get("material_component_consumed", false))
 	var min_worth := float(spell_data.get("material_component_cost", 0))
 	var role := str(spell_data.get("material_component_role", "held"))
@@ -857,7 +859,7 @@ func update_instance(record: Dictionary) -> bool:
 
 
 ## Spend charges from one exact owned magic-item copy.
-func spend_instance_charges(instance_id: String, amount: int) -> bool:
+func spend_instance_charges(instance_id: String, amount: int, defer_aftermath := false) -> bool:
 	copies.sync(self)
 	if amount <= 0 or instance_id not in copies.backpack and instance_id not in copies.equipped.values():
 		return false
@@ -869,9 +871,13 @@ func spend_instance_charges(instance_id: String, amount: int) -> bool:
 	state["charges"] = charges_before - amount
 	record["state"] = state
 	copies.records[instance_id] = record
-	last_charge_receipt = LastChargeRules.settle(self, instance_id, charges_before, int(state["charges"]), forced_last_charge_roll)
-	forced_last_charge_roll = 0
+	if not defer_aftermath: finish_instance_charge_spend(instance_id, charges_before, int(state["charges"]))
 	return true
+
+
+func finish_instance_charge_spend(instance_id: String, charges_before: int, charges_after: int) -> void:
+	last_charge_receipt = LastChargeRules.settle(self, instance_id, charges_before, charges_after, forced_last_charge_roll)
+	forced_last_charge_roll = 0
 
 
 ## S-162: the removal causes an exact copy can leave its holder by. Source data
@@ -933,27 +939,34 @@ func drop_equipped_instance(slot: Slot) -> Dictionary:
 
 
 ## Validate and detach the whole batch before removal hooks can destroy linked gear.
-func drop_equipped_instances(slots: Array) -> Array[Dictionary]:
+func drop_equipped_instances(slots: Array, backpack_ids: Array = []) -> Array[Dictionary]:
 	copies.sync(self)
 	var removed: Array[Dictionary] = []
-	if slots.is_empty(): return removed
 	var selected := {}
 	var owner = owner_character_ref.get_ref() if owner_character_ref != null else null
 	for slot in slots:
 		var id := str(copies.equipped.get(slot, ""))
-		var record: Dictionary = copies.records.get(id, {})
-		if record.is_empty() or selected.has(id): return []
+		if id.is_empty() or selected.has(id): return []
 		selected[id] = true
-	for slot in slots:
-		var id := str(copies.equipped[slot])
+	for id in backpack_ids:
+		if id not in copies.backpack or selected.has(id): return []
+		selected[id] = true
+	for id in selected:
+		var record: Dictionary = copies.records.get(id, {})
+		if record.is_empty() or (CurseRules.is_cursed(record) and not CurseRules.removal_allowed(record)): return []
+	for id in selected:
 		OwnedFeatureSources.stamp_copy(owner, copies.records[id])
 		var record: Dictionary = copies.records[id].duplicate(true)
 		WorkRules.on_removed(record)
 		removed.append(record)
 	for slot in slots:
-		copies.records.erase(str(copies.equipped[slot]))
 		copies.equipped.erase(slot)
 		equipped.erase(slot)
+	for index in range(copies.backpack.size() - 1, -1, -1):
+		if copies.backpack[index] in backpack_ids:
+			copies.backpack.remove_at(index)
+			backpack.remove_at(index)
+	for id in selected: copies.records.erase(id)
 	for record in removed:
 		_publish_equipment_change(str(record.definition_id), "dropped", str(record.instance_id))
 		CurseRules.on_removed(owner, record)
@@ -1069,6 +1082,9 @@ func consume_instance(id: String, target: Character) -> Dictionary:
 		return {"success": false, "message": "That character cannot use an item right now."}
 	copies.sync(self)
 	if id not in copies.backpack: return {"success": false, "message": "Item is not in the backpack."}
+	var holder: Character = owner_character_ref.get_ref() if owner_character_ref != null else null
+	if holder != null and ActorProjectionRules.merged(holder, id):
+		return {"success": false, "message": "That item is merged into your form."}
 	var definition := str(copies.records[id]["definition_id"])
 	var item := DataLoader.get_item(definition)
 	var light_source: Dictionary = item.get("light_source", {})

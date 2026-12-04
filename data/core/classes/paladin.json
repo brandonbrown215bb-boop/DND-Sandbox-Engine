@@ -1,11 +1,18 @@
 {
   "id": "paladin",
-  "spellcasting_focus_kinds": ["holy"],
+  "spellcasting_focus_kinds": [
+    "holy"
+  ],
   "name": "Paladin",
   "description": "Paladin class. Source: PHB.",
   "hit_die": "d10",
   "primary_ability": "STR",
-  "multiclass_prerequisite": {"all": ["STR", "CHA"]},
+  "multiclass_prerequisite": {
+    "all": [
+      "STR",
+      "CHA"
+    ]
+  },
   "saving_throw_proficiencies": [
     "WIS",
     "CHA"
@@ -66,26 +73,54 @@
   },
   "cantrips_known": [],
   "spells_known_by_level": {
-    "1": [],
-    "2": [],
-    "3": [],
-    "4": [],
-    "5": [],
-    "6": [],
-    "7": [],
-    "8": [],
-    "9": [],
-    "10": [],
-    "11": [],
-    "12": [],
-    "13": [],
-    "14": [],
-    "15": [],
-    "16": [],
-    "17": [],
-    "18": [],
-    "19": [],
-    "20": []
+    "1": [
+      "bless",
+      "command",
+      "cure_wounds",
+      "detect_evil_and_good",
+      "detect_magic",
+      "detect_poison_and_disease",
+      "divine_favor",
+      "divine_smite",
+      "heroism",
+      "protection_from_evil_and_good",
+      "purify_food_and_drink",
+      "searing_smite",
+      "shield_of_faith"
+    ],
+    "2": [
+      "aid",
+      "find_steed",
+      "gentle_repose",
+      "lesser_restoration",
+      "locate_object",
+      "magic_weapon",
+      "prayer_of_healing",
+      "protection_from_poison",
+      "shining_smite",
+      "warding_bond",
+      "zone_of_truth"
+    ],
+    "3": [
+      "create_food_and_water",
+      "daylight",
+      "dispel_magic",
+      "magic_circle",
+      "remove_curse",
+      "revivify"
+    ],
+    "4": [
+      "aura_of_life",
+      "banishment",
+      "death_ward",
+      "locate_creature"
+    ],
+    "5": [
+      "dispel_evil_and_good",
+      "geas",
+      "greater_restoration",
+      "raise_dead"
+    ]
   },
   "features_by_level": {
     "1": [
@@ -94,11 +129,17 @@
         "name": "Lay on Hands",
         "type": "active",
         "description": "Bonus Action touch healing pool; level \u00d7 5, Long Rest recovery. Spend 5 pool points to remove Poisoned; those points do not also restore Hit Points.",
-        "effects": [],
+        "effects": [
+          {
+            "type": "lay_on_hands",
+            "pool": "level_times_five"
+          }
+        ],
         "rules_source": "dnd-2024-srd-5.2.1",
         "action_cost": "bonus_action",
         "uses": 1,
-        "uses_per": "long_rest"
+        "uses_per": "long_rest",
+        "resource_formula": "level*5"
       },
       {
         "id": "paladin_spellcasting",
@@ -799,6 +840,14 @@
   ],
   "rules_status": "2024-partial",
   "starting_equipment_choices": [
-    {"key": "holy_symbol_form", "label": "Holy Symbol", "from": ["amulet", "emblem", "reliquary"]}
+    {
+      "key": "holy_symbol_form",
+      "label": "Holy Symbol",
+      "from": [
+        "amulet",
+        "emblem",
+        "reliquary"
+      ]
+    }
   ]
 }

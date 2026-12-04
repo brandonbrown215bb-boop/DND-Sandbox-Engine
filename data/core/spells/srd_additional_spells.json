@@ -1920,7 +1920,29 @@
       "druid",
       "ranger"
     ],
-    "material": "a leather strap"
+    "material": "a leather strap",
+    "effects": [
+      {
+        "type": "grant_source_benefits",
+        "benefits": [
+          {
+            "movement_modes": {
+              "swim_equal_speed": true
+            }
+          },
+          {
+            "condition_immunities": [
+              "paralyzed",
+              "restrained"
+            ],
+            "magical_only": true
+          },
+          {
+            "ignore_difficult_terrain": true
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "freezing_sphere",
@@ -4612,6 +4634,14 @@
       {
         "type": "ac_floor",
         "value": 17
+      },
+      {
+        "type": "grant_source_benefits",
+        "benefits": [
+          {
+            "ac_floor": 17
+          }
+        ]
       }
     ],
     "classes": [
@@ -4882,6 +4912,18 @@
       "starting_level": 1,
       "additional_targets_per_level": 1
     },
+    "effects": [
+      {
+        "type": "grant_source_benefits",
+        "benefits": [
+          {
+            "condition_immunities": [
+              "frightened"
+            ]
+          }
+        ]
+      }
+    ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
   },
@@ -5349,6 +5391,8 @@
     "duration": "Instantaneous",
     "concentration": false,
     "effects": [],
+    "room_effect": {"type": "identify_report", "also_in_combat": true},
+    "interruption_policy": "refund",
     "rules_source": "dnd-2024-srd-5.2.1",
     "rules_status": "2024-gameplay-partial"
   },

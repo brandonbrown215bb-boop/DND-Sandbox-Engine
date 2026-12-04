@@ -44,7 +44,7 @@ or hypothetical scale problems. Say what's broken and what we'll notice.
 ## Checks and finishing
 
 - Done means the logic suite passes and the owner playtests it. Run
-  `.un_tests.ps1 -Suite logic` (it includes the parse and boot gates); Python
+  `.\run_tests.ps1 -Suite logic` (it includes the parse and boot gates); Python
   validates structure and inventory, not a second implementation of the rules.
   See [testing](docs/testing.md) and [development](docs/operations/development.md).
 - Integration scenes are retired from routine work (2026-11-29): don't write new

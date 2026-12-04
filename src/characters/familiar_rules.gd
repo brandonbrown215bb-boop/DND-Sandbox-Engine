@@ -9,7 +9,7 @@ const ABSENT := Vector2i(9999, 9999)
 ## A saved familiar form must be a druid companion form or an existing creature
 ## (pact forms come from familiar_pact.extra_forms in data).
 static func form_known(form_id: String) -> bool:
-	return form_id in DruidRules.WILD_COMPANION_FORMS or not DataLoader.get_monster(form_id).is_empty()
+	return DruidRules.form_data(form_id).get("wild_companion", false) or not DataLoader.get_monster(form_id).is_empty()
 
 
 ## Extra familiar forms granted by familiar_pact effects.
@@ -21,8 +21,14 @@ static func state(owner: Character) -> Dictionary:
 	var value: Variant = owner.feature_uses.get(STATE_KEY, {})
 	return value.duplicate(true) if value is Dictionary else {}
 
+static func form_data(form_id: String) -> Dictionary:
+	var form := DruidRules.form_data(form_id)
+	if form.get("wild_companion", false): return form
+	return DataLoader.get_monster(form_id)
+
+
 static func create(owner: Character, form_id: String, origin: String = "wild_companion", creature_type: String = "fey") -> void:
-	var form := DataLoader.get_monster(form_id)
+	var form := form_data(form_id)
 	var hp := maxi(1, Dice.parse_dice_string(str(form.get("hit_points", "1"))))
 	var existing := state(owner)
 	var creature_id := str(existing.get("creature_id", "%s:%s" % ["wild_companion" if origin == "wild_companion" else "familiar", owner.character_id]))
@@ -54,7 +60,7 @@ static func restore_legacy(owner: Character) -> void:
 	if owner.feature_uses.has(STATE_KEY): return
 	var form_id := str(owner.feature_uses.get(FORM_KEY, ""))
 	if not form_known(form_id): return
-	var form := DataLoader.get_monster(form_id)
+	var form := form_data(form_id)
 	if form.is_empty(): return
 	var formula := str(form.get("hit_points", "1"))
 	var match_result := RegEx.create_from_string("^(\\d+)d(\\d+)([+-]\\d+)?$").search(formula.replace(" ", ""))
@@ -89,16 +95,21 @@ static func set_pocket(owner: Character, pocket: bool) -> bool:
 
 ## These controls are derived from an existing bond, not permanent class grants.
 ## Canonical data also prevents HUD payloads from supplying a cheaper action cost.
+static func remote_policy() -> Dictionary:
+	var policy: Dictionary = DataLoader.get_spell("find_familiar").get("remote_link", {})
+	return policy if BorrowedSenses.valid_actor_policy(policy) else {}
+
+
 static func command_feature(owner: Character, id: String) -> Dictionary:
 	var record := state(owner)
 	if record.is_empty() or owner == null or not owner.is_alive or CombatAction.is_incapacitated(owner): return {}
 	var pocket := bool(record.get("pocket", false))
 	if id == "familiar_recall" and not pocket: return {}
 	if id == "familiar_dismiss" and pocket: return {}
-	if id == "familiar_senses" and pocket: return {}
+	if id == "familiar_senses" and (pocket or remote_policy().is_empty()): return {}
 	var names := {"familiar_recall": "Recall familiar", "familiar_dismiss": "Dismiss familiar", "familiar_release": "Release familiar", "familiar_senses": "Share familiar senses"}
 	if not names.has(id): return {}
-	return {"id": id, "name": names[id], "type": "active", "action_cost": "bonus_action" if id == "familiar_senses" else "magic_action"}
+	return {"id": id, "name": names[id], "type": "active", "action_cost": str(remote_policy().get("action_cost", "")) if id == "familiar_senses" else "magic_action"}
 
 static func position(owner: Character, room_id: String) -> Vector2i:
 	var record := state(owner)
@@ -116,7 +127,7 @@ static func set_position(owner: Character, room_id: String, destination: Vector2
 static func character(owner: Character) -> Character:
 	var record := state(owner)
 	if record.is_empty() or bool(record.get("pocket", false)): return null
-	var form := DataLoader.get_monster(str(record["form_id"]))
+	var form := form_data(str(record.form_id))
 	var scores := AbilityScores.new()
 	scores.from_dict(form.get("ability_scores", {}))
 	var creature := Character.new()
@@ -125,8 +136,8 @@ static func character(owner: Character) -> Character:
 	creature.max_hp = int(record["max_hp"])
 	creature.current_hp = int(record["current_hp"])
 	creature.base_ac = int(form.get("armor_class", 10))
-	creature.speed = int(form.get("speed", 6))
-	for mode in ["climb", "swim", "fly"]:
+	creature.speed = floori(float(form.speed_feet) / 5.0) if form.has("speed_feet") else int(form.get("speed", 6))
+	for mode in ["climb", "swim", "fly", "burrow"]:
 		creature.movement_speeds_feet[mode] = int(form.get("%s_speed_feet" % mode, 0))
 	creature.feature_uses["creature_darkvision_range_feet"] = int(form.get("senses", {}).get("darkvision", 0))
 	creature.feature_uses["creature_skills"] = form.get("skills", {}).duplicate(true)
@@ -140,8 +151,36 @@ static func character(owner: Character) -> Character:
 	for creature_trait in form.get("special_abilities", []):
 		creature.features.append(creature_trait.duplicate(true))
 	creature.is_alive = creature.current_hp > 0
+	if not form.get("movement_forms", {}).is_empty():
+		creature.set_meta("movement_form_owner", weakref(owner))
+		creature.features.append({"id": "familiar_movement_form", "name": "Shape-Shift", "type": "active", "action_cost": "action"})
 	creature.features.append({"id": "familiar_help", "name": "Help", "type": "active", "action_cost": "action"})
 	return creature
+
+static func movement_forms(actor: Character) -> Dictionary:
+	var owner_ref: WeakRef = actor.get_meta("movement_form_owner") if actor.has_meta("movement_form_owner") else null
+	var owner: Character = owner_ref.get_ref() if owner_ref != null else null
+	var record := state(owner)
+	if record.get("creature_id", "") != actor.character_id: return {}
+	return form_data(str(record.get("form_id", ""))).get("movement_forms", {})
+
+
+static func selected_movement_form(actor: Character) -> String:
+	var owner_ref: WeakRef = actor.get_meta("movement_form_owner") if actor.has_meta("movement_form_owner") else null
+	var owner: Character = owner_ref.get_ref() if owner_ref != null else null
+	var record := state(owner)
+	return str(record.get("movement_form", "")) if record.get("creature_id", "") == actor.character_id else ""
+
+
+static func change_movement_form(actor: Character, selected: String) -> bool:
+	var forms := movement_forms(actor)
+	if forms.is_empty() or (not selected.is_empty() and (not forms.has(selected) or not actor.is_alive or CombatAction.is_incapacitated(actor) or not ActorProjectionRules.shape_change_error(actor).is_empty())): return false
+	var owner: Character = actor.get_meta("movement_form_owner").get_ref()
+	var record: Dictionary = owner.feature_uses[STATE_KEY]
+	if selected.is_empty(): record.erase("movement_form")
+	else: record["movement_form"] = selected
+	return true
+
 
 static func saved_error(data: Dictionary) -> String:
 	var uses: Variant = data.get("feature_uses", {})
@@ -157,8 +196,10 @@ static func saved_error(data: Dictionary) -> String:
 	if owner_id.is_empty() or record.get("owner_id") != owner_id or record.get("creature_id") not in ["wild_companion:%s" % owner_id, "familiar:%s" % owner_id]: return "familiar ownership is invalid"
 	if str(form_value).is_empty() or record.get("form_id") != form_value: return "familiar form does not match its owner record"
 	var origin := str(record.get("origin", "wild_companion"))
+	if origin == "wild_companion" and not DruidRules.form_data(str(form_value)).get("wild_companion", false): return "Wild Companion form is unsupported"
 	if origin not in ["wild_companion", "find_familiar"] or (origin == "wild_companion" and str(data.get("class_id", "")) != "druid"): return "familiar origin is invalid"
 	if str(record.get("creature_type", "fey")) not in ["celestial", "fey", "fiend", "dragon", "undead"] or (origin == "wild_companion" and str(record.get("creature_type", "fey")) != "fey"): return "familiar creature type is invalid"
+	if record.has("movement_form") and (not record.movement_form is String or not form_data(str(form_value)).get("movement_forms", {}).has(record.movement_form)): return "familiar movement form is invalid"
 	var lifetime := "until_owner_long_rest" if origin == "wild_companion" else "until_dismissed"
 	if record.get("lifetime") != lifetime or not record.get("pocket") is bool: return "familiar lifetime or presence is invalid"
 	for key in ["max_hp", "current_hp"]:

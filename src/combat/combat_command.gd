@@ -4,7 +4,7 @@
 class_name CombatCommand
 extends RefCounted
 
-const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "retarget_spell", "use_granted_spell", "move_shared_zone", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "cover_light", "investigate_illusion", "chain_familiar_attack", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
+const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "end_gaseous_form", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "ground_ignite", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "retarget_spell", "use_granted_spell", "move_shared_zone", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "cover_light", "investigate_illusion", "chain_familiar_attack", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
 
 var action_type: String
 var payload: Dictionary
@@ -127,6 +127,8 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 			if owned_feature.is_empty():
 				owned_feature = FamiliarRules.command_feature(character, str(feature.get("id", "")))
 			if owned_feature.is_empty():
+				owned_feature = BorrowedSenses.command(character, str(feature.get("id", "")))
+			if owned_feature.is_empty():
 				owned_feature = CreatedCreatureRules.command_feature(character, str(feature.get("id", "")))
 			var has_slot_recovery := false
 			for effect in owned_feature.get("effects", []):
@@ -200,7 +202,7 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 			var item: Dictionary = command.payload.get("item", {})
 			var item_id := str(item.get("id", ""))
 			var production := DataLoader.get_item(item_id).duplicate(true)
-			if (production.get("type") != "consumable" and production.get("light_source", {}).is_empty()) or not character.inventory.has_item(item_id): return null
+			if (production.get("type") != "consumable" and production.get("light_source", {}).is_empty() and not production.has("ground_hazard")) or not character.inventory.has_item(item_id): return null
 			if item.has("instance_id"):
 				var copy := character.inventory.get_instance(str(item.instance_id))
 				if copy.get("definition_id") != item_id or not character.inventory.backpack_instances().any(func(entry): return entry.instance_id == item.instance_id): return null

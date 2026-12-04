@@ -85,6 +85,9 @@ func _ready() -> void:
 
 ## Transition to a new game state with fade animation.
 func change_state(new_state: GameState, context: Dictionary = {}) -> void:
+	if is_transitioning():
+		push_warning("[GameManager] Ignored overlapping state transition to %s while transitioning to %s" % [GameState.keys()[new_state], GameState.keys()[current_state]])
+		return
 	var old_state := current_state
 	current_state = new_state
 	transition_context = context
@@ -147,9 +150,13 @@ func start_new_game(campaign_id: String, player_count: int) -> void:
 		return
 
 	# Reset player manager
+	CharacterSheet.close_sheet()
 	PlayerManager.reset()
 	PartyManager.reset()
 	ActivityHistory.clear()
+	transition_context = {}
+	active_dungeon_state.clear()
+	defeated_monsters.clear()
 	player_count = clampi(player_count, PlayerManager.MIN_PLAYERS, PlayerManager.MAX_PLAYERS)
 	_reset_campaign_ledgers()
 	for i in player_count:
@@ -261,6 +268,7 @@ func end_game(victory: bool, reason: String = "") -> void:
 
 ## Return to main menu.
 func return_to_menu() -> void:
+	CharacterSheet.close_sheet()
 	game_in_progress = false
 	PlayerManager.reset()
 	PartyManager.reset()
@@ -425,6 +433,24 @@ func register_animal_messenger(caster: Character, origin: Vector2i, spell_slot_l
 
 
 func advance_campaign_time(elapsed_seconds: int) -> Array[Dictionary]:
+	if not RoomTimedCast.pending.is_empty():
+		RoomTimedCast.observe(RoomTimedCast.pending.room)
+	var notifications := RoomTimedCast.take_notices()
+	if not RoomTimedCast.pending.is_empty():
+		var to_completion := maxi(0, int(RoomTimedCast.pending.end) - campaign_elapsed_seconds)
+		if elapsed_seconds >= to_completion:
+			notifications.append_array(_advance_campaign_time_span(to_completion))
+			RoomTimedCast.complete_due()
+			notifications.append_array(RoomTimedCast.take_notices())
+			elapsed_seconds -= to_completion
+	notifications.append_array(_advance_campaign_time_span(elapsed_seconds))
+	if not RoomTimedCast.pending.is_empty():
+		RoomTimedCast.observe(RoomTimedCast.pending.room)
+	notifications.append_array(RoomTimedCast.take_notices())
+	return notifications
+
+
+func _advance_campaign_time_span(elapsed_seconds: int) -> Array[Dictionary]:
 	if elapsed_seconds <= 0:
 		return []
 	var prior_seconds := campaign_elapsed_seconds
@@ -442,7 +468,11 @@ func advance_campaign_time(elapsed_seconds: int) -> Array[Dictionary]:
 			OwnedFeatureSources.recover_dawn(character) # Batch 050: SRD 5.2.1 p.206 item recharge at dawn.
 			SurvivalRules.settle_day(character, (day + 1) * 86400)
 		OwnedFeatureSources.recover_dawn_rooms(saved_local_room_states()) # Brandon: dawn items recharge lying in rooms too.
-	SpellEffects.advance_time(PartyManager.characters.values(), elapsed_seconds)
+	var breathing_room: Dictionary = {}
+	if current_state == GameState.DUNGEON:
+		var room_id := str(active_dungeon_state.get("local_room_id", ""))
+		breathing_room = active_dungeon_state.get("local_rooms", {}).get(room_id, {}) if active_dungeon_state.has("local_room_id") else transition_context.get("local_room", {})
+	SpellEffects.advance_time(PartyManager.characters.values(), elapsed_seconds, breathing_room)
 	var containment_receipts: Array[Dictionary] = []
 	for room_state in saved_local_room_states():
 		containment_receipts.append_array(ContainmentRules.advance_internal_damage(room_state, PartyManager.characters.values(), campaign_elapsed_seconds))
@@ -461,6 +491,7 @@ func advance_campaign_time(elapsed_seconds: int) -> Array[Dictionary]:
 		work_receipts.append_array(WorkRules.settle(character, elapsed_seconds, campaign_elapsed_seconds)) # Batch 074: site pauses/interruptions reach the log.
 		BarbarianRules.advance_rage_time(character, elapsed_seconds)
 		BardicInspirationRules.advance_time(character, elapsed_seconds)
+		if breathing_room.is_empty(): DruidRules.advance_time(character, elapsed_seconds)
 		CorpseRules.advance_time(character, campaign_elapsed_seconds)
 	var result := AnimalMessengerRulesRef.advance_deliveries(animal_messenger_deliveries, elapsed_seconds)
 	animal_messenger_deliveries.assign(result.get("deliveries", []))
@@ -476,6 +507,9 @@ func advance_campaign_time(elapsed_seconds: int) -> Array[Dictionary]:
 
 
 func _reset_campaign_ledgers() -> void:
+	RoomTimedCast.pending.clear()
+	RoomTimedCast.notices.clear()
+	RestRules.reset_windows()
 	created_creatures.clear()
 	next_created_creature_id = 1
 	dungeon_snapshots.clear()

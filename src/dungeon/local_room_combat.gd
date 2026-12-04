@@ -9,7 +9,9 @@ static func bind_grid(grid: HexGrid) -> void:
 	var state := room()
 	if state.is_empty(): return
 	grid.cover_plane = PhysicalFactsRules.get_plane(state)
+	grid.remote_sensor_room_key = RoomRemoteSensor.room_key(state)
 	for position in grid.tiles:
+		grid.tiles[position].custom_properties["ground_hazard_tint"] = GroundHazardRules.tint(state, position)
 		grid.tiles[position].custom_properties["surface"] = LocalRoomRules.surface_at(state, position)
 		grid.tiles[position].custom_properties["blocks_movement"] = not LocalRoomRules.passable(state, position)
 		grid.tiles[position].custom_properties["blocks_sight"] = LocalRoomRules.blocks_sight(state, position)
@@ -34,7 +36,7 @@ static func add_objects(grid: HexGrid) -> void:
 
 ## Room-owned wards remain active while an encounter uses the room's grid.
 ## The creature ID is stable for party members and encounter-stable for monsters.
-static func enter_room_areas(target, from_hex: Vector2i, to_hex: Vector2i, event_id: String = "", clocks: Dictionary = {}, movement_kind: String = "movement", trigger_actor_id: String = "") -> Array[Dictionary]:
+static func enter_room_areas(target, from_hex: Vector2i, to_hex: Vector2i, event_id: String = "", clocks: Dictionary = {}, movement_kind: String = "movement", trigger_actor_id: String = "", altitude: int = 0, slow: bool = false) -> Array[Dictionary]:
 	var state := room()
 	if state.is_empty(): return []
 	var creature_id: String = ""
@@ -42,7 +44,7 @@ static func enter_room_areas(target, from_hex: Vector2i, to_hex: Vector2i, event
 		creature_id = target.character_id
 	elif target is Dictionary:
 		creature_id = str(target.get("id", ""))
-	return LocalRoomAreas.enter(state, creature_id, from_hex, to_hex, int(GameManager.campaign_elapsed_seconds), PhysicalFactsRules.get_plane(target, {"plane": PhysicalFactsRules.get_plane(state)}), event_id, clocks, movement_kind, trigger_actor_id)
+	return LocalRoomAreas.enter(state, creature_id, from_hex, to_hex, int(GameManager.campaign_elapsed_seconds), PhysicalFactsRules.get_plane(target, {"plane": PhysicalFactsRules.get_plane(state)}), event_id, clocks, movement_kind, trigger_actor_id, altitude, slow)
 
 static func capture(players: Array, ground_items: Array = [], monsters: Array = []) -> void:
 	var state := room()
@@ -74,50 +76,16 @@ static func capture(players: Array, ground_items: Array = [], monsters: Array = 
 	GameManager.remember_dungeon()
 
 
-static func reconcile_flight_altitudes(players: Array) -> Array[String]:
+static func ground(entry: Dictionary, position: Vector2i) -> void:
 	var state := room()
-	var messages: Array[String] = []
-	if state.is_empty():
-		return messages
-	var altitudes: Dictionary = state.get("party_altitudes", {}).duplicate(true)
-	var altitude_modes: Dictionary = state.get("party_altitude_modes", {}).duplicate(true)
-	for player in players:
-		var character: Character = player.get("character")
-		if character == null:
-			continue
-		# Summons have separate owner records, not entries in the four-slot
-		# party-position/altitude maps persisted by DungeonPersistence.
-		if not state.get("party_positions", {}).has(character.character_id):
-			continue
-		var position: Vector2i = player.get("hex_position", Vector2i.ZERO)
-		var floor_feet := LocalRoomRules.elevation_feet(state, position)
-		var altitude := int(player.get("altitude_feet", altitudes.get(character.character_id, floor_feet)))
-		var steed_state := PaladinRules.find_steed_state(character)
-		var mounted_flight := bool(steed_state.get("mounted", false)) and int(steed_state.get("fly_speed_feet", 0)) > 0 and int(steed_state.get("current_hp", 0)) > 0
-		if character.movement_speed_feet("fly") > 0 or mounted_flight or SpellEffects.has_spell(character, "levitate"):
-			continue
-		var drop_feet := altitude - floor_feet
-		if str(altitude_modes.get(character.character_id, "ground")) == "levitate":
-			player["altitude_feet"] = floor_feet
-			altitudes[character.character_id] = floor_feet
-			altitude_modes[character.character_id] = "ground"
-			messages.append("%s floats gently down as Levitate ends." % character.character_name)
-			continue
-		if drop_feet <= 0:
-			player["altitude_feet"] = floor_feet
-			altitudes[character.character_id] = floor_feet
-			continue
-		var damage := 0
-		for _die in LocalRoomRules.fall_dice_for_drop(drop_feet):
-			damage += Dice.roll(6, character)
-		character.take_damage(damage)
-		player["altitude_feet"] = floor_feet
-		altitudes[character.character_id] = floor_feet
-		altitude_modes[character.character_id] = "ground"
-		messages.append("%s falls %d feet and takes %d damage as its flying magic ends." % [character.character_name, drop_feet, damage])
-	state["party_altitudes"] = altitudes
-	state["party_altitude_modes"] = altitude_modes
-	return messages
+	if state.is_empty(): return
+	var floor_feet := LocalRoomRules.elevation_feet(state, position)
+	entry["hex_position"] = position
+	entry["altitude_feet"] = floor_feet
+	var character: Character = entry.get("character")
+	if character == null or not state.get("party_positions", {}).has(character.character_id): return
+	state.get_or_add("party_altitudes", {})[character.character_id] = floor_feet
+	state.get_or_add("party_altitude_modes", {})[character.character_id] = "ground"
 
 
 static func capture_spell_zones(players: Array, active_zones: Dictionary) -> void:

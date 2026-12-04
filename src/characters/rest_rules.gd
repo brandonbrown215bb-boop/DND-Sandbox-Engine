@@ -193,6 +193,10 @@ static func open_rest_choice_dialog(host_parent: Node, on_selected: Callable, co
 	return {"opened": true, "modal": overlay}
 
 
+static func is_hit_dice_window_open() -> bool:
+	return not _hit_dice_queue.is_empty()
+
+
 static func begin_hit_dice_spending(participants: Array, host_parent: Node) -> void:
 	if host_parent == null or not is_instance_valid(host_parent):
 		return
@@ -511,6 +515,9 @@ static func _apply_rest_benefits_to_character(character: Character, rest_type: S
 		character.short_rest()
 	elif rest_type == "long_rest":
 		character.long_rest(true)
+		if character.current_hp > 0:
+			for key in character.feature_uses.keys():
+				if str(key).begins_with("rest_benefit_lock:"): character.feature_uses.erase(key)
 	SharedStepExecutor.reset_zero_hp_history(character, trigger)
 	return _recover_numeric_pools([character], trigger)
 
@@ -525,6 +532,8 @@ static func start_rest(rest_type: String, participants: Array, context: Dictiona
 		}
 	var living: Array[Character] = eligibility["participants"]
 	for character in living:
+		if not RoomTimedCast.pending.is_empty() and (character == RoomTimedCast.pending.caster or character in RoomTimedCast.pending.subjects):
+			RoomTimedCast.cancel("a casting participant started a rest")
 		WorkRules.interrupt_participant(character, rest_type)
 		SpellEffects.publish_event(character, {"type": "status", "actor_id": SpellEffects.caster_id(character), "status": rest_type + "_started"})
 		SpellEffects.publish_event(character, {"type": "status", "actor_id": SpellEffects.caster_id(character), "status": "rest_started"})

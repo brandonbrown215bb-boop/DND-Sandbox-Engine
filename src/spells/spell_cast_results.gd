@@ -325,7 +325,7 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 	if cast.collect_projected_ward_decision.is_valid():
 		target_spell_decisions.merge(await cast.collect_projected_ward_decision.call(p_target), true)
 	var target_temp_hp_before := p_target.temp_hp
-	var p_target_was_shape_shifted := DruidRules.is_shaped(p_target)
+	var p_target_was_shape_shifted := ActorProjectionRules.is_shape_shifted(p_target)
 	var target_spell_data := cast.spell.duplicate(true)
 	if str(cast.spell.get("id", "")) == "entangle":
 		target_spell_data["condition_on_failed_save"] = ""

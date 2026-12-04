@@ -22,6 +22,11 @@ class SequenceHost extends CombatState:
 		if stop_after_first and hits.size() == 1:
 			monster.is_alive = false
 
+class OwnerRetestBattle extends CombatState:
+	func _ready() -> void:
+		hud.turn_budget = turn_budget
+		hud.action_selected.connect(_on_hud_action)
+
 static func load_fixtures() -> void:
 	if not DataLoader.get_monster("fixture:b035_drainer").is_empty(): return
 	DataLoader._load_json_file("res://data/fixtures/batch_035/classes/profile.json", "class")
@@ -50,6 +55,107 @@ static func run(check: Callable) -> void:
 	await _monster_multiattack(check)
 	await _monster_recharge(check)
 	review_stress(check)
+
+static func run_owner_retests(check: Callable) -> void:
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await _owner_drag_checks(check)
+	_owner_resurgence_checks(check)
+
+static func _owner_retest_battle(actor: Character) -> CombatState:
+	var battle: CombatState = preload("res://scenes/combat.tscn").instantiate()
+	battle.set_script(OwnerRetestBattle)
+	(Engine.get_main_loop() as SceneTree).root.add_child(battle)
+	battle.active_character = actor
+	battle.active_combatant = {"is_player": true, "entity": actor}
+	battle.current_player_idx = 0
+	battle.player_entities = [{"character": actor, "hex_position": Vector2i.ZERO}]
+	battle.turn_budget.reset(actor, battle.player_entities)
+	battle.hud.update_hud(actor, battle.tracker)
+	return battle
+
+
+static func _owner_drag_checks(check: Callable) -> void:
+	for id in ["goblin", "constrictor_snake"]:
+		for blocked in [false, true]:
+			var actor := Batch031Checks._character("drag_fighter", 100)
+			var battle := _owner_retest_battle(actor)
+			var grid := battle.hex_grid
+			var start := Vector2i.ZERO
+			var destination := Vector2i(1, 0)
+			var victim_start := Vector2i(-1, 0)
+			var witness_start := Vector2i(0, -1)
+			var farther := Vector2i(2, 0)
+			for coord in [start, destination, victim_start, witness_start, farther]:
+				var tile := HexTile.new()
+				tile.coord = coord
+				tile.is_visible = true
+				tile.is_revealed = true
+				grid.add_tile(tile)
+			CombatPerception.configure_ambient_light(grid, "bright")
+			var victim := DataLoader.get_monster(id).duplicate(true)
+			victim.merge({"id": "held_" + id, "hex_position": victim_start, "is_alive": true, "current_hp": 20, "reaction_available": true}, true)
+			var witness := DataLoader.get_monster("goblin_minion").duplicate(true)
+			witness.merge({"id": "unheld_goblin", "hex_position": witness_start, "is_alive": true, "current_hp": 20, "reaction_available": true}, true)
+			battle.monster_entities = [victim, witness]
+			var grip := TetherRules.bind_grip(actor, victim, 12)
+			battle.combat_grips.append(grip)
+			battle.remaining_speed = 6.0
+			if blocked:
+				grid.get_tile(start).custom_properties["blocks_movement"] = true
+			battle._update_grid_entities()
+			await battle._on_hex_clicked(destination)
+			var label := "CXM-24 %s %s drag" % [id, "blocked" if blocked else "legal"]
+			check.call(battle.player_entities[0].hex_position == (start if blocked else destination) and victim.hex_position == (victim_start if blocked else start)
+				and battle.remaining_speed == (6.0 if blocked else 4.0) and battle.combat_grips == [grip]
+				and TetherRules.has_source(victim, grip.source), label + " preserves the exact grip and settles both positions and movement spend")
+			check.call(victim.reaction_available and witness.reaction_available == blocked and witness.hex_position == witness_start,
+				label + " only lets the stationary unheld Goblin attack on a legal step")
+			if not blocked:
+				await battle._on_hex_clicked(farther)
+				check.call(battle.player_entities[0].hex_position == farther and victim.hex_position == destination
+					and battle.remaining_speed == 2.0 and battle.combat_grips == [grip] and victim.reaction_available,
+					label + " continues with the same victim and cost on the next step")
+			battle.free()
+
+
+static func _owner_resurgence_checks(check: Callable) -> void:
+	var druid := Character.new()
+	druid.initialize("Resurgence retest", "human", "druid", AbilityScores.new())
+	while druid.level < 5: druid.level_up()
+	druid.feature_uses["druid_wild_shape_uses"] = 0
+	var initial_slots := int(druid.spell_slots["1"])
+	var battle := _owner_retest_battle(druid)
+	var hud := battle.hud
+	var old_test_mode := GameManager.test_mode
+	GameManager.test_mode = true
+	var first := _resurgence_menu_rows(hud)
+	check.call(first.x >= 0 and first.y >= 0 and not hud.feature_list.is_item_disabled(first.x)
+		and hud.feature_list.is_item_disabled(first.y), "CXM-48 Features shows only slot to Wild Shape available with an empty pool")
+	if first.x >= 0 and first.y >= 0:
+		hud._on_feature_selected(first.x)
+		var reverse := _resurgence_menu_rows(hud)
+		check.call(hud.feature_list.is_item_disabled(reverse.x) and not hud.feature_list.is_item_disabled(reverse.y)
+			and int(druid.feature_uses["druid_wild_shape_uses"]) == 1 and int(druid.spell_slots["1"]) == initial_slots - 1,
+			"CXM-48 Features immediately shows the reverse exchange and settles the selected slot")
+		hud._on_feature_selected(reverse.y)
+		var spent := _resurgence_menu_rows(hud)
+		check.call(hud.feature_list.is_item_disabled(spent.x) and hud.feature_list.is_item_disabled(spent.y)
+			and int(druid.feature_uses["druid_wild_shape_uses"]) == 0 and int(druid.spell_slots["1"]) == initial_slots
+			and int(druid.created_spell_slots.get("1", 0)) == 1 and battle.turn_budget.can_spend("action") and battle.turn_budget.can_spend("bonus_action"),
+			"CXM-48 both menu exchanges work in one turn and use neither Action nor Bonus Action")
+	GameManager.test_mode = old_test_mode
+	battle.free()
+
+
+static func _resurgence_menu_rows(hud: CombatHUD) -> Vector2i:
+	hud._show_feature_selection()
+	var rows := Vector2i(-1, -1)
+	for i in hud.feature_list.item_count:
+		var label := hud.feature_list.get_item_text(i)
+		if label.begins_with("Wild Resurgence: Slot → Wild Shape"): rows.x = i
+		if label.begins_with("Wild Resurgence: Wild Shape → Level 1 Slot"): rows.y = i
+	return rows
+
 
 static func _monster_spell_stats(check: Callable) -> void:
 	var monster := {"id": "fixture:caster", "name": "Caster", "current_hp": 20, "max_hp": 20, "is_alive": true, "ability_scores": {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 16}, "spellcasting_ability": "CHA", "spell_save_dc": 17, "spell_attack_bonus": 11, "spells": []}
@@ -486,10 +592,10 @@ static func _physical_grips(check: Callable) -> void:
 	var host := CombatState.new()
 	host.combat_grips.append(TetherRules.bind_grip(first, victim, 12, 1, true))
 	host.combat_grips.append(TetherRules.bind_grip(second, victim, 14))
-	check.call(CombatAction.has_condition(victim, "grappled") and CombatAction.has_condition(victim, "restrained") and is_equal_approx(host._grip_drag_cost(first), 1.0), "CXM-24 each grip applies its condition and the normal drag surcharge")
+	check.call(CombatAction.has_condition(victim, "grappled") and CombatAction.has_condition(victim, "restrained") and is_equal_approx(host._grip_drag_cost(first, victim), 1.0), "CXM-24 each grip applies its condition and the normal drag surcharge")
 	check.call(not CombatAction.attack_disadvantage_against(victim, first) and not CombatAction.attack_disadvantage_against(victim, second), "CXM-24 either live grappler is exempt from the grapple disadvantage")
 	victim.size = "tiny"
-	check.call(is_zero_approx(host._grip_drag_cost(first)), "CXM-24 a Tiny victim adds no drag surcharge")
+	check.call(is_zero_approx(host._grip_drag_cost(first, victim)), "CXM-24 a Tiny victim adds no drag surcharge")
 	victim.size = "medium"
 	first.hex_position = Vector2i(8, 8)
 	host._enforce_grip_range()

@@ -12,7 +12,7 @@ static var _repeat_save_turn_serial := -1
 static func manages(spell: Dictionary) -> bool:
 	if spell.has("execution"):
 		return SharedSpell.manages(spell)
-	return str(spell.get("id", "")) in MANAGED_SPELLS
+	return str(spell.get("id", "")) in MANAGED_SPELLS or spell.get("room_effect", {}).get("type") == "remote_sensor"
 
 static func caster_id(caster: Character) -> String:
 	return caster.character_id if not caster.character_id.is_empty() else "runtime_%d" % caster.get_instance_id()
@@ -269,6 +269,8 @@ static func remove(target, source: String, end_reason: String = "source_removed"
 	if target is Character and record.has("created_actors"):
 		CreatedActorRules.end_source(target, record, end_reason, cause)
 	CombatAction.remove_condition_source(target, source, record.get("conditions", []))
+	if target is Character and "gaseous" in record.get("conditions", []):
+		target.feature_uses["gas_return_pending"] = true
 	if record.has("max_hp_source"): event["max_hp_source"] = MaxHpSourceRules.remove(target, source, end_reason)
 	var aid_bonus := maxi(0, int(record.get("aid_hp_bonus", 0)))
 	if aid_bonus > 0 and target is Character:
@@ -549,7 +551,7 @@ static func consume_condition(target, condition: String) -> void:
 			CombatAction.remove_condition_source(target, str(source), [condition])
 	prune(target)
 
-static func advance_time(targets: Array, elapsed_seconds: int) -> void:
+static func advance_time(targets: Array, elapsed_seconds: int, room: Dictionary = {}) -> void:
 	if elapsed_seconds <= 0:
 		return
 	var final_seconds := int(GameManager.campaign_elapsed_seconds)
@@ -562,6 +564,9 @@ static func advance_time(targets: Array, elapsed_seconds: int) -> void:
 	while cursor < final_seconds:
 		var boundary := final_seconds
 		for actor in casters:
+			if not room.is_empty() and DruidRules.is_shaped(actor):
+				var form_seconds := int(actor.wild_shape_state.get("remaining_seconds", 0))
+				if form_seconds > 0: boundary = mini(boundary, cursor + form_seconds)
 			for mode in actor.feature_modes.values():
 				if bool(mode.get("active", false)) and int(mode.get("remaining_seconds", 0)) > 0:
 					boundary = mini(boundary, cursor + int(mode.remaining_seconds))
@@ -573,8 +578,12 @@ static func advance_time(targets: Array, elapsed_seconds: int) -> void:
 				if repeat_save_schedule(target, str(source)) == "elapsed_seconds":
 					var next_at := int(record.get("repeat_save_next_at_seconds", final_seconds))
 					if next_at > cursor: boundary = mini(boundary, next_at)
+		if not room.is_empty():
+			for actor in casters: BreathRules.elapsed(actor, BreathRules.room_medium(room, actor), boundary - cursor)
 		GameManager.campaign_elapsed_seconds = boundary
-		for actor in casters: FeatureModeRules.advance_time(actor, boundary - cursor)
+		for actor in casters:
+			FeatureModeRules.advance_time(actor, boundary - cursor)
+			if not room.is_empty(): DruidRules.advance_time(actor, boundary - cursor)
 		for target in targets:
 			for source in records(target).keys():
 				if records(target).has(source): _advance(target, str(source), boundary - cursor)
@@ -585,6 +594,8 @@ static func advance_time(targets: Array, elapsed_seconds: int) -> void:
 		resolve_elapsed_repeat_saves(targets, cursor)
 	GameManager.campaign_elapsed_seconds = final_seconds
 	reconcile(casters, targets)
+	if not room.is_empty():
+		for actor in casters: BreathRules.sync(actor, BreathRules.room_medium(room, actor))
 
 static func resolve_elapsed_repeat_saves(targets: Array, now_seconds: int) -> void:
 	for target in targets:
@@ -623,7 +634,7 @@ static func end_concentration(caster: Character, targets: Array) -> bool:
 static func prune(target) -> void:
 	for source in records(target).keys():
 		var record: Dictionary = records(target)[source]
-		if record.has("damage_budget_total") or record.has("source_benefits") or record.has("damage_link") or record.has("damage_response") or record.has("created_actors") or record.has("projection") or record.has("magic_suppression") or record.has("max_hp_source"):
+		if record.has("remote_sensor") or record.has("damage_budget_total") or record.has("source_benefits") or record.has("damage_link") or record.has("damage_response") or record.has("created_actors") or record.has("projection") or record.has("magic_suppression") or record.has("max_hp_source"):
 			continue # These exact source records own non-condition behavior.
 		if str(record.get("spell_id", "")) in ["beacon_of_hope", "divine_favor", "death_ward", "sanctuary", "heroism", "magic_weapon", "enhance_ability"]:
 			continue # This benefit is represented by the source record, not a condition.

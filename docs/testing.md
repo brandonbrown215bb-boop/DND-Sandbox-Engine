@@ -3,7 +3,7 @@
 **Current policy (2026-11-29).** Work is checked by the logic suite and by the
 owner playtesting it:
 
-- Run `.un_tests.ps1 -Suite logic`. It starts with the project bootstrap,
+- Run `.\run_tests.ps1 -Suite logic`. It starts with the project bootstrap,
   parse and boot gates, then the logic groups (`-LogicGroup` narrows them).
 - Integration scenes (`-Suite integration`) are no longer written, run or
   repaired as part of normal work. They stay registered so one can still be
@@ -210,7 +210,7 @@ testing saved retry and fulfillment guards. `InfluenceFlow.logic` checks actual
 attitude/condition/charmer roll modes, Wisdom Animal Handling, DC floors, exact
 actor/deadline rules, unsupported operations/language skills and malformed
 receipt identities. This is the bounded gesture host in
-[ordinary actions](mechanics/ordinary-actions.md#influence-through-represented-gestures),
+[ordinary actions](mechanics/ordinary-actions.md#influence-through-gestures-or-spoken-communication),
 not general social interaction or language support.
 
 The room Help/hearing continuation uses actual proficiency/recipient controls,

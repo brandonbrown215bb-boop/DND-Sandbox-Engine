@@ -104,6 +104,7 @@ var end_resilient_sphere: Callable
 var push_blocked_hexes: Callable
 var redraw_entities: Callable
 var push_combat_target: Callable
+var resolve_reaction_move: Callable
 var publish_combat_event: Callable
 
 var spell_origin := Vector2i.ZERO
@@ -129,6 +130,7 @@ var apotheosis_assigned := false
 var quickened_selected := false
 var twinned_selected := false
 var targets: Array = []
+var creature_damage_events: Array[Dictionary] = []
 var counterspell_observers: Array = []
 var counterspell_decisions: Dictionary = {}
 var counterspell_pending := true

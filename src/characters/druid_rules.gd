@@ -6,15 +6,12 @@ extends RefCounted
 const KNOWN_FORMS_CHOICE_ID := "druid_wild_shape_forms"
 const FORM_REPLACEMENT_RESOURCE_ID := "druid_wild_shape_form_replacement"
 const WILD_COMPANION_FORM_KEY := "druid_wild_companion_form"
-const WILD_COMPANION_FORMS := ["cat", "owl", "rat", "spider"]
 
 
 static func wild_companion_forms() -> Array[Dictionary]:
 	var forms: Array[Dictionary] = []
-	for form_id in WILD_COMPANION_FORMS:
-		var form := DataLoader.get_monster(form_id)
-		if not form.is_empty():
-			forms.append(form)
+	for form in DataLoader.get_character_class("druid").get("wild_shape_forms", []):
+		if form.get("wild_companion", false): forms.append(form.duplicate(true))
 	return forms
 
 
@@ -22,8 +19,8 @@ static func wild_companion_state(character: Character) -> Dictionary:
 	if character == null or character.class_id != "druid" or not character.has_feature("druid_wild_companion"):
 		return {}
 	var form_id := str(character.feature_uses.get(WILD_COMPANION_FORM_KEY, ""))
-	var form := DataLoader.get_monster(form_id)
-	if form_id not in WILD_COMPANION_FORMS or form.is_empty():
+	var form := form_data(form_id)
+	if not form.get("wild_companion", false):
 		return {}
 	if bool(FamiliarRules.state(character).get("pocket", false)):
 		return {}
@@ -68,7 +65,8 @@ static func summon_wild_companion(character: Character, form_id: String, cost: S
 		return {"success": false, "message": "Wild Companion is unavailable."}
 	if not character.is_alive or CombatAction.is_incapacitated(character):
 		return {"success": false, "message": "You cannot summon a familiar right now."}
-	if form_id not in WILD_COMPANION_FORMS or DataLoader.get_monster(form_id).is_empty():
+	var form := form_data(form_id)
+	if not form.get("wild_companion", false):
 		return {"success": false, "message": "Choose a supported familiar form."}
 	if cost == "wild_shape":
 		if int(character.feature_uses.get("druid_wild_shape_uses", 0)) <= 0 or not character.use_feature("druid_wild_shape"):
@@ -83,7 +81,7 @@ static func summon_wild_companion(character: Character, form_id: String, cost: S
 	else:
 		return {"success": false, "message": "Choose a spell slot or Wild Shape use."}
 	FamiliarRules.create(character, form_id)
-	return {"success": true, "form": DataLoader.get_monster(form_id), "message": "Wild Companion summons a Fey %s." % str(DataLoader.get_monster(form_id).get("name", form_id))}
+	return {"success": true, "form": form, "message": "Wild Companion summons a Fey %s." % str(form.name)}
 
 
 static func form_options(character: Character) -> Array[Dictionary]:
@@ -99,9 +97,8 @@ static func form_options(character: Character) -> Array[Dictionary]:
 
 static func eligible_form_options(character: Character) -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
-	if character == null or character.class_id != "druid" or character.level < 2:
+	if character == null or character.class_id != "druid" or character.get_class_level("druid") < 2:
 		return options
-	var max_cr := 0.25 if character.level < 4 else (0.5 if character.level < 8 else 1.0)
 	var class_data := DataLoader.get_character_class("druid")
 	for form in class_data.get("wild_shape_forms", []):
 		if not form is Dictionary or not is_eligible_form(character, form):
@@ -111,18 +108,41 @@ static func eligible_form_options(character: Character) -> Array[Dictionary]:
 
 
 static func is_eligible_form(character: Character, form: Dictionary) -> bool:
-	if character == null or character.class_id != "druid" or character.level < 2:
+	return character != null and character.class_id == "druid" and form_allowed_at_level(form, character.get_class_level("druid"))
+
+
+static func form_allowed_at_level(form: Dictionary, level: int) -> bool:
+	if level < 2: return false
+	if str(form.get("creature_type", "")).to_lower() != "beast" or bool(form.get("is_swarm", false)):
 		return false
-	if str(form.get("creature_type", "")).to_lower() == "swarm" or bool(form.get("is_swarm", false)) or "swarm" in str(form.get("id", "")).to_lower():
-		return false
-	var max_cr := 0.25 if character.level < 4 else (0.5 if character.level < 8 else 1.0)
-	return float(form.get("challenge_rating", 99.0)) <= max_cr and (character.level >= 8 or int(form.get("fly_speed", form.get("fly_speed_feet", 0))) <= 0)
+	var max_cr := 0.25 if level < 4 else (0.5 if level < 8 else 1.0)
+	var cr := float(form.get("challenge_rating", 99.0))
+	return cr >= 0.0 and cr <= max_cr and (level >= 8 or int(form.get("fly_speed_feet", form.get("fly_speed", 0))) == 0)
 
 
 static func known_form_capacity(character: Character) -> int:
-	if character == null or character.class_id != "druid" or character.level < 2:
-		return 0
-	return 4 if character.level < 4 else (6 if character.level < 8 else 8)
+	if character == null or character.class_id != "druid": return 0
+	var level := character.get_class_level("druid")
+	return form_capacity_at_level(level) if level >= 2 else 0
+
+
+static func form_capacity_at_level(level: int) -> int:
+	return 4 if level < 4 else (6 if level < 8 else 8)
+
+
+static func saved_choices_error(dto: Dictionary, class_id: String, level: int) -> String:
+	var uses: Dictionary = dto.get("feature_uses", {}) if dto.get("feature_uses", {}) is Dictionary else {}
+	var choices: Dictionary = dto.feature_choices if dto.has("feature_choices") else {}
+	if not choices.has(KNOWN_FORMS_CHOICE_ID) and not uses.has(FORM_REPLACEMENT_RESOURCE_ID): return ""
+	if class_id != "druid" or level < 2: return "Wild Shape choices require Druid level 2"
+	var known: Variant = choices.get(KNOWN_FORMS_CHOICE_ID, [])
+	if not known is Array or known.size() > form_capacity_at_level(level): return "Wild Shape known forms exceed the class limit"
+	var seen := {}
+	for id in known:
+		if not id is String or seen.has(id) or not form_allowed_at_level(form_data(id), level): return "Wild Shape known form is invalid or duplicated"
+		seen[id] = true
+	if not Character._saved_integer(uses.get(FORM_REPLACEMENT_RESOURCE_ID, 0), 0, 1): return "Wild Shape Long Rest replacement is invalid"
+	return ""
 
 
 static func known_form_ids(character: Character) -> Array[String]:
@@ -236,63 +256,105 @@ static func validate_form(character: Character, form_id: String) -> Dictionary:
 	return {"success": false, "message": "That Beast form is not one of your eligible learned forms."}
 
 
-static func transform(character: Character, form_id: String) -> Dictionary:
+static func equipment_options(character: Character, form: Dictionary, host: SpellCastContext = null) -> Array:
+	var options := ["merged"]
+	if worn_error(character, form).is_empty(): options.append("worn")
+	if not drop_plan(character, form, host).has("error"): options.append("dropped")
+	return options
+
+
+static func worn_error(character: Character, form: Dictionary) -> String:
+	character.inventory.copies.sync(character.inventory)
+	if character.inventory.copies.equipped.is_empty(): return ""
+	return "" if equipment_body_fits(character, form) else "That form cannot wear your current equipment."
+
+
+static func equipment_body_fits(character: Character, form: Dictionary) -> bool:
+	var native_size := str(DataLoader.get_race(character.race_id).get("size", "medium")).to_lower()
+	return form.get("wear_ordinary_equipment", false) and native_size == form.get("size", "")
+
+
+static func drop_plan(character: Character, form: Dictionary, host: SpellCastContext) -> Dictionary:
+	var plan := FormEquipmentGroundRules.plan(character, host, true)
+	if not plan.has("error") and plan.slots.size() != character.inventory.copies.equipped.size() and not worn_error(character, form).is_empty():
+		return {"error": "Equipment that cannot be removed would not fit this form."}
+	return plan
+
+
+static func transform(character: Character, form_id: String, equipment: String = "merged", host: SpellCastContext = null) -> Dictionary:
 	var validation := validate_form(character, form_id)
 	if not validation.get("success", false):
 		return validation
-	if character.has_condition("moonbeam_shape_lock"):
-		return {"success": false, "message": "You can't shape-shift until you leave the Moonbeam Cylinder."}
-	var form: Dictionary = validation["form"]
-	if int(character.feature_uses.get("druid_wild_shape_uses", 0)) < 1:
-		return {"success": false, "message": "No Wild Shape uses remain."}
+	if not character.is_alive or CombatAction.is_incapacitated(character):
+		return {"success": false, "message": "You cannot use Wild Shape right now."}
+	var lock_error := ActorProjectionRules.shape_change_error(character)
+	if not lock_error.is_empty(): return {"success": false, "message": lock_error}
+	if ActorProjectionRules.is_projected(character) or not ActorProjectionRules.spell_shape_source(character).is_empty():
+		return {"success": false, "message": "You are already in another form."}
+	var form: Dictionary = validation.form
+	var error := ActorProjectionRules.space_error(character, str(form.size), host)
+	var ground_plan: Dictionary = {}
+	if error.is_empty():
+		match equipment:
+			"worn": error = worn_error(character, form)
+			"dropped":
+				ground_plan = drop_plan(character, form, host)
+				error = str(ground_plan.get("error", ""))
+			"merged": pass
+			_: error = "Choose a legal equipment policy."
+	if not error.is_empty(): return {"success": false, "message": error}
 	if not character.use_feature("druid_wild_shape"):
 		return {"success": false, "message": "No Wild Shape uses remain."}
-	if is_shaped(character):
-		revert(character)
-	character.inventory.copies.sync(character.inventory)
+	if is_shaped(character): revert(character)
+	var original := ActorProjectionRules.body_snapshot(character)
+	var receipt := ActorProjectionRules._route_equipment(character, equipment, ground_plan, true)
 	character.wild_shape_state = {
 		"form_id": form_id,
-		"original_ability_scores": character.ability_scores.to_dict(),
-		"original_speed": character.speed,
-		"original_movement_speeds": character.movement_speeds_feet.duplicate(true),
-		"equipment_mode": "merged",
-		"merged_copies": character.inventory.copies.records.keys()
+		"original_ability_scores": original.ability_scores,
+		"original_speed": original.speed,
+		"original_movement_speeds": original.movement_speeds,
+		"equipment_mode": equipment,
+		"merged_copies": receipt.merged,
+		"dropped_copies": receipt.dropped,
+		"remaining_seconds": character.get_class_level("druid") * 1800,
 	}
-	var replacement := AbilityScores.new()
-	replacement.from_dict(form.get("ability_scores", {}))
-	for ability in ["INT", "WIS", "CHA"]:
-		replacement.set_score(ability, character.ability_scores.get_score(ability))
-	character.ability_scores = replacement
-	character.speed = maxi(1, int(floor(float(form.get("speed_feet", 5)) / 5.0)))
-	character.set_movement_speed_feet("climb", int(form.get("climb_speed_feet", 0)))
-	character.set_movement_speed_feet("swim", int(form.get("swim_speed_feet", 0)))
-	character.set_movement_speed_feet("fly", int(form.get("fly_speed_feet", form.get("fly_speed", 0))))
+	ActorProjectionRules.apply_body(character, form.ability_scores, floori(float(form.speed_feet) / 5.0), true)
+	character.movement_speeds_feet.clear()
+	for mode in ["climb", "swim", "fly", "burrow"]:
+		character.set_movement_speed_feet(mode, int(form.get("%s_speed_feet" % mode, form.get("fly_speed", 0) if mode == "fly" else 0)))
 	for feature in form.get("action_resources", []):
 		if feature is Dictionary and not str(feature.get("id", "")).is_empty():
 			ResourcePoolRules.acquire(character, feature, "wild_shape:%s:%s" % [form_id, str(feature.id)])
-	character.temp_hp = maxi(character.temp_hp, character.level)
-	return {"success": true, "form": form, "temporary_hp": character.temp_hp}
+	var granted := character.get_class_level("druid")
+	if granted > character.temp_hp:
+		character.temp_hp = granted
+	return {"success": true, "form": form, "temporary_hp": character.temp_hp, "granted": granted}
 
 
 static func revert(character: Character) -> bool:
 	if not is_shaped(character):
 		return false
 	var state := character.wild_shape_state
-	var original_scores: Variant = state.get("original_ability_scores", {})
-	if original_scores is Dictionary and not original_scores.is_empty():
-		var restored_scores := AbilityScores.new()
-		restored_scores.from_dict(original_scores)
-		character.ability_scores = restored_scores
-	character.speed = maxi(0, int(state.get("original_speed", character.speed)))
-	var original_movement: Variant = state.get("original_movement_speeds", {})
-	if original_movement is Dictionary:
-		for mode in ["climb", "swim", "fly"]:
-			character.set_movement_speed_feet(mode, int(original_movement.get(mode, 0)))
+	ActorProjectionRules.restore_body(character, {
+		"ability_scores": state.get("original_ability_scores", {}),
+		"speed": state.get("original_speed", character.speed),
+		"movement_speeds": state.get("original_movement_speeds", {}),
+	})
 	for source_id in character.numeric_resource_pools.keys().duplicate():
 		if str(source_id).begins_with("wild_shape:"):
 			character.numeric_resource_pools.erase(source_id)
 	character.wild_shape_state.clear()
+	character._recalculate_ac()
 	return true
+
+
+static func advance_time(character: Character, seconds: int) -> void:
+	if not is_shaped(character) or seconds <= 0: return
+	var remaining := int(character.wild_shape_state.get("remaining_seconds", character.get_class_level("druid") * 1800)) - seconds
+	if remaining <= 0:
+		revert(character)
+	else:
+		character.wild_shape_state["remaining_seconds"] = remaining
 
 
 static func restore_saved_form(character: Character, saved_state: Variant) -> void:
@@ -312,6 +374,41 @@ static func restore_saved_form(character: Character, saved_state: Variant) -> vo
 			character.speed = maxi(0, int(original_speed))
 		return
 	character.wild_shape_state = saved_state.duplicate(true)
+	if not character.wild_shape_state.has("remaining_seconds"):
+		character.wild_shape_state["remaining_seconds"] = character.get_class_level("druid") * 1800
+	if not character.wild_shape_state.has("original_movement_speeds"):
+		character.wild_shape_state["original_movement_speeds"] = {}
+
+
+static func saved_error(dto: Dictionary) -> String:
+	var state: Variant = dto.get("wild_shape_state", {})
+	if not state is Dictionary: return "invalid saved Wild Shape state"
+	if state.is_empty(): return ""
+	# Earlier saves have no timer or drop receipt. Keep their saved body and gear.
+	if not state.has("remaining_seconds"): return ""
+	var form_id := str(state.get("form_id", ""))
+	var level := int(dto.get("class_levels", {}).get("druid", dto.get("level", 0)))
+	var form := form_data(form_id)
+	if dto.get("class_id", "") != "druid" or level < 2 or form.is_empty(): return "invalid saved Wild Shape source"
+	if not Character._saved_integer(state.remaining_seconds, 1, level * 1800):
+		return "invalid saved Wild Shape duration"
+	var scores: Variant = state.get("original_ability_scores")
+	if not scores is Dictionary or scores.size() != 6 or AbilityScores.ABILITIES.any(func(a): return not Character._saved_integer(scores.get(a), 1, 30)):
+		return "invalid saved original Wild Shape scores"
+	if not Character._saved_integer(state.get("original_speed"), 0, 60):
+		return "invalid saved original Wild Shape speed"
+	var movement: Variant = state.get("original_movement_speeds")
+	if not movement is Dictionary or movement.values().any(func(n): return not Character._saved_integer(n, 0, 600)):
+		return "invalid saved original Wild Shape movement"
+	var policy := str(state.get("equipment_mode", ""))
+	if policy not in ActorProjectionRules.EQUIPMENT: return "invalid saved Wild Shape equipment policy"
+	for key in ["merged_copies", "dropped_copies"]:
+		var ids: Variant = state.get(key, [])
+		if not ids is Array or ids.size() > Inventory.MAX_BACKPACK_SIZE + Inventory.Slot.size() or ids.any(func(id): return not id is String or id.is_empty()):
+			return "invalid saved Wild Shape equipment copies"
+		if ids.size() != ActorProjectionRules._unique(ids).size() or (key != policy + "_copies" and not ids.is_empty()):
+			return "saved Wild Shape equipment disagrees with the chosen policy"
+	return ""
 
 
 static func is_shaped(character: Character) -> bool:
@@ -338,6 +435,8 @@ static func current_attack_profiles(character: Character) -> Array[Dictionary]:
 			"damage_type": str(attack.get("damage_type", "bludgeoning")),
 			"range": maxi(1, int(ceil(float(attack.get("range_feet", 5)) / 5.0))),
 			"fixed_damage": bool(attack.get("fixed_damage", false)),
+			"long_range": maxi(1, ceili(float(attack.get("long_range_feet", attack.get("range_feet", 5))) / 5.0)),
+			"is_ranged": bool(attack.get("ranged", false)),
 			"properties": [],
 			"wild_shape_attack": attack.duplicate(true)
 		}
@@ -373,7 +472,7 @@ static func pack_tactics_advantage(character: Character, target: Dictionary, all
 	var target_hex: Vector2i = target.get("hex_position", Vector2i.ZERO)
 	for ally in allies:
 		var ally_character: Character = ally.get("character")
-		if ally_character == null or ally_character == character or not ally_character.is_alive:
+		if ally_character == null or ally_character == character or not ally_character.is_alive or CombatAction.is_incapacitated(ally_character):
 			continue
 		if HexUtils.get_distance(target_hex, ally.get("hex_position", Vector2i.ZERO)) <= 1:
 			return true
@@ -410,14 +509,14 @@ static func armor_class(character: Character) -> int:
 	var form := current_form(character)
 	if form.is_empty():
 		return -1
-	var ac := int(form.get("armor_class", 10)) + character.get_modifier("stat", "AC")
-	if character.has_condition("shield"):
-		ac += 5
-	return ac
+	var ac := int(form.get("armor_class", 10)) + character.trained_shield_bonus()
+	if not character.worn_armor_id().is_empty():
+		ac = maxi(ac, character._equipment_base_ac())
+	return SpellEffects.effective_ac(character, ac + character.get_modifier("stat", "AC") + SourceBenefitRules.total(character, "AC") + character.inventory.magic_item_saving_bonus(character.character_id) + (5 if character.has_condition("shield") else 0))
 
 
 static func can_cast_spells(character: Character) -> bool:
-	return not is_shaped(character) or character.class_id == "druid" and character.level >= 18 and character.has_feature("druid_beast_spells")
+	return not is_shaped(character) or character.class_id == "druid" and character.get_class_level("druid") >= 18 and character.has_feature("druid_beast_spells")
 
 
 static func can_cast_spell(character: Character, spell_data: Dictionary) -> bool:
@@ -429,9 +528,9 @@ static func can_cast_spell(character: Character, spell_data: Dictionary) -> bool
 
 
 static func ignores_free_material_components(character: Character, spell_data: Dictionary) -> bool:
-	return is_shaped(character) and character.class_id == "druid" and character.level >= 18 and character.has_feature("druid_beast_spells") and can_cast_spell(character, spell_data)
+	return is_shaped(character) and character.class_id == "druid" and character.get_class_level("druid") >= 18 and character.has_feature("druid_beast_spells") and can_cast_spell(character, spell_data)
 
 
 static func revert_for_incapacitation(character: Character) -> void:
-	if is_shaped(character) and (character.has_condition("incapacitated") or character.has_condition("unconscious") or not character.is_alive):
+	if is_shaped(character) and (CombatAction.is_incapacitated(character) or not character.is_alive):
 		revert(character)

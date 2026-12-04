@@ -8,11 +8,66 @@ can heal and use a source-owned Long Rest lock. Wild Resurgence keeps its
 two limits separate, Tactical Mind settles the Second Wind use against the
 final check, and Magical Cunning runs its minute-long rite from Class
 Progression. The named class paths retain their existing native adapters
-where they already work. Owner playtest pending. See
+where they already work. In the 2026-12-02 playtest, Sorcerous Restoration
+regained two Sorcery Points, Arcane Recovery restored a level-1 and a level-2
+slot, Font of Magic created a level-1 slot for two points and a Bonus Action,
+and Uncanny Metabolism healed a wounded Monk at full Focus. Magical Cunning
+restored one level-3 Pact slot and advanced the campaign clock by 60 seconds,
+as recorded in the overworld quicksave. The playtest found a misleading
+`0/1 uses per turn` after the slot-to-Wild-Shape exchange. The Features menu now
+lists both exchanges and disables each according to its own eligibility. The
+logic check selects each in the same turn and checks both payments, the created
+slot and the unused Actions. Owner retest of the menu and playtest of Tactical
+Mind, mixed-pool refusal and created-slot refund and reload are pending. See
 [resource pools](../mechanics/shared-resource-pools.md) and
 [spell slots](../mechanics/spell-slots-and-ritual-casting.md).
 
-**CXM-24:** Ordinary and Monk Unarmed Strikes offer Grapple and Shove. Exact actor grips handle release, escape, drag, and monster hit or save actions. Rope, Net, and Web retain their own item and condition through allowed checkpoints. Grappler is available through the General feat chooser. See [tethers](../mechanics/tethers.md).
+<a id="step-24-local-room-wards"></a>
+
+**Step 24 (CXM-43), local-room scope.** Door and container controls use the
+existing key, tool and object operations. Shared object-lock definitions own the
+password duration, suppression duration and target-origin noise. Door Alarm
+delivers to represented listeners or its same-plane caster. Magic Mouth has
+bounded visual and sound triggers, one-shot and repeating marks, and object
+Dispel. Room revisits and allowed entrance reloads retain exact inventory and
+settled one-shot state. The existing Step 24 logic checks pass. Owner playtest
+is pending. Cross-room Alarm distance, free-placed ward volumes and triggers
+beyond the represented Magic Mouth choices remain open. See
+[door, container and object wards](../mechanics/ordinary-actions.md#door-container-and-object-wards).
+
+<a id="step-22-local-rooms"></a>
+
+**Step 22 (CXM-46/47/65), local-room scope.** Prayer of Healing, Mending on
+worn armor, Identify on an adjacent party member or an exact carried item,
+and Alarm on a door use the room casting clock. Identify and Alarm can also
+use their ritual permissions. The production control checks cover Prayer's
+600 seconds, 2d8 healing, Short Rest resource recovery, Hit Dice and
+recipient lockouts, including a renamed Prayer whose returning recipient
+loses eligibility. Elf Trance clears only the Elf's lock at four hours.
+The generated Ashvale side passage has an observer-specific pressure plate
+with a ground trigger, exact Thieves' Tools attempt, matching Help and a
+declared revisit reset. The checks use both entrance and overworld saves.
+The separate Trapped Chest event still owns all its existing choices and
+rewards. Existing room, Step 22 and Step 24 logic checks pass. Owner playtest
+is pending. Adapting the remaining native casts and the Inn rest ruling remain
+open. See [work sites](../mechanics/work-sites.md),
+[rest rules](../mechanics/core-rules-status.md#rest-and-hit-dice-implementation-boundary-2026-11-03)
+and [positioned traps](../mechanics/ordinary-actions.md#positioned-room-traps).
+
+**CXM-24:** Ordinary and Monk Unarmed Strikes offer Grapple and Shove. Exact actor
+grips support release, escape, and monster hit or save actions. Rope, Net, and
+Web retain their own item and condition through allowed checkpoints. Grappler
+is available through the General feat chooser. In the 2026-12-02 playtest, the
+Fighter grappled a target and shoved another one hex. The Monk's Bonus Unarmed
+Strike resolved a Shove Prone save and spent the Bonus Action. Dragging failed
+with both a Constrictor Snake and a Small Goblin. The logic checks reproduced
+the failure and verify the fix for both sizes. A legal step pulls the held
+creature into the vacated hex for two hexes of movement and keeps the grip.
+Only the unheld enemy whose reach the mover leaves can take the Opportunity
+Attack in that check. A blocked pull keeps both positions and the grip, spends
+zero movement and triggers no Opportunity Attack. Owner drag retest is pending.
+Release, escape and equipment checkpoint identity still rely on the logic
+checks. See [tethers](../mechanics/tethers.md).
 
 **CXM-60 Fighting Style feats (2026-11-30):** Archery, Defense, Great Weapon Fighting
 and Two-Weapon Fighting are real feats (`data/core/feats/fighting_style_feats.json`,
@@ -70,8 +125,8 @@ own mark kinds (lock, trigger, message, aura) and aren't started. Checks: `Cxm30
 and `dispels_darkness`. A live shared zone with `light` adds a light source at its center each time the board
 is rebuilt (`SharedZones.light_hexes`); `dispels_darkness` ends overlapping Darkness through the same call
 Sunburst uses. Daylight uses both. Limits: combat only; checked at rule level (`Cxm30Checks.run_daylight`), not
-a played cast; no attach-to-object (Continual Flame, which needs one, is still unavailable); Dispel Magic still
-ends one creature's spells only, not areas or objects.
+a played cast; Daylight has no attach-to-object mode (Continual Flame uses `object_mark` above; Dispel Magic
+object and area targeting landed in the adjacent CXM-44 notes).
 
 **CXM-51 Spiritual Weapon + CXM-44 room wards (2026-12-01):** `granted_action.anchor` keeps a located point
 on the caster's Concentration record; Spiritual Weapon (now shared, `conversion_batch_005.json`) casts a 1d8 +
@@ -214,7 +269,7 @@ chooses work; completing a bounded slice doesn't close its broader parent or
 certify converted catalog content. The [Crown roadmap](../../roadmap.md) selects
 the level-1–5 campaign work from this registry; its
 [content scope](crown-content-scope.md) identifies the required consumers.
-The [main roadmap](../../roadmap.md#outside-crown) retains work outside that band.
+The [main roadmap](../../roadmap.md#not-in-crown-parked) retains work outside that band.
 
 ## Count and scope
 
@@ -501,7 +556,7 @@ native paths stay in place. The source/operation map and drafts are ignored arti
 | Mass Healing Word | Converted | Shared selected-recipient healing, sight, six-target cap, Bonus Action, spellcasting modifier and upcast dice. First-recipient downed selection, actual-target visibility and prepayment recipient-cap checks reuse existing operations. |
 | False Life | Blocked | SRD pp.73/129: Fiendish Vigor must maximize its free cast. That behavior remains an ID-specific native resolver branch; no existing permission-to-Temporary-HP dice transformation is connected. S-123/S-126/S-134/S-135: prove a renamed source's free cast grants 12 without rolling or spending a slot, alongside ordinary rolls/upcasting and keep-higher HP. Do not replace the native spell until both consumers work. |
 | Shatter | Blocked | SRD p.161: the existing resolver already handles Construct save Disadvantage, but the shared field whitelist omits its parameter. The deeper gap is object delivery: the generic route chooses one object only on an otherwise empty cell and would roll a CON save. S-032/S-091/S-098/S-099: prove full damage to every eligible object, including several objects collocated with a creature, while excluding magical/worn/carried copies. Merely enabling the Construct field is insufficient. |
-| Hellish Rebuke | Blocked | SRD p.140: the trigger concerns creature-caused damage, while the current host emits it only for monster weapon attacks on Characters. S-041/S-042/S-134/S-135: demonstrate weapon, spell and area creature damage, with live sight/range and cancel/stale no-payment checks. Real cast permission stays disabled until coverage works. |
+| Hellish Rebuke | Combat slice | SRD p.140: a visible creature within 60 feet causes settled damage. The combat weapon, single-target spell and initial area paths open the Reaction. See [Step 29](#step-29-off-turn-spells) for checks and host limits. |
 | Ring of Protection | Blocked | SRD p.238 and attunement rules: AC plus saving throws and same-kind attunement must follow the exact worn/attuned copy. Saving bonuses and duplicate attunement still branch on the item ID; shared source benefits accept AC/speed only. S-049/S-050/S-203: a renamed item must grant both bonuses and enforce attunement without ID policy; test suppression/merging, transfer and checkpoint recovery. |
 | Boots of Speed | Blocked | SRD p.214: doubling Speed, Opportunity Attack Disadvantage, ending/reactivating and ten cumulative minutes reset by Long Rest do not fit fixed additive mode benefits. S-050/S-064/S-091/S-103/S-179: prove a true toggle, changing base speed, pause/resume, exhaustion, worn/attuned ownership and rest recovery without restarting allowance. No partial boots definition is promoted. |
 | Fighter: Second Wind | Blocked | SRD pp.47–48: healing activation, uses and rest recovery already use the common executor. The complete candidate still has native Tactical Mind resource and Tactical Shift feature-ID hooks. Preserve the original resource. S-006/S-094/S-126/S-146/S-179: renamed source and consumers must share expenditure/refund and Shift movement, with no extra action or recovery on reload. Existing common healing/recovery is verified, not counted as another conversion. |
@@ -694,6 +749,39 @@ spends charges without initiative budgets or campaign-clock advancement.
 | Item-form return, containment and vessels | S-166 verified in VS-146; S-170 verified in VS-148; S-171 verified in VS-149; S-172 verified in VS-150; S-167 verified in VS-151 | [Exact item-form return](#exact-item-form-return) declares HP reset, overflow, original destruction and legal bag/ground return, including full-inventory and blocked-return recovery. Actual capacity, admission/inspection and internal/external location are verified in [VS-148](#containment-occupancy). Internal harm/targeting and escape/rescue now use explicit eligibility and deferred release in [VS-149](#containment-internal-interactions). Moving containers and legal release are verified in [VS-150](#containment-movement-release). [VS-151](#projected-vessel-contents) carries exact cargo and real passengers through persistent-room movement, separate reversion/dismissal/destruction policies and legal retained/released endings. Inventory compartments never hold creatures. Waterborne/general travel, encounter transfer and source-backed catalog conversion remain separate. |
 | Invocation-local profile and casting changes | S-126/S-127; S-140 after S-134/S-126; S-141 adds S-154 | Bounded player HUD range/components/school/timing changes and the additional attack-choice routes are delivered in the [PR57–60 boundary](#pr57-60-validation). The [condition lifetime continuation](#cast-lifetime-continuation) supplies captured duration/concentration for flat shared condition casts. Continue other lifetime owners/hosts, created-actor parameters, costed profiles and weapon reach/mastery. Apply changes at the proper selection/roll/lifetime stage to one invocation, not the catalog. Creature changes use S-154's template. Prove qualifying and unrelated casts side by side, compatible sources, later choices and no catalog mutation. Placement is a dependency only when the consumer creates or moves something. |
 
+<a id="cxm-55-retained-forms"></a>
+
+### Step 23 / CXM-55 retained forms
+
+The production Druid catalog carries all 39/46 individual SRD choices for
+levels 2/4 and all 24 normal familiar templates. The live feature shares the
+retained-body snapshot, placement check and exact-copy equipment routes.
+`step23_checks.gd` exercises CR/type/Fly filtering, four/six learned slots,
+a one-per-Long-Rest replacement, fit refusals, Moonbeam exit, and save/load at
+the dungeon entrance and in the overworld. They cover both active and reverted
+forms, party/seat identity and exact inventory/ground records. The existing
+Step 23 logic checks pass. Owner playtest is pending. See
+[Druid rules](../mechanics/druid-2024.md) for the equipment policy.
+
+Remaining work in this assignment:
+
+- Beast-specific actions and traits still need individual execution where the
+  current attack/rider hosts cannot express them. This includes Swallow,
+  Constrict, recharge and reactive attacks, and action-specific Multiattack.
+  Breathing facts are staged for the environmental host. Higher-level form
+  catalog completeness and held swarm adjudication remain open.
+- Imp and Quasit familiar Shape-Shift choices change their printed Speeds only
+  and store the selected form on the owner bond. Autonomous enemy use remains
+  open. Wild Companion uses the same Beast records with its own Fey lifetime.
+- Gaseous Form and Alter Self Natural Weapons use source-owned Moonbeam
+  reversion. Gaseous Form still needs space sharing, narrow-gap and object-use
+  restrictions, and voluntary ending. Alter Self still needs Aquatic
+  Adaptation, appearance and switching options.
+- Enlarge/Reduce retains its existing shared size/roll/damage effects.
+  Equipment and object scaling plus cramped-space behavior are open.
+  Goliath Large Form still needs a live species grant and its timed size fit.
+  Meld into Stone still needs a live stone host, entry and forced expulsion.
+
 <a id="cast-lifetime-continuation"></a>
 
 ### Cast-local condition duration/concentration — S-141 continuation
@@ -815,6 +903,35 @@ separately in [VS-148](#containment-occupancy), with internal behavior in
 [VS-149](#containment-internal-interactions); moving containers/legal release are verified in [VS-150](#containment-movement-release).
 
 <a id="located-source-end-continuation"></a>
+
+### Borrowed senses and cast origins
+
+Step 25 / CXM-38 covers Find Familiar, Gaze of Two Minds and a room-cast
+Clairvoyance sensor. The Godot logic playthrough exercises the existing combat
+and room controls with the bodies on opposite sides of a wall or shut door.
+It checks both distance boundaries, separate own-space and relay targeting,
+same-plane eligibility, upkeep and source-specific expiry, and the familiar
+Reaction and spell payment at commitment. The room checks cover matching eye and
+horn, a fixed position, a sense switch and concentration-owned record recovery.
+See [perception](../mechanics/perception.md#borrowed-senses-and-cast-origin) for
+the authoring fields and supported hosts. Owner playtest is pending.
+
+<a id="step-26-combat-movement"></a>
+
+### Step 26 combat movement
+
+CXM-25 and CXM-26 have a bounded combat delivery. The actual picker covers
+fallback movement, crawl, stand, running and standing jumps, and Jump's
+per-turn payment. Monster movement queries legal ground steps before choosing
+an action. Shared Whispers resolves on either side of combat. The checks
+exercise a safe detour, a blocked no-exit case, the recipient Reaction, OA
+eligibility, a protected half-Speed move, a stale post-hit destination and
+forced hazard entry. Owner playtest is pending.
+
+See [movement](../mechanics/physical-facts-space-and-movement.md#combat-movement-and-grants-step-26)
+for route and settlement rules and the [assignments](crown-engine-mapping/assignments.md#cxm-25--fallback-movement-and-actual-jumps-move)
+for remaining consumers. This verifies the bounded host and does not change
+the broader S-183, S-239, S-241 or S-269 acceptance counts.
 
 ### Located source-end continuation — VS-145
 
@@ -1076,10 +1193,9 @@ untracked/unspendable dice until an actual completed Long Rest establishes those
 acquired dice as fully recovered tracked pools. Neither load nor recovery guesses
 prior expenditure or replays old grants.
 
-This does **not** accept S-071. Prayer of Healing's benefit-only recovery,
-ten-minute casting, interruption, daily recipient cap, and all other benefit-only
-spell hosts remain explicit continuations. Their benefits must not emit a false
-rest completion. See the [core rules status](../mechanics/core-rules-status.md#rest-and-hit-dice-implementation-boundary-2026-11-03).
+Step 22 adds Prayer of Healing's benefit-only Short Rest in local rooms.
+It leaves other benefit-only hosts open. See the
+[core rules status](../mechanics/core-rules-status.md#rest-and-hit-dice-implementation-boundary-2026-11-03).
 
 <a id="ordinary-action-continuation"></a>
 
@@ -1982,7 +2098,7 @@ the existing modules instead of rebuilding these bounded hosts.
 | S-142 — Interruption/failure reserve and refund | Verified (VS-87) | V-031 | Apply declared commit/refund policy to the actual interrupted/failed cast and source payment; empty effect does not automatically mean refund. | S-135, S-043 |
 | S-143 — Stopping-spell success/failure cost policy | Verified (VS-89) | V-031 | Use the real stopping result to keep/refund eligible slot/use and consume/dispose exact item as declared; do not repay original target spell. | S-142, S-115 |
 | S-144 — Extra eligible recipients in one cast | Verified (VS-147; Character-anchored tether groups) | V-032 | Add declared targets while retaining one invocation, original costs and independent per-target outcomes; refused extras cannot replay the original target. | S-134, S-026, S-022 |
-| S-145 — One invocation's alternate cast origin | Planned | V-032, V-074 | Select a legal sensor/object/illusion origin while retaining actual caster senses, cost, source and targets; origin is not a second caster. | S-144, S-192 |
+| S-145 — One invocation's alternate cast origin | Engine verified ([CXM-38](#borrowed-senses-and-cast-origins); ordinary player cast) | V-032, V-074 | Select a legal sensor/object/illusion origin while retaining actual caster senses, cost, source and targets; origin is not a second caster. | S-144, S-192 |
 | S-146 — Attack/strike unit substitution | Verified (VS-97; Attack/Flurry substitutions) | V-033 | Treat current Attack/Flurry as explicit remaining units; one permitted spell/item/heal substitutes declared one/two units without a second action payment. | S-134, S-021 |
 | S-147 — Companion command replaces attack unit | Planned | V-033, V-059 | Substitute a declared command unit for the owner's attack while checking real companion authority/availability; preserve both actors' remaining budgets. | S-146, S-156 |
 | S-148 — Child actions inside parent budget | Verified (VS-98; declared combat children) | V-034 | Invoke declared strike/cast/move children from a parent Action/Bonus/Reaction using local cost waiver and classification, preserving original causal source. | S-146, S-058 |
@@ -2025,11 +2141,11 @@ the existing modules instead of rebuilding these bounded hosts.
 
 | Slice | State | Capability coverage | Build and acceptance finish line | After |
 |---|---|---|---|---|
-| S-177 — Known destinations and actual plane/location | Planned | V-068, V-057 | Represent declared known/unknown destination and plane with actual saved arrival/previous point; unknown names cannot create invented reachable places. | S-033, S-049 |
-| S-178 — Temporary removal versus travel and return | Planned | V-068 | Move/remove actual eligible actors/passengers with declared return deadline and nearest-legal fallback; ordinary travel does not automatically promise a return. | S-177, S-121, S-086 |
+| S-177 — Known destinations and actual plane/location | Partial ([Step 27](#step-27-falling-and-phase)) | V-068, V-057 | Represent declared known/unknown destination and plane with actual saved arrival/previous point; unknown names cannot create invented reachable places. | S-033, S-049 |
+| S-178 — Temporary removal versus travel and return | Partial ([Step 27](#step-27-falling-and-phase)) | V-068 | Move/remove actual eligible actors/passengers with declared return deadline and nearest-legal fallback; ordinary travel does not automatically promise a return. | S-177, S-121, S-086 |
 | S-179 — Speed/mode and terrain/surface costs | Verified (VS-102; bounded represented combat host) | V-069 | Use declared walking/climbing/swimming/flying/hover speeds, terrain and actual hand/surface requirements; movement refusal spends no distance or unrelated mode. | S-032, S-033 |
-| S-180 — Phasing/burrowing/pass-through occupancy | Planned | V-069 | Permit declared passage through eligible material/occupants without treating it as legal end space; unknown obstructions and forbidden surfaces still block. | S-179, S-032 |
-| S-181 — Expired flight/fall/descent/shunt | Planned | V-069 | When movement permission ends, use actual position and declared controlled descent/fall/shunt; legal end placement precedes final consequences. | S-180, S-072, S-121 |
+| S-180 — Phasing/burrowing/pass-through occupancy | Partial ([Step 27](#step-27-falling-and-phase)) | V-069 | Permit declared passage through eligible material/occupants without treating it as legal end space; unknown obstructions and forbidden surfaces still block. | S-179, S-032 |
+| S-181 — Expired flight/fall/descent/shunt | Partial ([Step 27](#step-27-falling-and-phase)) | V-069 | When movement permission ends, use actual position and declared controlled descent/fall/shunt; legal end placement precedes final consequences. | S-180, S-072, S-121 |
 | S-182 — Linked willing passenger movement | Planned | V-070 | Select legal willing passengers and actual destinations within source limits; move one group once, retain carried identities and declared opportunity suppression. | S-179, S-026, S-121 |
 | S-183 — Each beneficiary's Reaction movement | Planned | V-070 | Offer each eligible actor its own movement choice and Reaction cost; declined/used budgets and destinations remain independent through sequential choices. | S-182, S-083 |
 | S-184 — Entry/crossing/turn/first-approach trigger scopes | Verified ([boundary](#spatial-trigger-scopes)) | V-071, V-041 | Distinguish actual entry/crossing/start/end/first approach and source/actor scope; moving the area and moving an actor are not always the same trigger. | S-179, S-057, S-042 |
@@ -2040,8 +2156,8 @@ the existing modules instead of rebuilding these bounded hosts.
 | S-189 — Constrained temporary illusion realization | Planned | V-072, V-076 | Realize an eligible represented object/bridge with actual collision and explicit harm/condition restrictions; duration/source end removes only that created object. | S-188, S-212, S-087 |
 | S-190 — Observer-specific senses/light/obstruction | Verified (VS-153, [boundary](#observer-senses-and-concealment)) | V-073 | Evaluate actual observer range/type/light/obstruction and source-specific vision exception; knowing a location isn't automatically seeing the creature. | S-029, S-032 |
 | S-191 — Observer-relative concealment and invisible targets | Verified (VS-154, [boundary](#observer-senses-and-concealment)) | V-073 | Apply Darkvision/Tremorsense/source-Darkness exceptions to eligible observers and targeting/rolls; one observer's discovery doesn't reveal it for everyone. | S-190, S-091 |
-| S-192 — Independent perception/cast/effect origins | Planned | V-074 | Bind actual actor/sensor/illusion/object to only the authorized origin, retaining the real caster's senses when required; no origin implies shared omniscience. | S-190, S-049 |
-| S-193 — Remote borrowed senses and delivery limits | Planned | V-074 | Let eligible observers borrow a linked sensor's specified senses/communication or touch-delivery route; exit/range/source loss restores normal restrictions. | S-192, S-026 |
+| S-192 — Independent perception/cast/effect origins | Engine verified ([CXM-38](#borrowed-senses-and-cast-origins); creature links and fixed sensor) | V-074 | Bind actual actor/sensor/illusion/object to only the authorized origin, retaining the real caster's senses when required; no origin implies shared omniscience. | S-190, S-049 |
+| S-193 — Remote borrowed senses and delivery limits | Engine verified ([CXM-38](#borrowed-senses-and-cast-origins); sight, sound, special senses and Touch delivery) | V-074 | Let eligible observers borrow a linked sensor's specified senses/communication or touch-delivery route; exit/range/source loss restores normal restrictions. | S-192, S-026 |
 | S-194 — Direction/location/identity-only disclosure | Planned | V-075 | Return only declared detection facts/nearest source/direction to the permitted observer; don't reveal the full actor sheet or concealed identity. | S-190, S-025 |
 | S-195 — Masked thought/type/material detection rules | Planned | V-075 | Honor source-specific masks, thought permission and actual material/thickness limits; unavailable knowledge remains an explicit unknown. | S-194, S-032, S-219 |
 | S-238 — Cover from actual obstruction | In progress; bounded flat-ray host, unaccepted | V-005, V-073 | Compute Half/Three-Quarters/Total cover from actual obstruction and apply it to AC, DEX saves and targeting. A spell or item source can declare which cover it ignores: Half only (e.g. Wand of the War Mage) or Half and Three-Quarters (e.g. Sacred Flame). Total cover is never ignored (wave 2 folds: core-4, spells-1, items B4-0 row 7 Wand of the War Mage; the bounded flat-ray host now reads `ignore_cover_on_save`; full geometric acceptance remains open). | S-032, S-190 |
@@ -2060,7 +2176,7 @@ the existing modules instead of rebuilding these bounded hosts.
 | S-202 — Persistent curse and attunement restrictions | Verified (VS-132; declared persistent curse policies) | V-079 | Keep source-linked curse where declared after unequip, enforce legal voluntary unattunement/cure and exact breaking requirements; other item copies remain independent. | S-161, S-072 |
 | S-203 — Magic-property suppression/restoration/destruction | Verified (VS-134; listed magical-property suppression/destruction) | V-079 | Suppress or destroy only specified magical properties with source/cause and retained mundane residuals; unsuppression restores still-owned eligible effects without reacquisition. | S-202, S-074, S-060 |
 | S-204 — Shared occupant air supply | Planned | V-091, V-065, V-057 | Track available air and consumption by actual breathing occupants in container/environment; moving or reopening changes supply only as declared. | S-170, S-200 |
-| S-205 — Breathing adaptations and suffocation | Planned | V-091 | Apply environment breathing/exemption to consumption and consequences, then declared suffocation progression per eligible actor; immunity to one hazard isn't universal. | S-204, S-201 |
+| S-205 — Breathing adaptations and suffocation | Partial ([Step 28](#step-28-recoverable-hazards-and-breathing)) | V-091 | Apply environment breathing/exemption to consumption and consequences, then declared suffocation progression per eligible actor; immunity to one hazard isn't universal. | S-204, S-201 |
 | S-206 — Lost/attached body parts and functional effects | Planned | V-092, V-057 | Store actual missing/attached parts on the original actor and apply only declared functional restrictions; dropped parts retain identity for later repair/revival. | S-119, S-049 |
 | S-207 — Conditional interrupted regrowth/restoration | Planned | V-092 | Restore eligible actual parts over declared qualified living-HP time; interruption resets/pauses as stated, and prosthetic attachment isn't biological regrowth. | S-206, S-066, S-176 |
 | S-208 — Biological age versus campaign elapsed time | Planned | V-093, V-057 | Store actor biological age separately and apply declared age decrease/floor/rate or immunity to the actual event; campaign clock never rewinds. | S-064, S-037 |
@@ -3959,7 +4075,7 @@ catalog or complete the newly planned rows.
 | S-255 — Magic templates over a base item (P8) | Planned | V-079 | A template (+1 Weapon, Mithral Armor) over a base item reports the merged damage, properties, mastery and bonuses or removed penalties, and survives save/load. Source: [items-7](../audits/items.md). | S-250 |
 | S-256 — Thrown-object attack replacement (P5) | Planned | V-033 | One Attack-action swing can be replaced by throwing an item (Acid, Holy Water, Alchemist's Fire) at range with a DEX save vs DC 8 + Dex + PB; the item is consumed and remaining swings stay available. Source: [items-8](../audits/items.md). | S-146, S-126, S-076 |
 | S-257 — Timed self-modifiers from consumables (P2) | Planned | V-009, V-045 | Potions set scores, grant typed Resistance or save Advantage for exactly their duration then revert; a higher existing score is unchanged. Source: [items-9](../audits/items.md). | S-039, S-015, S-064, S-181 |
-| S-258 — Item-deployed hazard areas (P7) | Planned | V-071 | Caltrops/Ball Bearings deploy with Utilize into a placed area whose first entry per turn triggers the save and consequence once; the area can be recovered. Source: [items-11](../audits/items.md). | S-184, S-122 |
+| S-258 — Item-deployed hazard areas (P7) | Partial ([Step 28](#step-28-recoverable-hazards-and-breathing)) | V-071 | Caltrops/Ball Bearings deploy with Utilize into a placed area whose first entry per creature per turn triggers the save and consequence once; the area can be recovered. Source: [items-11](../audits/items.md). | S-184, S-122 |
 | S-259 — Passive equipped-item modifiers beyond AC and walking speed (P1) | Planned | V-027, V-009 | Equipped/attuned items grant read-at-use modifiers (saves, checks, senses, speeds, resistances) from data instead of item-ID branches (removes the Ring of Protection branch). Source: [items-12](../audits/items.md). | S-049, S-203 |
 | S-260 — Periodic elapsed-time effects from a worn item (P2) | Planned | V-045, V-027 | A worn item's interval effect (e.g. heal 1d6 every 10 minutes) fires on accumulated campaign time while worn and stops when removed. Source: [items-13](../audits/items.md). | S-064, S-049 |
 | S-261 — Weapon-copy hit and crit riders (P4) | Planned | V-024, V-008 | Weapon copies add creature-type, natural-20, charge-spend and bonus-reallocation riders (Dragon Slayer, Vicious, Defender, Flame Tongue) only when their predicate holds. Source: [items-15](../audits/items.md). | S-255, S-126, S-127 |
@@ -4418,3 +4534,61 @@ Training screen; a missed menu Fire Bolt still dealing half damage).
 Limits: Frenzy doesn't apply to Unarmed Strikes, since weapon riders only run
 for weapons. The first two Savant picks may be deferred past level 4 but are
 still capped at level 2. Level 6+ features of all three subclasses are absent.
+
+
+## Step 27 falling and phase
+
+The combat and represented-room hosts share the existing altitude and placement
+rules for cliff drops, lost flight, controlled descent, self teleport and solid
+return. The logic checks exercise the actual movement click for a 30-foot fall,
+the one-faller Feather Fall prompt and payment, blocking and cancellation for
+Misty Step, Blink return into a legal space, and the represented gas and stone
+passages. See [space and movement](../mechanics/physical-facts-space-and-movement.md#falling-and-phase-in-combat-and-represented-rooms).
+
+Step 29 owns selecting and settling up to five falling creatures from one
+Feather Fall payment, sustained 60-foot-per-round descent with expiry before
+landing, and the Monk's Slow Fall Reaction and five-times-level damage
+reduction at the fall window. The declined 30-foot fall in
+[`step27_checks.gd`](../../src/step27_checks.gd) uses a level-4 Monk and the
+real combat movement path. That case is available for Step 29 to extend with
+accept, decline, cancel, and stale-choice checks against actual HP and Reaction
+settlement. The current room exploration host has no Reaction prompt.
+Fairy return policy remains open. General planar travel is outside this slice.
+
+## Step 28 recoverable hazards and breathing
+
+S-258 and S-205 have bounded production paths in represented rooms. Item
+controls deploy the exact bag or flask. Movement and turn receipts settle
+ground saves and damage. The checkpoint retains exact recovered and deployed
+stock and resumes the underwater clock. The logic proof also reuses Ashvale's
+authored heat for separate entry and end events and replays each event to
+check it cannot settle twice. See the
+[ground hazards and breathing contract](../mechanics/physical-facts-space-and-movement.md#deployed-ground-hazards-and-breathing).
+
+CXM-35 has Oil's ground fire, fuel separation and the Fire settlement for an
+already applied creature/object coating. CXM-33 owns the actual thrown Oil
+button and payment, from replacing one Attack unit through a live creature
+or object selection within 20 feet and the Dexterity save, with one exact
+flask spent. Alchemist's Fire still needs its own CXM-33 delivery and Burning
+condition. CXM-50 covers the represented party water/air boundary, Wild Shape
+breathing, Water Breathing, expiry, suffocation and checkpoint restore.
+Enclosed-air consumers remain open.
+
+
+## Step 29 off-turn spells
+
+The real combat HUD offers Hellish Rebuke after settled creature damage and
+Counterspell during a visible component-bearing cast. The test drives the
+ConfirmationDialog and exact-payment picker, including decline, cancelled
+payment and a response made stale by moving out of range. It checks weapon,
+spell and initial area damage, one resolution of the original cast, and
+Counterspell's paid-slot refund versus an at-will cast. The Lich King uses its
+loaded Counterspell and spends its own Reaction and level 3 slot. Shield still
+blocks Magic Missile through the existing HUD.
+
+Feather Fall answers the Step 27 movement fall from its ledge and pays the
+selected caster once. The verified landing is a single 30-foot fall. Selecting
+multiple fallers, time-based descent and Monk Slow Fall remain open. Damage
+from later persistent-zone ticks and other unverified delivery paths remains
+open. Post-hit smites stay in Step 35. See the
+[combat reaction and settlement contract](../mechanics/cast-interruption-and-settlement.md#combat-reaction-windows).

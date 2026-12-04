@@ -22,12 +22,12 @@
   "skill_choices": {
     "pick": 2,
     "from": [
-		"Animal Handling",
+      "Animal Handling",
       "Athletics",
-		"Intimidation",
-		"Nature",
+      "Intimidation",
+      "Nature",
       "Perception",
-		"Survival"
+      "Survival"
     ]
   },
   "starting_equipment": [
@@ -105,7 +105,13 @@
         "name": "Unarmored Defense",
         "description": "While you are not wearing any armor, your Armor Class equals 10 + your Dexterity modifier + your Constitution modifier. You can use a shield and still gain this benefit.",
         "type": "passive",
-        "effects": []
+        "effects": [
+          {
+            "type": "unarmored_defense",
+            "ability": "CON",
+            "allows_shield": true
+          }
+        ]
       },
       {
         "id": "barbarian_weapon_mastery",
@@ -115,7 +121,11 @@
         "effects": [
           {
             "type": "weapon_mastery",
-            "capacity_by_level": {"1": 2, "4": 3, "10": 4},
+            "capacity_by_level": {
+              "1": 2,
+              "4": 3,
+              "10": 4
+            },
             "melee_only": true
           }
         ],
@@ -144,7 +154,11 @@
         "name": "Reckless Attack",
         "description": "On your first attack roll of the turn, choose Reckless Attack. Strength attacks gain Advantage until your next turn starts, and attacks against you gain Advantage for the same duration.",
         "type": "passive",
-        "effects": []
+        "effects": [
+          {
+            "type": "reckless_attack"
+          }
+        ]
       }
     ],
     "3": [
@@ -156,7 +170,14 @@
         "effects": [
           {
             "type": "skill_proficiency_choice",
-            "options": ["Animal Handling", "Athletics", "Intimidation", "Nature", "Perception", "Survival"],
+            "options": [
+              "Animal Handling",
+              "Athletics",
+              "Intimidation",
+              "Nature",
+              "Perception",
+              "Survival"
+            ],
             "count": 1
           }
         ],
@@ -164,7 +185,13 @@
           {
             "type": "ability_check_override",
             "ability": "STR",
-            "skills": ["Acrobatics", "Intimidation", "Perception", "Stealth", "Survival"],
+            "skills": [
+              "Acrobatics",
+              "Intimidation",
+              "Perception",
+              "Stealth",
+              "Survival"
+            ],
             "condition": "raging"
           }
         ]
@@ -204,8 +231,13 @@
         "id": "barbarian_extra_attack",
         "name": "Extra Attack",
         "description": "Beginning at 5th level, you can attack twice, instead of once, whenever you take the {@action Attack} action on your turn.",
-        "type": "active",
-        "effects": [],
+        "type": "passive",
+        "effects": [
+          {
+            "type": "extra_attack",
+            "count": 1
+          }
+        ],
         "action_cost": "action",
         "uses": 1,
         "uses_per": "combat"
@@ -384,7 +416,10 @@
           {
             "type": "ability_check_floor",
             "ability": "STR",
-            "applies_to": ["ability_check", "saving_throw"]
+            "applies_to": [
+              "ability_check",
+              "saving_throw"
+            ]
           }
         ],
         "rules_source": "dnd-2024-srd-5.2.1",
@@ -400,7 +435,10 @@
         "effects": [
           {
             "type": "epic_boon_choice",
-            "options": ["irresistible_offense", "combat_prowess"]
+            "options": [
+              "irresistible_offense",
+              "combat_prowess"
+            ]
           }
         ],
         "rules_source": "dnd-2024-srd-5.2.1",

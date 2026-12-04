@@ -1,6 +1,7 @@
 [
   {
     "id": "ball_bearings",
+    "ground_hazard": {"width": 2, "reach": 2, "events": ["entry"], "save_dc": 10, "condition": "prone", "slow_crossing": true, "recover_seconds": 600},
     "weight": 2,
     "name": "Ball Bearings",
     "description": "A pouch of small metal spheres created by Tinker's Magic.",

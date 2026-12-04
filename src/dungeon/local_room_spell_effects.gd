@@ -17,6 +17,11 @@ const TARGETS := {
 	"message_exchange": "other_party_member",
 	"end_curses": "party_member",
 	"repair_corrosion": "party_member",
+	"rest_benefits": "participants",
+	"identify_report": "identify",
+	"object_alarm": "wardable_object",
+	"remote_sensor": "remote_sensor",
+	"enter_solid": "solid_host",
 	"create_objects": "self",
 	"question_remains": "remains",
 }
@@ -28,13 +33,30 @@ static func content_error(spell: Dictionary) -> String:
 	var effect: Variant = spell.get("room_effect")
 	if not effect is Dictionary or not TARGETS.has(str(effect.get("type", ""))):
 		return "room_effect needs a type: %s." % ", ".join(TARGETS.keys())
-	if effect.has("also_in_combat") and (not effect.also_in_combat is bool or str(effect.type) != "end_curses"):
-		return "also_in_combat is true/false and only end_curses has a combat path."
+	if effect.has("also_in_combat") and (not effect.also_in_combat is bool or str(effect.type) not in ["end_curses", "identify_report"]):
+		return "Only effects with an existing combat path may declare also_in_combat."
 	match str(effect.type):
 		"message_exchange":
 			if not _int_in(effect.get("max_words"), 1, 1000): return "message_exchange needs max_words (1-1000)."
 		"repair_corrosion":
 			if str(effect.get("slot", "")) != "body": return "repair_corrosion supports slot \"body\" (worn armor) only."
+		"remote_sensor":
+			return RoomRemoteSensor.content_error(spell)
+		"enter_solid":
+			if effect.keys().any(func(k): return k not in ["type", "material"]) or effect.get("material") != "stone" or not _int_in(spell.get("duration_seconds"), 1, 86400):
+				return "Solid entry requires stone and a bounded duration."
+		"object_alarm":
+			if not _int_in(spell.get("duration_seconds"), 1, 86400) or ClassProgression._spell_casting_time_seconds(spell) <= 6:
+				return "An object alarm needs a duration and a timed cast."
+			if not _int_in(effect.get("mental_range_feet"), 1, 5280) or not _int_in(effect.get("audible_radius_feet"), 1, 5280) or not _int_in(effect.get("audible_duration_seconds"), 1, 60):
+				return "An object alarm needs bounded sound and mental delivery."
+		"rest_benefits":
+			if not _int_in(effect.get("max_targets"), 1, 5) or ClassProgression._spell_casting_time_seconds(spell) <= 6:
+				return "Rest benefits need a timed cast and one to five targets."
+			if not effect.get("lock", "") is String or str(effect.get("lock", "")).strip_edges().is_empty():
+				return "Rest benefits need a shared Long Rest lock key."
+			if not _int_in(effect.get("healing_d8"), 1, 20) or not _int_in(effect.get("upcast_d8", 0), 0, 5):
+				return "Rest benefits need valid healing dice."
 		"create_objects":
 			var objects: Variant = effect.get("objects")
 			if not objects is Array or objects.is_empty(): return "create_objects needs a non-empty objects list."
@@ -58,7 +80,11 @@ static func target_kind(spell: Dictionary) -> String:
 static func known(caster: Character, kind: String) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	if caster == null: return found
-	for spell_id in caster.known_spells:
+	var ids := SpellPermissionRules.spell_ids(caster) if kind in ["participants", "identify", "wardable_object", "remote_sensor"] else caster.known_spells.duplicate()
+	if kind in ["identify", "wardable_object"]:
+		for spell_id in caster.wizard_spellbook:
+			if spell_id not in ids: ids.append(spell_id)
+	for spell_id in ids:
 		var spell := DataLoader.get_spell(str(spell_id))
 		if spell.has("room_effect") and content_error(spell).is_empty() and SpellSupport.is_available(spell) and target_kind(spell) == kind:
 			found.append(spell)
@@ -75,12 +101,90 @@ static func offers(spell: Dictionary, caster: Character, target: Character) -> b
 	return true
 
 
+static func rest_target_error(spell: Dictionary, target: Character) -> String:
+	if target == null or target.is_dead(): return "Choose a living recipient."
+	if target.feature_uses.has("rest_benefit_lock:" + str(spell.room_effect.lock)):
+		return "%s needs a Long Rest before receiving this spell again." % target.character_name
+	return ""
+
+
+static func start_timed(state: Dictionary, caster: Character, spell: Dictionary, targets: Array, grid: HexGrid) -> Dictionary:
+	var error := content_error(spell)
+	if not error.is_empty(): return LocalRoomRules.failure(error)
+	match target_kind(spell):
+		"participants":
+			if targets.is_empty() or targets.size() > int(spell.room_effect.max_targets):
+				return LocalRoomRules.failure("Choose one to %d recipients." % int(spell.room_effect.max_targets))
+			var distinct := {}
+			for target: Character in targets:
+				if distinct.has(target.character_id): return LocalRoomRules.failure("Choose each recipient once.")
+				distinct[target.character_id] = true
+				error = rest_target_error(spell, target)
+				if not error.is_empty(): return LocalRoomRules.failure(error)
+			return RoomTimedCast.start(state, caster, spell, targets, grid,
+				func(remaining, slot): return _rest_benefits(spell, remaining, slot),
+				func(): return "")
+		"party_member":
+			if spell.room_effect.type != "repair_corrosion" or targets.size() != 1:
+				return LocalRoomRules.failure("Choose a supported timed effect.")
+			var target: Character = targets[0]
+			var worn := target.inventory.equipped_instance_id(Inventory.Slot.BODY)
+			var check := func() -> String:
+				if worn.is_empty() or target.inventory.equipped_instance_id(Inventory.Slot.BODY) != worn or ItemCorrosionRules.points(target, worn) <= 0:
+					return "the exact worn armor is unavailable"
+				return ""
+			return RoomTimedCast.start(state, caster, spell, targets, grid,
+				func(_remaining, _slot):
+					var repaired := _repair(caster, target, spell)
+					if not repaired.get("success", false): return repaired
+					var result: Dictionary = repaired._commit.call(0)
+					result["success"] = true
+					return result, check)
+	return LocalRoomRules.failure("Choose a supported timed effect.")
+
+
+static func _rest_benefits(spell: Dictionary, targets: Array, slot: int) -> Dictionary:
+	var effect: Dictionary = spell.room_effect
+	var dice := int(effect.healing_d8) + maxi(0, slot - int(spell.level)) * int(effect.get("upcast_d8", 0))
+	var healed: Array[String] = []
+	var recipients: Array[Character] = []
+	for target: Character in targets:
+		if not rest_target_error(spell, target).is_empty(): continue
+		var amount := Dice.parse_dice_string("%dd8" % dice, {}, target)
+		var gained := target.heal(amount)
+		target.short_rest(true)
+		target.feature_uses["rest_benefit_lock:" + str(effect.lock)] = 1
+		recipients.append(target)
+		healed.append("%s healed %d HP (%dd8 rolled %d)" % [target.character_name, gained, dice, amount])
+	if recipients.is_empty(): return LocalRoomRules.failure("No recipient can receive the spell.")
+	return {"success": true, "rest_benefit_recipients": recipients, "message": "%s: %s. Short Rest benefits granted." % [spell.name, ", ".join(healed)]}
+
+
+static func start_identification(state: Dictionary, caster: Character, spell: Dictionary, target, grid: HexGrid, ritual: bool) -> Dictionary:
+	if target_kind(spell) != "identify": return LocalRoomRules.failure("Choose a spell with an identification effect.")
+	if target is Character:
+		return RoomTimedCast.start(state, caster, spell, [target], grid,
+			func(_targets, _slot):
+				var names := IdentifyRules.ongoing_spell_names(target)
+				return {"success": true, "message": "%s is affected by %s." % [target.character_name, "no tracked ongoing spells" if names.is_empty() else ", ".join(names)]},
+			func(): return "", ritual)
+	var item_id := str(target)
+	var item_copy := caster.inventory.get_instance(item_id)
+	var definition := DataLoader.get_item(str(item_copy.get("definition_id", "")))
+	if definition.is_empty(): return LocalRoomRules.failure("Choose an exact carried item to identify.")
+	return RoomTimedCast.start(state, caster, spell, [caster], grid,
+		func(_targets, _slot):
+			return {"success": true, "message": IdentifyRules.item_report(definition, caster.inventory.get_instance(item_id).get("state", {}))},
+		func(): return "the exact carried item is unavailable" if caster.inventory.get_instance(item_id).is_empty() else "", ritual)
+
+
 ## Cast a room_effect spell. target: a Character for party targets, an object
 ## id for remains, ignored for self. Nothing is spent unless it succeeds.
 static func cast(state: Dictionary, caster: Character, spell_id: String, target, party: Array) -> Dictionary:
 	var spell := DataLoader.get_spell(spell_id)
 	if not spell.has("room_effect"): return LocalRoomRules.failure("That spell has no room effect.")
 	var data_error := content_error(spell)
+	if target_kind(spell) in ["participants", "identify"]: return LocalRoomRules.failure("Choose recipients and start the timed cast.")
 	if not data_error.is_empty(): return LocalRoomRules.failure(data_error)
 	var caster_error := LocalRoomRules._room_spell_caster_error(caster, spell)
 	if not caster_error.is_empty(): return LocalRoomRules.failure(caster_error)

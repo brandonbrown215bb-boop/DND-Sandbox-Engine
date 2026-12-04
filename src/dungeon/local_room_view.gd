@@ -20,7 +20,7 @@ var contents: OptionButton
 var items: OptionButton
 var recipients: OptionButton
 var slots: OptionButton
-var action_row: HBoxContainer
+var action_row: HFlowContainer
 var familiar_summon_row: HFlowContainer
 var familiar_presence_row: HFlowContainer
 var body_row: HFlowContainer
@@ -61,6 +61,7 @@ var pour_button: Button
 var use_tool_button: Button
 var encounter_button: Button
 var pending_teleport_spell := ""
+var pending_remote_sensor: Dictionary = {}
 var pending_water_area_mode := ""
 var pending_anchor_move_choice: Dictionary = {}
 var pending_anchor_move_id := ""
@@ -70,6 +71,9 @@ var save_exit_serial := 0
 var save_exit_cancel_button: Button
 var search_button: Button
 var pending_search: Dictionary = {}
+var pending_ground_item: Dictionary = {}
+var slow_crossing: CheckButton
+var breath_status: Label
 var search_sense: OptionButton
 var help_choices: OptionButton
 var help_recipients: OptionButton
@@ -88,6 +92,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	for character: Character in characters:
 		character.condition_consequence_handler = _on_condition_consequence
 	CreatedCreatureRules.enter_room(state, characters)
+	for message in SolidRoomPassage.reconcile(state, characters): room_hud.add_log(message)
 	for message in LocalRoomRules.reconcile_flight_altitudes(state, characters): room_hud.add_log(message)
 	grid = room_grid
 	hud = room_hud
@@ -120,6 +125,11 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	movement_modes = OptionButton.new()
 	movement_modes.custom_minimum_size.x = 100
 	party_row.add_child(movement_modes)
+	slow_crossing = CheckButton.new()
+	slow_crossing.text = "Slow crossing"
+	party_row.add_child(slow_crossing)
+	breath_status = Label.new()
+	party_row.add_child(breath_status)
 	search_button = _add_button(party_row, "Search", _begin_search)
 	search_button.name = "RoomSearch"
 	search_sense = OptionButton.new()
@@ -153,6 +163,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 		var choice: Dictionary = help_choices.get_item_metadata(help_choices.selected)
 		pending_search.clear()
 		pending_teleport_spell = ""
+		pending_remote_sensor.clear()
 		pending_water_area_mode = ""
 		pending_anchor_move_id = ""
 		pending_anchor_move_choice = {}
@@ -194,7 +205,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	containment_row = HFlowContainer.new()
 	containment_row.name = "RoomContainment"
 	panel.add_child(containment_row)
-	action_row = HBoxContainer.new()
+	action_row = HFlowContainer.new()
 	panel.add_child(action_row)
 	familiar_summon_row = HFlowContainer.new()
 	panel.add_child(familiar_summon_row)
@@ -233,9 +244,15 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	_add_button(item_row, "Unequip", func():
 		_result(actor().inventory.equipment_control_unequip(slots.selected)))
 	use_item_button = _add_button(item_row, "Use", func():
-		var result := actor().inventory.consume_instance(_selected(items), actor())
+		var instance := _selected(items)
+		if not GroundHazardRules.policy(actor().inventory.get_instance(instance)).is_empty():
+			_choose_ground_patch("deploy", instance)
+			return
+		var result := actor().inventory.consume_instance(instance, actor())
 		result["seconds"] = 6 if result.get("success", false) else 0
 		_result(result))
+	_add_button(item_action_row, "Recover hazard", func(): _choose_ground_patch("recover"))
+	_add_button(item_action_row, "Ignite oil", func(): _choose_ground_patch("ignite"))
 	_add_button(item_row, "Place", func(): _result(LocalRoomRules.place(state, actor(), _selected(items))))
 	recipients = OptionButton.new()
 	recipients.fit_to_longest_item = false
@@ -476,7 +493,25 @@ func _refresh_item_actions() -> void:
 	if use_tool_button != null: use_tool_button.disabled = not can_act or ToolRules.hand_tasks(str(record.get("definition_id", ""))).is_empty()
 	if pour_button != null: pour_button.disabled = not can_act or not QuantityRules.has_measured(record) or QuantityRules.amount(record) <= QuantityRules.EPSILON
 
+func _choose_ground_patch(action: String, instance: String = "") -> void:
+	if not pending_ground_item.is_empty():
+		pending_ground_item.clear()
+		hud.add_log("Ground selection canceled.")
+		return
+	pending_ground_item = {"actor": actor(), "room": state, "action": action, "instance": instance}
+	hud.add_log("Choose the ground hex. Press the same control to cancel.")
+
+
 func click(position: Vector2i) -> void:
+	if not pending_ground_item.is_empty():
+		var request := pending_ground_item
+		pending_ground_item = {}
+		if not is_same(request.actor, actor()) or not is_same(request.room, state) or not state.party_positions.has(actor().character_id): return
+		var origin := LocalRoomRules.coord(state.party_positions[actor().character_id])
+		var altitude := LocalRoomRules.altitude_feet(state, actor().character_id)
+		var result := GroundHazardRules.deploy(state, actor(), str(request.instance), origin, altitude, position) if request.action == "deploy" else GroundHazardRules.patch_action(state, actor(), origin, altitude, position, str(request.action))
+		_result(result)
+		return
 	if not pending_search.is_empty():
 		var request := pending_search
 		pending_search = {}
@@ -521,7 +556,7 @@ func click(position: Vector2i) -> void:
 		_result(TetherRules.move_object_anchor(anchor, state, position, characters))
 		refresh()
 		return
-	if ContainmentRules.active(state):
+	if not state.get("containment_occupants", []).is_empty():
 		_result(LocalRoomRules.move(state, actor(), position, grid, "walk", characters))
 		return
 	if not pending_save_exit.is_empty():
@@ -541,6 +576,19 @@ func click(position: Vector2i) -> void:
 		pending_water_area_mode = ""
 		_result(LocalRoomRules.create_or_destroy_water_area(state, mode, position, actor(), characters))
 		return
+	if not pending_remote_sensor.is_empty():
+		var selection := pending_remote_sensor
+		pending_remote_sensor = {}
+		if selection.caster != actor(): return
+		var caster: Character = selection.caster
+		var spell: Dictionary = selection.spell
+		var error := RoomRemoteSensor.position_error(state, caster, spell, position, grid)
+		if not error.is_empty():
+			_result(LocalRoomRules.failure(error))
+			return
+		_choose_timed_payment(caster, spell, func(payment):
+			return RoomRemoteSensor.start(state, caster, payment, str(selection.sense), position, grid))
+		return
 	if not pending_teleport_spell.is_empty():
 		var spell_id := pending_teleport_spell
 		pending_teleport_spell = ""
@@ -551,7 +599,7 @@ func click(position: Vector2i) -> void:
 		for index in objects.item_count:
 			if _object_id(index) == str(object["id"]): objects.select(index); refresh(); return
 	var mode := str(movement_modes.get_item_metadata(movement_modes.selected)) if movement_modes != null and movement_modes.item_count > 0 else "walk"
-	_result(LocalRoomRules.move(state, actor(), position, grid, mode, characters))
+	_result(LocalRoomRules.move(state, actor(), position, grid, mode, characters, slow_crossing.button_pressed))
 
 
 func choose_save_exit(options: Array, ids: Array) -> String:
@@ -590,8 +638,14 @@ func _object_id(index: int) -> String:
 	return str(objects.get_item_metadata(index))
 
 func refresh() -> void:
+	hud.btn_sheet.disabled = not RoomTimedCast.pending.is_empty()
+	for button in panel.find_children("*", "Button", true, false):
+		if button.has_meta("timed_cast_disabled"):
+			button.disabled = false
+			button.remove_meta("timed_cast_disabled")
 	pending_search.clear()
 	grid.perception_observer = actor()
+	breath_status.text = "" if actor().breath.is_empty() else ("Breath · %d s" % int(actor().breath.remaining) if int(actor().breath.remaining) > 0 else "Suffocating")
 	ContainmentUI.refresh(self)
 	_refresh_source_end_children()
 	LocalRoomCreated.refresh(self)
@@ -608,6 +662,8 @@ func refresh() -> void:
 			if mode == selected_mode: movement_modes.select(movement_modes.item_count - 1)
 		if movement_modes.selected < 0 and movement_modes.item_count > 0: movement_modes.select(0)
 	grid.tiles.clear()
+	grid.cover_plane = PhysicalFactsRules.get_plane(state)
+	grid.remote_sensor_room_key = RoomRemoteSensor.room_key(state)
 	grid.clear_entities()
 	grid.clear_highlights()
 	for cell in state["cells"]:
@@ -617,6 +673,7 @@ func refresh() -> void:
 		tile.is_visible = true
 		tile.is_revealed = true
 		tile.custom_properties["blocks_movement"] = not LocalRoomRules.passable(state, tile.coord)
+		tile.custom_properties["ground_hazard_tint"] = GroundHazardRules.tint(state, tile.coord)
 		tile.custom_properties["surface"] = LocalRoomRules.surface_at(state, tile.coord)
 		tile.custom_properties["blocks_sight"] = LocalRoomRules.blocks_sight(state, tile.coord)
 		tile.custom_properties["blocks_sound"] = LocalRoomRules.blocks_sound(state, tile.coord)
@@ -632,8 +689,8 @@ func refresh() -> void:
 		if not ContainmentRules.relation(state, "character", character.character_id).is_empty(): continue
 		grid.add_entity({"hex_position": LocalRoomRules.coord(state["party_positions"][character.character_id]), "character": character, "is_player": true, "color": Color(0.6, 0.8, 1.0)})
 		for record in character.inventory.owned_instances():
-			var bright := LightSourceRules.bright_radius_hexes(record)
-			var dim := LightSourceRules.dim_radius_hexes(record)
+			var bright := LightSourceRules.bright_radius_hexes(record, character)
+			var dim := LightSourceRules.dim_radius_hexes(record, character)
 			if dim > 0: grid.add_entity({"hex_position":LocalRoomRules.coord(state.party_positions[character.character_id]), "is_physical_light_source":true, "color":Color(1.0, 0.78, 0.36), "light_instance_id":str(record.instance_id), "bright_light_radius_hexes":bright, "dim_light_radius_hexes":dim})
 	for character in characters:
 		if PaladinRules.find_steed_state(character).is_empty(): continue
@@ -686,7 +743,8 @@ func refresh() -> void:
 		action_row.remove_child(child)
 		child.queue_free()
 	# Shared spells revalidate containment crossings; encounter transfer still needs S-172.
-	var occupied := ContainmentRules.active(state)
+	var melded: bool = state.get("solid_occupants", {}).has(actor().character_id)
+	var occupied: bool = not state.get("containment_occupants", []).is_empty() or melded
 	search_button.disabled = occupied or not actor().is_alive or CombatAction.is_incapacitated(actor()) or not pending_save_exit.is_empty()
 	var previous_help: Variant = help_choices.get_item_metadata(help_choices.selected) if help_choices.selected >= 0 else {}
 	help_choices.clear()
@@ -724,9 +782,12 @@ func refresh() -> void:
 	if occupied and ContainmentRules.relation(state, "character", actor().character_id).is_empty() and not VesselProjectionRules.actors([actor()]).is_empty(): item_lifecycle_row.show()
 	_refresh_shared_spells()
 	if occupied:
+		if melded:
+			_add_button(action_row, "Exit stone", func(): _result(SolidRoomPassage.leave(state, actor(), characters)))
 		encounter_button.disabled = true
 		grid.queue_redraw()
 		return
+	if _refresh_timed_cast(): return
 	for movement_spell in ["fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk"]:
 		if movement_spell in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell(movement_spell)):
 			var selected_movement_spell: String = movement_spell
@@ -740,6 +801,38 @@ func refresh() -> void:
 		var self_spell_id := str(room_spell.id)
 		_add_button(action_row, "Cast %s" % str(room_spell.get("name", self_spell_id)), func():
 			_result(LocalRoomSpellEffects.cast(state, actor(), self_spell_id, actor(), characters)))
+	if RoomTimedCast.pending.is_empty():
+		for spell in LocalRoomSpellEffects.known(actor(), "remote_sensor"):
+			for sense in spell.room_effect.focus_by_sense:
+				var option := str(sense)
+				var focus: String = spell.room_effect.focus_by_sense[sense]
+				var pick := _add_button(action_row, "%s (%s)" % [spell.name, option], func():
+					pending_search.clear()
+					pending_teleport_spell = ""
+					pending_water_area_mode = ""
+					pending_anchor_move_id = ""
+					pending_anchor_move_choice.clear()
+					pending_room_creation.clear()
+					pending_remote_sensor = {"caster": actor(), "spell": spell, "sense": option}
+					hud.add_log("Choose a visible space, or an obvious space just beyond a door or corner.")
+					var highlights := {}
+					for coord in grid.tiles:
+						if RoomRemoteSensor.position_error(state, actor(), spell, coord, grid).is_empty():
+							highlights[coord] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL]
+					grid.set_highlights(highlights))
+				pick.disabled = actor().inventory.required_spell_component_instance(RoomRemoteSensor.sense_spell(spell, focus)).is_empty()
+		var sensor := BorrowedSenses.fixed_viewpoint(actor(), grid)
+		if not sensor.is_empty():
+			var name: String = DataLoader.get_spell(sensor.record.spell_id).name
+			_add_button(action_row, "Switch %s sense (%s)" % [name, sensor.record.remote_sensor.sense], func():
+				var sense := BorrowedSenses.switch_sense(actor(), str(sensor.source), grid)
+				if not sense.is_empty(): _result({"success": true, "seconds": 6, "message": "You can now %s through the sensor." % sense}))
+			if sensor.record.remote_sensor.sense == "see":
+				_add_button(action_row, "Look through %s" % name, func(): _look_through_remote_sensor())
+		for spell in LocalRoomSpellEffects.known(actor(), "participants"):
+			_add_rest_benefit_picker(spell)
+		for spell in LocalRoomSpellEffects.known(actor(), "identify"):
+			_add_identify_picker(spell)
 	for kind in ["party_member", "other_party_member"]:
 		for room_spell in LocalRoomSpellEffects.known(actor(), kind):
 			for member: Character in characters:
@@ -747,6 +840,9 @@ func refresh() -> void:
 				var party_spell_id := str(room_spell.id)
 				var chosen := member
 				_add_button(action_row, "%s → %s" % [str(room_spell.get("name", party_spell_id)), member.character_name], func():
+					if ClassProgression._spell_casting_time_seconds(room_spell) > 6 and room_spell.room_effect.type == "repair_corrosion":
+						_result(LocalRoomSpellEffects.start_timed(state, actor(), room_spell, [chosen], grid))
+						return
 					var cast := LocalRoomSpellEffects.cast(state, actor(), party_spell_id, chosen, characters)
 					_result(cast)
 					if cast.get("success", false) and cast.has("exchange"):
@@ -815,11 +911,20 @@ func refresh() -> void:
 		var mounted := bool(steed_state.get("mounted", false))
 		_add_button(action_row, "Dismount Steed" if mounted else "Mount Steed", func():
 			_result(LocalRoomRules.toggle_find_steed_mount(state, actor(), characters)))
-	if "misty_step" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("misty_step")):
-		_add_button(action_row, "Misty Step", func():
+	for spell_id in SpellPermissionRules.spell_ids(actor()):
+		var travel := DataLoader.get_spell(str(spell_id))
+		if travel.get("target") != "self" or not SpellSupport.is_available(travel) or TravelPlacementRules.range_hexes(travel) < 1: continue
+		_add_button(action_row, str(travel.name), func():
 			pending_search.clear()
-			pending_teleport_spell = "misty_step"
-			hud.add_log("Choose a visible, unoccupied space within 30 feet for Misty Step."))
+			pending_teleport_spell = str(travel.id)
+			hud.add_log("Choose a destination for %s within %d feet." % [travel.name, TravelPlacementRules.range_hexes(travel) * 5])
+			refresh())
+	if not pending_teleport_spell.is_empty():
+		_add_button(action_row, "Cancel teleport", func():
+			pending_teleport_spell = ""
+			refresh())
+	if CombatAction.has_marker(actor(), "gaseous_movement"):
+		_add_button(action_row, "End Gaseous Form (Magic)", func(): _result(LocalRoomRules.end_gaseous_form(actor())))
 	var actor_altitude := LocalRoomRules.altitude_feet(state, actor().character_id)
 	var actor_floor := LocalRoomRules.elevation_feet(state, LocalRoomRules.coord(state["party_positions"][actor().character_id]))
 	if actor().movement_speed_feet("fly") > 0 or actor_altitude > actor_floor:
@@ -857,7 +962,12 @@ func refresh() -> void:
 			_add_button(action_row, "Escape restraint (5 ft)", func(): _result(LocalRoomRules.escape_nonmagical_restraint(actor())))
 	var object := LocalRoomRules.get_object(state, _selected(objects))
 	if not object.is_empty():
+		for spell in LocalRoomSpellEffects.known(actor(), "solid_host"):
+			if SolidRoomPassage.entry_error(state, actor(), object, spell, grid).is_empty():
+				_add_button(action_row, "%s into %s" % [spell.name, object.name], func(): _result(SolidRoomPassage.enter(state, actor(), object, spell, grid)))
 		_add_button(action_row, "Inspect", func(): _interact("inspect"))
+		if object.get("kind") == "trap" and object.get("trap_state") != "disarmed" and int(object.get("hp", 1)) > 0:
+			_add_button(action_row, "Disarm trap", func(): _tool_operation("disarm_trap"))
 		if LocalRoomRules.movable_load(object):
 			_add_button(action_row, "Move load", func(): _move_load(object))
 		if not object.get("tethers", {}).is_empty() and not bool(object.get("fixed", false)):
@@ -869,20 +979,15 @@ func refresh() -> void:
 		if str(object.get("kind", "")) == "barrier" and int(object.get("hp", 0)) > 0:
 			_add_button(action_row, "Strike barrier", func(): _interact("strike"))
 		if CombatObjectRules.can_take_spell_damage(object):
-			for spell_id in actor().known_spells:
+			var spell_ids := actor().known_spells.duplicate()
+			for ritual in SpellPermissionRules.ritual_choices(actor()):
+				var ritual_id := str(ritual.get("spell_id", ""))
+				if not ritual_id.is_empty() and ritual_id not in spell_ids: spell_ids.append(ritual_id)
+			for spell_id in spell_ids:
 				var object_spell := DataLoader.get_spell(str(spell_id))
-				if LocalRoomSharedSpells.object_spell(object_spell):
-					var selected_spell_id := str(spell_id)
-					var says_something: bool = object_spell.get("object_mark", {}).has("message")
-					_add_button(action_row, str(object_spell["name"]), func():
-						var extras := {}
-						if says_something:
-							var line: String = await hud.request_text(str(object_spell["name"]), "Speak the message the object will say when touched.", "Implant", int(object_spell["object_mark"]["message"]["max_words"]))
-							if line.is_empty():
-								hud.add_log("No message was implanted.")
-								return
-							extras["_message_text"] = line
-						_result(LocalRoomSharedSpells.cast_object(state, actor(), selected_spell_id, str(object["id"]), characters, grid, extras)))
+				if not LocalRoomSharedSpells.object_spell(object_spell): continue
+				if spell_id not in actor().known_spells and not object_spell.get("object_mark", {}).has("message"): continue
+				_add_object_spell_control(object, object_spell)
 		if bool(object.get("food_or_drink", false)) and not bool(object.get("magical", false)) and not object.get("contamination", []).is_empty() and "purify_food_and_drink" in actor().known_spells:
 			_add_button(action_row, "Purify Food", func():
 				_result(LocalRoomRules.purify_food_and_drink(state, str(object["id"]), actor())))
@@ -927,20 +1032,19 @@ func refresh() -> void:
 				_result(LocalRoomRules.prestidigitation(state, str(object["id"]), "cool", actor())))
 		if bool(object.get("burning", false)):
 			_add_button(action_row, "Extinguish", func(): _interact("extinguish"))
-		if str(object.get("kind", "")) == "door" and "alarm" in actor().known_spells:
-			var alarm_mode := OptionButton.new()
-			alarm_mode.add_item("Bell alert")
-			alarm_mode.set_item_metadata(0, "audible")
-			alarm_mode.add_item("Mental alert")
-			alarm_mode.set_item_metadata(1, "mental")
-			alarm_mode.select(0)
-			action_row.add_child(alarm_mode)
-			_add_button(action_row, "Alarm", func():
-				_result(LocalRoomRules.cast_alarm(state, str(object["id"]), str(alarm_mode.get_item_metadata(alarm_mode.selected)), actor(), characters)))
-			_add_button(action_row, "Ritual Alarm", func():
-				_result(LocalRoomRules.cast_alarm(state, str(object["id"]), str(alarm_mode.get_item_metadata(alarm_mode.selected)), actor(), characters, true)))
+		if str(object.get("kind", "")) == "door":
+			for spell in LocalRoomSpellEffects.known(actor(), "wardable_object"):
+				_add_object_alarm_control(object, spell)
 		if str(object.get("kind", "")) in ["door", "container"]:
 			_add_button(action_row, "Close" if object.get("open", false) else "Open", func(): _interact("close" if object.get("open", false) else "open"))
+			var magic: Variant = object.get("magical_lock")
+			if magic is Dictionary and magic.get("active", true) and not str(magic.get("password", "")).is_empty():
+				var password := LineEdit.new()
+				password.placeholder_text = "Password"
+				password.secret = true
+				password.max_length = 80
+				action_row.add_child(password)
+				_add_button(action_row, "Speak password", func(): _interact("speak_password", password.text))
 			if object.get("lockable", false):
 				_add_button(action_row, "Unlock" if object.get("locked", false) else "Lock", func(): _interact("unlock" if object.get("locked", false) else "lock"))
 			# CXM-32: each button lists the owned tool copies whose task does that operation.
@@ -980,10 +1084,98 @@ func refresh() -> void:
 		items.select(selected_item_index if selected_item_index >= 0 else 0)
 	_refresh_item_actions()
 	encounter_button.text = "Face hostile Undead" if CreatedCreatureRules.hostile_in_room(state) else "Face the guardian"
-	encounter_button.disabled = bool(state.get("encounter_cleared", false)) and not CreatedCreatureRules.hostile_in_room(state)
+	encounter_button.disabled = ContainmentRules.active(state) or bool(state.get("encounter_cleared", false)) and not CreatedCreatureRules.hostile_in_room(state)
 	hud.btn_rest.disabled = true
 	hud.update_hud()
 	grid.queue_redraw()
+
+func _add_member_checks(row: Control, label: String, caster: Character, include_caster := false) -> Dictionary:
+	var caption := Label.new()
+	caption.text = label
+	row.add_child(caption)
+	var choices := {}
+	for member: Character in characters:
+		if member.is_dead() or (member == caster and not include_caster): continue
+		var choice := CheckBox.new()
+		choice.text = member.character_name
+		row.add_child(choice)
+		choices[member.character_id] = choice
+	return choices
+
+
+func _checked_ids(choices: Dictionary) -> Array:
+	return choices.keys().filter(func(id): return choices[id].button_pressed)
+
+
+func _add_object_alarm_control(object: Dictionary, spell: Dictionary) -> void:
+	var caster := actor()
+	var room := state
+	var mode := OptionButton.new()
+	mode.add_item("Bell alert")
+	mode.add_item("Mental alert")
+	action_row.add_child(mode)
+	var choices := _add_member_checks(action_row, "Permitted creatures", caster, true)
+	var start := func(ritual: bool):
+		var permitted := _checked_ids(choices)
+		var alert := "audible" if mode.selected == 0 else "mental"
+		var apply := func(payment: Dictionary):
+			if not is_same(room, state) or actor() != caster or not is_same(LocalRoomRules.get_object(state, str(object.id), caster), object):
+				return LocalRoomRules.failure("The caster or warded object changed.")
+			return LocalRoomRules.start_alarm(room, str(object.id), alert, caster, characters, grid, payment, ritual, permitted)
+		if ritual: _choose_timed_ritual(caster, spell, apply)
+		else: _choose_timed_payment(caster, spell, apply)
+	if not SpellPermissionRules.payment_choices(caster, str(spell.id)).is_empty():
+		_add_button(action_row, str(spell.name), func(): start.call(false))
+	if not SpellPermissionRules.ritual_permissions(caster, spell).is_empty():
+		_add_button(action_row, "Ritual %s" % spell.name, func(): start.call(true))
+
+
+func _add_object_spell_control(object: Dictionary, spell: Dictionary) -> void:
+	var caster := actor()
+	var room := state
+	var mark: Dictionary = spell.get("object_mark", {})
+	var id := str(object.id)
+	if mark.has("lock"):
+		if ObjectMarkRules.target_error(object, spell) != "": return
+		var password := LineEdit.new()
+		password.placeholder_text = "Optional password"
+		password.secret = true
+		password.max_length = 80
+		action_row.add_child(password)
+		var users := _add_member_checks(action_row, "Allow access", caster)
+		_add_button(action_row, str(spell.name), func():
+			_result(LocalRoomSharedSpells.cast_object(room, caster, str(spell.id), id, characters, grid, {"_lock_password": password.text.strip_edges(), "_lock_users": _checked_ids(users)})))
+	elif mark.has("message"):
+		if not ObjectMarkRules.eligible(object): return
+		var trigger := OptionButton.new()
+		trigger.add_item("See a creature approach")
+		trigger.set_item_metadata(0, "approach")
+		trigger.add_item("Hear a sound")
+		trigger.set_item_metadata(1, "sound")
+		action_row.add_child(trigger)
+		var repeat := CheckBox.new()
+		repeat.text = "Repeat message"
+		action_row.add_child(repeat)
+		var configure := func(ritual: bool):
+			var extras := {"_message_trigger": trigger.get_item_metadata(trigger.selected), "_message_repeat": repeat.button_pressed}
+			var line: String = await hud.request_text(str(spell.name), "Enter the message to speak when triggered.", "Implant", int(mark.message.max_words))
+			if line.is_empty(): return
+			extras["_message_text"] = line
+			var apply := func(payment: Dictionary):
+				if not is_same(room, state) or actor() != caster or not is_same(LocalRoomRules.get_object(state, id, caster), object):
+					return LocalRoomRules.failure("The caster or marked object changed.")
+				return LocalRoomSharedSpells.start_message_mark(room, caster, payment, object, grid, extras, ritual)
+			if ritual: _choose_timed_ritual(caster, spell, apply)
+			else: _choose_timed_payment(caster, spell, apply)
+		if not SpellPermissionRules.payment_choices(caster, str(spell.id)).is_empty():
+			_add_button(action_row, str(spell.name), func(): configure.call(false))
+		if not SpellPermissionRules.ritual_permissions(caster, spell).is_empty():
+			_add_button(action_row, "Ritual %s" % spell.name, func(): configure.call(true))
+	else:
+		if mark.has("release_lock") and ObjectMarkRules.target_error(object, spell) != "": return
+		_add_button(action_row, str(spell.name), func():
+			_result(LocalRoomSharedSpells.cast_object(room, caster, str(spell.id), id, characters, grid)))
+
 
 func _move_load(object: Dictionary) -> void:
 	var owner := actor()
@@ -1099,6 +1291,7 @@ func _study() -> void:
 	if study_button.disabled: return
 	pending_search.clear()
 	pending_teleport_spell = ""
+	pending_remote_sensor.clear()
 	pending_water_area_mode = ""
 	pending_anchor_move_id = ""
 	pending_anchor_move_choice = {}
@@ -1117,6 +1310,7 @@ func _begin_search() -> void:
 		return
 	if search_button.disabled: return
 	pending_teleport_spell = ""
+	pending_remote_sensor.clear()
 	pending_water_area_mode = ""
 	pending_anchor_move_id = ""
 	pending_anchor_move_choice = {}
@@ -1139,6 +1333,117 @@ func _begin_search() -> void:
 	grid.set_highlights(highlights)
 	hud.add_log("Search: choose a room space within 60 feet, or click Search again to cancel.")
 
+func _refresh_timed_cast() -> bool:
+	var timer := RoomTimedCast.pending
+	if timer.is_empty() or timer.caster != actor(): return false
+	for button in panel.find_children("*", "Button", true, false):
+		if button is OptionButton or button.disabled or button.get_parent() == panel.get_child(0) or button.text == "Room map": continue
+		button.disabled = true
+		button.set_meta("timed_cast_disabled", true)
+	_add_button(action_row, "Finish %s (%d seconds left)" % [timer.spell.name, maxi(0, int(timer.end) - GameManager.campaign_elapsed_seconds)], func():
+		if not is_same(timer, RoomTimedCast.pending): return
+		_result({"success": true, "seconds": maxi(0, int(timer.end) - GameManager.campaign_elapsed_seconds)}))
+	_add_button(action_row, "Cancel %s" % timer.spell.name, func():
+		if not is_same(timer, RoomTimedCast.pending): return
+		RoomTimedCast.cancel("canceled")
+		_result({}))
+	grid.queue_redraw()
+	return true
+
+
+func _choose_timed_ritual(caster: Character, spell: Dictionary, apply: Callable) -> void:
+	var permissions := SpellPermissionRules.ritual_permissions(caster, spell)
+	var ritual_only := permissions.filter(func(permission): return bool(permission.ritual_only))
+	if ritual_only.size() == 1: permissions = ritual_only
+	var options := []
+	for permission in permissions:
+		options.append({"label": str(permission.source_id), "permission_id": str(permission.id)})
+	choose_exact("Ritual source for %s" % spell.name, options, func(option):
+		var selected := spell.duplicate(true)
+		selected["_room_ritual_permission"] = option.permission_id
+		return apply.call(selected),
+		func(): return LocalRoomRules.failure("No ritual source is available."))
+
+
+func _add_identify_picker(spell: Dictionary) -> void:
+	var caster := actor()
+	var row := VBoxContainer.new()
+	action_row.add_child(row)
+	var targets := OptionButton.new()
+	targets.name = "IdentifyTargets"
+	row.add_child(targets)
+	for member: Character in characters:
+		if member.is_dead(): continue
+		targets.add_item(member.character_name)
+		targets.set_item_metadata(targets.item_count - 1, member)
+	for record in caster.inventory.owned_instances():
+		var item := DataLoader.get_item(str(record.definition_id))
+		targets.add_item("%s · %s" % [str(item.get("name", record.definition_id)), str(record.instance_id)])
+		targets.set_item_metadata(targets.item_count - 1, str(record.instance_id))
+	if not SpellPermissionRules.payment_choices(caster, str(spell.id)).is_empty():
+		_add_button(row, "Start %s" % spell.name, func():
+			if targets.selected < 0: return
+			var target: Variant = targets.get_item_metadata(targets.selected)
+			_choose_timed_payment(caster, spell, func(payment):
+				return LocalRoomSpellEffects.start_identification(state, caster, payment, target, grid, false)))
+	if not SpellPermissionRules.ritual_permissions(caster, spell).is_empty():
+		_add_button(row, "Start %s ritual" % spell.name, func():
+			if targets.selected < 0: return
+			var target: Variant = targets.get_item_metadata(targets.selected)
+			_choose_timed_ritual(caster, spell, func(ritual_spell):
+				return LocalRoomSpellEffects.start_identification(state, caster, ritual_spell, target, grid, true)))
+
+
+func _add_rest_benefit_picker(spell: Dictionary) -> void:
+	var caster := actor()
+	var row := VBoxContainer.new()
+	action_row.add_child(row)
+	var choices: Dictionary = {}
+	for member: Character in characters:
+		var choice := CheckBox.new()
+		choice.text = member.character_name
+		var error := LocalRoomSpellEffects.rest_target_error(spell, member)
+		choice.disabled = not error.is_empty()
+		choice.tooltip_text = error
+		row.add_child(choice)
+		choices[member] = choice
+	_add_button(row, "Start %s" % spell.name, func():
+		var selected := []
+		for member in choices:
+			if choices[member].button_pressed and not choices[member].disabled: selected.append(member)
+		_choose_timed_payment(caster, spell, func(payment):
+			return LocalRoomSpellEffects.start_timed(state, caster, payment, selected, grid)))
+
+
+func _look_through_remote_sensor() -> void:
+	var sensor := BorrowedSenses.fixed_viewpoint(actor(), grid)
+	if sensor.is_empty() or sensor.record.remote_sensor.sense != "see": return
+	var visible := {}
+	for coord in grid.tiles:
+		if CombatPerception._can_see(sensor.actor, null, sensor.position, coord, grid):
+			visible[coord] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL]
+	grid.set_highlights(visible)
+	var subjects: Array[String] = []
+	for entry in grid.entities:
+		var subject = entry.get("character", entry.get("monster", entry.get("world_object")))
+		if entry.has("world_object") and not LocalRoomSearchRules.known(entry.world_object, actor()): continue
+		if subject == null or BorrowedSenses.plane(subject, grid) != BorrowedSenses.plane(actor(), grid): continue
+		if not visible.has(entry.hex_position) or not CombatPerception._can_see(sensor.actor, subject, sensor.position, entry.hex_position, grid): continue
+		var seen_name: String = subject.character_name if subject is Character else str(subject.get("name", ""))
+		if not seen_name.is_empty(): subjects.append(seen_name)
+	hud.add_log("Through the sensor you see %s." % (", ".join(subjects) if not subjects.is_empty() else "no creatures or objects"))
+
+
+func _choose_timed_payment(caster: Character, spell: Dictionary, apply: Callable) -> void:
+	var options := []
+	for payment in SpellPermissionRules.payment_choices(caster, str(spell.id)):
+		var kind := str(payment.get("_spell_payment_kind", ""))
+		var label := "%s level %d slot" % [str(payment.get("_spell_slot_pool_id", "")).capitalize(), int(payment.get("_selected_spell_slot_level", 0))] if kind == "slot" else kind.replace("_", " ").capitalize()
+		options.append({"label": label + " · " + str(payment._source_permission_id), "payment": payment})
+	choose_exact("Cast %s using" % spell.name, options, func(option): return apply.call(option.payment),
+		func(): return LocalRoomRules.failure("No casting payment is available."))
+
+
 func _refresh_shared_spells() -> void:
 	var selected_serial := containment_serial
 	var selected_caster := actor()
@@ -1150,6 +1455,8 @@ func _refresh_shared_spells() -> void:
 	spells.name = "RoomSharedSpells"
 	for spell_id in actor().known_spells:
 		var spell := DataLoader.get_spell(str(spell_id))
+		var mark: Dictionary = spell.get("object_mark", {})
+		if mark.has("lock") or mark.has("release_lock") or mark.has("message"): continue
 		if not LocalRoomSharedSpells.party_spell(spell) and not LocalRoomSharedSpells.object_spell(spell): continue
 		spells.add_item(str(spell["name"]))
 		spells.set_item_metadata(spells.item_count - 1, str(spell_id))
@@ -1219,12 +1526,19 @@ func _refresh_shared_spells() -> void:
 
 func _result(result: Dictionary) -> void:
 	last_action_result = result
-	for spoken in LocalRoomRules.spoken_messages:
-		hud.add_log("[color=cyan]A mouth appears and says: \"%s\"[/color]" % spoken)
+	var spoken_messages := LocalRoomRules.spoken_messages.duplicate()
 	LocalRoomRules.spoken_messages.clear()
+	spoken_messages.append_array(result.get("spoken_messages", []))
+	for alert in result.get("ward_alerts", []):
+		if not alert.heard_by.is_empty(): hud.add_log(str(alert.message))
+		spoken_messages.append_array(alert.get("spoken_messages", []))
+	for spoken in spoken_messages:
+		hud.add_log("[color=cyan]A mouth appears and says: \"%s\"[/color]" % spoken)
+	for trap in result.get("trap_outcomes", []): hud.add_log(str(trap.message))
 	var acting_body: Character = result.get("acting_body", actor())
 	for outcome in result.get("spatial_outcomes", []) + result.get("end_turn_outcomes", []).filter(func(value): return value.get("hazard_kind", "") == "trigger_damage"):
-		hud.add_log("%s takes %d %s damage (%s)." % [acting_body.character_name, int(outcome.get("resolved", outcome.damage)), str(outcome.damage_type), str(outcome.trigger_event)])
+		if outcome.has("saved"): hud.add_log(GroundHazardRules.save_message(acting_body, outcome))
+		if int(outcome.resolved) > 0: hud.add_log("%s takes %d %s damage (%s)." % [acting_body.character_name, int(outcome.get("resolved", outcome.damage)), str(outcome.damage_type), str(outcome.trigger_event)])
 	for outcome in result.get("heat_outcomes", []):
 		hud.add_log("%s takes %d Fire damage from the hot surface (%s)." % [acting_body.character_name, int(outcome.get("damage", 0)), str(outcome.get("damage_formula", ""))])
 	for outcome in result.get("spike_growth_outcomes", []):
@@ -1266,15 +1580,21 @@ func _result(result: Dictionary) -> void:
 		elif str(outcome.get("spell_id", "")) == "black_tentacles":
 			var tentacle_text := "succeeds" if bool(outcome.get("saved", false)) else "fails, takes %d Bludgeoning damage, and is Restrained" % int(outcome.get("damage", 0))
 			hud.add_log("%s %s the Black Tentacles Strength save (%d vs DC %d)." % [acting_body.character_name, tentacle_text, int(outcome.get("save_total", 0)), int(outcome.get("save_dc", 0))])
+	var recovered: Array = []
 	for notification in GameManager.advance_campaign_time(int(result.get("seconds", 0))):
 		if notification.has("message"): hud.add_log(str(notification.message))
+		recovered.append_array(notification.get("rest_benefit_recipients", []))
+	if result.get("breath_turn_end", false) and BreathRules.end_turn(acting_body, BreathRules.room_medium(state, acting_body)):
+		hud.add_log("%s gains 1 Exhaustion from suffocation." % acting_body.character_name)
 	for fire_message in LocalRoomRules.advance_burning_objects(state, int(GameManager.campaign_elapsed_seconds)):
 		hud.add_log(fire_message)
+	for message in SolidRoomPassage.reconcile(state, characters): hud.add_log(message)
 	for fall_message in LocalRoomRules.reconcile_flight_altitudes(state, characters):
 		hud.add_log(fall_message)
 	hud.add_log(str(result.get("message", "")))
 	flush.call()
 	refresh()
+	if not recovered.is_empty(): RestRules.begin_hit_dice_spending(recovered, hud)
 
 func _refresh_source_end_children() -> void:
 	if aftermath_row == null: return
@@ -1294,6 +1614,9 @@ func _refresh_source_end_children() -> void:
 	aftermath_row.visible = not requests.is_empty()
 
 func stop() -> void:
+	if not RoomTimedCast.pending.is_empty() and is_same(state, RoomTimedCast.pending.room):
+		RoomTimedCast.cancel("the party left the room")
+		for notice in RoomTimedCast.take_notices(): hud.add_log(str(notice.message))
 	pending_search.clear()
 	CheckHelpRules.clear_room(characters)
 	for character: Character in characters:
@@ -1305,6 +1628,7 @@ func stop() -> void:
 	_finish_save_exit_choice("")
 	item_lifecycle_serial += 1
 	hud.btn_rest.disabled = false
+	hud.btn_sheet.disabled = false
 	if is_instance_valid(panel):
 		panel.get_child(0).reparent(panel.get_parent())
 		panel.get_parent().remove_child(panel)
@@ -1312,6 +1636,8 @@ func stop() -> void:
 
 
 func _on_condition_consequence(character: Character, consequence: String) -> void:
+	if consequence == "incapacitated" and not RoomTimedCast.pending.is_empty() and RoomTimedCast.pending.caster == character:
+		RoomTimedCast.cancel("the caster was incapacitated")
 	if consequence == "incapacitated" and not character.concentrating_on.is_empty():
 		SpellEffects.end_concentration(character, characters)
 	if consequence != "unconscious": return

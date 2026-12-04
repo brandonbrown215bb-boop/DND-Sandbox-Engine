@@ -593,12 +593,36 @@ other spells loud. OA-04
 supports caster-origin room casts; OA-12 also supports exact selected party-creature
 target origins on those existing shared room casts. Room target origins use the
 selected target's position and plane, report actual room listeners, and end only
-the target's Hide. Room object target origins remain refused before payment.
-These room hosts do not make more spells room-legal, create room sound
-history/discovery, or add other room sound producers. Knock remains the
-source-pinned target-origin example and is unconverted. Other native sound
-producers, item/attack/movement noise, and attenuation/elevation remain separate
-work.
+the target's Hide. Step 24 also supports a captured room object as the sound
+source. Knock emits once at the selected lock, up to 300 feet along open sound
+routes. Sound can leave a closed door that produces it. It does not break the
+caster's Hide when the door is the source.
+
+## Door, container and object wards
+
+- **Arcane Lock** wards a closed object in Touch range. The caster can let
+  selected party members operate it normally. Speaking the exact password from
+  within 5 feet releases its magic for one minute. Its mundane lock still uses
+  the matching key or the usual tool checks. Tools cannot undo the new spell.
+- **Knock** releases one mundane obstruction or suppresses the selected magical
+  lock for ten minutes. It leaves other nearby locks alone.
+- **Alarm** wards an exact room door for eight hours. Check each creature that
+  should be exempt. The caster can trigger it unless selected. The
+  bell reaches listeners up to 60 feet away along room sound routes and keeps
+  ringing for ten seconds. The mental ping reaches only the caster, wakes a
+  sleeping caster and has a one-mile limit for represented positions on the
+  same plane. Cross-room distance and free-placed ward volumes are outside
+  this host.
+- **Magic Mouth** stores up to 25 words on an unattended object. Choose a new
+  visible approach or a supported sound within 30 feet, then choose one delivery
+  or repeat. A new approach crosses into detectable range or sight. Supported
+  sounds include room interactions with declared noise, shared spell sounds,
+  and the start of an audible Alarm. Dispel Magic can end the surviving mark.
+  The dialog selects from represented triggers.
+
+Completed wards and their receipts are saved with the room. Checkpoint load and
+room entry do not emit a sound or re-create an object or spent one-shot mark.
+Magic Mouth and Alarm use the existing timed casting and ritual controls.
 
 ## Represented combat cover
 
@@ -818,3 +842,24 @@ This is authored clue disclosure only: movement does not generate tracks,
 identify or locate quarry, create a path, or move the party. The six-second Action
 and clue vicinity are represented room-host policy, not universal SRD ranges or
 durations. S-229, S-237 and S-238 remain in progress.
+
+## Positioned room traps
+
+A local room object with `kind: "trap"` uses the normal Search `discovery`
+declaration and exact observer receipt. Its `trap` declaration supplies
+`trigger: "ground_entry"`, physical `damage_type`, integer `damage`,
+`disarm_dc` and `reset: "revisit"` or `"never"`. Normal room movement
+checks each grounded step on the trap's plane. A trigger changes the trap
+from armed to fired before damage resolves. A discovered trap within reach
+offers **Disarm trap** with the actor's exact Thieves' Tools. An attempted
+check costs six seconds and consumes matching Help through the existing
+check rules. Success sets disarmed. Failure keeps the current state.
+
+Re-entry rearms only a fired trap with the revisit reset. The checkpoint
+records the actual trap state and each observer's discovery. Disarmed
+traps stay disarmed. Crown generates an Ashvale side passage off the
+entrance using its authored pressure plate layout. The plate deals 4
+Bludgeoning damage and carries no loot. The separate Trapped Chest event
+retains its Intelligence DC 13 success and failure, blind open, and leave
+choices. Canceling that event keeps it unresolved. Resolving an authored
+choice clears the event room under the existing rules.

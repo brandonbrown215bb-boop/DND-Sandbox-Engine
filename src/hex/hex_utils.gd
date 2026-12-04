@@ -182,7 +182,8 @@ static func find_path(start: Vector2i, goal: Vector2i, is_passable: Callable, ge
 
 			if neighbor not in cost_so_far or new_cost < cost_so_far[neighbor]:
 				cost_so_far[neighbor] = new_cost
-				var priority := new_cost + float(get_distance(neighbor, goal))
+				# Custom step costs can be below one hex, so distance is not a lower bound.
+				var priority := new_cost if get_step_cost.is_valid() else new_cost + float(get_distance(neighbor, goal))
 				open_set.append([priority, neighbor])
 				came_from[neighbor] = current
 

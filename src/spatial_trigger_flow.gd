@@ -435,7 +435,8 @@ static func additional_hosts(h: Node, combat: CombatState, actor: Character, cas
 	combat.fighter_move_waiting = true
 	combat.fighter_move_done = false
 	combat.fighter_move_entity = combat.player_entities[combat.current_player_idx]
-	combat.fighter_move_choices = {Vector2i(2,0):2}
+	combat.fighter_move_choices = combat._fighter_movement_choices(actor)
+	combat.fighter_move_receipt = {"actor": actor, "turn": CombatAction.active_turn_serial, "origin": Vector2i.ZERO, "toward": null, "mode": "walk"}
 	var hp := actor.current_hp
 	var speed := combat.remaining_speed
 	await combat._on_hex_clicked(Vector2i(2,0))

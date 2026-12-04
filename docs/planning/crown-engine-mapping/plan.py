@@ -168,13 +168,13 @@ c("GRAPPLE", "Unarmed Grapple/Shove and exact relations", "S-236; S-168/S-169/S-
   "docs/mechanics/tethers.md;docs/mechanics/core-rules-status.md;docs/mechanics/ordinary-actions.md")
 c("MOVE", "Fallback movement and actual jumps", "S-239; S-179 reuse",
   "Combat mode/surface/terrain queries and initial zero-spend refusal; form-specific printed speeds.",
-  "Double-cost fallback climb/swim, crawl/voluntary stand/STR or declared DEX jumps; Jump spends10ft once-turn for up to30ft, not teleport. Moving footprints/room hosts only concrete consumers.", "",
+  "Remaining consumers include Step of the Wind jump scaling, Cat/Frog autonomous jumps, Halfling Nimbleness and eligible occupied-space passage, moving footprints, item-granted jumps and room-exploration jump controls.", "",
   "Jump/Otherworldly Leap, Step of Wind/Second Story, Cat/Frog leaps, Halfling Nimbleness, Spider Climb/form sizes.",
   "Actual route at/under budget, running/standing jumps, DEX substitution, Prone/Speed0, hands/surface and larger creature passage. Refusal spends0; once-turn Jump/budget survives interruption; no overlap or invented OA immunity.",
   "docs/mechanics/physical-facts-space-and-movement.md;docs/mechanics/ordinary-actions.md")
 c("GRANTED_MOVE", "Post-hit, Reaction and compelled movement", "S-241/S-183/S-269; S-179/S-148 reuse",
   "Open Hand15ft Push and shared/Thunderwave push delivered; ordinary child movement and actor budgets.",
-  "Whispers target Reaction safe route; Command five orders/Fear Dash/drop; Champion/Fighter/Rogue half-Speed no-OA; Repelling Blast and charge history. Every source owns budget and OA policy.", "MOVE",
+  "Verify the existing Command, monster Turn Undead and Repelling Blast paths. Fear has monster flee/drop support and still needs player Dash/drop and exact timing. Gust of Wind recurring force and directional costs, Boar/Elk charge history and Deer/Owl/Bubble Dash follow-ups still need their full production paths.", "MOVE",
   "Whispers/Command/Fear/Gust, Turn Undead; Champion critical/Tactical Shift/Withdraw; Boar/Elk charge, Deer/Owl/Bubble Dash.",
   "Actual input/AI safe/blocked/no-exit routes; Reaction belongs to target. Whispers can provoke under movement rules; Push neither provokes nor spends voluntary movement. Half-Speed moves and forced hazard crossings settle once, stale post-hit choices cannot replay.",
   "docs/mechanics/physical-facts-space-and-movement.md;docs/mechanics/attack-unit-substitution.md;combat_turn_budget.gd")
@@ -483,8 +483,6 @@ VALIDATION = {
     "ITEM_MAGIC": "Shillelagh (keyed by weapon definition ID, src/characters/character.gd:388), Magic Weapon, pact weapon and Remove Curse item breaking (src/characters/curse_rules.gd:46) are native. Key them to exact copies.",
     "WEAPON": "Mastery is a hardcoded weapon-ID map (src/characters/fighter_rules.gd:8), so renamed weapons get none. Moving mastery into item data is the core work.",
     "GRAPPLE": "Reuse is overstated: Grappled only sets Speed 0 (src/combat/combat_action.gd:83). Attack Disadvantage against non-grapplers and Unarmed Grapple/Shove are new.",
-    "MOVE": "Fallback climb/swim cost already exists in PhysicalFactsRules.attempt_movement_step (src/combat/physical_facts_rules.gd:734), but only checks call it. Wire it into production movement. Jump is native (src/combat/combat_state.gd:2793).",
-    "GRANTED_MOVE": "Command's orders (src/combat/combat_state.gd:1258) and Repelling Blast (src/spells/spell_effect_application.gd) are native. Dissonant Whispers and Fear are new.",
     "FALL": "Falling damage is native in combat (src/combat/combat_state.gd:7006) and in rooms (src/dungeon/local_room_rules.gd:397). Feather Fall and Slow Fall hook these; no new fall path.",
     "PHASE": "Misty Step is already data-driven (a teleport effect with requires_sight, src/combat/travel_placement_rules.gd).",
     "OBJECT": "Area object damage and ignition already exist (src/combat/combat_object_rules.gd:200).",
@@ -503,7 +501,10 @@ VALIDATION = {
     "EVENT_REWARD": "Pay through the CLEAR_REWARD delivery helper.",
     "MONSTER_REWARD": "Pay through the CLEAR_REWARD delivery helper.",
 }
-STATUS = {"AMMO": "**Verified bounded CXM-01 delivery (2026-11-08)** in the [slice registry](../vocabulary-slices.md#exact-ammunition-spending-and-recovery). The planning target below is retained; catalog promotion, shop lot expansion and fired-ammo corrosion remain separate.",
+STATUS = {
+          "MOVE": "Step 26 delivers the combat picker for fallback Climb and Swim, Crawl, Stand, Long Jump, High Jump and the Jump spell's paid turn option. Monster ground steps use the current route checks. Second-Story Work supplies its authored jump ability and Otherworldly Leap uses its existing Jump grant. See the [slice registry](../vocabulary-slices.md#step-26-combat-movement).",
+          "GRANTED_MOVE": "Step 26 delivers Dissonant Whispers through player and monster casting. Remarkable Athlete, Tactical Shift, Withdraw and Forceful Blow use live half-Speed destinations with explicit OA protection. Thunderwave and the existing forced push resolver supply crossing proofs. See the [slice registry](../vocabulary-slices.md#step-26-combat-movement).",
+          "AMMO": "**Verified bounded CXM-01 delivery (2026-11-08)** in the [slice registry](../vocabulary-slices.md#exact-ammunition-spending-and-recovery). The planning target below is retained; catalog promotion, shop lot expansion and fired-ammo corrosion remain separate.",
           "CLEAR_REWARD": "**Partial CXM-02 delivery (2026-11-09)** in the [slice registry](../vocabulary-slices.md#dungeon-reward-delivery-or-refusal): `Inventory.grant_bundle` delivers dungeon clear and loot-room rewards whole or not at all, and the clear is recorded only after payment. Real boss-clear gameplay, checkpoint relaunch proof and the active/inactive policy remain.",
           "PACK": "**Partial CXM-03 delivery (2026-11-09)** in [progression choices](../../mechanics/progression-choices.md): generic `starting_equipment_choices` slots and one GP selector replaced the Bard/Barbarian branches. All 12 classes have their SRD kits and GP options (Fighter A/B/C via `starting_equipment_alternatives`), except Wizard B, which waits on a Spellbook ruling. Packs and their contents, Arrows, Quiver, Books, Pouch, Traveler's Clothes and the arcane-focus Quarterstaff are in the catalog; starting Arrows are stowed in the Quiver. Catalog bows don't spend Arrows yet. Background packages belong to CXM-04.",
           "BACKGROUND": "**Partial CXM-04 delivery (2026-11-09)** in the [slice registry](../vocabulary-slices.md#background-acquisition-at-creation): backgrounds are a loaded content type with a creation step; the four SRD backgrounds grant their ability increase, skills, tool, kit or 50 GP and fixed Origin feat once, and a background character takes no legacy species ability bonuses. Alert, Savage Attacker and Magic Initiate are owned but their rules wait for CXM-05, CXM-06 and CXM-60, so the fixed Initiate spell and ability choice is not delivered."}
@@ -527,6 +528,8 @@ def write():
                                "existing_contract_with_content_or_consumer_work" if cap["id"] in content else
                                "partial_contract_missing_or_unverified_named_hosts")
         cap["proof_state"] = "No gameplay acceptance performed here; reuse only the registry's named verified boundaries."
+        if cap["id"] in {"MOVE", "GRANTED_MOVE"}:
+            cap["proof_state"] = "Bounded Step 26 combat logic proof. Owner playtest is pending. See the slice registry."
         if cap["id"] in facts and "source_fact" not in cap["work_kinds"]:
             cap["work_kinds"].append("source_fact")
         if cap["id"] in policy and "campaign_policy" not in cap["work_kinds"]:

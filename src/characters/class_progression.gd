@@ -1459,7 +1459,10 @@ static func saved_choices_error(dto: Dictionary) -> String:
 				var swap_val: Variant = saved_uses_variant[use_key]
 				if (not swap_val is int and not swap_val is float) or not is_finite(float(swap_val)) or float(swap_val) != floor(float(swap_val)) or int(swap_val) < 0 or int(swap_val) > 1:
 					return "Feature choice rest-replacement token is invalid"
+	var druid_forms_error := DruidRules.saved_choices_error(dto, class_id, feature_level)
+	if not druid_forms_error.is_empty(): return druid_forms_error
 	for id in choices:
+		if id == DruidRules.KNOWN_FORMS_CHOICE_ID: continue
 		if (not entitled.has(id) and not skill_entitlements.has(id) and not boon_entitlements.has(id) and not expertise_entitlements.has(id) and not spell_entitlements.has(id) and not feature_choice_entitlements.has(id)) or not choices[id] is Array:
 			return "Feature choice references a missing or unearned improvement"
 		var abilities: Array = choices[id]

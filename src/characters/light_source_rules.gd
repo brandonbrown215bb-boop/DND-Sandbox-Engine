@@ -106,11 +106,13 @@ static func describe(record: Dictionary) -> String:
 	return "Light: %s%s (%d/%d s)." % ["lit" if is_lit(record) else "unlit", ", hood down" if is_hooded(record) else "", rem, int(ls.get("duration_seconds", 0))]
 
 
-static func bright_radius_hexes(record: Dictionary) -> int:
+static func bright_radius_hexes(record: Dictionary, owner: Character = null) -> int:
+	if owner != null and ActorProjectionRules.merged(owner, str(record.get("instance_id", ""))): return 0
 	return _radius_hexes(record, "bright_radius_feet")
 
 
-static func dim_radius_hexes(record: Dictionary) -> int:
+static func dim_radius_hexes(record: Dictionary, owner: Character = null) -> int:
+	if owner != null and ActorProjectionRules.merged(owner, str(record.get("instance_id", ""))): return 0
 	return _radius_hexes(record, "dim_radius_feet")
 
 

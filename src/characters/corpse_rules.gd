@@ -108,6 +108,7 @@ static func revive(character: Character, now: int) -> Dictionary:
 	character.current_hp = 1
 	character.is_alive = true
 	character.exhaustion_level = maxi(0, character.exhaustion_level - 1)
+	BreathRules.reconcile_exhaustion(character)
 	if character.exhaustion_level == 0: character.conditions.erase("exhaustion")
 	else: character.conditions["exhaustion"] = character.exhaustion_level
 	return {"success": true, "hit": true, "revived": true, "healing": 1, "message": "%s returns to life with 1 Hit Point." % character.character_name}

@@ -23,7 +23,7 @@ extends RefCounted
 ## Craft lists stay description text. They grant and select no products.
 
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
-const OPERATIONS := ["pick_lock", "pry", "seal"]
+const OPERATIONS := ["pick_lock", "pry", "seal", "disarm_trap"]
 const SKILLS := ["Acrobatics", "Animal Handling", "Arcana", "Athletics", "Deception", "History", "Insight", "Intimidation", "Investigation", "Medicine", "Nature", "Perception", "Performance", "Persuasion", "Religion", "Sleight of Hand", "Stealth", "Survival"]
 const UTILIZE_SECONDS := 6
 

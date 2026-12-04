@@ -366,24 +366,23 @@ static func resolve_cancellation(cast: SpellResolutionContext) -> Dictionary:
 		var observer_name: String = observer.character_name
 		var decision_key := "counterspell:%s" % observer_name
 		var stopping_key := "stopping_spell:%s" % observer_name
-		var is_counterspell := bool(cast.decisions.get(decision_key, cast.decisions.get("counterspell", false)))
-		var is_custom_stopping := cast.decisions.has(stopping_key)
-		if not is_counterspell and not is_custom_stopping:
-			continue
 		var stopping_spell: Dictionary = {}
-		if is_custom_stopping:
+		var pay: Callable
+		if cast.decisions.has("observed_cast_responses"):
+			var response: Dictionary = cast.decisions.observed_cast_responses.get(SpellEffects.caster_id(observer), {})
+			var guard: Callable = response.get("guard", Callable())
+			if not guard.is_valid() or not guard.call(): continue
+			stopping_spell = DataLoader.get_spell(str(response.get("spell_id", "")))
+			pay = response.get("pay", Callable())
+		elif cast.decisions.has(stopping_key):
 			var custom_val = cast.decisions[stopping_key]
-			if custom_val is Dictionary:
-				stopping_spell = DataLoader.get_spell(str(custom_val.get("id", "")))
-			elif custom_val is String:
-				stopping_spell = DataLoader.get_spell(custom_val)
-		elif is_counterspell:
+			var id := str(custom_val.get("id", "")) if custom_val is Dictionary else str(custom_val)
+			stopping_spell = DataLoader.get_spell(id)
+		elif bool(cast.decisions.get(decision_key, cast.decisions.get("counterspell", false))):
 			stopping_spell = DataLoader.get_spell("counterspell")
-			if not SpellSupport.is_available(stopping_spell):
-				continue
-			var spell_components: Array = cast.spell.get("components", [])
-			if spell_components.is_empty() or not spell_components.any(func(component): return str(component) in ["V", "S", "M"]):
-				continue
+		if not SpellSupport.is_available(stopping_spell): continue
+		var spell_components: Array = cast.spell.get("components", [])
+		if not spell_components.any(func(component): return str(component) in ["V", "S", "M"]): continue
 		if stopping_spell.is_empty() or (not stopping_spell.has("cancellation_rule") and stopping_spell.get("id", "") != "counterspell") or stopping_spell.get("casting_time", "") != "reaction":
 			continue
 		var cancellation_rule: Dictionary = stopping_spell.get("cancellation_rule", {})
@@ -391,7 +390,7 @@ static func resolve_cancellation(cast: SpellResolutionContext) -> Dictionary:
 			var match_check := is_cast_matching_cancellation(cast, cancellation_rule)
 			if not bool(match_check.get("matches", false)):
 				continue
-		var payment := SpellPermissionRules.spend_reaction(observer, str(stopping_spell.get("id", "counterspell")), cast.decisions)
+		var payment: Dictionary = pay.call() if pay.is_valid() else SpellPermissionRules.spend_reaction(observer, str(stopping_spell.get("id", "counterspell")), cast.decisions)
 		if payment.is_empty():
 			continue
 		stopping_spell = payment.spell
@@ -431,8 +430,16 @@ static func resolve_cancellation(cast: SpellResolutionContext) -> Dictionary:
 			cast.interrupted = true
 			cast.canceled = true
 			cast.decisions["canceled"] = true
-			var counterspell_slot_default: bool = stopping_spell.get("id", "") == "counterspell" and not cast.spell.has("interruption_policy") and not cast.spell.has("cast_settlement") and cast.decisions.get("cast_payment_receipt", {}).get("kind", "") == "slot"
-			var target_settlement := refund_cast_payment(cast, "counterspell") if counterspell_slot_default else settle_cast_outcome(cast, "interrupted")
+			var original_kind := str(cast.decisions.get("cast_payment_receipt", {}).get("kind", ""))
+			var target_settlement: Dictionary
+			if stopping_spell.get("id", "") != "counterspell":
+				target_settlement = settle_cast_outcome(cast, "interrupted")
+			elif original_kind != "slot":
+				target_settlement = commit_cast_payment(cast)
+			elif cast.spell.has("interruption_policy") or cast.spell.has("cast_settlement"):
+				target_settlement = settle_cast_outcome(cast, "interrupted")
+			else:
+				target_settlement = refund_cast_payment(cast, "counterspell")
 			return {
 				"success": false,
 				"countered": true,

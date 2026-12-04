@@ -46,6 +46,8 @@ func save_game(slot_name: String) -> bool:
 		"defeated_monsters": GameManager.defeated_monsters.duplicate(),
 		"campaign_ledger": _serialize_campaign_ledger(),
 		"activity_history": ActivityHistory.serialize(),
+		# Schema-2 keeps character DTOs in both party and players for backward
+		# compatibility; load_game() rebinds player seats to PartyManager.characters.
 		"party": PartyManager.serialize(),
 		"active_dungeon_state": _serialize_dungeon_state(GameManager.active_dungeon_state),
 		"players": PlayerManager.serialize(),
@@ -111,6 +113,8 @@ func _maybe_hold_for_process_interruption(slot_name: String, backup_path: String
 
 ## Return an explanation suitable for the player-facing HUD.
 func get_save_block_reason() -> String:
+	if not RoomTimedCast.pending.is_empty() or RestRules.is_hit_dice_window_open():
+		return "finish the timed cast or Hit Dice choice before saving"
 	if not GameManager.game_in_progress:
 		return "no game is in progress"
 	if GameManager.active_campaign.is_empty():
@@ -148,7 +152,11 @@ func load_game(slot_name: String) -> bool:
 	var loaded_campaign: Dictionary = DataLoader.get_campaign(str(save_data.get("campaign_id", "")))
 	var loaded_state := int(save_data.get("current_state", int(GameManager.GameState.OVERWORLD)))
 	var prepared_activity: Dictionary = ActivityHistory.prepare_snapshot(save_data.get("activity_history", {}))
+	CharacterSheet.close_sheet()
 	GameManager.is_loading_save = true
+	RoomTimedCast.pending.clear()
+	RoomTimedCast.notices.clear()
+	RestRules.reset_windows()
 	GameManager.active_campaign = loaded_campaign
 	GameManager.defeated_monsters.assign(_string_array(save_data.get("defeated_monsters", [])))
 	_apply_campaign_ledger(save_data.get("campaign_ledger", {}))
@@ -338,91 +346,9 @@ func _validate_save_data(data: Dictionary) -> String:
 				return "character DTO is not an object"
 			if DataLoader.get_race(str(character_data.get("race_id", ""))).is_empty() or DataLoader.get_character_class(str(character_data.get("class_id", ""))).is_empty():
 				return "character references unknown content"
-			var progression_error := PermanentProgressionRules.saved_error(character_data)
-			if not progression_error.is_empty(): return progression_error
-			var allocation_error := Character.saved_class_levels_error(character_data)
-			if not allocation_error.is_empty(): return allocation_error
-			var hit_dice_error := HitDiceRules.saved_state_error(character_data)
-			if not hit_dice_error.is_empty(): return hit_dice_error
-			var pact_slots_error := Character.saved_pact_spell_slots_error(character_data)
-			if not pact_slots_error.is_empty(): return pact_slots_error
-			var gift_error := CapturedGrantRules.saved_error(character_data, saved_campaign_seconds)
-			if not gift_error.is_empty(): return gift_error
-			var zero_hp_error := SharedStepExecutor.saved_zero_hp_history_error(character_data)
-			if not zero_hp_error.is_empty(): return zero_hp_error
-			var max_hp_source_error := MaxHpSourceRules.saved_error(character_data)
-			if not max_hp_source_error.is_empty(): return max_hp_source_error
-			var bond_error := BondRules.saved_error(character_data)
-			if not bond_error.is_empty(): return bond_error
-			var item_projection_error := ItemProjectionRules.saved_error(character_data)
-			if not item_projection_error.is_empty(): return item_projection_error
-			var curse_error := CurseRules.saved_error(character_data)
-			if not curse_error.is_empty(): return curse_error
-			var containment_error := ContainmentRules.policy_error(character_data.get("containment", {}))
-			if not containment_error.is_empty(): return containment_error
-			var tether_error := TetherRules.saved_error(character_data)
-			if not tether_error.is_empty(): return tether_error
-			var container_error := ContainerRules.saved_error(character_data)
-			if not container_error.is_empty(): return container_error
-			var attachment_error := AttachmentRules.saved_error(character_data)
-			if not attachment_error.is_empty(): return attachment_error
-			var magic_error := MagicPropertyRules.saved_error(character_data)
-			if not magic_error.is_empty(): return magic_error
-			var feature_mode_error := FeatureModeRules.saved_error(character_data)
-			if not feature_mode_error.is_empty(): return feature_mode_error
-			var base_ac_choice_error := Character.saved_base_ac_choice_error(character_data)
-			if not base_ac_choice_error.is_empty(): return base_ac_choice_error
-			var alternative_error := RuleUpgradeRules.saved_error(character_data)
-			if not alternative_error.is_empty(): return alternative_error
-			var numeric_pool_error := ResourcePoolRules.saved_state_error(character_data)
-			if not numeric_pool_error.is_empty(): return numeric_pool_error
-			var survival_error := SurvivalRules.saved_state_error(character_data)
-			if not survival_error.is_empty(): return survival_error
-			var corpse_error := CorpseRules.saved_error(character_data)
-			if not corpse_error.is_empty(): return corpse_error
-			var willingness_error := Character.saved_willingness_error(character_data)
-			if not willingness_error.is_empty(): return willingness_error
-			var language_error := CommunicationRules.saved_languages_error(character_data)
-			if not language_error.is_empty(): return language_error
-			var recollection_error := StudyRules.saved_recollections_error(character_data)
-			if not recollection_error.is_empty(): return recollection_error
-			var knowledge_error := KnowledgeRules.saved_error(character_data)
-			if not knowledge_error.is_empty(): return knowledge_error
-			var familiar_error := FamiliarRules.saved_error(character_data)
-			if not familiar_error.is_empty(): return familiar_error
-			var steed_error := PaladinRules.saved_steed_error(character_data)
-			if not steed_error.is_empty(): return steed_error
-			var ammo_error := AmmunitionRules.saved_error(character_data, saved_campaign_seconds)
-			if not ammo_error.is_empty(): return ammo_error
-			var inventory_error := InventoryCopies.saved_error(character_data.get("inventory", {}))
-			if not inventory_error.is_empty(): return inventory_error
-			var fighter_error := FighterRules.saved_training_error(character_data)
-			if not fighter_error.is_empty():
-				return fighter_error
-			var choices_error := ClassProgression.saved_choices_error(character_data)
-			if not choices_error.is_empty():
-				return choices_error
-			var spell_error := SpellEffects.saved_state_error(character_data)
-			if not spell_error.is_empty():
-				return spell_error
-			var temporary_hp_error := TemporaryHPRules.saved_error(character_data, saved_campaign_seconds)
-			if not temporary_hp_error.is_empty(): return temporary_hp_error
-			var aura_entry_error := AuraProtectionRules.saved_error(character_data, saved_campaign_seconds)
-			if not aura_entry_error.is_empty(): return aura_entry_error
-			var protection_error := ProtectionRules.saved_error(character_data,saved_campaign_seconds)
-			if not protection_error.is_empty(): return protection_error
-			var timed_modifier_error := Character.saved_campaign_modifier_error(character_data, saved_campaign_seconds)
-			if not timed_modifier_error.is_empty():
-				return timed_modifier_error
-			var next_hit_grant_error := Character.saved_next_weapon_hit_grants_error(character_data, saved_campaign_seconds)
-			if not next_hit_grant_error.is_empty():
-				return next_hit_grant_error
-			var timed_temporary_hp_error := Character.saved_timed_temporary_hp_error(character_data, saved_campaign_seconds)
-			if not timed_temporary_hp_error.is_empty():
-				return timed_temporary_hp_error
-			var damage_history_error := Character.saved_damage_history_error(character_data, saved_campaign_seconds)
-			if not damage_history_error.is_empty():
-				return damage_history_error
+			var character_error := _validate_character_data(character_data, saved_campaign_seconds)
+			if not character_error.is_empty():
+				return character_error
 	var party_data = data.get("party")
 	if party_data != null:
 		if not party_data is Dictionary:
@@ -518,6 +444,90 @@ func _valid_json_coordinate(value: Variant) -> bool:
 	return is_finite(float(value)) and value >= -2147483648 and value <= 2147483647 and float(value) == floor(float(value))
 
 
+func _validate_character_data(character_data: Dictionary, campaign_seconds: int) -> String:
+	var progression_error := PermanentProgressionRules.saved_error(character_data)
+	if not progression_error.is_empty(): return progression_error
+	var allocation_error := Character.saved_class_levels_error(character_data)
+	if not allocation_error.is_empty(): return allocation_error
+	var hit_dice_error := HitDiceRules.saved_state_error(character_data)
+	if not hit_dice_error.is_empty(): return hit_dice_error
+	var pact_slots_error := Character.saved_pact_spell_slots_error(character_data)
+	if not pact_slots_error.is_empty(): return pact_slots_error
+	var gift_error := CapturedGrantRules.saved_error(character_data, campaign_seconds)
+	if not gift_error.is_empty(): return gift_error
+	var zero_hp_error := SharedStepExecutor.saved_zero_hp_history_error(character_data)
+	if not zero_hp_error.is_empty(): return zero_hp_error
+	var max_hp_source_error := MaxHpSourceRules.saved_error(character_data)
+	if not max_hp_source_error.is_empty(): return max_hp_source_error
+	var bond_error := BondRules.saved_error(character_data)
+	if not bond_error.is_empty(): return bond_error
+	var item_projection_error := ItemProjectionRules.saved_error(character_data)
+	if not item_projection_error.is_empty(): return item_projection_error
+	var curse_error := CurseRules.saved_error(character_data)
+	if not curse_error.is_empty(): return curse_error
+	var containment_error := ContainmentRules.policy_error(character_data.get("containment", {}))
+	if not containment_error.is_empty(): return containment_error
+	var tether_error := TetherRules.saved_error(character_data)
+	if not tether_error.is_empty(): return tether_error
+	var container_error := ContainerRules.saved_error(character_data)
+	if not container_error.is_empty(): return container_error
+	var attachment_error := AttachmentRules.saved_error(character_data)
+	if not attachment_error.is_empty(): return attachment_error
+	var magic_error := MagicPropertyRules.saved_error(character_data)
+	if not magic_error.is_empty(): return magic_error
+	var feature_mode_error := FeatureModeRules.saved_error(character_data)
+	if not feature_mode_error.is_empty(): return feature_mode_error
+	var base_ac_choice_error := Character.saved_base_ac_choice_error(character_data)
+	if not base_ac_choice_error.is_empty(): return base_ac_choice_error
+	var alternative_error := RuleUpgradeRules.saved_error(character_data)
+	if not alternative_error.is_empty(): return alternative_error
+	var numeric_pool_error := ResourcePoolRules.saved_state_error(character_data)
+	if not numeric_pool_error.is_empty(): return numeric_pool_error
+	var survival_error := SurvivalRules.saved_state_error(character_data)
+	if not survival_error.is_empty(): return survival_error
+	var corpse_error := CorpseRules.saved_error(character_data)
+	if not corpse_error.is_empty(): return corpse_error
+	var willingness_error := Character.saved_willingness_error(character_data)
+	if not willingness_error.is_empty(): return willingness_error
+	var language_error := CommunicationRules.saved_languages_error(character_data)
+	if not language_error.is_empty(): return language_error
+	var recollection_error := StudyRules.saved_recollections_error(character_data)
+	if not recollection_error.is_empty(): return recollection_error
+	var knowledge_error := KnowledgeRules.saved_error(character_data)
+	if not knowledge_error.is_empty(): return knowledge_error
+	var familiar_error := FamiliarRules.saved_error(character_data)
+	if not familiar_error.is_empty(): return familiar_error
+	var steed_error := PaladinRules.saved_steed_error(character_data)
+	if not steed_error.is_empty(): return steed_error
+	var ammo_error := AmmunitionRules.saved_error(character_data, campaign_seconds)
+	if not ammo_error.is_empty(): return ammo_error
+	var inventory_error := InventoryCopies.saved_error(character_data.get("inventory", {}))
+	if not inventory_error.is_empty(): return inventory_error
+	var fighter_error := FighterRules.saved_training_error(character_data)
+	if not fighter_error.is_empty(): return fighter_error
+	var choices_error := ClassProgression.saved_choices_error(character_data)
+	if not choices_error.is_empty(): return choices_error
+	var spell_error := SpellEffects.saved_state_error(character_data)
+	if not spell_error.is_empty(): return spell_error
+	var temporary_hp_error := TemporaryHPRules.saved_error(character_data, campaign_seconds)
+	if not temporary_hp_error.is_empty(): return temporary_hp_error
+	var aura_entry_error := AuraProtectionRules.saved_error(character_data, campaign_seconds)
+	if not aura_entry_error.is_empty(): return aura_entry_error
+	var protection_error := ProtectionRules.saved_error(character_data, campaign_seconds)
+	if not protection_error.is_empty(): return protection_error
+	var timed_modifier_error := Character.saved_campaign_modifier_error(character_data, campaign_seconds)
+	if not timed_modifier_error.is_empty(): return timed_modifier_error
+	var next_hit_grant_error := Character.saved_next_weapon_hit_grants_error(character_data, campaign_seconds)
+	if not next_hit_grant_error.is_empty(): return next_hit_grant_error
+	var timed_temporary_hp_error := Character.saved_timed_temporary_hp_error(character_data, campaign_seconds)
+	if not timed_temporary_hp_error.is_empty(): return timed_temporary_hp_error
+	var breath_error := BreathRules.saved_error(character_data)
+	if not breath_error.is_empty(): return breath_error
+	var damage_history_error := Character.saved_damage_history_error(character_data, campaign_seconds)
+	if not damage_history_error.is_empty(): return damage_history_error
+	return ""
+
+
 func _validate_party_data(data: Dictionary, campaign_seconds: int = 0) -> String:
 	var slots = data.get("party_slots", [])
 	var characters = data.get("characters", {})
@@ -556,91 +566,9 @@ func _validate_party_data(data: Dictionary, campaign_seconds: int = 0) -> String
 			return "party character DTO is not an object"
 		if DataLoader.get_race(str(character_data.get("race_id", ""))).is_empty() or DataLoader.get_character_class(str(character_data.get("class_id", ""))).is_empty():
 			return "party character references unknown content"
-		var progression_error := PermanentProgressionRules.saved_error(character_data)
-		if not progression_error.is_empty(): return progression_error
-		var allocation_error := Character.saved_class_levels_error(character_data)
-		if not allocation_error.is_empty(): return allocation_error
-		var hit_dice_error := HitDiceRules.saved_state_error(character_data)
-		if not hit_dice_error.is_empty(): return hit_dice_error
-		var pact_slots_error := Character.saved_pact_spell_slots_error(character_data)
-		if not pact_slots_error.is_empty(): return pact_slots_error
-		var survival_error := SurvivalRules.saved_state_error(character_data)
-		if not survival_error.is_empty(): return survival_error
-		var gift_error := CapturedGrantRules.saved_error(character_data, campaign_seconds)
-		if not gift_error.is_empty(): return gift_error
-		var zero_hp_error := SharedStepExecutor.saved_zero_hp_history_error(character_data)
-		if not zero_hp_error.is_empty(): return zero_hp_error
-		var max_hp_source_error := MaxHpSourceRules.saved_error(character_data)
-		if not max_hp_source_error.is_empty(): return max_hp_source_error
-		var bond_error := BondRules.saved_error(character_data)
-		if not bond_error.is_empty(): return bond_error
-		var item_projection_error := ItemProjectionRules.saved_error(character_data)
-		if not item_projection_error.is_empty(): return item_projection_error
-		var curse_error := CurseRules.saved_error(character_data)
-		if not curse_error.is_empty(): return curse_error
-		var containment_error := ContainmentRules.policy_error(character_data.get("containment", {}))
-		if not containment_error.is_empty(): return containment_error
-		var tether_error := TetherRules.saved_error(character_data)
-		if not tether_error.is_empty(): return tether_error
-		var container_error := ContainerRules.saved_error(character_data)
-		if not container_error.is_empty(): return container_error
-		var attachment_error := AttachmentRules.saved_error(character_data)
-		if not attachment_error.is_empty(): return attachment_error
-		var magic_error := MagicPropertyRules.saved_error(character_data)
-		if not magic_error.is_empty(): return magic_error
-		var feature_mode_error := FeatureModeRules.saved_error(character_data)
-		if not feature_mode_error.is_empty(): return feature_mode_error
-		var base_ac_choice_error := Character.saved_base_ac_choice_error(character_data)
-		if not base_ac_choice_error.is_empty(): return base_ac_choice_error
-		var alternative_error := RuleUpgradeRules.saved_error(character_data)
-		if not alternative_error.is_empty(): return alternative_error
-		var numeric_pool_error := ResourcePoolRules.saved_state_error(character_data)
-		if not numeric_pool_error.is_empty(): return numeric_pool_error
-		var corpse_error := CorpseRules.saved_error(character_data)
-		if not corpse_error.is_empty(): return corpse_error
-		var willingness_error := Character.saved_willingness_error(character_data)
-		if not willingness_error.is_empty(): return willingness_error
-		var language_error := CommunicationRules.saved_languages_error(character_data)
-		if not language_error.is_empty(): return language_error
-		var recollection_error := StudyRules.saved_recollections_error(character_data)
-		if not recollection_error.is_empty(): return recollection_error
-		var knowledge_error := KnowledgeRules.saved_error(character_data)
-		if not knowledge_error.is_empty(): return knowledge_error
-		var familiar_error := FamiliarRules.saved_error(character_data)
-		if not familiar_error.is_empty(): return familiar_error
-		var steed_error := PaladinRules.saved_steed_error(character_data)
-		if not steed_error.is_empty(): return steed_error
-		var ammo_error := AmmunitionRules.saved_error(character_data, campaign_seconds)
-		if not ammo_error.is_empty(): return ammo_error
-		var inventory_error := InventoryCopies.saved_error(character_data.get("inventory", {}))
-		if not inventory_error.is_empty(): return inventory_error
-		var fighter_error := FighterRules.saved_training_error(character_data)
-		if not fighter_error.is_empty():
-			return fighter_error
-		var choices_error := ClassProgression.saved_choices_error(character_data)
-		if not choices_error.is_empty():
-			return choices_error
-		var spell_error := SpellEffects.saved_state_error(character_data)
-		if not spell_error.is_empty():
-			return spell_error
-		var temporary_hp_error := TemporaryHPRules.saved_error(character_data, campaign_seconds)
-		if not temporary_hp_error.is_empty(): return temporary_hp_error
-		var aura_entry_error := AuraProtectionRules.saved_error(character_data, campaign_seconds)
-		if not aura_entry_error.is_empty(): return aura_entry_error
-		var protection_error := ProtectionRules.saved_error(character_data,campaign_seconds)
-		if not protection_error.is_empty(): return protection_error
-		var timed_modifier_error := Character.saved_campaign_modifier_error(character_data, campaign_seconds)
-		if not timed_modifier_error.is_empty():
-			return timed_modifier_error
-		var next_hit_grant_error := Character.saved_next_weapon_hit_grants_error(character_data, campaign_seconds)
-		if not next_hit_grant_error.is_empty():
-			return next_hit_grant_error
-		var timed_temporary_hp_error := Character.saved_timed_temporary_hp_error(character_data, campaign_seconds)
-		if not timed_temporary_hp_error.is_empty():
-			return timed_temporary_hp_error
-		var damage_history_error := Character.saved_damage_history_error(character_data, campaign_seconds)
-		if not damage_history_error.is_empty():
-			return damage_history_error
+		var character_error := _validate_character_data(character_data, campaign_seconds)
+		if not character_error.is_empty():
+			return character_error
 	var leader_slot_id := str(data.get("leader_slot_id", "slot_0"))
 	if leader_slot_id not in known_slots:
 		return "party leader references an unknown slot"

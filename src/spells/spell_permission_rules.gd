@@ -220,6 +220,14 @@ static func selected_permission(character: Character, spell: Dictionary) -> Dict
 		if permission.id == id: return permission
 	return {}
 
+static func reaction_cast_error(character: Character, spell: Dictionary, world_actor: Variant = null) -> String:
+	if character.untrained_worn_armor() or character.has_condition("raging") or CombatAction.has_marker(character, "no_attacks_or_spells") or not DruidRules.can_cast_spell(character, spell): return "cannot_cast"
+	if SharedZones.verbal_blocked(world_actor if world_actor != null else character, spell): return "verbal_blocked"
+	var permission: Dictionary = spell.get("_source_permissions", [{}])[0]
+	if not character.inventory.has_required_spell_component(spell, str(permission.get("class_id", character.class_id))): return "components_unavailable"
+	return ""
+
+
 ## Ready and reactions choose the same explicit permission/payment as normal casts.
 static func payment_choices(character: Character, spell_id: String) -> Array[Dictionary]:
 	var choices: Array[Dictionary] = []
@@ -242,7 +250,7 @@ static func payment_choices(character: Character, spell_id: String) -> Array[Dic
 		for payment in payments:
 			var row := base.duplicate(true)
 			row.merge(payment, true)
-			if selection_valid(character, row): choices.append(row)
+			if selection_valid(character, row) and (row.get("casting_time", "") != "reaction" or reaction_cast_error(character, row).is_empty()): choices.append(row)
 	return choices
 
 static func reaction_key(character: Character, spell_id: String) -> String:
@@ -250,11 +258,11 @@ static func reaction_key(character: Character, spell_id: String) -> String:
 
 ## Batch 008: pay a non-Reaction cast chosen through payment_choices (a
 ## post-hit Bonus Action spell); the caller spends that action itself.
-static func spend_cast(character: Character, spell_id: String, choice: Dictionary) -> Dictionary:
-	return spend_reaction(character, spell_id, {reaction_key(character, spell_id): choice}, false)
+static func spend_cast(character: Character, spell_id: String, choice: Dictionary, defer_cast_effects := false) -> Dictionary:
+	return spend_reaction(character, spell_id, {reaction_key(character, spell_id): choice}, false, defer_cast_effects)
 
-static func spend_reaction(character: Character, spell_id: String, decisions: Dictionary, consume_reaction: bool = true) -> Dictionary:
-	if character.untrained_worn_armor() or (consume_reaction and not character.reaction_available) or CombatAction.is_incapacitated(character): return {}
+static func spend_reaction(character: Character, spell_id: String, decisions: Dictionary, consume_reaction: bool = true, defer_cast_effects := false) -> Dictionary:
+	if character.untrained_worn_armor() or (consume_reaction and (not character.reaction_available or CombatAction.has_marker(character, "no_reactions"))) or CombatAction.is_incapacitated(character): return {}
 	var supplied: Variant = decisions.get(reaction_key(character, spell_id), {})
 	if not supplied is Dictionary: return {}
 	var selection: Dictionary = supplied
@@ -275,13 +283,14 @@ static func spend_reaction(character: Character, spell_id: String, decisions: Di
 	for field in ["_spell_payment_kind", "_spell_payment_source_id", "_selected_spell_slot_level", "_spell_slot_pool_id"]:
 		if selection.has(field): canonical[field] = selection[field]
 	selection = canonical
+	if consume_reaction and not reaction_cast_error(character, selection).is_empty(): return {}
 	var result := {"success":true,"spell":selection,"slot_level":0}
 	match str(selection.get("_spell_payment_kind", "")):
 		"slot":
 			var paid := CombatAction.spend_spell_slot(character, selection, int(selection.get("_selected_spell_slot_level", 0)))
 			if not paid.get("success", false): return {}
 			result.merge(paid, true)
-			if not bool(paid.get("slot_recalled", false)): result["ward_events"] = WardRules.on_slot_spell_cast(character, selection, int(paid.slot_level))
+			if not defer_cast_effects and not bool(paid.get("slot_recalled", false)): result["ward_events"] = WardRules.on_slot_spell_cast(character, selection, int(paid.slot_level))
 		"free_cast":
 			if permission.source_id == "warlock_mystic_arcanum":
 				if not WarlockRules.spend_arcanum_cast(character, spell_id): return {}
@@ -290,7 +299,7 @@ static func spend_reaction(character: Character, spell_id: String, decisions: Di
 			if not spend_points(character, permission, int(selection.get("level", 0))): return {}
 		"item_charges":
 			# Review R1: the exact-copy spend boundary settles S-060 last-charge aftermath.
-			if not character.inventory.spend_instance_charges(str(permission.source_id), int(permission.charge_cost)): return {}
+			if not character.inventory.spend_instance_charges(str(permission.source_id), int(permission.charge_cost), defer_cast_effects): return {}
 		_: return {}
 	result["payment"] = CastInterruptionRules.payment_receipt(character, selection, result if str(selection.get("_spell_payment_kind", "")) == "slot" else {}, permission)
 	if not consume_reaction: return result

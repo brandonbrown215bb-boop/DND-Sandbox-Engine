@@ -12,7 +12,8 @@ static func degree(origin: Vector2i, destination: Vector2i, grid: HexGrid, ray_p
 	if grid == null or origin == destination: return 0
 	var strongest := 0
 	if ray_plane.is_empty(): ray_plane = grid.cover_plane
-	for cell in Targeting.line_cells(origin, destination):
+	var ray := Targeting.line_cells(origin, destination)
+	for cell in ray:
 		if cell == origin or cell == destination or not grid.has_tile(cell): continue
 		if ray_plane != grid.cover_plane: continue
 		var properties: Dictionary = grid.get_tile(cell).custom_properties
@@ -20,6 +21,9 @@ static func degree(origin: Vector2i, destination: Vector2i, grid: HexGrid, ray_p
 		var cover := int(DEGREES.get(str(properties.get("cover", "none")), 3))
 		if bool(properties.get("blocks_sight", false)): cover = 3
 		strongest = maxi(strongest, cover)
+		if strongest >= 3: return 3
+	if strongest >= 1:
+		return strongest
 	# Living creatures on an intermediate footprint supply Half Cover. Light/illusion markers do not.
 	for participant in grid.cover_participants:
 		var actor: Variant = participant.get("character", participant)
@@ -30,7 +34,7 @@ static func degree(origin: Vector2i, destination: Vector2i, grid: HexGrid, ray_p
 		var size: String = actor.get_creature_size() if actor is Character else str(actor.get("size", "Medium"))
 		for offset in PlacementRules.footprint(size):
 			var cell: Vector2i = position + offset
-			if cell != origin and cell != destination and cell in Targeting.line_cells(origin, destination): strongest = maxi(strongest, 1)
+			if cell != origin and cell != destination and cell in ray: return 1
 	return strongest
 
 static func blocks_target(origin: Vector2i, destination: Vector2i, grid: HexGrid, ray_plane: String = "") -> bool:

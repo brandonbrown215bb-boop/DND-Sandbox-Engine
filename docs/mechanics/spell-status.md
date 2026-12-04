@@ -1,6 +1,6 @@
 # Spell delivery status and shared behavior backlog
 
-Reviewed 2026-10-26. The single status register is [spell_status.json](spell_status.json); this report and the spell section of the feature matrix are generated views of it.
+Last synced 2026-12-04 (base register export 2026-10-26). The single status register is [spell_status.json](spell_status.json); this report and the spell section of the feature matrix are generated views of it, with later Step 1–29 slices reflected in the rows below until the JSON register is re-exported.
 
 All unique core spell IDs; one row per ID, with actual core-12 casting-class membership. Rules completeness is deliberately uncertified.
 
@@ -10,18 +10,19 @@ All unique core spell IDs; one row per ID, with actual core-12 casting-class mem
 
 Recorded slices refer to historical passing checks. Parsing is restored. The source-owned batch has dedicated effect and live encounter checks; see their evidence paths. Historical slices retain their older evidence and limitations. Availability is exported from the production gate via the supported Windows runner. Batch 088 audited all 362 loaded IDs against SRD 5.2.1: 339 milestone spells decomposed into rules vocabulary, 23 out-of-milestone IDs identified. Reusable vocabulary gaps spells-1..11 are integrated into vocabulary-slices.md (S-238, S-267..S-276). No spell is certified fully complete by this audit.
 
-The register's availability flags record 168 enabled gameplay slices and 194 refused spell IDs at its historical inventory boundary. Later scoped reviews report their own fresh inventories below. Availability is not full rules certification. Raw class memberships and existing saves retain the full catalog.
+The table below records 182 enabled gameplay slices (180 combat/general, plus 2 room-only slices: `meld_into_stone` and `prayer_of_healing`) and 180 unavailable spell IDs. Later scoped reviews report their own fresh inventories below. Availability is not full rules certification. Raw class memberships and existing saves retain the full catalog.
 
 ## Status totals
 
 | Delivery status | Unique spells | Meaning |
 |---|---:|---|
-| recorded_slice | 141 | Reviewed dated evidence for a working gameplay slice; remaining limitations and full rules audit stay open. |
+| recorded_slice | 155 | Reviewed dated evidence for a working gameplay slice; remaining limitations and full rules audit stay open. |
+| room timed cast | 1 | Local-room timed cast slice (`prayer_of_healing`); full rules audit stays open. |
 | existing_checks_need_audit | 12 | Existing resolver/class-flow checks, but no reconciled complete spell audit. |
 | implemented_unverified | 0 | New implementation awaiting a valid Godot gameplay run. |
-| blocked | 9 | Known incomplete or unsupported behavior; production availability gate refuses before costs. |
+| blocked | 7 | Known incomplete or unsupported behavior; production availability gate refuses before costs. |
 | unimplemented_exposed | 0 | Known absent core effect still exposed to casting (should remain zero). |
-| needs_audit | 200 | Loaded/listed; production behavior and rules completeness not yet established. |
+| needs_audit | 187 | Loaded/listed; production behavior and rules completeness not yet established. |
 
 ## Scoped conversion review — 2026-10-21
 
@@ -45,17 +46,17 @@ The [current roadmap](../../roadmap.md) controls delivery. The historical [found
 | Persistent doors, containers and loose objects | 1 | bounded_version_verified |
 | Individual owned item copies and transactions | 1 | bounded_version_verified |
 | Campaign clock and exploration cast application | 1 | partial |
-| Components, focuses, tools, hands and usable supplies | 2 | planned |
-| Magic item copies, charges, attunement and curses | 2 | planned |
-| Shared lighting, sight, cover, senses and sensors | 2 | planned |
+| Components, focuses, tools, hands and usable supplies | 2 | partial |
+| Magic item copies, charges, attunement and curses | 2 | partial |
+| Shared lighting, sight, cover, senses and sensors | 2 | partial |
 | Complete condition consequences and removable sources | 2 | partial |
 | Creature/object targets, multiple areas and damage packets | 2 | partial |
-| Environmental operations and quantified food/water | 3 | planned |
+| Environmental operations and quantified food/water | 3 | partial |
 | Durable areas, barriers and boundary entry | 3 | partial |
 | Movement modes, elevation, falling and mounts | 3 | partial |
 | Owned creatures, commands and familiar abilities | 4 | partial |
 | Bodies, resurrection eligibility and reversible forms | 4 | partial |
-| Languages, recognition, attitudes and illusion discovery | 4 | planned |
+| Languages, recognition, attitudes and illusion discovery | 4 | partial |
 | Campaign knowledge and tracked communication | 5 | partial |
 | Known travel destinations and authored other spaces | 5 | planned |
 | Stored event subscriptions and exceptional outcomes | 5 | planned |
@@ -75,14 +76,14 @@ The Recorded slices column counts only `recorded_slice` status. Without recorded
 | Family | Total IDs | Recorded slices | Without recorded-slice status | Shared next work |
 |---|---:|---:|---:|---|
 | Timed effects, repeat saves and source tracking | 45 | 33 | 12 | The seven-spell source-owned batch, including the rays and Hold spells, is delivered as bounded slices. Reuse SpellEffects and SpellEncounterLifecycle for remaining spells; audit individual expiry, repeat-save and campaign-persistence gaps. |
-| Conditions, control and forced movement | 41 | 18 | 23 | Share eligible-target saves, condition consequences on both sides, repeat saves, damage breaks and constrained movement. Keep exceptional orders narrow. |
+| Conditions, control and forced movement | 41 | 19 | 22 | Share eligible-target saves, condition consequences on both sides, repeat saves, damage breaks and constrained movement. Keep exceptional orders narrow. |
 | Persistent areas, walls and triggered damage | 45 | 17 | 28 | The encounter-local zone lifetime, movement/turn triggers, trigger caps, terrain costs and concentration cleanup are delivered. Reuse CombatSpellZones, SpellZoneTerrain and SpellZoneConjurations; audit each remaining spell's geometry, triggers and lifetime before enabling it. |
 | Summons, companions and created combat entities | 17 | 2 | 15 | Find Familiar and Animate Dead have verified bounded Crown room/encounter slices. Created Undead retain existence after control expiry. Find Steed retains existing checks awaiting full audit. Animated objects and other created creatures remain open. Modern Conjure records remain in the area family. |
-| Light, visibility and detection | 27 | 13 | 14 | Obscuration, Invisibility, sense and detection slices now affect gameplay. Reuse their source-owned effects and SpellEncounterPerception; audit terrain line of sight, object visibility, missing sense outcomes and individual spell gaps. Light markers alone remain partial. |
-| Objects, inventory and environmental changes | 26 | 4 | 22 | Wave 1 ordinary rooms/objects/copies are the first implementation card. Finish their acceptance and campaign-time/exploration-casting foundations before separate Arcane Lock, Knock, Mage Hand and Mending integrations. Identify and Goodberry retain their recorded limits. |
-| Dialogue, illusions and belief | 18 | 1 | 17 | Reuse recipient/creature interaction, language, perception and explicit illusion outcomes. Store markers separately from actual belief or interaction effects. |
-| Campaign information and communication | 14 | 2 | 12 | Reuse the campaign clock and delivery ledger where suitable; add explicit information/recipient outcomes rather than success-only casts. |
-| Movement, terrain, travel and other spaces | 31 | 4 | 27 | Share movement modes and restrictions locally; keep campaign destinations, route validation and inter-plane travel separate from a combat teleport. |
+| Light, visibility and detection | 27 | 16 | 11 | Obscuration, Invisibility, sense and detection slices now affect gameplay. Reuse their source-owned effects and SpellEncounterPerception; audit terrain line of sight, object visibility, missing sense outcomes and individual spell gaps. Light markers alone remain partial. |
+| Objects, inventory and environmental changes | 26 | 8 | 18 | Wave 1 ordinary rooms/objects/copies are the first implementation card. Finish their acceptance and campaign-time/exploration-casting foundations before separate Arcane Lock, Knock, Mage Hand and Mending integrations. Identify and Goodberry retain their recorded limits. |
+| Dialogue, illusions and belief | 18 | 3 | 15 | Reuse recipient/creature interaction, language, perception and explicit illusion outcomes. Store markers separately from actual belief or interaction effects. |
+| Campaign information and communication | 14 | 5 | 9 | Reuse the campaign clock and delivery ledger where suitable; add explicit information/recipient outcomes rather than success-only casts. |
+| Movement, terrain, travel and other spaces | 31 | 5 | 26 | Share movement modes and restrictions locally; keep campaign destinations, route validation and inter-plane travel separate from a combat teleport. |
 | Death, bodies and transformations | 16 | 3 | 13 | Party corpse identity/time, willingness, preservation and bounded Revivify/Gentle Repose now have production paths. Other bodies, created-undeath integration and reversible forms remain open; retain original character identity. |
 | Wards, dispelling and restoring state | 9 | 6 | 3 | Share effect identity/source, eligible removal, immunity, spell-level checks and item attunement where modeled; distinguish condition removal from full curse resolution. |
 | Weapon-triggered and repeated attacks | 15 | 7 | 8 | Reuse confirmed-hit riders, action/reaction timing, slot scaling and condition cleanup; avoid casting a weapon buff as an immediate ordinary damage spell. |
@@ -113,7 +114,7 @@ Class names are actual runtime memberships; an empty list means the spell is out
 | `beacon_of_hope` | 3.0 | recorded_slice | slice available | cleric | Production selection covers any tracked party Character or combat monster within 30 feet, including an eligible downed Character. Targets gain Wisdom-save and Death Saving Throw Advantage, and covered healing paths maximize their dice through shared and combat healing handlers. Lasts up to one combat minute with Concentration cleanup. Campaign-time persistence, untracked creatures, material inventory enforcement and the full SRD clause audit remain open. |
 | `blade_ward` | 0.0 | recorded_slice | slice available | bard, sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `bless` | 1.0 | recorded_slice | slice available | cleric, paladin | Shared conversion reviewed against SRD 5.2.1: selected recipients, slot-scaled cap, priced Holy Symbol enforcement, concentration/source cleanup and attack/save bonuses including Death Saves. Existing combat and checkpoint boundaries apply; broader campaign readiness is not certified. |
-| `blur` | 2.0 | recorded_slice | slice available | sorcerer, wizard | Live combat verifies Disadvantage against the caster, with immunity for Blindsight and Truesight within range, plus one-minute Concentration cleanup. Combat terrain has no line-of-sight model; the full clause audit remains open. |
+| `blur` | 2.0 | recorded_slice | slice available | sorcerer, wizard | Live combat verifies Disadvantage against the caster, with immunity for Blindsight and Truesight within range, plus one-minute Concentration cleanup. Shared sight/obscuration rules now apply; the full clause audit remains open. |
 | `crusaders_mantle` | 3.0 | needs_audit | unavailable | paladin | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `death_ward` | 4.0 | recorded_slice | slice available | cleric, paladin | Production casting wards a tracked creature with an eight-hour source-owned effect. When damage after resistance and Temporary Hit Point absorption would reduce a living target to 0 Hit Points, the target remains at 1 Hit Point and the effect is consumed. Unused wards expire on the shared clock. The 2024 SRD text does not include the older instant-death exception; other non-damage death rules are outside this spell slice. Full clause audit remains open. |
 | `divine_favor` | 1.0 | recorded_slice | slice available | paladin | Production Paladin cast is a Bonus Action that spends one level-1 slot and gives the caster a source-owned one-minute effect. Every weapon hit adds a separately mitigated 1d4 Radiant packet, including critical hits. Recasting replaces the prior Divine Favor source. The implemented attack path covers combat weapon attacks; attacks outside combat and the full SRD clause audit remain open. |
@@ -126,7 +127,7 @@ Class names are actual runtime memberships; an empty list means the spell is out
 | `foresight` | 9.0 | needs_audit | unavailable | bard, druid, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `glibness` | 8.0 | needs_audit | unavailable | bard, warlock | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `guidance` | 0.0 | recorded_slice | slice available | cleric, druid | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
-| `haste` | 3.0 | recorded_slice | slice available | sorcerer, wizard | Shared batch 007: one willing creature within 30 feet gets +2 AC, double Speed, Advantage on DEX saves and a Haste action each turn for Dash, Disengage, Hide or Utilize (Concentration, 1 minute). When it ends (not at encounter cleanup) the target is Incapacitated with Speed 0 until the end of its next turn. The Haste action can't make its one attack yet. |
+| `haste` | 3.0 | recorded_slice | slice available | sorcerer, wizard | Shared batch 007 + CXM-13: one willing creature within 30 feet gets +2 AC, double Speed, Advantage on DEX saves and a Haste action each turn for Attack (one attack only), Dash, Disengage, Hide or Utilize (Concentration, 1 minute). When it ends (not at encounter cleanup) the target is Incapacitated with Speed 0 until the end of its next turn. Thrown net/binding Haste attacks still require the ordinary Action. |
 | `heroes_feast` | 6.0 | needs_audit | unavailable | bard, cleric, druid | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `heroism` | 1.0 | recorded_slice | slice available | bard, paladin | Production casting spends a Magic Action and slot to establish Concentration on one or more willing tracked party characters for up to one minute. Targets are immune to Frightened and at the start of each turn gain Temporary Hit Points equal to the caster's captured spellcasting ability modifier (without reducing a higher existing amount). Current SRD text leaves remaining Temporary Hit Points when the spell ends. Upcasting adds one party target per slot level. Campaign-time persistence, material inventory and the full SRD clause audit remain open. |
 | `hex` | 1.0 | recorded_slice | slice available | warlock | Shared conversion batch 005: a Bonus Action curse on a seen creature within 90 feet (Concentration, 1 hour; 4/8/24 hours at slots 2/3-4/5+). The caster's attack-roll hits add 1d6 Necrotic; the target has Disadvantage on checks (not saves) of the chosen ability. After the target drops, a Bonus Action moves the curse with the same ability. |
@@ -169,7 +170,7 @@ Class names are actual runtime memberships; an empty list means the spell is out
 | `confusion` | 4.0 | needs_audit | unavailable | bard, druid, sorcerer, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `contagion` | 5.0 | needs_audit | unavailable | cleric, druid | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `crown_of_madness` | 2.0 | needs_audit | unavailable | bard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
-| `dissonant_whispers` | 1.0 | needs_audit | unavailable | bard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
+| `dissonant_whispers` | 1.0 | recorded_slice | slice available | bard | Combat player and monster casting use the shared Wisdom save, Psychic damage and target-owned Reaction route. The safest represented route can provoke Opportunity Attacks. No legal retreat preserves the Reaction. |
 | `dominate_beast` | 4.0 | needs_audit | unavailable | druid, ranger, sorcerer | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `dominate_monster` | 8.0 | needs_audit | unavailable | bard, sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `dominate_person` | 5.0 | needs_audit | unavailable | bard, sorcerer, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
@@ -380,22 +381,22 @@ Class names are actual runtime memberships; an empty list means the spell is out
 |---|---:|---|---|---|---|
 | `astral_projection` | 9.0 | needs_audit | unavailable | cleric, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `banishment` | 4.0 | needs_audit | unavailable | cleric, paladin, sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
-| `blink` | 3.0 | recorded_slice | slice available | sorcerer, wizard | Shared batch 009: for 1 minute, a d6 at the end of each of the caster's combat turns; on 4-6 it is Ethereal until its next turn, so creatures elsewhere can't see, locate or target it. It returns to its space or the nearest open one. Area effects can still reach it, and the return space isn't chosen. |
+| `blink` | 3.0 | recorded_slice | slice available | sorcerer, wizard | The combat caster rolls d6 at turn end for one minute. On 4–6 it phases, then returns at its next turn or on expiry through visible legal placement within 10 feet, with a nearest-space fallback. |
 | `demiplane` | 8.0 | needs_audit | unavailable | sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `dimension_door` | 4.0 | needs_audit | unavailable | bard, sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `etherealness` | 7.0 | needs_audit | unavailable | bard, cleric, sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
-| `feather_fall` | 1.0 | recorded_slice | slice available | bard, sorcerer, wizard | Shared batch 009: offered as a Reaction when the caster or a creature they can see within 60 feet falls in a local-room fight; that creature lands without falling damage and the spell ends for it. One creature per cast; exploration falls and monsters pushed off ledges don't offer it. |
+| `feather_fall` | 1.0 | recorded_slice | slice available | bard, sorcerer, wizard | The combat fall prompt protects the triggering creature and pays once. Protection ends on landing. Step 29 owns multi-creature targeting and timed descent. |
 | `fly` | 3.0 | needs_audit | slice available | sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `freedom_of_movement` | 4.0 | existing_checks_need_audit | slice available | bard, cleric, druid, ranger | Bounded movement slice: a production cast grants the target a Swim Speed equal to its Speed and ignores modeled Difficult Terrain in combat and local-room movement for one hour. Characters with the spell also resist spell-sourced Paralyzed and Restrained conditions. Other magical Speed reductions, escape from nonmagical restraints, non-Character targets, and a full clause audit remain open. |
-| `gaseous_form` | 3.0 | recorded_slice | slice available | sorcerer, warlock, wizard | Shared batch 009: a willing creature within reach (+1 per slot above 3) becomes mist under Concentration (1 hour): only a hovering 10-foot Fly Speed, Resistance to Bludgeoning/Piercing/Slashing, Prone immunity, Advantage on STR/DEX/CON saves, and no attacks or spells. It ends at 0 HP. Sharing spaces, narrow gaps and the Magic action to end it aren't represented. |
+| `gaseous_form` | 3.0 | recorded_slice | slice available | sorcerer, warlock, wizard | The form can share creature spaces, cross represented narrow openings and fly over liquids with clearance. Object manipulation, attacks and spells are blocked. A Magic action can end the form and restore legal solid placement. |
 | `gate` | 9.0 | needs_audit | unavailable | cleric, sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
-| `jump` | 1.0 | recorded_slice | slice available | druid, ranger, sorcerer, wizard | Production picker and level-2 two-target cast are verified. Once per turn, a character can leap up to six horizontal hexes for two movement points when walking cannot reach the landing; intermediate impassable hexes can be crossed and opportunity attacks still resolve. The map has no elevation, and there is no explicit option to spend the leap when walking is already sufficient. Material component inventory enforcement remains open. |
+| `jump` | 1.0 | recorded_slice | slice available | druid, ranger, sorcerer, wizard | An active recipient chooses Jump spell in the combat move picker. A legal leap costs 10 feet once on each recipient turn and can cover up to 30 feet. Solid crossings and occupied landings refuse before payment. Upcast recipients retain their existing independent grants. |
 | `leomunds_tiny_hut` | 3.0 | needs_audit | unavailable | bard, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
-| `levitate` | 2.0 | needs_audit | slice available | sorcerer, wizard | Behavior audit: no levitation/movement payload or dedicated production handler. |
+| `levitate` | 2.0 | needs_audit | slice available | sorcerer, wizard | Represented local-room casting and bounded vertical movement. When the effect ends the target lands gently. |
 | `magnificent_mansion` | 7.0 | needs_audit | unavailable | bard, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `maze` | 8.0 | needs_audit | unavailable | wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
-| `meld_into_stone` | 3.0 | needs_audit | unavailable | cleric, druid, ranger | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
-| `misty_step` | 2.0 | existing_checks_need_audit | slice available | sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
+| `meld_into_stone` | 3.0 | recorded_slice | room slice available | cleric, druid, ranger | Room-only cast into a live reachable stone object with authored volume. Actual entry, blocked voluntary exit and damage on forced expulsion use the room placement host. |
+| `misty_step` | 2.0 | existing_checks_need_audit | slice available | sorcerer, warlock, wizard | The shared teleport effect checks sight, range and legal arrival in combat and represented rooms. Cancel and illegal destinations preserve payment. |
 | `plane_shift` | 7.0 | needs_audit | unavailable | cleric, druid, sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `private_sanctum` | 4.0 | needs_audit | unavailable | wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `reverse_gravity` | 7.0 | needs_audit | unavailable | druid, sorcerer, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
@@ -504,7 +505,7 @@ Class names are actual runtime memberships; an empty list means the spell is out
 | `harm` | 6.0 | needs_audit | unavailable | cleric | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `heal` | 6.0 | recorded_slice | slice available | cleric, druid | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `healing_word` | 1.0 | recorded_slice | slice available | bard, cleric, druid | Shared Healing Word now matches the SRD Bonus Action, 60-foot range, healing, upcast and unrestricted creature eligibility. Real casting healed an ally; Construct and Undead eligibility is checked. Class healing benefits, healing suppression and the full clause audit remain open. |
-| `hellish_rebuke` | 1.0 | recorded_slice | slice available | warlock | Shared batch 008: offered as a Reaction when a creature the caster can see within 60 feet damages them with a weapon attack or a spell in combat; that creature makes a DEX save for 2d10 Fire (half on success, +1d10 per slot above 1). Damage from zones, riders or other routes doesn't offer it yet. |
+| `hellish_rebuke` | 1.0 | recorded_slice | slice available | warlock | Shared batch 008: offered after qualifying weapon, spell or initial area damage from a visible creature within 60 feet in combat. The source makes a DEX save for 2d10 Fire (half on success, +1d10 per slot above 1). Later persistent-zone ticks remain outside the verified path. |
 | `ice_knife` | 1.0 | recorded_slice | slice available | druid, sorcerer, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `ice_storm` | 4.0 | needs_audit | unavailable | druid, sorcerer, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `inflict_wounds` | 1.0 | recorded_slice | slice available | cleric | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
@@ -519,7 +520,7 @@ Class names are actual runtime memberships; an empty list means the spell is out
 | `poison_spray` | 0.0 | recorded_slice | slice available | druid, sorcerer, warlock, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `power_word_heal` | 9.0 | recorded_slice | slice available | bard, cleric | Bard live acceptance verifies two chosen creatures, a downed ally, full HP recovery, optional Reaction standing and one slot/action cost. Dead/disintegrated party targets are refused; sight handles Invisible only, without terrain occlusion. Full clause audit remains open. |
 | `power_word_kill` | 9.0 | recorded_slice | slice available | bard, sorcerer, warlock, wizard | Bard live acceptance verifies two chosen creatures at the HP threshold and one slot/action cost; focused checks verify outright party death, bypassing death saves. Above-threshold damage uses the existing resolver. Full clause/visibility audit remains open. |
-| `prayer_of_healing` | 2.0 | needs_audit | unavailable | cleric, paladin | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
+| `prayer_of_healing` | 2.0 | room timed cast | local rooms | cleric, paladin | 600 seconds, continuous 30-foot range, 2d8 plus upcast dice, Short Rest benefits and Hit Dice, recipient Long Rest lock. |
 | `prismatic_spray` | 7.0 | needs_audit | unavailable | bard, sorcerer, wizard | Full per-spell rules audit remains open; do not infer completeness from fields or check totals. |
 | `ray_of_frost` | 0.0 | recorded_slice | slice available | sorcerer, wizard | 60-foot range (12 five-foot hexes) is corrected. Visibility and full clause audit remain open. |
 | `sacred_flame` | 0.0 | recorded_slice | slice available | cleric | No cover model to exercise the cover exception. |

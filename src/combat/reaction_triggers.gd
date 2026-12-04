@@ -16,7 +16,7 @@ class_name ReactionTriggers
 extends RefCounted
 
 ## Batch 009: on_creature_falls — the reactor or a creature it can see falls (Feather Fall).
-const EVENTS := ["on_attacked", "on_hit_by_attack", "on_damaged_by_creature", "on_hit_with_attack", "on_creature_falls"]
+const EVENTS := ["on_attacked", "on_hit_by_attack", "on_damaged_by_creature", "on_hit_with_attack", "on_creature_falls", "on_observed_cast"]
 const KEYS := ["event", "range_feet", "requires_sight"]
 ## The S-104 switch window each mode trigger fires through (switch_events).
 const MODE_WINDOW_EVENTS := {"on_hit_with_attack": "hit"}
@@ -73,7 +73,7 @@ static func filter_reason(reactor: Character, trigger: Variant, event: Dictionar
 	if event.get("reactor") != reactor or str(trigger.get("event", "")) != str(event.get("kind", "")): return "wrong_event"
 	if not bool(event.get("open", false)): return "stale"
 	if reactor == null or not reactor.is_alive or CombatAction.is_incapacitated(reactor): return "incapacitated"
-	if not reactor.reaction_available: return "reaction_used"
+	if not reactor.reaction_available or CombatAction.has_marker(reactor, "no_reactions"): return "reaction_used"
 	if trigger.has("range_feet") and (int(event.get("distance_feet", -1)) < 0 or int(event.distance_feet) > int(trigger.range_feet)): return "out_of_range"
 	if bool(trigger.get("requires_sight", false)) and not bool(event.get("source_visible", false)): return "unseen"
 	return ""
@@ -84,7 +84,7 @@ static func offers(reactor: Character, event: Dictionary) -> Array[Dictionary]:
 	if reactor == null: return out
 	for spell_id in SpellPermissionRules.spell_ids(reactor):
 		var spell := DataLoader.get_spell(spell_id)
-		if str(spell.get("casting_time", "")) != "reaction" or not spell.has("reaction_trigger"): continue
+		if str(spell.get("casting_time", "")) != "reaction" or not spell.has("reaction_trigger") or not SpellSupport.is_available(spell): continue
 		if not filter_reason(reactor, spell.reaction_trigger, event).is_empty(): continue
 		if not target_error(reactor, spell, event).is_empty(): continue
 		if SpellPermissionRules.payment_choices(reactor, spell_id).is_empty(): continue

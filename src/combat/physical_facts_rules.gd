@@ -340,6 +340,8 @@ static func evaluate_physical_eligibility(target, filter: Dictionary) -> Diction
 # =========================================================================
 
 static func get_plane(entity_or_context, fallback_context: Dictionary = {}) -> String:
+	if (entity_or_context is Character or entity_or_context is Dictionary) and CombatAction.has_condition(entity_or_context, "ethereal"):
+		return "ethereal"
 	if entity_or_context == null:
 		return str(fallback_context.get("plane", DEFAULT_PLANE)).to_lower().strip_edges()
 	if entity_or_context is Character:
@@ -544,7 +546,7 @@ static func is_space_available(grid: HexGrid, position: Vector2i, size: String =
 			occupants.append(occupant)
 
 	for occ in occupants:
-		if occ != null:
+		if occ != null and not CombatAction.has_condition(occ, "ethereal") and get_plane(occ, context) == plane:
 			var occ_name: String = occ.character_name if occ is Character else str(occ.get("name", "Creature"))
 			return {
 				"available": false,

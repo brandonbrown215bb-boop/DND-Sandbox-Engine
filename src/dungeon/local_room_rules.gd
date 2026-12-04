@@ -4,6 +4,7 @@ extends RefCounted
 
 ## Lines a Magic Mouth object just spoke; the room view reads and clears them.
 static var spoken_messages: Array[String] = []
+const OBJECT_TOUCH_ACTIONS := ["open", "close", "lock", "unlock", "pick_lock", "pry", "seal", "force_open", "break_open", "bar", "unbar", "jam", "unjam", "close_unheld", "take", "put"]
 
 static func coord(value: Array) -> Vector2i:
 	return Vector2i(int(value[0]), int(value[1]))
@@ -129,17 +130,42 @@ static func altitude_feet(state: Dictionary, character_id: String) -> int:
 	return int(state.get("party_altitudes", {}).get(character_id, floor_feet))
 
 
+static func _has_levitate(actor) -> bool:
+	if actor is Character:
+		if SourceBenefitRules.has_movement_mode(actor, "levitate"):
+			return true
+		return (actor.character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("levitate")) and SpellEffects.has_spell(actor, "levitate")
+	return SpellEffects.has_spell(actor, "levitate")
+
+
+static func _has_water_walk(character: Character) -> bool:
+	if character == null:
+		return false
+	if SourceBenefitRules.has_movement_mode(character, "water_walk"):
+		return true
+	return (character.character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("water_walk")) and SpellEffects.has_spell(character, "water_walk")
+
+
+static func _ignores_difficult_terrain(character: Character) -> bool:
+	if character == null:
+		return false
+	if SourceBenefitRules.ignores_difficult_terrain(character):
+		return true
+	return (character.character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("freedom_of_movement")) and SpellEffects.has_spell(character, "freedom_of_movement")
+
+
 static func movement_speed_feet(character: Character, mode: String) -> int:
 	if character == null:
 		return 0
 	if mode == "levitate":
-		if not SpellEffects.has_spell(character, "levitate"):
+		if not _has_levitate(character):
 			return 0
 		var climb_speed := character.movement_speed_feet("climb")
 		return climb_speed if climb_speed > 0 else character.movement_speed_feet("walk")
 	var steed_state := PaladinRules.find_steed_state(character)
 	if steed_state.is_empty() or not bool(steed_state.get("mounted", false)):
-		return character.movement_speed_feet(mode)
+		var speed := character.movement_speed_feet(mode)
+		return character.movement_speed_feet("walk") if mode == "swim" and speed == 0 else speed
 	if mode == "walk":
 		return int(steed_state.get("speed_feet", 0))
 	if mode == "fly":
@@ -252,7 +278,7 @@ static func change_flight_altitude(state: Dictionary, character: Character, delt
 
 static func change_levitation_altitude(state: Dictionary, character: Character, delta_feet: int) -> Dictionary:
 	if character != null and ContainmentRules.involved(state, "character", character.character_id): return failure("Internal occupants and occupied containers require release before changing location.")
-	if character == null or not character.is_alive or CombatAction.is_incapacitated(character) or not SpellEffects.has_spell(character, "levitate"):
+	if character == null or not character.is_alive or CombatAction.is_incapacitated(character) or not _has_levitate(character):
 		return failure("Levitate is not active on this character.")
 	if delta_feet == 0 or abs(delta_feet) > 20 or delta_feet % 5 != 0:
 		return failure("Levitate changes altitude by at most 20 feet in five-foot steps.")
@@ -272,34 +298,70 @@ static func reconcile_flight_altitudes(state: Dictionary, characters: Array) -> 
 	var messages: Array[String] = []
 	_ensure_party_altitudes(state)
 	for character in characters:
-		if character == null or not character.is_alive or character.movement_speed_feet("fly") > 0 or SpellEffects.has_spell(character, "levitate"):
-			continue
-		var steed_state := PaladinRules.find_steed_state(character)
-		if bool(steed_state.get("mounted", false)) and int(steed_state.get("fly_speed_feet", 0)) > 0 and int(steed_state.get("current_hp", 0)) > 0:
-			continue
+		if character == null or not character.is_alive or not ContainmentRules.relation(state, "character", character.character_id).is_empty(): continue
+		var returning: bool = character.feature_uses.has("gas_return_pending") and not CombatAction.has_marker(character, "gaseous_movement")
+		if not returning and can_stay_aloft(character): continue
 		var position_value: Variant = state.get("party_positions", {}).get(character.character_id, null)
 		if not position_value is Array:
 			continue
-		var floor_feet := elevation_feet(state, coord(position_value))
+		var here := coord(position_value)
 		var altitude := altitude_feet(state, character.character_id)
-		var drop_feet := altitude - floor_feet
-		if str(state.get("party_altitude_modes", {}).get(character.character_id, "ground")) == "levitate":
-			state["party_altitudes"][character.character_id] = floor_feet
-			state["party_altitude_modes"][character.character_id] = "ground"
+		var gentle: bool = state.party_altitude_modes.get(character.character_id) == "levitate"
+		if altitude <= elevation_feet(state, here) and not gentle and not returning:
+			state.party_altitude_modes[character.character_id] = "ground"
+			continue
+		var placement := ContainmentRules.placement_state(state, characters, character)
+		var landing = PlacementRules.nearest(placement, here, PhysicalFactsRules.get_size(character), placement.reserved, {"ignore_entity": character, "max_landing_floor": altitude})
+		placement._placement_grid.free()
+		if landing == null: continue
+		character.feature_uses.erase("gas_return_pending")
+		if returning and landing == here and can_stay_aloft(character): continue
+		var floor_feet := elevation_feet(state, landing)
+		state.party_positions[character.character_id] = [landing.x, landing.y]
+		state.party_altitudes[character.character_id] = floor_feet
+		state.party_altitude_modes[character.character_id] = "ground"
+		if gentle:
 			messages.append("%s floats gently down as Levitate ends." % character.character_name)
-			continue
-		if drop_feet <= 0:
-			state["party_altitudes"][character.character_id] = floor_feet
-			state["party_altitude_modes"][character.character_id] = "ground"
-			continue
-		var damage := 0
-		for _die in fall_dice_for_drop(drop_feet):
-			damage += Dice.roll(6, character)
-		state["party_altitudes"][character.character_id] = floor_feet
-		if damage > 0:
-			character.take_damage(damage)
-		messages.append("%s falls %d feet and takes %d damage as its flying magic ends." % [character.character_name, drop_feet, damage])
+		else:
+			var drop := maxi(0, altitude - floor_feet)
+			if returning and drop == 0:
+				if landing != here: messages.append("%s returns to solid form in the nearest legal space." % character.character_name)
+				continue
+			var damage := apply_falling_damage(character, drop)
+			messages.append("%s falls %d feet and takes %d damage as its flying magic ends." % [character.character_name, drop, damage])
+
 	return messages
+
+
+static func can_stay_aloft(actor) -> bool:
+	if actor is Character:
+		if _has_levitate(actor): return true
+		var steed := PaladinRules.find_steed_state(actor)
+		if bool(steed.get("mounted", false)) and int(steed.get("fly_speed_feet", 0)) > 0 and int(steed.get("current_hp", 0)) > 0: return true
+	var has_fly: bool = actor.movement_speed_feet("fly") > 0 if actor is Character else int(actor.get("fly_speed_feet", 0)) > 0
+	if PhysicalFactsRules.has_hover(actor):
+		return has_fly or CombatAction.has_marker(actor, "gaseous_movement")
+	return has_fly and not CombatAction.is_speed_zero(actor) and not CombatAction.is_incapacitated(actor) and not CombatAction.has_condition(actor, "prone")
+
+
+static func finish_protected_landing(actor) -> void:
+	for source in SpellEffects.records(actor).keys():
+		if "feather_falling" in SpellEffects.records(actor)[source].get("conditions", []):
+			SpellEffects.remove(actor, str(source), "landed")
+
+
+static func apply_falling_damage(actor, drop_feet: int) -> int:
+	if CombatAction.has_marker(actor, "no_fall_damage"):
+		finish_protected_landing(actor)
+		return 0
+	var raw := 0
+	for _die in fall_dice_for_drop(drop_feet):
+		raw += Dice.roll(6, actor if actor is Character else null)
+	if raw == 0: return 0
+	var result := CombatAction.resolve_damage(actor, raw, "bludgeoning")
+	var damage := int(result.get("resolved", raw))
+	if damage > 0: CombatAction.apply_condition(actor, "prone", 999)
+	return damage
 
 
 static func fall_dice_for_drop(drop_feet: int) -> int:
@@ -317,7 +379,43 @@ static func surface_at(state: Dictionary, position: Vector2i) -> String:
 static func requires_surface_traversal(surface: String) -> bool:
 	return surface in ["water", "acid", "mud", "snow", "quicksand", "lava"]
 
-static func move(state: Dictionary, character: Character, destination: Vector2i, grid: HexGrid, mode: String = "walk", party: Array = []) -> Dictionary:
+## An opening is authored on the actual obstacle. Every live blocker at the
+## cell must have an opening, and independent walls and liquids still apply.
+static func has_gas_opening(state: Dictionary, grid: HexGrid, position: Vector2i) -> bool:
+	if not grid.has_tile(position) or state.get("walls", []).any(func(cell): return coord(cell) == position): return false
+	var blockers := CombatObjectRules.all_at(grid, position)
+	for object in state.get("objects", []):
+		if coord(object.position) == position and object not in blockers: blockers.append(object)
+	blockers = blockers.filter(func(o): return not o.get("removed", false) and int(o.get("hp", 1)) > 0 and (o.get("fixed", false) or o.get("blocks_movement", false) or o.get("kind") == "barrier" or (o.get("kind") == "door" and not o.get("open", false))))
+	return not blockers.is_empty() and blockers.all(func(o): return o.get("narrow_gap", false) == true)
+
+
+static func end_gaseous_form(actor: Character) -> Dictionary:
+	if actor == null or not actor.is_alive or CombatAction.is_incapacitated(actor):
+		return failure("That character cannot take a Magic action.")
+	for source in SpellEffects.records(actor).keys():
+		if SpellEffects.has_grant(actor, str(source), "gaseous"):
+			SpellEffects.remove(actor, str(source), "voluntary_end")
+			return {"success": true, "seconds": 6, "message": "%s returns to solid form." % actor.character_name}
+	return failure("That character is already solid.")
+
+
+static func gas_can_cross(state: Dictionary, grid: HexGrid, position: Vector2i, altitude: int) -> bool:
+	if not grid.has_tile(position): return false
+	var floor_feet := elevation_feet(state, position)
+	var surface := surface_at(state, position)
+	if state.is_empty(): surface = str(grid.tiles[position].custom_properties.get("surface", "water" if grid.tiles[position].terrain == HexTile.TerrainType.WATER else "ground"))
+	if surface in ["water", "acid", "lava", "quicksand"] and altitude <= floor_feet: return false
+	if altitude < floor_feet or altitude + 5 > ceiling_feet(state, position): return false
+	if has_gas_opening(state, grid, position): return true
+	for object in state.get("objects", []) + CombatObjectRules.all_at(grid, position):
+		var object_hex: Vector2i = coord(object.position) if object.has("position") else object.get("hex_position", position)
+		if object_hex != position or object.get("removed", false) or int(object.get("hp", 1)) <= 0: continue
+		if object.get("fixed", false) or object.get("blocks_movement", false): return false
+	return grid.is_hex_passable(position) and passable(state, position) if not state.is_empty() else grid.is_hex_passable(position)
+
+
+static func move(state: Dictionary, character: Character, destination: Vector2i, grid: HexGrid, mode: String = "walk", party: Array = [], slow: bool = false) -> Dictionary:
 	if character != null and not ContainmentRules.relation(state, "character", character.character_id).is_empty(): return failure("Internal occupants cannot move independently.")
 	if character == null or not character.is_alive or CombatAction.is_speed_zero(character): return failure("That character cannot move.")
 	var projected := character.has_meta("projected_item_id")
@@ -327,6 +425,7 @@ static func move(state: Dictionary, character: Character, destination: Vector2i,
 	var altitudes: Dictionary = {} if projected else state.get_or_add("party_altitudes", {})
 	var altitude_modes: Dictionary = {} if projected else state.get_or_add("party_altitude_modes", {})
 	var available_speed := movement_speed_feet(character, mode)
+	var gas := CombatAction.has_marker(character, "gaseous_movement")
 	if mode not in ["walk", "climb", "swim", "fly", "levitate"] or available_speed <= 0: return failure("That movement mode is unavailable.")
 	_ensure_party_altitudes(state)
 	LocalRoomAreas.expire(state, int(GameManager.campaign_elapsed_seconds))
@@ -340,17 +439,20 @@ static func move(state: Dictionary, character: Character, destination: Vector2i,
 			return failure("Push or pull against a wall, fixed object, or ceiling within reach before moving while levitating.")
 	elif mode != "fly" and altitude > elevation_feet(state, origin):
 		return failure("Descend to the floor before moving with this mode.")
-	if not passable(state, destination) and not (mode == "fly" and has_wall(state, destination)): return failure("The way is blocked.")
-	for id in state["party_positions"]:
-		if id != character.character_id and ContainmentRules.relation(state, "character", str(id)).is_empty() and coord(state["party_positions"][id]) == destination: return failure("That space is occupied.")
-	for member in party:
-		if member != null and not PaladinRules.find_steed_state(member).is_empty() and not PaladinRules.find_steed_is_mounted(member) and find_steed_position(state, member, party) == destination:
-			return failure("That space is occupied by a bonded steed.")
-	for member in party:
-		if FamiliarRules.position(member, str(state.get("id", ""))) == destination:
-			return failure("That space is occupied by a familiar.")
+	if gas and (has_gas_opening(state, grid, destination) or not gas_can_cross(state, grid, destination, altitude)): return failure("The mist cannot end its move there.")
+	if not gas and not passable(state, destination) and not (mode == "fly" and has_wall(state, destination)): return failure("The way is blocked.")
+	if not gas:
+		for id in state["party_positions"]:
+			if id != character.character_id and ContainmentRules.relation(state, "character", str(id)).is_empty() and coord(state["party_positions"][id]) == destination: return failure("That space is occupied.")
+		for member in party:
+			if member != null and not PaladinRules.find_steed_state(member).is_empty() and not PaladinRules.find_steed_is_mounted(member) and find_steed_position(state, member, party) == destination:
+				return failure("That space is occupied by a bonded steed.")
+		for member in party:
+			if FamiliarRules.position(member, str(state.get("id", ""))) == destination:
+				return failure("That space is occupied by a familiar.")
 	var can_enter := func(position: Vector2i) -> bool:
 		if not grid.has_tile(position): return false
+		if gas: return gas_can_cross(state, grid, position, altitude)
 		for created_id in state.get("created_actor_positions", {}):
 			if created_id != character.character_id and coord(state.created_actor_positions[created_id]) == position: return false
 		if projected:
@@ -369,11 +471,13 @@ static func move(state: Dictionary, character: Character, destination: Vector2i,
 			return false
 		var surface := surface_at(state, position)
 		if requires_surface_traversal(surface):
-			return mode == "fly" or (surface == "water" and mode == "swim") or (mode == "walk" and SpellEffects.has_spell(character, "water_walk"))
+			return mode == "fly" or (surface == "water" and mode == "swim") or (mode == "walk" and _has_water_walk(character))
 		return grid.is_hex_passable(position)
 	var movement_cost := func(position: Vector2i) -> float:
-		var ignores_difficult_terrain := SpellEffects.has_spell(character, "freedom_of_movement")
+		var ignores_difficult_terrain := _ignores_difficult_terrain(character)
 		var cost := 1.0 if requires_surface_traversal(surface_at(state, position)) else maxf(1.0, grid.get_hex_cost(position, ignores_difficult_terrain))
+		if mode == "swim" and surface_at(state, position) == "water" and character.movement_speed_feet("swim") <= 0:
+			cost += 1.0
 		if mode == "levitate" and character.movement_speed_feet("climb") <= 0:
 			cost += 1.0
 		if not ignores_difficult_terrain:
@@ -381,6 +485,7 @@ static func move(state: Dictionary, character: Character, destination: Vector2i,
 			if area_is_difficult:
 				cost *= 2.0
 		return cost
+	if slow: available_speed = floori(available_speed / 2.0)
 	var path := HexUtils.find_path(origin, destination, can_enter, movement_cost)
 	if path.size() < 2: return failure("Choose a reachable space within Speed.")
 	var fear_candidates: Array = []
@@ -405,9 +510,11 @@ static func move(state: Dictionary, character: Character, destination: Vector2i,
 		altitudes[character.character_id] = elevation_feet(state, destination)
 		altitude_modes[character.character_id] = "ground"
 	var entered: Array[Dictionary] = []
+	var ward_alerts: Array[Dictionary] = []
 	var spike_growth_outcomes: Array[Dictionary] = []
 	var heat_outcomes: Array[Dictionary] = []
 	var spatial_outcomes: Array[Dictionary] = []
+	var trap_outcomes: Array[Dictionary] = []
 	var actual_cost_feet := 0
 	for step in range(1, path.size()):
 		var step_position: Vector2i = path[step]
@@ -418,26 +525,30 @@ static func move(state: Dictionary, character: Character, destination: Vector2i,
 		if mode == "climb" and has_wall(state, step_position): actual_cost_feet += wall_height_feet(state, step_position)
 		positions[character.character_id] = [step_position.x, step_position.y]
 		altitudes[character.character_id] = step_altitude
+		BreathRules.sync(character, BreathRules.room_medium(state, character))
+		RoomTimedCast.observe(state)
+		trap_outcomes.append_array(PositionedTrapRules.enter(state, character, step_position, step_altitude))
+		if character.current_hp <= 0: break
 		if PaladinRules.find_steed_is_mounted(character):
 			PaladinRules.set_find_steed_room_position(character, str(state.get("id", "")), step_position)
 		if mode not in ["fly", "levitate"] and height_change <= -10:
-			var step_fall_damage := 0
-			for _die in fall_dice_for_drop(-height_change): step_fall_damage += Dice.roll(6, character)
-			fall_damage += step_fall_damage
-			character.take_damage(step_fall_damage)
+			fall_damage += apply_falling_damage(character, -height_change)
 			if not character.is_alive: break
 		var heat := resolve_surface_heat(state, character, step_position, step_altitude)
 		if not heat.is_empty(): heat_outcomes.append(heat)
 		if not character.is_alive: break
+		spoken_messages.append_array(ObjectMarkRules.room_approach(state, grid, character, path[step - 1], step_position))
 		LocalRoomAreas.leave(state, character, path[step - 1], step_position)
-		var step_areas := LocalRoomAreas.enter(state, character.character_id, path[step - 1], step_position, int(GameManager.campaign_elapsed_seconds), PhysicalFactsRules.get_plane(character, {"plane": PhysicalFactsRules.get_plane(state)}), LocalRoomAreas.next_movement_event(state))
+		var step_areas := LocalRoomAreas.enter(state, character.character_id, path[step - 1], step_position, int(GameManager.campaign_elapsed_seconds), PhysicalFactsRules.get_plane(character, {"plane": PhysicalFactsRules.get_plane(state)}), LocalRoomAreas.next_movement_event(state), {}, "movement", "", step_altitude, slow)
+		ward_alerts.append_array(LocalRoomAreas.deliver_alarms(state, step_areas, party, grid))
+		ward_alerts.append_array(LocalRoomAreas.active_bells(state, party, grid))
 		# Declared hazards settle at the actual step so a lethal entry stops the route.
 		for area in step_areas:
 			if area.has("trigger_policies"):
 				var outcome := _resolve_aftermath_entry(area, character)
 				if not outcome.is_empty(): spatial_outcomes.append(outcome)
 			else: entered.append(area)
-		if not character.is_alive: break
+		if not character.is_alive or CombatAction.is_speed_zero(character) or character.has_condition("prone"): break
 		for area in state.get("areas", []):
 			if not area is Dictionary or area.has("trigger_policies") or str(area.get("spell_id", "")) != "spike_growth" or not LocalRoomAreas.contains(area, step_position):
 				continue
@@ -454,8 +565,7 @@ static func move(state: Dictionary, character: Character, destination: Vector2i,
 	if fall_damage > 0: message += " Falls and takes %d damage." % fall_damage
 	if not entered.is_empty():
 		message += " Crosses %s." % ", ".join(entered.map(func(area): return str(area.get("spell_id", "an area")).replace("_", " ")))
-		message += _alarm_alert_text(entered)
-	return {"success": true, "seconds": 6, "message": message, "entered_areas": entered, "spike_growth_outcomes": spike_growth_outcomes, "heat_outcomes": heat_outcomes, "spatial_outcomes": spatial_outcomes, "movement_cost_feet": movement_cost_feet, "fall_damage": fall_damage}
+	return {"success": true, "seconds": 6, "message": message, "entered_areas": entered, "ward_alerts": ward_alerts, "trap_outcomes": trap_outcomes, "spike_growth_outcomes": spike_growth_outcomes, "heat_outcomes": heat_outcomes, "spatial_outcomes": spatial_outcomes, "movement_cost_feet": movement_cost_feet, "fall_damage": fall_damage}
 
 
 ## Authored heat is separate from surface traversal: Water Walk doesn't
@@ -553,16 +663,17 @@ static func end_local_turn(state: Dictionary, character: Character) -> Dictionar
 	var clocks := LocalRoomAreas.turn_clocks(state)
 	var position := coord(state["party_positions"][character.character_id])
 	var plane := PhysicalFactsRules.get_plane(character, {"plane": PhysicalFactsRules.get_plane(state)})
-	outcomes.append_array(resolve_area_entries(LocalRoomAreas.turn_event(state, character.character_id, position, "end_turn", clocks, plane), character))
+	outcomes.append_array(resolve_area_entries(LocalRoomAreas.turn_event(state, character.character_id, position, "end_turn", clocks, plane, "", altitude_feet(state, character.character_id)), character))
 	# Exploration has an explicit End Turn control. Movement/campaign seconds do not reset it.
 	state["area_turn_serial"] = int(state.get("area_turn_serial", 0)) + 1
 	var actors: Dictionary = state.get("area_actor_turns", {})
 	actors[character.character_id] = "room:%s:%d" % [state.get("id", ""), state.area_turn_serial]
 	state["area_actor_turns"] = actors
+	GroundHazardRules.start_turn(character)
 	outcomes.append_array(resolve_area_entries(LocalRoomAreas.turn_event(state, character.character_id, position, "start_turn", {}, plane), character))
 	var heat := resolve_surface_heat(state, character, coord(state["party_positions"][character.character_id]), altitude_feet(state, character.character_id))
 	if not heat.is_empty(): outcomes.append(heat)
-	return {"success": true, "seconds": 6, "message": "%s ends a turn." % character.character_name, "end_turn_outcomes": outcomes}
+	return {"success": true, "seconds": 6, "message": "%s ends a turn." % character.character_name, "end_turn_outcomes": outcomes, "breath_turn_end": true}
 
 
 static func advance_burning_objects(state: Dictionary, now_seconds: int) -> Array[String]:
@@ -677,12 +788,14 @@ static func _resolve_local_moonbeam_save(area: Dictionary, character: Character)
 	var damage_formula := str(area.get("damage_formula", "2d10"))
 	var rolled_damage := Dice.parse_dice_string(damage_formula, {}, character)
 	var damage_to_apply := rolled_damage if failed else int(floor(float(rolled_damage) / 2.0))
+	var was_shaped := ActorProjectionRules.is_shape_shifted(character)
 	var damage := CombatAction.resolve_damage(character, damage_to_apply, "radiant")
 	var reverted := false
 	var source_id := str(area.get("concentration_source_id", ""))
-	if failed and DruidRules.is_shaped(character):
-		reverted = DruidRules.revert(character)
-		if reverted and not source_id.is_empty():
+	if failed and was_shaped:
+		ActorProjectionRules.end_shape(character)
+		reverted = true
+		if not source_id.is_empty():
 			CombatAction.apply_condition(character, "moonbeam_shape_lock", 99, "%s:shape_lock" % source_id)
 	return {"spell_id": "moonbeam", "save_total": int(save.get("total", 0)), "save_dc": dc, "saved": not failed, "damage": int(damage.get("resolved", 0)), "damage_formula": damage_formula, "shape_reverted": reverted}
 
@@ -807,9 +920,15 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 	if ContainmentRules.involved(state, "object", id) or (character != null and not ContainmentRules.relation(state, "character", character.character_id).is_empty()): return failure("Internal interaction and occupied container changes require release support.")
 	var object := get_object(state, id, character)
 	if object.is_empty() or bool(object.get("removed", false)): return failure("Object is no longer here.")
-	if character == null or not character.is_alive or CombatAction.is_incapacitated(character): return failure("That character cannot interact.")
+	if character == null or not character.is_alive or CombatAction.is_incapacitated(character) or CombatAction.has_marker(character, "gaseous_movement"): return failure("That character cannot interact.")
 	var origin: Vector2i = check_context.get("actor_position", coord(state.get("party_positions", {}).get(character.character_id, [-999, -999])))
 	if HexUtils.get_distance(origin, coord(object["position"])) > 1: return failure("Move next to the object first.")
+	if str(object.get("kind", "")) == "trap":
+		if PhysicalFactsRules.get_plane(object, state) != PhysicalFactsRules.get_plane(character, state) or absi(altitude_feet(state, character.character_id) - elevation_feet(state, coord(object.position))) > 5:
+			return failure("Move within reach of the trap.")
+		if action == "disarm_trap": return PositionedTrapRules.disarm(object, character, instance_id, check_context)
+		if action == "inspect": return {"success": true, "message": "%s (%s)." % [object.name, object.get("trap_state", "armed")]}
+		return failure("Use the trap's own interaction.")
 	spoken_messages.append_array(ObjectMarkRules.take_messages(object)) # Magic Mouth: touching the object sets it off.
 	if action == "strike":
 		var weapon := DataLoader.get_item(character.inventory.get_weapon())
@@ -827,12 +946,18 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 		if result.has("whole_damage_request"):
 			return {"success": true, "pending": true, "room_strike": {"object": object, "weapon": weapon, "actor": character, "attack": result}}
 		return finish_strike(object, weapon, character, result)
-	if action in ["knock", "arcane_lock"] and character.untrained_worn_armor():
-		return failure("You cannot cast spells while wearing armor you lack training in.")
-	var alarm_areas: Array[Dictionary] = []
-	if action in ["open", "close", "lock", "unlock", "pick_lock", "pry", "seal", "force_open", "break_open", "bar", "unbar", "jam", "unjam", "close_unheld", "knock", "arcane_lock"]:
-		alarm_areas = LocalRoomAreas.touch_object(state, character.character_id, id, int(GameManager.campaign_elapsed_seconds))
-	var alarm_suffix := _alarm_alert_text(alarm_areas)
+	# Keep the old action entry points routed to the same validated room cast.
+	if action in ["knock", "arcane_lock"]:
+		if character.untrained_worn_armor(): return failure("You cannot cast spells while wearing armor you lack training in.")
+		var cast_grid: HexGrid = check_context.get("grid")
+		if cast_grid == null: return failure("Select the spell through the room object controls.")
+		var casters: Array = check_context.get("participants", []).map(func(entry): return entry.get("character")).filter(func(member): return member is Character)
+		if character not in casters: casters.append(character)
+		return LocalRoomSharedSpells.cast_object(state, character, action, id, casters, cast_grid)
+	var alarm_suffix := ""
+	# Older saved door wards can also be reached through the combat Utilize route.
+	if not check_context.has("local_ward_delivery") and action in OBJECT_TOUCH_ACTIONS:
+		alarm_suffix = _alarm_alert_text(LocalRoomAreas.touch_object(state, character.character_id, id, int(GameManager.campaign_elapsed_seconds)))
 	if action == "inspect":
 		var environment := _environment_description(object)
 		var lock_state := "unlocked"
@@ -847,6 +972,15 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 		var extra_str := ("; " + ", ".join(extras)) if not extras.is_empty() else ""
 		return {"success": true, "seconds": 0, "message": "%s — %s; %d/%d HP; %s, %s%s%s%s. %s" % [object["name"], RoomMeasurements.describe_object(object) + ("; " + RoomMeasurements.capacity_text(object) if str(object.get("kind", "")) == "container" else ""), object.get("hp", 1), object.get("max_hp", 1), "open" if object.get("open", false) else "closed", lock_state, extra_str, "; burning" if object.get("burning", false) else "", "; " + environment if not environment.is_empty() else "", object.get("description", "")]}
 	match action:
+		"speak_password":
+			var lock: Variant = object.get("magical_lock")
+			if not lock is Dictionary or not bool(lock.get("active", true)) or str(lock.get("password", "")).is_empty():
+				return failure("This lock has no password.")
+			if CombatPerception._has_condition(character, "silenced"): return failure("You cannot speak the password here.")
+			if instance_id != lock.password: return failure("The lock stays shut.")
+			var now := int(GameManager.campaign_elapsed_seconds)
+			lock["suppressed_until"] = maxi(int(lock.get("suppressed_until", 0)), now + int(lock.get("password_seconds", 60)))
+			return {"success": true, "seconds": 6, "message": "The password releases the magical lock for one minute."}
 		"extinguish":
 			if not CombatObjectRules.extinguish(object): return failure("This object is not burning.")
 		"open", "close":
@@ -880,6 +1014,9 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 			if str(object.get("kind", "")) not in ["door", "container"]: return failure("This object cannot be forced open." + alarm_suffix)
 			if bool(object.get("open", false)): return failure("It is already open." + alarm_suffix)
 			var now_sec := int(GameManager.campaign_elapsed_seconds) if GameManager != null else 0
+			var magical: Variant = object.get("magical_lock")
+			if magical is Dictionary and magical.has("password_seconds") and CombatObjectRules.is_magical_locked(object, now_sec):
+				return failure("The magical lock holds. You can strike the object to break it." + alarm_suffix)
 			var break_dc := CombatObjectRules.effective_break_dc(object, now_sec)
 			var break_check := EventResolver.resolve_skill_check(character, {"ability": "STR", "skill": "Athletics", "context": "forcing_door", "purpose": "leverage", "dc": break_dc}, {}, check_context)
 			if not bool(break_check.get("success", false)):
@@ -889,27 +1026,9 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 			object["jammed"] = false
 			object["barred"] = false
 			object["locked"] = false
-			if object.get("magical_lock") is Dictionary:
+			if object.get("magical_lock") is Dictionary and not object.magical_lock.has("password_seconds"):
 				object["magical_lock"]["active"] = false
 			return {"success": true, "seconds": 6, "check": break_check, "message": "%s forces %s open!" % [character.character_name, str(object["name"])] + alarm_suffix}
-		"knock":
-			if str(object.get("kind", "")) not in ["door", "container"]: return failure("This object cannot be affected by Knock." + alarm_suffix)
-			if "knock" not in character.known_spells: return failure("That character does not know Knock." + alarm_suffix)
-			var knock_spell := DataLoader.get_spell("knock")
-			var knock_spent := CombatAction.spend_spell_slot(character, knock_spell)
-			if not knock_spent.get("success", false): return failure(str(knock_spent.get("message", "No spell slot remains.")) + alarm_suffix)
-			var now_sec := int(GameManager.campaign_elapsed_seconds) if GameManager != null else 0
-			var knock_res := CombatObjectRules.apply_knock(object, now_sec)
-			return {"success": true, "seconds": 6, "message": "%s casts Knock on %s: %s" % [character.character_name, str(object["name"]), knock_res["message"]] + alarm_suffix}
-		"arcane_lock":
-			if str(object.get("kind", "")) not in ["door", "container"]: return failure("This object cannot be warded with Arcane Lock." + alarm_suffix)
-			if bool(object.get("open", false)): return failure("Close it before casting Arcane Lock." + alarm_suffix)
-			if "arcane_lock" not in character.known_spells: return failure("That character does not know Arcane Lock." + alarm_suffix)
-			var lock_spell := DataLoader.get_spell("arcane_lock")
-			var lock_spent := CombatAction.spend_spell_slot(character, lock_spell)
-			if not lock_spent.get("success", false): return failure(str(lock_spent.get("message", "No spell slot remains.")) + alarm_suffix)
-			CombatObjectRules.apply_arcane_lock(object, character.character_id)
-			return {"success": true, "seconds": 6, "message": "%s casts Arcane Lock on %s. It is magically locked." % [character.character_name, str(object["name"])] + alarm_suffix}
 		"unlock", "lock":
 			if not bool(object.get("lockable", false)): return failure("There is no lock." + alarm_suffix)
 			if action == "lock" and bool(object.get("open", false)): return failure("Close it before locking." + alarm_suffix)
@@ -923,6 +1042,9 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 				if bool(object.get("open", false)): return failure("Close it before sealing it." + alarm_suffix)
 				if bool(object.get("stuck", false)) or bool(object.get("jammed", false)): return failure("It is already sealed shut." + alarm_suffix)
 			elif not CombatObjectRules.is_locked(object, now_sec) or bool(object.get("open", false)): return failure("It is already unlocked." + alarm_suffix)
+			var magical: Variant = object.get("magical_lock")
+			if action != "seal" and magical is Dictionary and magical.has("password_seconds") and CombatObjectRules.is_magical_locked(object, now_sec):
+				return failure("The magical lock holds against tools." + alarm_suffix)
 			var options := ToolRules.operation_options(character, action)
 			if options.is_empty(): return failure({"pick_lock": "You need Thieves' Tools to pick a lock.", "pry": "You need Carpenter's or Smith's Tools to pry it open.", "seal": "You need Carpenter's Tools to seal it."}[action] + alarm_suffix)
 			var chosen: Dictionary = options[0]
@@ -947,7 +1069,7 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 					CombatObjectRules.jam(object)
 				_:
 					object["locked"] = false
-					if object.get("magical_lock") is Dictionary:
+					if object.get("magical_lock") is Dictionary and not object.magical_lock.has("password_seconds"):
 						object["magical_lock"]["active"] = false
 					if action == "pry": object["open"] = true
 			return {"success": true, "seconds": 6, "check": check, "message": "%s: %s %d vs DC %d — done." % [object["name"], label, int(check.total), int(check.dc)] + alarm_suffix}
@@ -1019,47 +1141,67 @@ static func fire_bolt_object(state: Dictionary, id: String, character: Character
 	return {"success": true, "seconds": 6, "damage": dealt, "hit": hit, "ignited": ignited, "message": "%s casts Fire Bolt at %s: %s%s." % [character.character_name, str(object["name"]), "%d Fire damage" % dealt if hit else "miss", "; catches fire" if ignited else ""]}
 
 
-static func cast_alarm(state: Dictionary, id: String, alert_mode: String, character: Character, party: Array, ritual: bool = false) -> Dictionary:
-	var door := get_object(state, id, character)
+static func start_alarm(state: Dictionary, id: String, alert_mode: String, caster: Character, party: Array, grid: HexGrid, spell: Dictionary, ritual: bool, permitted: Array = []) -> Dictionary:
+	var door := get_object(state, id, caster)
+	var check := func() -> String: return _alarm_target_error(state, door, alert_mode, id)
+	var error := str(check.call())
+	if not error.is_empty(): return failure(error)
+	return RoomTimedCast.start(state, caster, spell, [door], grid,
+		func(_targets, _slot): return cast_alarm(state, id, alert_mode, caster, party, ritual, true, permitted, spell), check, ritual)
+
+
+static func _alarm_target_error(state: Dictionary, door: Dictionary, alert_mode: String, id: String) -> String:
 	if door.is_empty() or bool(door.get("removed", false)) or str(door.get("kind", "")) != "door":
-		return failure("Alarm can be placed on a door in this room.")
-	if alert_mode not in ["audible", "mental"]: return failure("Choose an audible or mental Alarm.")
+		return "Alarm can be placed on a door in this room."
+	if alert_mode not in ["audible", "mental"]: return "Choose an audible or mental Alarm."
+	for area in state.get("areas", []):
+		if LocalRoomAreas.is_alarm(area) and str(area.get("warded_object_id", "")) == id and int(area.get("expires_at_seconds", 0)) > GameManager.campaign_elapsed_seconds:
+			return "This door already has an active Alarm."
+	return ""
+
+
+static func cast_alarm(state: Dictionary, id: String, alert_mode: String, character: Character, party: Array, ritual: bool = false, paid_timed_cast := false, permitted: Array = [], definition: Dictionary = {}) -> Dictionary:
+	var door := get_object(state, id, character)
+	var target_error := _alarm_target_error(state, door, alert_mode, id)
+	if not target_error.is_empty(): return failure(target_error)
 	if character == null or not character.is_alive or CombatAction.is_incapacitated(character): return failure("That character cannot cast a spell.")
-	var spell := DataLoader.get_spell("alarm")
-	var caster_error := _room_spell_caster_error(character, spell)
+	var spell := definition if not definition.is_empty() else DataLoader.get_spell("alarm")
+	var delivery: Dictionary = spell.get("room_effect", {})
+	if permitted.size() > 4 or permitted.any(func(id): return not party.any(func(member): return member is Character and member.character_id == id)):
+		return failure("Choose permitted party members.")
+	var caster_error := _room_spell_caster_error(character, spell, ritual and paid_timed_cast)
 	if not caster_error.is_empty(): return failure(caster_error)
 	var origin := coord(state.get("party_positions", {}).get(character.character_id, [-999, -999]))
 	var center := coord(door["position"])
 	if HexUtils.get_distance(origin, center) > CombatAction.spell_range_in_hexes(spell, character.level):
 		return failure("Choose a door within Alarm's range.")
-	var now := int(GameManager.campaign_elapsed_seconds)
-	for area in state.get("areas", []):
-		if str(area.get("spell_id", "")) == "alarm" and str(area.get("warded_object_id", "")) == id and int(area.get("expires_at_seconds", 0)) > now:
-			return failure("This door already has an active Alarm.")
 	if ritual and not bool(spell.get("ritual", false)): return failure("Alarm cannot be cast as a ritual.")
 	var spent: Dictionary = {}
-	if not ritual:
+	if not ritual and not paid_timed_cast:
 		spent = CombatAction.spend_spell_slot(character, spell)
 		if not spent.get("success", false): return failure(str(spent.get("message", "No level 1 spell slot remains.")))
 	var ignored: Array[String] = []
-	for member in party:
-		if member is Character: ignored.append(member.character_id)
+	var permits := permitted if not definition.is_empty() else party.map(func(member): return member.character_id)
+	for id_value in permits:
+		var member_id := str(id_value)
+		if member_id not in ignored: ignored.append(member_id)
 	var duration := int(spell.get("duration_seconds", 0))
-	# A 20-foot cube is represented by a small radius on the room's five-foot hex grid.
-	var added := LocalRoomAreas.add(state, "alarm", character.character_id, center, 2, duration, 1000, {
+	var added := LocalRoomAreas.add(state, str(spell.id), character.character_id, center, 2 if definition.is_empty() else 0, duration, 1000, {
+		"object_alarm": true,
+		"plane": PhysicalFactsRules.get_plane(door, state),
 		"alert_mode": alert_mode,
 		"caster_name": character.character_name,
 		"warded_object_id": id,
 		"ignored_character_ids": ignored,
-		"audible_duration_seconds": 10,
-		"audible_radius_feet": 60,
-		"mental_range_feet": 5280,
+		"audible_duration_seconds": int(delivery.get("audible_duration_seconds", 10)),
+		"audible_radius_feet": int(delivery.get("audible_radius_feet", 60)),
+		"mental_range_feet": int(delivery.get("mental_range_feet", 5280)),
 		"mental_wakes_if_asleep": true,
 	})
 	if not added.get("success", false): return failure(str(added.get("message", "The ward could not be placed.")))
-	if not ritual and not bool(spent.get("slot_recalled", false)):
+	if not paid_timed_cast and not ritual and not bool(spent.get("slot_recalled", false)):
 		WardRules.on_slot_spell_cast(character, spell, int(spent.get("slot_level", 1)))
-	var seconds := 660 if ritual else int(spell.get("casting_time_seconds", 60))
+	var seconds := 0 if paid_timed_cast else ClassProgression._spell_casting_time_seconds(spell) + (600 if ritual else 0)
 	return {"success": true, "seconds": seconds, "message": "%s sets an %s Alarm on %s for eight hours%s." % [character.character_name, alert_mode, door.get("name", "the door"), " as a ritual" if ritual else ""]}
 
 
@@ -1376,13 +1518,16 @@ static func prestidigitation(state: Dictionary, id: String, mode: String, charac
 
 
 static func cast_movement_spell(state: Dictionary, spell_id: String, character: Character, party: Array) -> Dictionary:
-	if spell_id not in ["fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk"]:
-		return failure("That movement spell is not supported in local rooms.")
 	var spell := DataLoader.get_spell(spell_id)
+	var declared_modes := SourceBenefitRules.spell_movement_modes(spell)
+	if declared_modes.is_empty() and spell_id not in ["fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk"]:
+		return failure("That movement spell is not supported in local rooms.")
 	var caster_error := _room_spell_caster_error(character, spell)
 	if not caster_error.is_empty(): return failure(caster_error)
 	_ensure_party_altitudes(state)
-	if spell_id == "levitate":
+	var is_levitate := bool(declared_modes.get("levitate", false)) or (declared_modes.is_empty() and spell_id == "levitate")
+	var is_fly := int(declared_modes.get("fly_feet", 0)) > 0 or bool(declared_modes.get("fly_equal_speed", false)) or (declared_modes.is_empty() and spell_id == "fly")
+	if is_levitate:
 		var position_value: Variant = state.get("party_positions", {}).get(character.character_id, null)
 		if not position_value is Array: return failure("The character must be in the local room to Levitate.")
 		var position := coord(position_value)
@@ -1399,12 +1544,19 @@ static func cast_movement_spell(state: Dictionary, spell_id: String, character: 
 		LocalRoomAreas.remove_concentration(state, character.character_id, previous_spell_id, previous_source_id)
 		SpellEffects.end_concentration(character, party)
 	var cast := SpellEffects.begin_cast(character, spell)
-	SpellEffects.grant(character, cast, spell_id)
+	if SharedSpell.uses(spell) and SharedSpell.has_effect(spell, "grant_source_benefits"):
+		var slot_lvl := int(spent.get("slot_level", spell.get("level", 1)))
+		for effect in spell.get("effects", []):
+			if effect is Dictionary and effect.get("type", "") == "grant_source_benefits":
+				var resolved := SourceBenefitRules.resolved_benefits(effect.get("benefits"), slot_lvl, int(spell.get("level", 1)))
+				SourceBenefitRules.grant(character, cast, resolved, slot_lvl)
+	else:
+		SpellEffects.grant(character, cast, spell_id)
 	if bool(spell.get("concentration", false)):
 		character.concentrating_on = {"spell_id": spell_id, "effect_source": str(cast.get("source_id", "")), "targets": [character]}
-	if spell_id == "fly":
+	if is_fly:
 		state["party_altitude_modes"][character.character_id] = "fly"
-	if spell_id == "levitate":
+	if is_levitate:
 		var position := coord(state["party_positions"][character.character_id])
 		var current_altitude := altitude_feet(state, character.character_id)
 		var floor_feet := elevation_feet(state, position)
@@ -1412,14 +1564,15 @@ static func cast_movement_spell(state: Dictionary, spell_id: String, character: 
 		state["party_altitudes"][character.character_id] = target_altitude
 		state["party_altitude_modes"][character.character_id] = "levitate"
 		return {"success": true, "seconds": 6, "message": "%s rises to %d feet and floats under Levitate." % [character.character_name, target_altitude], "altitude_feet": target_altitude}
-	var movement_benefit := "a 60-foot flying speed" if spell_id == "fly" else "a climbing speed equal to its walking speed" if spell_id == "spider_climb" else "a swimming speed equal to its walking speed" if spell_id == "freedom_of_movement" else "the ability to move across water, acid, mud, snow, quicksand, and lava surfaces"
+	var fly_feet := int(declared_modes.get("fly_feet", 60))
+	var movement_benefit := "a %d-foot flying speed" % fly_feet if is_fly else "a climbing speed equal to its walking speed" if bool(declared_modes.get("climb_equal_speed", false)) or spell_id == "spider_climb" else "a swimming speed equal to its walking speed" if bool(declared_modes.get("swim_equal_speed", false)) or spell_id == "freedom_of_movement" else "the ability to move across water, acid, mud, snow, quicksand, and lava surfaces"
 	return {"success": true, "seconds": 6, "message": "%s gains %s for the spell's duration." % [character.character_name, movement_benefit]}
 
 
 static func cast_teleport(state: Dictionary, spell_id: String, character: Character, destination: Vector2i, grid: HexGrid, party: Array = []) -> Dictionary:
 	if character != null and ContainmentRules.involved(state, "character", character.character_id): return failure("Internal occupants and occupied containers require release before changing location.")
-	if spell_id != "misty_step": return failure("That teleport spell is not supported in local rooms.")
 	var spell := DataLoader.get_spell(spell_id)
+	if spell.get("target") != "self" or TravelPlacementRules.range_hexes(spell) < 1: return failure("That spell has no supported self-teleport.")
 	var caster_error := _room_spell_caster_error(character, spell)
 	if not caster_error.is_empty(): return failure(caster_error)
 	var origin := coord(state.get("party_positions", {}).get(character.character_id, [-999, -999]))
@@ -1427,7 +1580,7 @@ static func cast_teleport(state: Dictionary, spell_id: String, character: Charac
 	# as room creation and containment release, before the slot is spent.
 	var why := travel_destination_error(state, character, origin, destination, spell, grid, party)
 	if not why.is_empty(): return failure(why)
-	if requires_surface_traversal(surface_at(state, destination)) and not SpellEffects.has_spell(character, "water_walk"): return failure("That destination is blocked or occupied.")
+	if requires_surface_traversal(surface_at(state, destination)) and not _has_water_walk(character): return failure("That destination is blocked or occupied.")
 	var spent := CombatAction.spend_spell_slot(character, spell)
 	if not spent.get("success", false): return failure(str(spent.get("message", "No spell slot remains.")))
 	LocalRoomAreas.leave(state, character, origin, destination)
@@ -1442,8 +1595,8 @@ static func cast_teleport(state: Dictionary, spell_id: String, character: Charac
 static func travel_destination_error(state: Dictionary, character: Character, origin: Vector2i, destination: Vector2i, spell: Dictionary, grid: HexGrid, party: Array = []) -> String:
 	var members: Array = party.duplicate()
 	if character not in members: members.append(character)
-	var placement := ContainmentRules.placement_state(state, members)
-	var reserved: Array = placement.reserved.filter(func(r): return r.hex != origin)
+	var placement := ContainmentRules.placement_state(state, members, character)
+	var reserved: Array = placement.reserved
 	var why := TravelPlacementRules.destination_error(placement, character, origin, destination, spell, grid, reserved)
 	placement._placement_grid.free()
 	if not why.is_empty(): return why
@@ -1454,12 +1607,14 @@ static func travel_destination_error(state: Dictionary, character: Character, or
 	return ""
 
 
-static func _room_spell_caster_error(character: Character, spell: Dictionary) -> String:
+static func _room_spell_caster_error(character: Character, spell: Dictionary, ritual := false) -> String:
 	if character != null and character.untrained_worn_armor(): return "You cannot cast spells while wearing armor you lack training in."
-	if character == null or not character.is_alive or CombatAction.is_incapacitated(character):
+	if character == null or not character.is_alive or CombatAction.is_incapacitated(character) or CombatAction.has_marker(character, "no_attacks_or_spells"):
 		return "That character cannot cast a spell."
 	var spell_id := str(spell.get("id", ""))
-	if not SpellSupport.is_available(spell) or spell_id not in character.known_spells:
+	var has_source := spell_id in character.known_spells or (spell.has("_source_permission_id") and not SpellPermissionRules.selected_permission(character, spell).is_empty())
+	if ritual: has_source = not SpellPermissionRules.ritual_permissions(character, spell).is_empty()
+	if not SpellSupport.is_available(spell) or not has_source:
 		return "That character cannot cast %s." % str(spell.get("name", "this spell"))
 	if not DruidRules.can_cast_spells(character) or not character.inventory.has_required_spell_component(spell, character.class_id):
 		return "That character cannot provide the spell's components."
@@ -1491,7 +1646,7 @@ static func _environment_description(object: Dictionary) -> String:
 static func _alarm_alert_text(areas: Array) -> String:
 	var alerts: Array[String] = []
 	for area in areas:
-		if str(area.get("spell_id", "")) != "alarm": continue
+		if not LocalRoomAreas.is_alarm(area): continue
 		if str(area.get("alert_mode", "audible")) == "mental":
 			var range_feet := int(area.get("mental_range_feet", 5280))
 			alerts.append("A mental Alarm pings %s within %d mile%s of the ward and can wake them if asleep." % [str(area.get("caster_name", "the caster")), maxi(1, int(round(float(range_feet) / 5280.0))), "" if range_feet <= 5280 else "s"])

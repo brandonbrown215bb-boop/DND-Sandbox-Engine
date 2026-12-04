@@ -16747,11 +16747,11 @@ func _verify_familiar_senses_and_delivery(combat: CombatState, owner: Character,
 	_assert(not CombatPerception.can_see_target(owner, ally, owner_entity["hex_position"], target_position, combat.hex_grid), "Blinded owner cannot see the target with ordinary senses")
 	familiar.reaction_available = false
 	await combat._on_hud_action("use_feature", {"feature": {"id": "familiar_senses"}})
-	_assert(owner.familiar_senses == familiar and not combat.turn_budget.can_spend("bonus_action") and CombatPerception.can_see_target(owner, ally, owner_entity["hex_position"], target_position, combat.hex_grid), "Bonus Action borrows the familiar's own viewpoint and Darkvision without needing its Reaction")
+	_assert(owner.borrowed_senses.has("familiar_senses") and not combat.turn_budget.can_spend("bonus_action") and CombatPerception.can_see_target(owner, ally, owner_entity["hex_position"], target_position, combat.hex_grid), "Bonus Action borrows the familiar's own viewpoint and Darkvision without needing its Reaction")
 	var owner_dto := owner.to_dict()
-	_assert(not owner_dto.has("familiar_senses"), "Borrowed encounter senses are absent from durable character saves")
+	_assert(not owner_dto.has("borrowed_senses"), "Borrowed encounter senses are absent from durable character saves")
 	owner.remove_condition("blinded")
-	owner.familiar_senses = null
+	owner.borrowed_senses.erase("familiar_senses")
 	CombatPerception.configure_ambient_light(combat.hex_grid, "bright")
 	combat.turn_budget.reset(owner, combat.player_entities)
 	var prior_spells := owner.known_spells.duplicate()

@@ -18,6 +18,8 @@ static func saved_error(state: Variant) -> String:
 	var room_coords: Dictionary = {}
 	for room in state["rooms"]:
 		if not room is Dictionary or not coordinate(room.get("coord")): return "dungeon room position is invalid"
+		if room.has("positioned_trap") and (not room.positioned_trap is bool or (room.positioned_trap and (int(room.get("type", -1)) != Room.RoomType.TRAP or room.get("event_id", "") != ""))):
+			return "positioned trap room identity is invalid"
 		var raw_id: Variant = room.get("id")
 		if not raw_id is int and not raw_id is float: return "dungeon room identity is invalid"
 		if not is_finite(float(raw_id)) or float(raw_id) != floorf(float(raw_id)) or int(raw_id) < 0: return "dungeon room identity is invalid"
@@ -204,6 +206,9 @@ static func local_error(state: Variant) -> String:
 			var count: Variant = triggered_by[character_id]
 			if not character_id is String or str(character_id).is_empty() or (not count is int and not count is float): return "local area trigger count is invalid"
 			if not is_finite(float(count)) or float(count) != floorf(float(count)) or int(count) < 0 or int(count) > int(area["trigger_limit"]): return "local area trigger count is invalid"
+		if area.has("ground_hazard") or area.has("recoverable_item"):
+			var hazard_error := GroundHazardRules.area_error(state, area)
+			if not hazard_error.is_empty(): return hazard_error
 		if area.has("check_turn_by_character"):
 			var checked_turns: Variant = area["check_turn_by_character"]
 			if str(area["spell_id"]) not in ["cloud_of_daggers", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"] or not checked_turns is Dictionary or checked_turns.size() > 100: return "local area turn ledger is invalid"
@@ -211,13 +216,14 @@ static func local_error(state: Variant) -> String:
 				var turn_index: Variant = checked_turns[character_id]
 				if not character_id is String or str(character_id).is_empty() or (not turn_index is int and not turn_index is float): return "local area turn ledger is invalid"
 				if not is_finite(float(turn_index)) or float(turn_index) != floorf(float(turn_index)) or int(turn_index) < 0 or int(turn_index) > 200000000: return "local area turn ledger is invalid"
-		if str(area["spell_id"]) == "alarm":
+		if area.has("object_alarm") and (area.object_alarm != true or not area.get("plane") is String or str(area.plane).is_empty()): return "saved object Alarm is invalid"
+		if LocalRoomAreas.is_alarm(area):
 			if not area.get("alert_mode") is String or str(area["alert_mode"]) not in ["audible", "mental"] or not area.get("caster_name") is String or str(area["caster_name"]).is_empty() or not area.get("warded_object_id") is String or str(area["warded_object_id"]).is_empty(): return "saved Alarm details are invalid"
 			var alarm_delivery_values := {"audible_duration_seconds": 10, "audible_radius_feet": 60, "mental_range_feet": 5280}
 			for delivery_field in ["audible_duration_seconds", "audible_radius_feet", "mental_range_feet"]:
 				if area.has(delivery_field):
 					var delivery_value: Variant = area[delivery_field]
-					if (not delivery_value is int and not delivery_value is float) or not is_finite(float(delivery_value)) or float(delivery_value) != floorf(float(delivery_value)) or int(delivery_value) != int(alarm_delivery_values[delivery_field]): return "saved Alarm delivery rules are invalid"
+					if (not delivery_value is int and not delivery_value is float) or not is_finite(float(delivery_value)) or float(delivery_value) != floorf(float(delivery_value)) or int(delivery_value) < 1 or int(delivery_value) > (60 if delivery_field == "audible_duration_seconds" else 5280): return "saved Alarm delivery rules are invalid"
 			if area.has("mental_wakes_if_asleep") and area["mental_wakes_if_asleep"] != true: return "saved Alarm wake rule is invalid"
 			var ignored_ids: Variant = area.get("ignored_character_ids", [])
 			if not ignored_ids is Array or ignored_ids.size() > 4: return "saved Alarm exclusions are invalid"
@@ -225,6 +231,10 @@ static func local_error(state: Variant) -> String:
 			for ignored_id in ignored_ids:
 				if not ignored_id is String or str(ignored_id).is_empty() or ignored_seen.has(ignored_id): return "saved Alarm exclusions are invalid"
 				ignored_seen[ignored_id] = true
+			if area.has("bell_until"):
+				var heard: Variant = area.get("bell_heard_by")
+				if area.alert_mode != "audible" or not SharedSpell._integer(area.bell_until, 0, 2147483647) or not heard is Array or heard.size() > 32 or heard.any(func(id): return not id is String or str(id).is_empty()):
+					return "saved Alarm bell receipt is invalid"
 			alarm_warded_object_ids[area["warded_object_id"]] = true
 		elif str(area["spell_id"]) in ["spike_growth", "entangle", "cloud_of_daggers", "fog_cloud", "darkness", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"]:
 			if not area.get("concentration_source_id") is String or str(area["concentration_source_id"]).is_empty(): return "saved area zone source is invalid"
@@ -306,7 +316,7 @@ static func local_error(state: Variant) -> String:
 			return "non-Alarm area contains Alarm details"
 		if str(area["spell_id"]) not in ["fog_cloud", "darkness", "sleet_storm"] and area.has("heavily_obscured"):
 			return "non-obscuring area contains obscuration details"
-		if str(area["spell_id"]) not in ["spike_growth", "entangle", "cloud_of_daggers", "fog_cloud", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"] and (area.has("footprint") or area.has("difficult_terrain") or area.has("save_dc") or area.has("slot_level") or area.has("requires_concentration")):
+		if not area.get("ground_hazard", false) and str(area["spell_id"]) not in ["spike_growth", "entangle", "cloud_of_daggers", "fog_cloud", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"] and (area.has("footprint") or area.has("difficult_terrain") or area.has("save_dc") or area.has("slot_level") or area.has("requires_concentration")):
 			return "non-Black Tentacles area contains zone details"
 		if str(area["spell_id"]) not in ["sleet_storm", "moonbeam"] and (area.has("height_feet") or area.has("douses_exposed_flames")):
 			return "non-storm area contains height or flame details"
@@ -320,6 +330,8 @@ static func local_error(state: Variant) -> String:
 	var item_records := {}
 	for object in state["objects"]:
 		if not object is Dictionary or not object.get("id") is String or str(object["id"]).is_empty() or objects.has(object["id"]) or not object.get("name") is String: return "object identity is invalid"
+		var trap_error := PositionedTrapRules.object_error(object)
+		if not trap_error.is_empty(): return trap_error
 		var discovery_error := LocalRoomSearchRules.object_error(object)
 		if not discovery_error.is_empty(): return discovery_error
 		var study_error := StudyRules.object_error(object)
@@ -328,7 +340,7 @@ static func local_error(state: Variant) -> String:
 		if not corpse_error.is_empty(): return corpse_error
 		if object.has("tethers") and (not object["tethers"] is Dictionary or object["tethers"].size() > 32): return "object tethers are malformed"
 		objects[object["id"]] = true
-		if str(object.get("kind", "")) not in ["door", "container", "loose", "barrier", "remains"] or not coordinate(object.get("position")) or not cells.has(LocalRoomRules.coord(object["position"])): return "object location or kind is invalid"
+		if str(object.get("kind", "")) not in ["door", "container", "loose", "barrier", "remains", "trap"] or not coordinate(object.get("position")) or not cells.has(LocalRoomRules.coord(object["position"])): return "object location or kind is invalid"
 		if str(object.get("kind", "")) == "remains":
 			if object.get("body_creature_type") not in ["humanoid", "beast", "undead"] or object.get("remains") not in CorpseRules.REMAINS or str(object.get("size", "")).to_lower() not in ["tiny", "small", "medium", "large", "huge", "gargantuan"] or not object.get("contents", []) is Array or not object.get("contents", []).is_empty(): return "world remains are invalid"
 			if not CorpseRules._integer(object.get("preserved_until", 0), 0): return "world remains preservation is invalid"
@@ -354,7 +366,9 @@ static func local_error(state: Variant) -> String:
 				if mlock.has("active") and not mlock["active"] is bool: return "object magical lock is invalid"
 				if mlock.has("caster_id") and not mlock["caster_id"] is String: return "object magical lock is invalid"
 				if mlock.has("password") and not mlock["password"] is String: return "object magical lock is invalid"
-				if mlock.has("designated_users") and not mlock["designated_users"] is Array: return "object magical lock is invalid"
+				if mlock.has("designated_users") and (not mlock["designated_users"] is Array or mlock.designated_users.any(func(id): return not id is String)): return "object magical lock is invalid"
+				if mlock.has("spell_id") and (not mlock.spell_id is String or str(mlock.spell_id).is_empty() or not SharedSpell._integer(mlock.get("level"), 0, 9)): return "object lock spell source is invalid"
+				if mlock.has("password_seconds") and not SharedSpell._integer(mlock.password_seconds, 1, 600): return "object lock password duration is invalid"
 				if mlock.has("suppressed_until"):
 					var sup: Variant = mlock["suppressed_until"]
 					if (not sup is int and not sup is float) or not is_finite(float(sup)) or float(sup) != floorf(float(sup)) or int(sup) < 0: return "object magical lock is invalid"
@@ -363,6 +377,7 @@ static func local_error(state: Variant) -> String:
 					if (not dcb is int and not dcb is float) or not is_finite(float(dcb)) or float(dcb) != floorf(float(dcb)): return "object magical lock is invalid"
 			else:
 				return "object magical lock is invalid"
+		if object.has("narrow_gap") and not object.narrow_gap is bool: return "object narrow gap is invalid"
 		if object.has("volume_cubic_feet"):
 			if not object["volume_cubic_feet"] is int and not object["volume_cubic_feet"] is float: return "object volume is invalid"
 			if not is_finite(float(object["volume_cubic_feet"])) or float(object["volume_cubic_feet"]) < 0.0 or float(object["volume_cubic_feet"]) > 1000.0: return "object volume is invalid"
@@ -415,6 +430,8 @@ static func local_error(state: Variant) -> String:
 	for warded_object_id in alarm_warded_object_ids:
 		var warded_object := LocalRoomRules.get_object(state, str(warded_object_id))
 		if warded_object.is_empty() or str(warded_object.get("kind", "")) != "door": return "saved Alarm references a missing or ineligible door"
+	var solid_error := SolidRoomPassage.saved_error(state)
+	if not solid_error.is_empty(): return solid_error
 	var containment_error := ContainmentRules.room_error(state)
 	if not containment_error.is_empty(): return containment_error
 	return LocatedSourceEndRules.saved_error(state)

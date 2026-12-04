@@ -698,6 +698,8 @@ static func is_immune_to_condition(entity, condition: String) -> bool:
 		return true
 	if marker_suppresses(entity, condition):
 		return true
+	if SourceBenefitRules.is_immune_to_condition(entity, condition):
+		return true
 	if entity is Dictionary:
 		return condition in entity.get("condition_immunities", [])
 	if entity is not Character:
@@ -868,7 +870,7 @@ static func spell_range_in_hexes(spell_data: Dictionary, character_level: int) -
 ## Apply one already-validated movement step for either a player or monster.
 ## Path legality and opportunity attacks stay with CombatState, while this
 ## boundary owns the shared position mutation and result shape.
-static func resolve_movement_step(entity_dict: Dictionary, from_hex: Vector2i, to_hex: Vector2i, movement_kind: String = "movement") -> Dictionary:
+static func resolve_movement_step(entity_dict: Dictionary, from_hex: Vector2i, to_hex: Vector2i, movement_kind: String = "movement", slow_crossing: bool = false) -> Dictionary:
 	if entity_dict.is_empty() or not entity_dict.has("hex_position"):
 		return {"success": false, "from": from_hex, "to": to_hex, "message": "Movement needs a positioned entity."}
 	if entity_dict["hex_position"] != from_hex:
@@ -877,6 +879,7 @@ static func resolve_movement_step(entity_dict: Dictionary, from_hex: Vector2i, t
 	entity_dict["_spatial_movement_event"] = SpatialTriggerRules.next_event()
 	entity_dict["_spatial_movement_from"] = from_hex
 	entity_dict["_spatial_movement_kind"] = movement_kind
+	entity_dict["_spatial_slow_crossing"] = slow_crossing
 	var mover: Variant = entity_dict.get("character", null)
 	if mover is Character:
 		SpellEffects.publish_event(mover, {"type": "movement", "actor_id": SpellEffects.caster_id(mover), "from": [from_hex.x, from_hex.y], "to": [to_hex.x, to_hex.y], "distance_feet": HexUtils.get_distance(from_hex, to_hex) * 5})
@@ -893,12 +896,16 @@ static func resolve_movement_step(entity_dict: Dictionary, from_hex: Vector2i, t
 ## Apply a condition through the same Character/monster and immunity boundary.
 static func apply_condition(target, condition: String, duration: int, source: String = "") -> void:
 	if target is Character:
-		if condition in ["paralyzed", "restrained"] and SpellEffects.has_spell(target, "freedom_of_movement") and SpellEffects.is_spell_source(source):
+		if SourceBenefitRules.is_immune_to_condition(target, condition, source):
+			return
+		if condition in ["paralyzed", "restrained"] and (target.character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("freedom_of_movement")) and SpellEffects.has_spell(target, "freedom_of_movement") and SpellEffects.is_spell_source(source):
 			return
 		if is_immune_to_condition(target, condition):
 			return
 		target.add_condition(condition, duration, source)
-	elif target is Dictionary and condition == "frightened" and SpellEffects.has_spell(target, "heroism"):
+	elif target is Dictionary and SourceBenefitRules.is_immune_to_condition(target, condition, source):
+		return
+	elif target is Dictionary and condition == "frightened" and not SourceBenefitRules.spell_has_declared_benefits("heroism") and SpellEffects.has_spell(target, "heroism"):
 		return
 	elif target is Dictionary and not is_immune_to_condition(target, condition):
 		if condition == "hidden": target["concealment_revision"] = int(target.get("concealment_revision", 0)) + 1
@@ -1295,6 +1302,15 @@ static func resolve_damage(target, amount: int, damage_type: String, reaction_de
 		resolved = 0
 	var resolved_replacement := DamageResponseRules.replacements(target, "resolved", resolved, response_raw, damage_type, reaction_decisions)
 	resolved = int(resolved_replacement.remaining)
+	var coating := GroundHazardRules.take_fire_coating(target, damage_type, resolved)
+	if coating > 0:
+		var extra := coating
+		if not bypass_resistance and not bypass_layers.has("resistance"):
+			if target is Character: extra = target.resist_damage(coating, "fire")
+			elif has_condition(target, "petrified") or marker_resists(target, "fire") or "fire" in target.get("damage_resistances", []) or target.get("protection_from_energy_type", "") == "fire":
+				extra = floori(coating / 2.0)
+		var vulnerabilities: Array = target.feature_uses.get("damage_vulnerabilities", []) if target is Character else target.get("damage_vulnerabilities", [])
+		resolved += extra * (2 if "fire" in vulnerabilities else 1)
 	var actual := 0
 	var death_ward_prevented := false
 	var undead_fortitude_saved := false
@@ -1380,7 +1396,7 @@ static func resolve_damage(target, amount: int, damage_type: String, reaction_de
 	var is_alive_after: bool = target.is_alive if target is Character else bool(target.get("is_alive", true))
 	var temp_hp_absorbed: int = maxi(0, created_temp_hp_before - temp_hp_after)
 	var is_crit: bool = bool(reaction_decisions.get("damage_is_critical", false))
-	var receipt_raw := maxi(0, original_raw_amount if original_raw_amount >= 0 else amount)
+	var receipt_raw := maxi(0, original_raw_amount if original_raw_amount >= 0 else amount) + coating
 	var receipt := {
 		"damage": actual,
 		"raw": receipt_raw,
@@ -1420,6 +1436,11 @@ static func resolve_damage(target, amount: int, damage_type: String, reaction_de
 	receipt["replacement_receipts"] = incoming_replacement.receipts + resolved_replacement.receipts
 	receipt["replacement_absorbed"] = int(incoming_replacement.replaced) + int(resolved_replacement.replaced)
 	receipt["absorbed"] += int(receipt["replacement_absorbed"])
+	var spell_host: Variant = reaction_decisions.get("spell_damage_host")
+	if spell_host is SpellCastContext and resolved > 0 and source_character == spell_host.caster and (target is Character or target is Dictionary):
+		var existing: int = spell_host.creature_damage_events.find_custom(func(event): return is_same(event.target, target))
+		if existing < 0: spell_host.creature_damage_events.append({"target":target, "amount":resolved})
+		else: spell_host.creature_damage_events[existing].amount += resolved
 	_record_settled_damage_history(target, source_character, receipt, reaction_decisions)
 	if not bool(reaction_decisions.get("_defer_damage_budget", false)):
 		settle_damage_budget(source_character, target, int(receipt.get("resolved", 0)), reaction_decisions)
@@ -3061,7 +3082,7 @@ static func validate_spell_target(caster: Character, target_entity, spell_data: 
 			return {"success": false, "message": "The target's location is unknown or obstructed."}
 		if bool(spell_data.get("requires_target_sight", false)) and not CombatPerception.can_see_target(observer, target_entity, here, there, grid):
 			return {"success": false, "message": "%s requires a target you can see." % spell_data.get("name", "This spell")}
-		if bool(spell_data.get("requires_target_see_or_hear", false)) and not CombatPerception.can_see_target(observer, target_entity, here, there, grid) and not CombatPerception.can_hear_target(observer, target_entity):
+		if bool(spell_data.get("requires_target_see_or_hear", false)) and not CombatPerception.can_see_target(observer, target_entity, here, there, grid) and not CombatPerception.can_hear_target(observer, target_entity, here, there, grid):
 			return {"success": false, "message": "%s needs a target you can see or hear." % spell_data.get("name", "This spell")}
 	elif target_type in ["single", "single_ally", "multi"] and not spell_target_is_visible_to(caster, target_entity, spell_data, distance_feet):
 		return {"success": false, "message": "%s requires a target you can see." % spell_data.get("name", "This spell")}

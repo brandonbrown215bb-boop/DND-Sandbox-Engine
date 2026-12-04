@@ -169,7 +169,10 @@ static func apply_damage(object: Dictionary, amount: int, damage_type: String, i
 	var threshold := int(object.get("damage_threshold", 0))
 	if threshold > 0 and resolved < threshold:
 		resolved = 0
-	var damage := mini(resolved, int(object.get("hp", 1)))
+	var coating := GroundHazardRules.take_fire_coating(object, damage_type, resolved)
+	if damage_type in object.get("damage_resistances", []): coating = floori(coating / 2.0)
+	if damage_type in object.get("damage_vulnerabilities", []): coating *= 2
+	var damage := mini(resolved + coating, int(object.get("hp", 1)))
 	object["hp"] = maxi(0, int(object.get("hp", 1)) - damage)
 	settle_destruction(object)
 	if object.has("tethers"):
@@ -358,22 +361,22 @@ static func is_passable(object: Dictionary, now_seconds: int = -1, user_id: Stri
 	return true
 
 
-static func apply_knock(object: Dictionary, now_seconds: int = -1) -> Dictionary:
+static func apply_knock(object: Dictionary, now_seconds: int = -1, suppression_seconds: int = 600) -> Dictionary:
 	var current_time := now_seconds if now_seconds >= 0 else (int(GameManager.campaign_elapsed_seconds) if GameManager != null else 0)
 	if is_magical_locked(object, current_time):
 		if object.get("magical_lock") is Dictionary:
-			object["magical_lock"]["suppressed_until"] = current_time + 600
+			object["magical_lock"]["suppressed_until"] = current_time + suppression_seconds
 		else:
 			object["magical_lock"] = {
 				"active": true,
-				"suppressed_until": current_time + 600,
+				"suppressed_until": current_time + suppression_seconds,
 				"dc_bonus": 10
 			}
 		return {
 			"success": true,
 			"suppressed_magical_lock": true,
 			"unlocked": false,
-			"message": "The arcane lock is suppressed for 10 minutes."
+			"message": "The magical lock is suppressed for %d seconds." % suppression_seconds
 		}
 	
 	var unlocked_anything := false

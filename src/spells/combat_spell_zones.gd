@@ -17,6 +17,8 @@ var trigger_actor_turns: Dictionary = {}
 var trigger_epoch := ""
 var trigger_turn_events: Dictionary = {}
 var trigger_started_turns: Dictionary = {}
+var heat_events: Dictionary = {}
+var ground_fire_deadlines: Dictionary = {}
 
 func begin_trigger_turn(actor_id: String) -> void:
 	var turn := str(_trigger_clocks().turn)
@@ -85,6 +87,13 @@ func _claim_trigger_areas(target, from_hex: Vector2i, to_hex: Vector2i, event: S
 		deliveries.append_array(SpatialTriggerRules.claim(area, _trigger_actor_id(target), events, event_id, _trigger_clocks()))
 	return deliveries
 
+func _crosses_slowly(target) -> bool:
+	if target is Dictionary: return bool(target.get("_spatial_slow_crossing", false))
+	for entity in player_entities:
+		if entity.get("character") == target: return bool(entity.get("_spatial_slow_crossing", false))
+	return false
+
+
 func _movement_kind(target) -> String:
 	if target is Dictionary: return str(target.get("_spatial_movement_kind", "movement"))
 	for entity in player_entities:
@@ -94,15 +103,17 @@ func _movement_kind(target) -> String:
 func _resolve_trigger_deliveries(target, deliveries: Array[Dictionary]) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	for delivery in deliveries:
+		var monster_was_alive: bool = target is Dictionary and target.get("is_alive", true)
 		var outcome := LocalRoomAreas.resolve_aftermath_entry(delivery, target)
 		if outcome.is_empty(): continue
 		results.append(outcome)
 		var damage := int(outcome.resolved)
-		hud.add_log("%s takes %d %s damage (%s)." % [target.character_name if target is Character else str(target.get("name", "The creature")), damage, str(outcome.damage_type), str(outcome.trigger_event)])
+		if outcome.has("saved"): hud.add_log(GroundHazardRules.save_message(target, outcome))
+		if damage > 0: hud.add_log("%s takes %d %s damage (%s)." % [target.character_name if target is Character else str(target.get("name", "The creature")), damage, str(outcome.damage_type), str(outcome.trigger_event)])
 		if target is Character:
 			if int(outcome.get("resolved", 0)) > 0: await check_concentration.call(target, int(outcome.resolved))
 			if not target.is_alive: end_concentration.call(target)
-		elif int(target.get("current_hp", 0)) <= 0 and target.get("is_alive", true):
+		elif monster_was_alive and int(target.get("current_hp", 0)) <= 0:
 			target["is_alive"] = false
 			tracker.remove_combatant(str(target.get("id", "")))
 			enemy_defeated.call(target, null)
@@ -668,15 +679,18 @@ func _antilife_shell_blocks_melee(attacker, from_hex: Vector2i, target_hex: Vect
 	return false
 
 
-func _resolve_spell_zone_entries(target, from_hex: Vector2i, to_hex: Vector2i) -> Array[Dictionary]:
+func _resolve_spell_zone_entries(target, from_hex: Vector2i, to_hex: Vector2i, airborne: bool = false) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	if from_hex == to_hex:
 		return results
 	var movement_event := _movement_event(target, from_hex, to_hex)
+	if target is Character and not movement_event.is_empty():
+		BreathRules.sync(target, BreathRules.medium(LocalRoomCombat.room(), target, to_hex, _room_altitude(target, to_hex)))
 	var declared := _claim_trigger_areas(target, from_hex, to_hex, "movement", movement_event)
-	var room_areas := LocalRoomCombat.enter_room_areas(target, from_hex, to_hex, movement_event, _trigger_clocks(), _movement_kind(target), _trigger_actor_id(target))
-	var heat := await _resolve_room_surface_heat(target, to_hex)
-	if not heat.is_empty(): results.append(heat)
+	var room_areas := LocalRoomCombat.enter_room_areas(target, from_hex, to_hex, movement_event, _trigger_clocks(), _movement_kind(target), _trigger_actor_id(target), _room_altitude(target, to_hex) if not airborne else 2147483647, _crosses_slowly(target))
+	if not airborne:
+		var heat := await _resolve_room_surface_heat(target, to_hex, movement_event)
+		if not heat.is_empty(): results.append(heat)
 	results.append_array(await _resolve_trigger_deliveries(target, declared))
 	for area in room_areas:
 		if area.has("trigger_policies"):
@@ -730,9 +744,9 @@ func _resolve_spell_zone_entries(target, from_hex: Vector2i, to_hex: Vector2i) -
 				results.append(await SpellZoneTerrain._resolve_moonbeam_zone_save(self, target, zone))
 			elif from_hex in zone.get("coords", []) and to_hex not in zone.get("coords", []):
 				_release_moonbeam_shape_lock(target, source_id, zone)
-		elif str(zone.get("spell_id", "")) == "grease" and to_hex in zone.get("coords", []) and from_hex not in zone.get("coords", []):
+		elif str(zone.get("spell_id", "")) == "grease" and not airborne and to_hex in zone.get("coords", []) and from_hex not in zone.get("coords", []):
 			results.append(await SpellZoneTerrain._resolve_spell_zone_save(self, target, zone))
-		elif str(zone.get("spell_id", "")) == "black_tentacles" and to_hex in zone.get("coords", []) and from_hex not in zone.get("coords", []):
+		elif str(zone.get("spell_id", "")) == "black_tentacles" and not airborne and to_hex in zone.get("coords", []) and from_hex not in zone.get("coords", []):
 			results.append(await SpellZoneTerrain._resolve_black_tentacles_zone_save(self, target, zone))
 		elif str(zone.get("spell_id", "")) == "sleet_storm" and to_hex in zone.get("coords", []) and from_hex not in zone.get("coords", []):
 			results.append(await SpellZoneTerrain._resolve_sleet_storm_zone_save(self, target, zone))
@@ -809,14 +823,28 @@ func _resolve_spell_zone_path(target, path: Array) -> Array[Dictionary]:
 	return results
 
 
+func finish_ground_fire() -> void:
+	var room := LocalRoomCombat.room()
+	for area in room.get("areas", []):
+		if ground_fire_deadlines.has(area.id):
+			area.expires_at_seconds = int(ground_fire_deadlines[area.id].room_deadline)
+	ground_fire_deadlines.clear()
+	LocalRoomAreas.expire(room, int(GameManager.campaign_elapsed_seconds))
+
+
 func _resolve_spell_zone_end_turn(target, coord: Vector2i) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	var event_id := _turn_boundary_event(_trigger_actor_id(target), "end_turn")
 	var declared := _claim_trigger_areas(target, coord, coord, "end_turn", event_id)
-	var room_deliveries := LocalRoomAreas.turn_event(LocalRoomCombat.room(), _trigger_actor_id(target), coord, "end_turn", _trigger_clocks(), PhysicalFactsRules.get_plane(target, {"plane": PhysicalFactsRules.get_plane(LocalRoomCombat.room())}), event_id)
+	var room_deliveries := LocalRoomAreas.turn_event(LocalRoomCombat.room(), _trigger_actor_id(target), coord, "end_turn", _trigger_clocks(), PhysicalFactsRules.get_plane(target, {"plane": PhysicalFactsRules.get_plane(LocalRoomCombat.room())}), event_id, _room_altitude(target, coord))
 	results.append_array(await _resolve_trigger_deliveries(target, declared))
 	results.append_array(await _resolve_trigger_deliveries(target, room_deliveries))
-	var heat := await _resolve_room_surface_heat(target, coord)
+	for area_id in ground_fire_deadlines.keys():
+		var deadline: Dictionary = ground_fire_deadlines[area_id]
+		if deadline.owner == _trigger_actor_id(target) and tracker.current_round >= int(deadline.round):
+			LocalRoomAreas.remove(LocalRoomCombat.room(), str(area_id))
+			ground_fire_deadlines.erase(area_id)
+	var heat := await _resolve_room_surface_heat(target, coord, event_id)
 	if not heat.is_empty(): results.append(heat)
 	for zone in active_spell_zones.values():
 		if str(zone.get("spell_id", "")) == "moonbeam" and coord in zone.get("coords", []):
@@ -847,17 +875,27 @@ func _resolve_spell_zone_end_turn(target, coord: Vector2i) -> Array[Dictionary]:
 	return results
 
 
-func _resolve_room_surface_heat(target, position: Vector2i) -> Dictionary:
+func _room_altitude(target, position: Vector2i) -> int:
 	var state := LocalRoomCombat.room()
-	if state.is_empty(): return {}
 	var altitude := LocalRoomRules.elevation_feet(state, position)
 	if target is Character:
 		for entity in player_entities:
-			if entity.get("character") == target and (target.movement_speed_feet("fly") > 0 or SpellEffects.has_spell(target, "levitate")):
+			if entity.get("character") == target:
 				altitude = int(entity.get("altitude_feet", altitude))
 	elif target is Dictionary:
 		altitude = int(target.get("altitude_feet", altitude))
-	var outcome := LocalRoomRules.resolve_surface_heat(state, target, position, altitude)
+	return altitude
+
+
+func _resolve_room_surface_heat(target, position: Vector2i, event: String) -> Dictionary:
+	var state := LocalRoomCombat.room()
+	if state.is_empty() or event.is_empty(): return {}
+	var key := JSON.stringify([_trigger_actor_id(target), event])
+	if heat_events.has(key): return {}
+	if not state.get("cell_terrains", []).any(func(cell): return cell.has("heat_damage_formula") and LocalRoomRules.coord(cell.position) == position): return {}
+	heat_events[key] = true
+	var monster_was_alive: bool = target is Dictionary and target.get("is_alive", true)
+	var outcome := LocalRoomRules.resolve_surface_heat(state, target, position, _room_altitude(target, position))
 	if outcome.is_empty(): return {}
 	var damage := int(outcome.get("damage", 0))
 	var target_name: String = target.character_name if target is Character else str(target.get("name", "The creature"))
@@ -865,7 +903,7 @@ func _resolve_room_surface_heat(target, position: Vector2i) -> Dictionary:
 	if target is Character:
 		if damage > 0: await check_concentration.call(target, damage)
 		if not target.is_alive: end_concentration.call(target)
-	elif int(target.get("current_hp", 0)) <= 0 and bool(target.get("is_alive", true)):
+	elif monster_was_alive and int(target.get("current_hp", 0)) <= 0:
 		target["is_alive"] = false
 		tracker.remove_combatant(str(target.get("id", "")))
 		enemy_defeated.call(target, null)
@@ -876,7 +914,7 @@ func _resolve_spell_zone_start_turn(target, coord: Vector2i) -> Array[Dictionary
 	var results: Array[Dictionary] = []
 	var event_id := _turn_boundary_event(_trigger_actor_id(target), "start_turn")
 	var declared := _claim_trigger_areas(target, coord, coord, "start_turn", event_id)
-	var room_deliveries := LocalRoomAreas.turn_event(LocalRoomCombat.room(), _trigger_actor_id(target), coord, "start_turn", _trigger_clocks(), PhysicalFactsRules.get_plane(target, {"plane": PhysicalFactsRules.get_plane(LocalRoomCombat.room())}), event_id)
+	var room_deliveries := LocalRoomAreas.turn_event(LocalRoomCombat.room(), _trigger_actor_id(target), coord, "start_turn", _trigger_clocks(), PhysicalFactsRules.get_plane(target, {"plane": PhysicalFactsRules.get_plane(LocalRoomCombat.room())}), event_id, _room_altitude(target, coord))
 	results.append_array(await _resolve_trigger_deliveries(target, declared))
 	results.append_array(await _resolve_trigger_deliveries(target, room_deliveries))
 	for source_id_value in active_spell_zones.keys().duplicate():
@@ -929,7 +967,7 @@ func _is_occupied_hex(active_character: Character, coord: Vector2i) -> bool:
 			is_mounted_pair = PaladinRules.find_steed_is_mounted(active_character)
 		elif active_steed_owner != null and candidate == active_steed_owner:
 			is_mounted_pair = PaladinRules.find_steed_is_mounted(active_steed_owner)
-		if not is_mounted_pair and candidate != active_character and player.get("hex_position", Vector2i.ZERO) == coord and candidate != null and candidate.is_alive:
+		if not is_mounted_pair and candidate != active_character and player.get("hex_position", Vector2i.ZERO) == coord and candidate != null and candidate.is_alive and not CombatAction.has_condition(candidate, "ethereal") and not CombatAction.has_marker(candidate, "gaseous_movement"):
 			return true
 	for monster in monster_entities:
 		if monster.get("hex_position", Vector2i.ZERO) == coord and monster.get("is_alive", false):

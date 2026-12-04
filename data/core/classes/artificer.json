@@ -53,11 +53,16 @@
       2
     ]
   },
-  "cantrips_known": [],
+  "cantrips_known": [
+    "fire_bolt"
+  ],
   "spells_known_by_level": {
-    "1": [],
-    "2": [],
-    "3": []
+    "1": [
+      "cure_wounds"
+    ],
+    "2": [
+      "misty_step"
+    ]
   },
   "features_by_level": {
     "1": [
@@ -73,7 +78,12 @@
         "name": "Tinker's Magic",
         "description": "You know the Mending cantrip. As a {@action Magic} action while holding Tinker's Tools, you can create one item in an unoccupied space within 5 feet of yourself, choosing the item from the following list: {'type': 'list', 'style': 'list-hang', 'columns': 3, 'items': ['Ball Bearings', 'Basket', 'Bedr...",
         "type": "active",
-        "effects": [],
+        "effects": [
+          {
+            "type": "give_item",
+            "item_id": "ball_bearings"
+          }
+        ],
         "action_cost": "action",
         "uses": 1,
         "uses_per": "combat"

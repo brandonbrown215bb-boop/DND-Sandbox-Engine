@@ -188,6 +188,90 @@ external position through `PhysicalFactsRules.get_location`; their container
 identity and separately queried external origin are retained. Internal bodies
 do not reserve their remembered entry cell. See [containment](containment.md).
 
+## Combat movement and grants (Step 26)
+
+The combat picker exposes fallback Climb and Swim using walking Speed and
+adding one foot per foot of movement. Difficult terrain adds its own cost.
+Characters still need suitable surfaces and free hands for ordinary climbing.
+Prone characters can crawl at the same extra cost or choose Stand for half
+their Speed. An unaffordable stand or path leaves position and allowance intact.
+Monster turns retain automatic standing when possible and apply the same
+surface, occupancy and step-cost checks before choosing a ground step.
+
+Long Jump uses Strength or the best authored substitute. A 10-foot run-up on
+foot gives the full distance. Standing gives half. High Jump uses the same
+run-up and reaches an adjacent elevated landing up to its calculated height.
+The hex picker uses whole horizontal cells, room floor heights and existing
+ceiling and blocker data. Long jumps can cross water. Solid tiles, occupied
+cells, blocked barriers and illegal landing spaces refuse before payment.
+A difficult Long Jump landing calls for DC 10 Dexterity (Acrobatics), with
+Prone on failure. See [SRD 5.2.1, pp. 183–185](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=185).
+
+An active Jump grant adds an explicit picker option. It spends 10 feet of
+the recipient's turn movement for up to 30 feet horizontally and uses the
+recipient's one attempt when the validated route starts. Jump routes can
+provoke. Airborne steps keep represented area crossings while skipping
+surface heat, grease, tentacles and Spike Growth contact until landing.
+This delivery uses grid heights and does not model a continuous jump arc.
+
+A shared `reaction_move` effect declares `on_failed_save: true` and Boolean
+`avoid_danger` and `provokes` policies. Dissonant Whispers uses it after damage
+to spend the surviving recipient's Reaction and walk (or crawl) up to their
+Speed toward the furthest safe reachable hex away from the cast origin.
+Represented hazards, substantial drops and blockers are excluded. A target
+with no legal route that increases distance keeps its Reaction. Ordinary
+movement allowance is preserved.
+
+The current half-Speed feature prompts reserve their own movement and suppress
+Opportunity Attacks. The click rechecks the original actor, turn, origin and
+live route before settling. Push also preserves ordinary movement and Reactions.
+Each forced step publishes range, hazard and Ready events at the actual cells
+crossed. See the [Step 26 boundary](../planning/vocabulary-slices.md#step-26-combat-movement)
+and [consumer assignments](../planning/crown-engine-mapping/assignments.md#cxm-26--post-hit-reaction-and-compelled-movement-granted_move).
+
+
+## Falling and phase in combat and represented rooms
+
+Room elevation drives cliff drops and loss of flight. An unsupported airborne
+creature lands at its legal floor space or the nearest legal space. If none is
+available, the landing waits for space. The room stores the resulting altitude
+and ground mode. Ending Levitate uses the same placement and lands gently. An
+ordinary fall rolls 1d6 Bludgeoning per full 10 feet, up to 20d6, and applies
+Prone if the creature takes damage. Combat uses the existing fall Reaction
+prompt before settling damage. A single-faller Feather Fall pays through that
+prompt and ends for the protected creature when it lands. The bounded host
+settles the landing in the same move. Step 29 owns any fall that has to remain
+open across rounds.
+
+Self teleports use the authored distance and sight requirement. Sight uses
+the traveler's senses and illumination, and the destination must accept the
+whole body on the traveler's plane. Canceling or choosing an illegal space
+spends nothing. Blink keeps the same body and gear while it is on the
+Ethereal Plane. Its return offers visible legal spaces within 10 feet of
+departure. If none is available it uses the nearest legal map space. If
+every space is blocked it stays phased and retries at a later boundary.
+Combat's phased view can display creatures on the departure plane within
+60 feet, while targeting remains same-plane.
+
+A live room blocker with `narrow_gap: true` allows gaseous movement through
+the cell. Other solid blockers still stop it, and the opening is a crossing
+only. Gas can share creature spaces while gaseous. A liquid blocks movement
+at its surface height and can be flown over with clearance. Gas cannot use
+objects, attack or cast. Ending the form uses normal placement if another
+body occupies the space.
+
+Meld into Stone uses a live, reachable room object with `material: "stone"`
+and explicit `volume_cubic_feet`. The fit thresholds are 1, 8, 27, 125, 512
+and 1000 cubic feet for Tiny through Gargantuan. The room retains the exact
+host, entry and expiry in its checkpoint. The voluntary exit uses the entry
+space and can be blocked. A host reduced below the fit volume expels the
+caster for 6d6 Force. Destruction or material change expels the caster for
+50 Force. Both use the nearest legal space to the entry and apply Prone
+once. If all legal exits are blocked, expulsion waits until one opens.
+Ordinary HP loss that leaves the host intact does not change its volume.
+This host covers objects with an authored volume and a slot-paid room cast.
+
+
 ## Declared spatial trigger scopes (S-184)
 
 `SpatialTriggerRules` supplies source-owned policy limits and delivery receipts.
@@ -302,3 +386,54 @@ sections, passenger/follower movement, required-save-exit relocation, broader
 travel hosts and catalog conversion remain separate. `appearance` is rejected
 as an unsupported policy event. Existing native spell behavior is not converted
 or recertified by these declarations.
+
+## Deployed ground hazards and breathing
+
+Caltrops, Ball Bearings and Oil declare `ground_hazard` on the item. The
+exploration item **Use** control and the combat **Deploy** choice select an
+exact backpack copy before the ground click. The full footprint must be
+passable and level. A five-foot square occupies one hex and a ten-foot square
+occupies four in a 2-by-2 footprint. Invalid ground spends neither the copy
+nor the action.
+
+Caltrops and Bearings test the first ground entry for each creature on each
+turn. Caltrops deal 1 Piercing on a failed DC 15 Dexterity save and stop the
+route until the creature's next turn starts. Bearings cause Prone on a failed
+DC 10 Dexterity save. **Slow crossing** is a game rule that bypasses both
+saves. Exploration halves the distance allowance for the move and combat
+charges double movement. **Recover hazard** in exploration takes ten minutes,
+removes the patch and returns its exact bag. Deployed bags and prior trigger
+receipts survive room saves.
+
+**Ignite oil** lights a poured patch using a Tinderbox or a lit carried item.
+The patch burns for 12 seconds in exploration and through the igniter’s end
+of turn two rounds later in combat. Entry and end of turn share one limit per
+creature per turn for 5 Fire damage. The lantern's six-hour fuel clock is
+independent. The damage owner supports the one-minute Oil coating on a
+creature or object, including the extra 5 Fire on the first positive Fire
+damage. Applying that coating from an inventory flask still needs
+[CXM-33](../planning/crown-engine-mapping/assignments.md#cxm-33--thrown-items-net-kits-and-potions-item_attack)
+to replace one Attack unit, select and revalidate a creature or object within
+20 feet, settle the Dexterity save at DC 8 + Dexterity modifier + Proficiency
+Bonus, and consume the exact flask. Canceling or rejecting a stale target must
+leave both the attack and flask available.
+
+Breathing uses represented room water cells and the air above them. Swimming
+at floor height submerges the actor and a position at least five feet above
+the floor is in air. Water Walk stays at the surface. Wild Shape's current
+`breathing` and `hold_breath_seconds` fields describe the form. The
+`breathe_water` grant adds underwater respiration to whatever the current
+body can breathe. The room spell control casts Water Breathing on one selected
+party member. This slice verifies the paid room cast and its expiry.
+
+Falling out of breathable conditions starts a hold equal to one minute plus
+one minute per Constitution modifier, with a 30-second minimum and any longer
+form hold time. The room clock ages that hold only for unprotected intervals,
+including when a spell or form expires during a longer time advance. At zero
+breath the represented turn ends add Exhaustion. Resuming breathing clears
+the levels this cause added. A checkpoint preserves the remaining time and
+the count of suffocation levels. Room-map time leaves that retained clock
+paused. The combat host uses represented player positions and advances breath
+on their turn boundary. This contract covers air and submerged water for the
+party and its forms. It leaves enclosed air volume, other atmospheres, and
+unrepresented environments open.

@@ -80,5 +80,16 @@ static func generate_dungeon(dungeon_data: Dictionary) -> Dictionary:
 	
 	rooms[current_coord] = boss_room
 
+	if dungeon_data.has("positioned_trap_room"):
+		for offset in directions:
+			if rooms.has(offset): continue
+			var trap_room := Room.new()
+			trap_room.id = room_count
+			trap_room.coord = offset
+			trap_room.type = Room.RoomType.TRAP
+			trap_room.positioned_trap = true
+			rooms[offset] = trap_room
+			break
+
 	print("[DungeonGenerator] Procedurally built dungeon with %d rooms." % rooms.size())
 	return rooms

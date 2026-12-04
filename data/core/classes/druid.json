@@ -17,7 +17,9 @@
     "simple"
   ],
   "creation_proficiency_choices": true,
-  "tool_proficiency_grants": ["herbalism_kit"],
+  "tool_proficiency_grants": [
+    "herbalism_kit"
+  ],
   "skill_choices": {
     "pick": 2,
     "from": [
@@ -175,11 +177,10 @@
     {
       "id": "rat",
       "name": "Rat",
+      "creature_type": "beast",
       "size": "tiny",
-      "challenge_rating": 0,
-      "fly_speed": 0,
+      "challenge_rating": 0.0,
       "armor_class": 10,
-      "speed_feet": 20,
       "ability_scores": {
         "STR": 2,
         "DEX": 11,
@@ -191,6 +192,11 @@
       "skills": {
         "Perception": 2
       },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 30
+      },
+      "hit_points": 1,
       "attacks": [
         {
           "name": "Bite",
@@ -201,16 +207,28 @@
           "damage_type": "piercing",
           "range_feet": 5
         }
+      ],
+      "wild_companion": true,
+      "speed_feet": 20,
+      "climb_speed_feet": 20,
+      "traits": [
+        "agile"
+      ],
+      "special_abilities": [
+        {
+          "id": "agile",
+          "name": "Agile",
+          "type": "passive"
+        }
       ]
     },
     {
       "id": "riding_horse",
       "name": "Riding Horse",
+      "creature_type": "beast",
       "size": "large",
       "challenge_rating": 0.25,
-      "fly_speed": 0,
       "armor_class": 11,
-      "speed_feet": 60,
       "ability_scores": {
         "STR": 16,
         "DEX": 13,
@@ -220,25 +238,29 @@
         "CHA": 7
       },
       "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 13,
       "attacks": [
         {
           "name": "Hooves",
           "ability": "STR",
           "attack_bonus": 5,
-          "damage": "1d8",
+          "damage": "1d8+3",
           "damage_type": "bludgeoning",
-          "range_feet": 5
+          "range_feet": 5,
+          "fixed_damage": false
         }
-      ]
+      ],
+      "speed_feet": 60
     },
     {
       "id": "spider",
       "name": "Spider",
+      "creature_type": "beast",
       "size": "tiny",
-      "challenge_rating": 0,
-      "fly_speed": 0,
+      "challenge_rating": 0.0,
       "armor_class": 12,
-      "speed_feet": 20,
       "ability_scores": {
         "STR": 2,
         "DEX": 14,
@@ -250,10 +272,11 @@
       "skills": {
         "Stealth": 4
       },
-      "traits": [
-        "spider_climb",
-        "web_walker"
-      ],
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 30
+      },
+      "hit_points": 1,
       "attacks": [
         {
           "name": "Bite",
@@ -266,16 +289,18 @@
           "bonus_damage_type": "poison",
           "range_feet": 5
         }
-      ]
+      ],
+      "wild_companion": true,
+      "speed_feet": 20,
+      "climb_speed_feet": 20
     },
     {
       "id": "wolf",
       "name": "Wolf",
+      "creature_type": "beast",
       "size": "medium",
       "challenge_rating": 0.25,
-      "fly_speed": 0,
       "armor_class": 12,
-      "speed_feet": 40,
       "ability_scores": {
         "STR": 14,
         "DEX": 15,
@@ -288,29 +313,35 @@
         "Perception": 5,
         "Stealth": 4
       },
-      "traits": [
-        "pack_tactics"
-      ],
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 11,
       "attacks": [
         {
           "name": "Bite",
           "ability": "STR",
           "attack_bonus": 4,
-          "damage": "1d6",
+          "damage": "1d6+2",
           "damage_type": "piercing",
           "knock_prone_size": "medium",
-          "range_feet": 5
+          "range_feet": 5,
+          "fixed_damage": false
         }
+      ],
+      "speed_feet": 40,
+      "traits": [
+        "pack_tactics"
       ]
     },
     {
       "id": "boar",
       "name": "Boar",
+      "creature_type": "beast",
       "size": "medium",
       "challenge_rating": 0.25,
-      "fly_speed": 0,
       "armor_class": 11,
-      "speed_feet": 40,
       "ability_scores": {
         "STR": 13,
         "DEX": 11,
@@ -320,29 +351,29 @@
         "CHA": 5
       },
       "skills": {},
-      "traits": [
-        "bloodied_fury"
-      ],
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 13,
       "attacks": [
         {
           "name": "Gore",
           "ability": "STR",
           "attack_bonus": 3,
           "damage": "1d6+1",
-          "fixed_damage": true,
+          "fixed_damage": false,
           "damage_type": "piercing",
           "range_feet": 5
         }
-      ]
+      ],
+      "speed_feet": 40
     },
     {
       "id": "giant_badger",
       "name": "Giant Badger",
+      "creature_type": "beast",
       "size": "medium",
       "challenge_rating": 0.25,
-      "fly_speed": 0,
       "armor_class": 13,
-      "speed_feet": 30,
       "ability_scores": {
         "STR": 13,
         "DEX": 10,
@@ -354,26 +385,32 @@
       "skills": {
         "Perception": 3
       },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 15,
       "attacks": [
         {
           "name": "Bite",
           "ability": "STR",
           "attack_bonus": 3,
           "damage": "2d4+1",
-          "fixed_damage": true,
+          "fixed_damage": false,
           "damage_type": "piercing",
           "range_feet": 5
         }
-      ]
+      ],
+      "speed_feet": 30,
+      "burrow_speed_feet": 10
     },
     {
       "id": "panther",
       "name": "Panther",
+      "creature_type": "beast",
       "size": "medium",
       "challenge_rating": 0.25,
-      "fly_speed": 0,
       "armor_class": 13,
-      "speed_feet": 50,
       "ability_scores": {
         "STR": 14,
         "DEX": 16,
@@ -386,27 +423,32 @@
         "Perception": 4,
         "Stealth": 7
       },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 13,
       "attacks": [
         {
           "name": "Rend",
           "ability": "DEX",
           "attack_bonus": 5,
           "damage": "1d6+3",
-          "fixed_damage": true,
+          "fixed_damage": false,
           "damage_type": "slashing",
           "range_feet": 5
         }
-      ]
+      ],
+      "speed_feet": 50,
+      "climb_speed_feet": 40
     },
     {
       "id": "giant_wolf_spider",
       "name": "Giant Wolf Spider",
+      "creature_type": "beast",
       "size": "medium",
       "challenge_rating": 0.25,
-      "fly_speed": 0,
       "armor_class": 13,
-      "speed_feet": 40,
-      "climb_speed_feet": 40,
       "ability_scores": {
         "STR": 12,
         "DEX": 16,
@@ -419,32 +461,35 @@
         "Perception": 3,
         "Stealth": 7
       },
-      "traits": [
-        "spider_climb"
-      ],
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 10,
+        "darkvision": 60
+      },
+      "hit_points": 11,
       "attacks": [
         {
           "name": "Bite",
           "ability": "DEX",
           "attack_bonus": 5,
           "damage": "1d4+3",
-          "fixed_damage": true,
+          "fixed_damage": false,
           "damage_type": "piercing",
           "bonus_damage": "2d4",
           "bonus_damage_type": "poison",
           "range_feet": 5
         }
-      ]
+      ],
+      "speed_feet": 40,
+      "climb_speed_feet": 40
     },
     {
       "id": "giant_venomous_snake",
       "name": "Giant Venomous Snake",
+      "creature_type": "beast",
       "size": "medium",
       "challenge_rating": 0.25,
-      "fly_speed": 0,
       "armor_class": 14,
-      "speed_feet": 40,
-      "swim_speed_feet": 40,
       "ability_scores": {
         "STR": 10,
         "DEX": 18,
@@ -456,29 +501,34 @@
       "skills": {
         "Perception": 2
       },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 10
+      },
+      "hit_points": 11,
       "attacks": [
         {
           "name": "Bite",
           "ability": "DEX",
           "attack_bonus": 6,
           "damage": "1d4+4",
-          "fixed_damage": true,
+          "fixed_damage": false,
           "damage_type": "piercing",
           "bonus_damage": "1d8",
           "bonus_damage_type": "poison",
           "range_feet": 10
         }
-      ]
+      ],
+      "speed_feet": 40,
+      "swim_speed_feet": 40
     },
     {
       "id": "giant_goat",
       "name": "Giant Goat",
+      "creature_type": "beast",
       "size": "large",
       "challenge_rating": 0.5,
-      "fly_speed": 0,
       "armor_class": 11,
-      "speed_feet": 40,
-      "climb_speed_feet": 30,
       "ability_scores": {
         "STR": 17,
         "DEX": 13,
@@ -490,17 +540,26 @@
       "skills": {
         "Perception": 3
       },
+      "saving_throw_bonuses": {
+        "STR": 5
+      },
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 19,
       "attacks": [
         {
           "name": "Ram",
           "ability": "STR",
           "attack_bonus": 5,
           "damage": "1d6+3",
-          "fixed_damage": true,
+          "fixed_damage": false,
           "damage_type": "bludgeoning",
           "range_feet": 5
         }
-      ]
+      ],
+      "speed_feet": 40,
+      "climb_speed_feet": 30
     },
     {
       "id": "brown_bear",
@@ -542,7 +601,8 @@
           "knock_prone_size": "large",
           "range_feet": 5
         }
-      ]
+      ],
+      "creature_type": "beast"
     },
     {
       "id": "giant_spider",
@@ -581,16 +641,16 @@
           "bonus_damage_type": "poison",
           "range_feet": 5
         }
-      ]
+      ],
+      "creature_type": "beast"
     },
     {
       "id": "eagle",
       "name": "Eagle",
+      "creature_type": "beast",
       "size": "small",
-      "challenge_rating": 0,
-      "fly_speed": 60,
+      "challenge_rating": 0.0,
       "armor_class": 12,
-      "speed_feet": 10,
       "ability_scores": {
         "STR": 6,
         "DEX": 15,
@@ -602,17 +662,1621 @@
       "skills": {
         "Perception": 6
       },
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 4,
       "attacks": [
         {
           "name": "Talons",
           "ability": "DEX",
           "attack_bonus": 4,
           "damage": "1d4+2",
-          "fixed_damage": true,
+          "fixed_damage": false,
           "damage_type": "slashing",
           "range_feet": 5
         }
+      ],
+      "wild_companion": true,
+      "speed_feet": 10,
+      "fly_speed_feet": 60
+    },
+    {
+      "id": "ape",
+      "name": "Ape",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.5,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 16,
+        "DEX": 14,
+        "CON": 14,
+        "INT": 6,
+        "WIS": 12,
+        "CHA": 7
+      },
+      "skills": {
+        "Athletics": 5,
+        "Perception": 3
+      },
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 19,
+      "attacks": [
+        {
+          "name": "Fist",
+          "ability": "STR",
+          "attack_bonus": 5,
+          "damage": "1d4+3",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false,
+          "id": "ape_fist"
+        },
+        {
+          "name": "Rock (Recharge 6)",
+          "ability": "STR",
+          "attack_bonus": 5,
+          "damage": "2d6+3",
+          "damage_type": "bludgeoning",
+          "range_feet": 25,
+          "fixed_damage": false,
+          "long_range_feet": 50,
+          "ranged": true
+        }
+      ],
+      "wear_ordinary_equipment": true,
+      "speed_feet": 30,
+      "climb_speed_feet": 30,
+      "multiattack": {
+        "name": "Multiattack",
+        "attacks": [
+          "ape_fist",
+          "ape_fist"
+        ]
+      }
+    },
+    {
+      "id": "baboon",
+      "name": "Baboon",
+      "creature_type": "beast",
+      "size": "small",
+      "challenge_rating": 0.0,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 8,
+        "DEX": 14,
+        "CON": 11,
+        "INT": 4,
+        "WIS": 12,
+        "CHA": 6
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 3,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 1,
+          "damage": "1d4-1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "wild_companion": true,
+      "wear_ordinary_equipment": true,
+      "speed_feet": 30,
+      "climb_speed_feet": 30,
+      "traits": [
+        "pack_tactics"
       ]
+    },
+    {
+      "id": "badger",
+      "name": "Badger",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 10,
+        "DEX": 11,
+        "CON": 16,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 5
+      },
+      "skills": {
+        "Perception": 3
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 30
+      },
+      "hit_points": 5,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 2,
+          "damage": "1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 20,
+      "burrow_speed_feet": 5
+    },
+    {
+      "id": "bat",
+      "name": "Bat",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 2,
+        "DEX": 15,
+        "CON": 8,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 4
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 60
+      },
+      "hit_points": 1,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 5,
+      "fly_speed_feet": 30
+    },
+    {
+      "id": "black_bear",
+      "name": "Black Bear",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.5,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 15,
+        "DEX": 12,
+        "CON": 14,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 7
+      },
+      "skills": {
+        "Perception": 5
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 19,
+      "attacks": [
+        {
+          "name": "Rend",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d6+2",
+          "damage_type": "slashing",
+          "range_feet": 5,
+          "fixed_damage": false,
+          "id": "black_bear_rend"
+        }
+      ],
+      "speed_feet": 30,
+      "climb_speed_feet": 30,
+      "swim_speed_feet": 30,
+      "multiattack": {
+        "name": "Multiattack",
+        "attacks": [
+          "black_bear_rend",
+          "black_bear_rend"
+        ]
+      }
+    },
+    {
+      "id": "camel",
+      "name": "Camel",
+      "creature_type": "beast",
+      "size": "large",
+      "challenge_rating": 0.125,
+      "armor_class": 10,
+      "ability_scores": {
+        "STR": 15,
+        "DEX": 8,
+        "CON": 17,
+        "INT": 2,
+        "WIS": 11,
+        "CHA": 5
+      },
+      "skills": {},
+      "saving_throw_bonuses": {
+        "CON": 5
+      },
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 17,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d4+2",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 50
+    },
+    {
+      "id": "cat",
+      "name": "Cat",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 3,
+        "DEX": 15,
+        "CON": 10,
+        "INT": 3,
+        "WIS": 12,
+        "CHA": 7
+      },
+      "skills": {
+        "Perception": 3,
+        "Stealth": 4
+      },
+      "saving_throw_bonuses": {
+        "DEX": 4
+      },
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 2,
+      "attacks": [
+        {
+          "name": "Scratch",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1",
+          "damage_type": "slashing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 40,
+      "climb_speed_feet": 40
+    },
+    {
+      "id": "constrictor_snake",
+      "name": "Constrictor Snake",
+      "creature_type": "beast",
+      "size": "large",
+      "challenge_rating": 0.25,
+      "armor_class": 13,
+      "ability_scores": {
+        "STR": 15,
+        "DEX": 14,
+        "CON": 12,
+        "INT": 1,
+        "WIS": 10,
+        "CHA": 3
+      },
+      "skills": {
+        "Perception": 2,
+        "Stealth": 4
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 10
+      },
+      "hit_points": 13,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d8+2",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 30,
+      "swim_speed_feet": 30
+    },
+    {
+      "id": "crab",
+      "name": "Crab",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 6,
+        "DEX": 11,
+        "CON": 12,
+        "INT": 1,
+        "WIS": 8,
+        "CHA": 2
+      },
+      "skills": {
+        "Stealth": 2
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 30
+      },
+      "hit_points": 3,
+      "attacks": [
+        {
+          "name": "Claw",
+          "ability": "STR",
+          "attack_bonus": 2,
+          "damage": "1",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 20,
+      "swim_speed_feet": 20,
+      "breathing": [
+        "air",
+        "water"
+      ]
+    },
+    {
+      "id": "crocodile",
+      "name": "Crocodile",
+      "creature_type": "beast",
+      "size": "large",
+      "challenge_rating": 0.5,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 15,
+        "DEX": 10,
+        "CON": 13,
+        "INT": 2,
+        "WIS": 10,
+        "CHA": 5
+      },
+      "skills": {
+        "Stealth": 2
+      },
+      "saving_throw_bonuses": {
+        "CON": 3
+      },
+      "senses": {},
+      "hit_points": 13,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d8+2",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 20,
+      "swim_speed_feet": 30,
+      "hold_breath_seconds": 3600
+    },
+    {
+      "id": "deer",
+      "name": "Deer",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.0,
+      "armor_class": 13,
+      "ability_scores": {
+        "STR": 11,
+        "DEX": 16,
+        "CON": 11,
+        "INT": 2,
+        "WIS": 14,
+        "CHA": 5
+      },
+      "skills": {
+        "Perception": 4
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 4,
+      "attacks": [
+        {
+          "name": "Ram",
+          "ability": "STR",
+          "attack_bonus": 2,
+          "damage": "1d4",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 50,
+      "traits": [
+        "agile"
+      ],
+      "special_abilities": [
+        {
+          "id": "agile",
+          "name": "Agile",
+          "type": "passive"
+        }
+      ]
+    },
+    {
+      "id": "draft_horse",
+      "name": "Draft Horse",
+      "creature_type": "beast",
+      "size": "large",
+      "challenge_rating": 0.25,
+      "armor_class": 10,
+      "ability_scores": {
+        "STR": 18,
+        "DEX": 10,
+        "CON": 15,
+        "INT": 2,
+        "WIS": 11,
+        "CHA": 7
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 15,
+      "attacks": [
+        {
+          "name": "Hooves",
+          "ability": "STR",
+          "attack_bonus": 6,
+          "damage": "1d4+4",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 40
+    },
+    {
+      "id": "elk",
+      "name": "Elk",
+      "creature_type": "beast",
+      "size": "large",
+      "challenge_rating": 0.25,
+      "armor_class": 10,
+      "ability_scores": {
+        "STR": 16,
+        "DEX": 10,
+        "CON": 11,
+        "INT": 2,
+        "WIS": 10,
+        "CHA": 6
+      },
+      "skills": {
+        "Perception": 2
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 11,
+      "attacks": [
+        {
+          "name": "Ram",
+          "ability": "STR",
+          "attack_bonus": 5,
+          "damage": "1d6+3",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 50
+    },
+    {
+      "id": "frog",
+      "name": "Frog",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 1,
+        "DEX": 13,
+        "CON": 8,
+        "INT": 1,
+        "WIS": 8,
+        "CHA": 3
+      },
+      "skills": {
+        "Perception": 1,
+        "Stealth": 3
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 30
+      },
+      "hit_points": 1,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 3,
+          "damage": "1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 20,
+      "swim_speed_feet": 20,
+      "breathing": [
+        "air",
+        "water"
+      ]
+    },
+    {
+      "id": "giant_centipede",
+      "name": "Giant Centipede",
+      "creature_type": "beast",
+      "size": "small",
+      "challenge_rating": 0.25,
+      "armor_class": 14,
+      "ability_scores": {
+        "STR": 5,
+        "DEX": 14,
+        "CON": 12,
+        "INT": 1,
+        "WIS": 7,
+        "CHA": 3
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 30
+      },
+      "hit_points": 9,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d4+2",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 30,
+      "climb_speed_feet": 30
+    },
+    {
+      "id": "giant_crab",
+      "name": "Giant Crab",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.125,
+      "armor_class": 15,
+      "ability_scores": {
+        "STR": 13,
+        "DEX": 13,
+        "CON": 11,
+        "INT": 1,
+        "WIS": 9,
+        "CHA": 3
+      },
+      "skills": {
+        "Stealth": 3
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 30
+      },
+      "hit_points": 13,
+      "attacks": [
+        {
+          "name": "Claw",
+          "ability": "STR",
+          "attack_bonus": 3,
+          "damage": "1d6+1",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 30,
+      "swim_speed_feet": 30,
+      "breathing": [
+        "air",
+        "water"
+      ]
+    },
+    {
+      "id": "giant_fire_beetle",
+      "name": "Giant Fire Beetle",
+      "creature_type": "beast",
+      "size": "small",
+      "challenge_rating": 0.0,
+      "armor_class": 13,
+      "ability_scores": {
+        "STR": 8,
+        "DEX": 10,
+        "CON": 12,
+        "INT": 1,
+        "WIS": 7,
+        "CHA": 3
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 30
+      },
+      "hit_points": 4,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 1,
+          "damage": "1",
+          "damage_type": "fire",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 30,
+      "climb_speed_feet": 30
+    },
+    {
+      "id": "giant_frog",
+      "name": "Giant Frog",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.25,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 12,
+        "DEX": 13,
+        "CON": 11,
+        "INT": 2,
+        "WIS": 10,
+        "CHA": 3
+      },
+      "skills": {
+        "Perception": 2,
+        "Stealth": 4
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 30
+      },
+      "hit_points": 18,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 3,
+          "damage": "1d6+2",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 30,
+      "swim_speed_feet": 30,
+      "breathing": [
+        "air",
+        "water"
+      ]
+    },
+    {
+      "id": "giant_lizard",
+      "name": "Giant Lizard",
+      "creature_type": "beast",
+      "size": "large",
+      "challenge_rating": 0.25,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 15,
+        "DEX": 12,
+        "CON": 13,
+        "INT": 2,
+        "WIS": 10,
+        "CHA": 5
+      },
+      "skills": {},
+      "saving_throw_bonuses": {
+        "DEX": 3
+      },
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 19,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d8+2",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 40,
+      "climb_speed_feet": 40
+    },
+    {
+      "id": "giant_rat",
+      "name": "Giant Rat",
+      "creature_type": "beast",
+      "size": "small",
+      "challenge_rating": 0.125,
+      "armor_class": 13,
+      "ability_scores": {
+        "STR": 7,
+        "DEX": 16,
+        "CON": 11,
+        "INT": 2,
+        "WIS": 10,
+        "CHA": 4
+      },
+      "skills": {
+        "Perception": 2
+      },
+      "saving_throw_bonuses": {
+        "DEX": 5
+      },
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 7,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 5,
+          "damage": "1d4+3",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 30,
+      "climb_speed_feet": 30,
+      "traits": [
+        "pack_tactics"
+      ]
+    },
+    {
+      "id": "giant_seahorse",
+      "name": "Giant Seahorse",
+      "creature_type": "beast",
+      "size": "large",
+      "challenge_rating": 0.5,
+      "armor_class": 14,
+      "ability_scores": {
+        "STR": 15,
+        "DEX": 12,
+        "CON": 11,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 5
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 16,
+      "attacks": [
+        {
+          "name": "Ram",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "2d6+2",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 5,
+      "swim_speed_feet": 40,
+      "breathing": [
+        "water"
+      ]
+    },
+    {
+      "id": "giant_weasel",
+      "name": "Giant Weasel",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.125,
+      "armor_class": 13,
+      "ability_scores": {
+        "STR": 11,
+        "DEX": 17,
+        "CON": 10,
+        "INT": 4,
+        "WIS": 12,
+        "CHA": 5
+      },
+      "skills": {
+        "Acrobatics": 5,
+        "Perception": 3,
+        "Stealth": 5
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 9,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 5,
+          "damage": "1d4+3",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 40,
+      "climb_speed_feet": 30
+    },
+    {
+      "id": "goat",
+      "name": "Goat",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.0,
+      "armor_class": 10,
+      "ability_scores": {
+        "STR": 11,
+        "DEX": 10,
+        "CON": 11,
+        "INT": 2,
+        "WIS": 10,
+        "CHA": 5
+      },
+      "skills": {
+        "Perception": 2
+      },
+      "saving_throw_bonuses": {
+        "STR": 2
+      },
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 4,
+      "attacks": [
+        {
+          "name": "Ram",
+          "ability": "STR",
+          "attack_bonus": 2,
+          "damage": "1",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 40,
+      "climb_speed_feet": 30
+    },
+    {
+      "id": "hawk",
+      "name": "Hawk",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 13,
+      "ability_scores": {
+        "STR": 5,
+        "DEX": 16,
+        "CON": 8,
+        "INT": 2,
+        "WIS": 14,
+        "CHA": 6
+      },
+      "skills": {
+        "Perception": 6
+      },
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 1,
+      "attacks": [
+        {
+          "name": "Talons",
+          "ability": "STR",
+          "attack_bonus": 5,
+          "damage": "1",
+          "damage_type": "slashing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 10,
+      "fly_speed_feet": 60
+    },
+    {
+      "id": "hyena",
+      "name": "Hyena",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.0,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 11,
+        "DEX": 13,
+        "CON": 12,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 5
+      },
+      "skills": {
+        "Perception": 3
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 5,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 2,
+          "damage": "1d6",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 50,
+      "traits": [
+        "pack_tactics"
+      ]
+    },
+    {
+      "id": "jackal",
+      "name": "Jackal",
+      "creature_type": "beast",
+      "size": "small",
+      "challenge_rating": 0.0,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 8,
+        "DEX": 15,
+        "CON": 11,
+        "INT": 3,
+        "WIS": 12,
+        "CHA": 6
+      },
+      "skills": {
+        "Perception": 5,
+        "Stealth": 4
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 90
+      },
+      "hit_points": 3,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 1,
+          "damage": "1d4-1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 40
+    },
+    {
+      "id": "lizard",
+      "name": "Lizard",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 10,
+      "ability_scores": {
+        "STR": 2,
+        "DEX": 11,
+        "CON": 10,
+        "INT": 1,
+        "WIS": 8,
+        "CHA": 3
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 30
+      },
+      "hit_points": 2,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 2,
+          "damage": "1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 20,
+      "climb_speed_feet": 20
+    },
+    {
+      "id": "mastiff",
+      "name": "Mastiff",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.125,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 13,
+        "DEX": 14,
+        "CON": 12,
+        "INT": 3,
+        "WIS": 12,
+        "CHA": 7
+      },
+      "skills": {
+        "Perception": 5
+      },
+      "saving_throw_bonuses": {
+        "WIS": 3
+      },
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 5,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 3,
+          "damage": "1d6+1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false,
+          "knock_prone_size": "medium"
+        }
+      ],
+      "speed_feet": 40
+    },
+    {
+      "id": "mule",
+      "name": "Mule",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.125,
+      "armor_class": 10,
+      "ability_scores": {
+        "STR": 14,
+        "DEX": 10,
+        "CON": 13,
+        "INT": 2,
+        "WIS": 10,
+        "CHA": 5
+      },
+      "skills": {},
+      "saving_throw_bonuses": {
+        "STR": 4
+      },
+      "senses": {},
+      "hit_points": 11,
+      "attacks": [
+        {
+          "name": "Hooves",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d4+2",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 40
+    },
+    {
+      "id": "octopus",
+      "name": "Octopus",
+      "creature_type": "beast",
+      "size": "small",
+      "challenge_rating": 0.0,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 4,
+        "DEX": 15,
+        "CON": 11,
+        "INT": 3,
+        "WIS": 10,
+        "CHA": 4
+      },
+      "skills": {
+        "Perception": 2,
+        "Stealth": 6
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 30
+      },
+      "hit_points": 3,
+      "attacks": [
+        {
+          "name": "Tentacles",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 5,
+      "swim_speed_feet": 30,
+      "breathing": [
+        "water"
+      ]
+    },
+    {
+      "id": "owl",
+      "name": "Owl",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 3,
+        "DEX": 13,
+        "CON": 8,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 7
+      },
+      "skills": {
+        "Perception": 5,
+        "Stealth": 5
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 120
+      },
+      "hit_points": 1,
+      "attacks": [
+        {
+          "name": "Talons",
+          "ability": "STR",
+          "attack_bonus": 3,
+          "damage": "1",
+          "damage_type": "slashing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 5,
+      "fly_speed_feet": 60,
+      "traits": [
+        "flyby"
+      ],
+      "special_abilities": [
+        {
+          "id": "flyby",
+          "name": "Flyby",
+          "type": "passive"
+        }
+      ]
+    },
+    {
+      "id": "piranha",
+      "name": "Piranha",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 13,
+      "ability_scores": {
+        "STR": 2,
+        "DEX": 16,
+        "CON": 9,
+        "INT": 1,
+        "WIS": 7,
+        "CHA": 2
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 1,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 5,
+          "damage": "1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 5,
+      "swim_speed_feet": 40,
+      "breathing": [
+        "water"
+      ]
+    },
+    {
+      "id": "pony",
+      "name": "Pony",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.125,
+      "armor_class": 10,
+      "ability_scores": {
+        "STR": 15,
+        "DEX": 10,
+        "CON": 13,
+        "INT": 2,
+        "WIS": 11,
+        "CHA": 7
+      },
+      "skills": {},
+      "saving_throw_bonuses": {
+        "STR": 4
+      },
+      "senses": {},
+      "hit_points": 11,
+      "attacks": [
+        {
+          "name": "Hooves",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d4+2",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 40
+    },
+    {
+      "id": "raven",
+      "name": "Raven",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 2,
+        "DEX": 14,
+        "CON": 10,
+        "INT": 5,
+        "WIS": 13,
+        "CHA": 6
+      },
+      "skills": {
+        "Perception": 3
+      },
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 2,
+      "attacks": [
+        {
+          "name": "Beak",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 10,
+      "fly_speed_feet": 50
+    },
+    {
+      "id": "reef_shark",
+      "name": "Reef Shark",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.5,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 14,
+        "DEX": 15,
+        "CON": 13,
+        "INT": 1,
+        "WIS": 10,
+        "CHA": 4
+      },
+      "skills": {
+        "Perception": 2
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 30
+      },
+      "hit_points": 22,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "2d4+2",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 5,
+      "swim_speed_feet": 30,
+      "traits": [
+        "pack_tactics"
+      ],
+      "breathing": [
+        "water"
+      ]
+    },
+    {
+      "id": "scorpion",
+      "name": "Scorpion",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 2,
+        "DEX": 11,
+        "CON": 8,
+        "INT": 1,
+        "WIS": 8,
+        "CHA": 2
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 10
+      },
+      "hit_points": 1,
+      "attacks": [
+        {
+          "name": "Sting",
+          "ability": "STR",
+          "attack_bonus": 2,
+          "damage": "1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": true,
+          "bonus_damage": "1d6",
+          "bonus_damage_type": "poison"
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 10
+    },
+    {
+      "id": "seahorse",
+      "name": "Seahorse",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 1,
+        "DEX": 12,
+        "CON": 8,
+        "INT": 1,
+        "WIS": 10,
+        "CHA": 2
+      },
+      "skills": {
+        "Perception": 2,
+        "Stealth": 5
+      },
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 1,
+      "attacks": [],
+      "wild_companion": true,
+      "speed_feet": 5,
+      "swim_speed_feet": 20,
+      "breathing": [
+        "water"
+      ]
+    },
+    {
+      "id": "venomous_snake",
+      "name": "Venomous Snake",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.125,
+      "armor_class": 12,
+      "ability_scores": {
+        "STR": 2,
+        "DEX": 15,
+        "CON": 11,
+        "INT": 1,
+        "WIS": 10,
+        "CHA": 3
+      },
+      "skills": {},
+      "saving_throw_bonuses": {},
+      "senses": {
+        "blindsight": 10
+      },
+      "hit_points": 5,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 4,
+          "damage": "1d4+2",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false,
+          "bonus_damage": "1d6",
+          "bonus_damage_type": "poison"
+        }
+      ],
+      "speed_feet": 30,
+      "swim_speed_feet": 30
+    },
+    {
+      "id": "vulture",
+      "name": "Vulture",
+      "creature_type": "beast",
+      "size": "medium",
+      "challenge_rating": 0.0,
+      "armor_class": 10,
+      "ability_scores": {
+        "STR": 7,
+        "DEX": 10,
+        "CON": 13,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 4
+      },
+      "skills": {
+        "Perception": 3
+      },
+      "saving_throw_bonuses": {},
+      "senses": {},
+      "hit_points": 5,
+      "attacks": [
+        {
+          "name": "Beak",
+          "ability": "STR",
+          "attack_bonus": 2,
+          "damage": "1d4",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 10,
+      "fly_speed_feet": 50,
+      "traits": [
+        "pack_tactics"
+      ]
+    },
+    {
+      "id": "warhorse",
+      "name": "Warhorse",
+      "creature_type": "beast",
+      "size": "large",
+      "challenge_rating": 0.5,
+      "armor_class": 11,
+      "ability_scores": {
+        "STR": 18,
+        "DEX": 12,
+        "CON": 13,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 7
+      },
+      "skills": {},
+      "saving_throw_bonuses": {
+        "WIS": 3
+      },
+      "senses": {},
+      "hit_points": 19,
+      "attacks": [
+        {
+          "name": "Hooves",
+          "ability": "STR",
+          "attack_bonus": 6,
+          "damage": "2d4+4",
+          "damage_type": "bludgeoning",
+          "range_feet": 5,
+          "fixed_damage": false
+        }
+      ],
+      "speed_feet": 60
+    },
+    {
+      "id": "weasel",
+      "name": "Weasel",
+      "creature_type": "beast",
+      "size": "tiny",
+      "challenge_rating": 0.0,
+      "armor_class": 13,
+      "ability_scores": {
+        "STR": 3,
+        "DEX": 16,
+        "CON": 8,
+        "INT": 2,
+        "WIS": 12,
+        "CHA": 3
+      },
+      "skills": {
+        "Acrobatics": 5,
+        "Perception": 3,
+        "Stealth": 5
+      },
+      "saving_throw_bonuses": {},
+      "senses": {
+        "darkvision": 60
+      },
+      "hit_points": 1,
+      "attacks": [
+        {
+          "name": "Bite",
+          "ability": "STR",
+          "attack_bonus": 5,
+          "damage": "1",
+          "damage_type": "piercing",
+          "range_feet": 5,
+          "fixed_damage": true
+        }
+      ],
+      "wild_companion": true,
+      "speed_feet": 30,
+      "climb_speed_feet": 30
     }
   ],
   "features_by_level": {
@@ -1183,6 +2847,152 @@
       2,
       1,
       1
+    ]
+  },
+  "cantrips_known": [
+    "druidcraft",
+    "elementalism",
+    "guidance",
+    "mending",
+    "message",
+    "poison_spray",
+    "produce_flame",
+    "resistance",
+    "shillelagh",
+    "spare_the_dying",
+    "starry_wisp"
+  ],
+  "spells_known_by_level": {
+    "1": [
+      "animal_friendship",
+      "charm_person",
+      "create_or_destroy_water",
+      "cure_wounds",
+      "detect_magic",
+      "detect_poison_and_disease",
+      "entangle",
+      "faerie_fire",
+      "fog_cloud",
+      "goodberry",
+      "healing_word",
+      "ice_knife",
+      "jump",
+      "longstrider",
+      "protection_from_evil_and_good",
+      "purify_food_and_drink",
+      "speak_with_animals",
+      "thunderwave"
+    ],
+    "2": [
+      "aid",
+      "animal_messenger",
+      "augury",
+      "barkskin",
+      "continual_flame",
+      "darkvision",
+      "enhance_ability",
+      "enlarge/reduce",
+      "find_traps",
+      "flame_blade",
+      "flaming_sphere",
+      "gust_of_wind",
+      "heat_metal",
+      "hold_person",
+      "lesser_restoration",
+      "locate_animals_or_plants",
+      "locate_object",
+      "moonbeam",
+      "pass_without_trace",
+      "protection_from_poison",
+      "spike_growth"
+    ],
+    "3": [
+      "call_lightning",
+      "conjure_animals",
+      "daylight",
+      "dispel_magic",
+      "meld_into_stone",
+      "plant_growth",
+      "protection_from_energy",
+      "revivify",
+      "sleet_storm",
+      "speak_with_plants",
+      "water_breathing",
+      "water_walk",
+      "wind_wall"
+    ],
+    "4": [
+      "blight",
+      "charm_monster",
+      "confusion",
+      "conjure_minor_elementals",
+      "conjure_woodland_beings",
+      "control_water",
+      "divination",
+      "dominate_beast",
+      "fire_shield",
+      "freedom_of_movement",
+      "giant_insect",
+      "hallucinatory_terrain",
+      "ice_storm",
+      "locate_creature",
+      "polymorph",
+      "stone_shape",
+      "stoneskin",
+      "wall_of_fire"
+    ],
+    "5": [
+      "antilife_shell",
+      "awaken",
+      "commune_with_nature",
+      "cone_of_cold",
+      "conjure_elemental",
+      "contagion",
+      "geas",
+      "greater_restoration",
+      "insect_plague",
+      "mass_cure_wounds",
+      "planar_binding",
+      "reincarnate",
+      "scrying",
+      "tree_stride",
+      "wall_of_stone"
+    ],
+    "6": [
+      "conjure_fey",
+      "find_the_path",
+      "flesh_to_stone",
+      "heal",
+      "heroes_feast",
+      "move_earth",
+      "sunbeam",
+      "transport_via_plants",
+      "wall_of_thorns",
+      "wind_walk"
+    ],
+    "7": [
+      "fire_storm",
+      "mirage_arcane",
+      "plane_shift",
+      "regenerate",
+      "reverse_gravity",
+      "symbol"
+    ],
+    "8": [
+      "animal_shapes",
+      "antipathy_sympathy",
+      "befuddlement",
+      "control_weather",
+      "earthquake",
+      "incendiary_cloud",
+      "sunburst",
+      "tsunami"
+    ],
+    "9": [
+      "foresight",
+      "shapechange",
+      "storm_of_vengeance",
+      "true_resurrection"
     ]
   }
 }

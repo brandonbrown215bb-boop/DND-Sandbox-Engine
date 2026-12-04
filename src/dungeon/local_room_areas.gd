@@ -18,6 +18,7 @@ static func resolve_aftermath_entry(area: Dictionary, target) -> Dictionary:
 	if area.get("hazard_kind", "") not in ["entry_damage", "trigger_damage"] or str(area.get("plane", "")) != PhysicalFactsRules.get_plane(target, {"plane": str(area.get("plane", ""))}): return {}
 	if area.has("trigger_policies") and not SpatialTriggerRules.settle(area): return {}
 	if (target is Character and not target.is_alive) or (target is Dictionary and not target.get("is_alive", true)): return {}
+	if area.get("ground_hazard", false): return GroundHazardRules.resolve(area, target)
 	var damage := CombatAction.resolve_damage(target, int(area.amount), str(area.damage_type), {"damage_source_instance_id": str(area.id), "damage_source_actor_id": str(area.caster_id)})
 	return {"spell_id": str(area.get("definition_id", area.spell_id)), "hazard_kind": str(area.hazard_kind), "source_id": str(area.id), "trigger_event": area.get("trigger_event", "entry"), "damage": int(damage.get("hp_loss", 0)), "resolved": int(damage.get("resolved", 0)), "damage_type": str(area.damage_type)}
 
@@ -124,15 +125,17 @@ static func leave(state: Dictionary, character: Character, from: Vector2i, to: V
 			CombatAction.remove_condition_source(character, "%s:shape_lock" % source_id, ["moonbeam_shape_lock"])
 
 
-static func enter(state: Dictionary, character_id: String, from: Vector2i, to: Vector2i, now_seconds: int, plane: String = "", event_id: String = "", clocks: Dictionary = {}, movement_kind: String = "movement", trigger_actor_id: String = "") -> Array[Dictionary]:
+static func enter(state: Dictionary, character_id: String, from: Vector2i, to: Vector2i, now_seconds: int, plane: String = "", event_id: String = "", clocks: Dictionary = {}, movement_kind: String = "movement", trigger_actor_id: String = "", altitude: int = 0, slow: bool = false) -> Array[Dictionary]:
 	expire(state, now_seconds)
 	var entered: Array[Dictionary] = []
 	if character_id.is_empty() or from == to: return entered
 	for area in state.get("areas", []):
 		if not area is Dictionary: continue
 		if area.has("hazard_kind") and str(area.get("plane", "")) != (plane if not plane.is_empty() else PhysicalFactsRules.get_plane(state)): continue
+		if is_alarm(area) and str(area.get("plane", PhysicalFactsRules.get_plane(state))) != (plane if not plane.is_empty() else PhysicalFactsRules.get_plane(state)): continue
 		if character_id in area.get("ignored_character_ids", []): continue
 		if area.has("trigger_policies"):
+			if not GroundHazardRules.eligible(area, altitude, slow): continue
 			var events := SpatialTriggerRules.movement_events(contains(area, from, true), contains(area, to, true))
 			if movement_kind == "teleport": events = ["entry"] if not contains(area, from, true) and contains(area, to, true) else []
 			entered.append_array(SpatialTriggerRules.claim(area, trigger_actor_id if not trigger_actor_id.is_empty() else character_id, events, event_id, clocks if not clocks.is_empty() else turn_clocks(state)))
@@ -161,7 +164,7 @@ static func next_movement_event(state: Dictionary) -> String:
 	state["area_event_serial"] = int(state.get("area_event_serial", 0)) + 1
 	return "room:%s:move:%d" % [state.get("id", ""), state.area_event_serial]
 
-static func turn_event(state: Dictionary, actor_id: String, position: Vector2i, event: String, clocks: Dictionary = {}, plane: String = "", event_id: String = "") -> Array[Dictionary]:
+static func turn_event(state: Dictionary, actor_id: String, position: Vector2i, event: String, clocks: Dictionary = {}, plane: String = "", event_id: String = "", altitude: int = 0) -> Array[Dictionary]:
 	if state.is_empty():
 		return []
 	expire(state, int(GameManager.campaign_elapsed_seconds))
@@ -174,7 +177,7 @@ static func turn_event(state: Dictionary, actor_id: String, position: Vector2i, 
 		state["area_boundary_events"] = boundaries
 		event_id = str(boundaries[key])
 	for area in state.get("areas", []):
-		if not area.has("trigger_policies") or not contains(area, position): continue
+		if not area.has("trigger_policies") or not contains(area, position) or not GroundHazardRules.eligible(area, altitude, false): continue
 		if str(area.get("plane", "")) != (plane if not plane.is_empty() else PhysicalFactsRules.get_plane(state)): continue
 		if actor_id in area.get("ignored_character_ids", []): continue
 		deliveries.append_array(SpatialTriggerRules.claim(area, actor_id, [event], event_id, clocks))
@@ -213,7 +216,7 @@ static func touch_object(state: Dictionary, character_id: String, object_id: Str
 	var triggered: Array[Dictionary] = []
 	if character_id.is_empty() or object_id.is_empty(): return triggered
 	for area in state.get("areas", []):
-		if not area is Dictionary or str(area.get("spell_id", "")) != "alarm" or str(area.get("warded_object_id", "")) != object_id:
+		if not area is Dictionary or not is_alarm(area) or str(area.get("warded_object_id", "")) != object_id:
 			continue
 		if character_id in area.get("ignored_character_ids", []): continue
 		var triggered_by: Dictionary = area.get("triggered_by", {})
@@ -223,3 +226,56 @@ static func touch_object(state: Dictionary, character_id: String, object_id: Str
 		area["triggered_by"] = triggered_by
 		triggered.append(area)
 	return triggered
+
+
+static func is_alarm(area: Dictionary) -> bool:
+	return area.get("object_alarm", false) or str(area.get("spell_id", "")) == "alarm"
+
+
+static func deliver_alarms(room: Dictionary, areas: Array, party: Array, grid: HexGrid) -> Array[Dictionary]:
+	var alerts: Array[Dictionary] = []
+	for area in areas:
+		if not is_alarm(area): continue
+		var source := LocalRoomRules.get_object(room, str(area.warded_object_id))
+		if source.is_empty() or source.get("removed", false) or int(source.get("hp", 1)) <= 0: continue
+		var origin := LocalRoomRules.coord(area.center)
+		var alert := {"source_id": area.id, "origin": origin, "heard_by": [], "seconds": 0}
+		if area.alert_mode == "audible":
+			var noise := {"volume": "loud", "range_feet": int(area.get("audible_radius_feet", 60))}
+			alert.seconds = int(area.get("audible_duration_seconds", 10))
+			alert.heard_by = CombatNoiseRules.room_listeners(room, party, grid, noise, origin, source, true)
+			area["bell_until"] = int(GameManager.campaign_elapsed_seconds) + int(alert.seconds)
+			area["bell_heard_by"] = alert.heard_by.duplicate()
+			alert["spoken_messages"] = ObjectMarkRules.room_sound(room, grid, origin, source, noise)
+			alert["message"] = "An Alarm bell rings for %d seconds." % alert.seconds
+		else:
+			for member: Character in party:
+				if member.character_id != area.caster_id or not member.is_alive or not room.party_positions.has(member.character_id): continue
+				if not ContainmentRules.relation(room, "character", member.character_id).is_empty() or PhysicalFactsRules.get_plane(member, room) != PhysicalFactsRules.get_plane(source, room): continue
+				var at := LocalRoomRules.coord(room.party_positions[member.character_id])
+				var height := absi(LocalRoomRules.altitude_feet(room, member.character_id) - int(source.get("altitude_feet", LocalRoomRules.elevation_feet(room, origin))))
+				if maxi(HexUtils.get_distance(origin, at) * 5, height) > int(area.get("mental_range_feet", 5280)): continue
+				alert.heard_by.append(member.character_id)
+				if member.has_condition("sleeping"): member.remove_condition("sleeping")
+				alert["message"] = "%s receives a mental Alarm." % member.character_name
+		alerts.append(alert)
+	return alerts
+
+
+## A bell can acquire new listeners during its ten-second window without
+## replaying the trigger or its sound to listeners who already heard it.
+static func active_bells(room: Dictionary, party: Array, grid: HexGrid) -> Array[Dictionary]:
+	var alerts: Array[Dictionary] = []
+	var now := int(GameManager.campaign_elapsed_seconds)
+	for area in room.get("areas", []):
+		if not is_alarm(area) or mini(int(area.get("bell_until", 0)), int(area.expires_at_seconds)) <= now: continue
+		var source := LocalRoomRules.get_object(room, str(area.warded_object_id))
+		if source.is_empty() or source.get("removed", false) or int(source.get("hp", 1)) <= 0: continue
+		var origin := LocalRoomRules.coord(area.center)
+		var noise := {"volume": "loud", "range_feet": int(area.get("audible_radius_feet", 60))}
+		var heard := CombatNoiseRules.room_listeners(room, party, grid, noise, origin, source, true)
+		var first := heard.filter(func(id): return id not in area.bell_heard_by)
+		if first.is_empty(): continue
+		area.bell_heard_by.append_array(first)
+		alerts.append({"source_id": area.id, "origin": origin, "heard_by": first, "seconds": int(area.bell_until) - now, "message": "An Alarm bell is still ringing."})
+	return alerts

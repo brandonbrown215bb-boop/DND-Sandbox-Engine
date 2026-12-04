@@ -30,6 +30,11 @@ static func spell_host_error(spell: Dictionary, cast: SpellCastContext) -> Strin
 			return "Spell effect sound needs a represented local-room caster."
 		if origin_kind == "caster":
 			return "" if not cast.effect_noise_source_plane.is_empty() else "Spell effect sound needs a represented local-room caster."
+		if cast.effect_noise_source_kind == "object":
+			var object := LocalRoomRules.get_object(cast.ground_room, cast.effect_noise_source_id, cast.caster)
+			if object.is_empty() or not is_same(cast.effect_noise_source, object) or bool(object.get("removed", false)) or LocalRoomRules.coord(object.position) != cast.effect_noise_source_position or PhysicalFactsRules.get_plane(object, cast.ground_room) != cast.effect_noise_source_plane:
+				return "Room target-origin sound needs the exact represented object."
+			return ""
 		if not cast.effect_noise_source is Character or cast.effect_noise_source == null or not cast.effect_noise_source.is_alive or cast.effect_noise_source not in cast.players.map(func(entry): return entry.get("character")):
 			return "Room target-origin sound needs an exact represented living party target."
 		var target_position: Variant = room_positions.get(cast.effect_noise_source.character_id, null)
@@ -68,12 +73,14 @@ static func publish_spell_effect(cast: SpellCastContext) -> void:
 	var source = monster_source if not monster_source.is_empty() else cast.caster
 	var actor = monster_source if not monster_source.is_empty() else cast.caster
 	var origin: Vector2i = monster_source.get("hex_position", Vector2i.ZERO) if not monster_source.is_empty() else cast.players[cast.player_index].get("hex_position", Vector2i.ZERO)
+	var relayed := (cast.spell.has("_borrowed_origin") or bool(cast.spell.get("_familiar_delivery", false))) and origin != cast.spell_origin
+	if relayed: origin = cast.spell_origin
 	var target_origin := str(cast.spell.effect_noise.get("origin", "caster")) == "target"
 	if target_origin:
 		source = cast.effect_noise_source
 		origin = cast.effect_noise_source_position
-	var source_kind := cast.effect_noise_source_kind if target_origin else "creature"
-	var source_plane := cast.effect_noise_source_plane if target_origin else PhysicalFactsRules.get_plane(source, LocalRoomCombat.room())
+	var source_kind := cast.effect_noise_source_kind if target_origin else ("spell_effect" if relayed else "creature")
+	var source_plane := cast.effect_noise_source_plane if target_origin else BorrowedSenses.plane(source, cast.grid)
 	await cast.publish_combat_event.call({"type":"sound", "actor":actor, "source":source, "source_kind":source_kind, "source_plane":source_plane, "position":origin, "noise":cast.spell.effect_noise.duplicate(true)})
 
 
@@ -86,23 +93,32 @@ static func publish_room_spell_effect(room: Dictionary, caster: Character, party
 	var source = cast.effect_noise_source if target_origin else caster
 	var source_kind := cast.effect_noise_source_kind if target_origin else "creature"
 	if CombatPerception._has_condition(source, "silenced"): return
-	for position in grid.tiles:
-		grid.get_tile(position).custom_properties["blocks_sound"] = LocalRoomRules.blocks_sound(room, position)
 	var origin := cast.effect_noise_source_position if target_origin else cast.spell_origin
-	var plane := cast.effect_noise_source_plane if target_origin else PhysicalFactsRules.get_plane(caster, room)
-	var heard: Array[String] = []
-	for observer in party:
-		if not observer is Character or not observer.is_alive or not room.party_positions.has(observer.character_id): continue
-		if not ContainmentRules.relation(room, "character", observer.character_id).is_empty(): continue
-		var destination := LocalRoomRules.coord(room.party_positions[observer.character_id])
-		if can_hear(observer, destination, origin, grid, spell.effect_noise, source, room, plane, source_kind == "object"): heard.append(observer.character_id)
+	var heard := room_listeners(room, party, grid, spell.effect_noise, origin, source, source_kind == "object")
 	if str(spell.effect_noise.get("volume", "")) == "loud" and source is Character: OrdinaryActionRules.remove_hidden(source)
 	result["noise"] = spell.effect_noise.duplicate(true)
+	result["noise_origin"] = origin
+	result["noise_source_id"] = cast.effect_noise_source_id if target_origin else caster.character_id
 	result["heard_by"] = heard
 	var names: Array[String] = []
 	for observer in party:
 		if observer is Character and observer.character_id in heard: names.append(observer.character_name)
 	result["message"] = str(result.get("message", "")) + " %s sound; heard by %s." % [str(spell.effect_noise.volume).capitalize(), ", ".join(names) if not names.is_empty() else "no party members"]
+	result["spoken_messages"] = ObjectMarkRules.room_sound(room, grid, origin, source, spell.effect_noise)
+
+
+static func room_listeners(room: Dictionary, party: Array, grid: HexGrid, noise: Dictionary, origin: Vector2i, source, object_origin := false) -> Array[String]:
+	var heard: Array[String] = []
+	if not is_instance_valid(grid): return heard
+	for position in grid.tiles:
+		grid.get_tile(position).custom_properties["blocks_sound"] = LocalRoomRules.blocks_sound(room, position)
+	var plane := BorrowedSenses.plane(source, grid, room)
+	for observer in party:
+		if not observer is Character or not observer.is_alive or not room.party_positions.has(observer.character_id): continue
+		if not ContainmentRules.relation(room, "character", observer.character_id).is_empty(): continue
+		var destination := LocalRoomRules.coord(room.party_positions[observer.character_id])
+		if not hearing_position(observer, destination, origin, grid, noise, source, room, plane, object_origin).is_empty(): heard.append(observer.character_id)
+	return heard
 
 
 static func _monster_cast_source(cast: SpellCastContext) -> Dictionary:
@@ -120,6 +136,8 @@ static func _monster_cast_source(cast: SpellCastContext) -> Dictionary:
 ## Reaction payment. A repeated validation must resolve to that same source.
 static func capture_target_origin(cast: SpellCastContext) -> String:
 	if str(cast.spell.get("effect_noise", {}).get("origin", "caster")) != "target": return ""
+	if not cast.ground_room.is_empty() and cast.effect_noise_source_kind == "object":
+		return spell_host_error(cast.spell, cast)
 	var selected := _selected_sound_source(cast)
 	if selected.is_empty() and cast.action_id == "ready" and not cast.ready_action_paid: return ""
 	if selected.is_empty(): return "The selected sound source is no longer a valid target."
@@ -163,10 +181,13 @@ static func error(noise: Variant) -> String:
 	return ""
 
 
-static func can_hear(observer, origin: Vector2i, destination: Vector2i, grid: HexGrid, noise: Dictionary, source = null, spatial_context: Dictionary = {}, source_plane: String = "", allow_blocked_origin: bool = false) -> bool:
+static func can_hear(observer, origin: Vector2i, destination: Vector2i, grid: HexGrid, noise: Dictionary, source = null, spatial_context: Dictionary = {}, source_plane: String = "", allow_blocked_origin: bool = false, allow_blocked_destination: bool = false) -> bool:
 	if observer == null or not error(noise).is_empty() or grid == null or not grid.has_tile(origin) or not grid.has_tile(destination): return false
 	if CombatPerception._has_condition(observer, "deafened") or CombatPerception._has_condition(observer, "silenced") or CombatPerception._has_condition(source, "silenced"): return false
-	if source != null and PhysicalFactsRules.get_plane(observer, spatial_context) != (source_plane if not source_plane.is_empty() else PhysicalFactsRules.get_plane(source, spatial_context)): return false
+	if source != null:
+		var observer_plane := BorrowedSenses.plane(observer, grid, spatial_context)
+		var actual_source_plane := source_plane if not source_plane.is_empty() else BorrowedSenses.plane(source, grid, spatial_context)
+		if observer_plane != actual_source_plane: return false
 	var max_steps := floori(float(noise.range_feet) / 5.0)
 	# Sound follows the shortest open route across represented hexes. Missing
 	# cells and sound-blocking walls/doors stop propagation; sight and fog do not
@@ -180,10 +201,23 @@ static func can_hear(observer, origin: Vector2i, destination: Vector2i, grid: He
 		if current == destination: return true
 		if steps >= max_steps: continue
 		for neighbor in HexUtils.get_neighbors(current):
-			if distance.has(neighbor) or not grid.has_tile(neighbor) or _blocks_sound(grid, neighbor): continue
+			if distance.has(neighbor) or not grid.has_tile(neighbor) or (_blocks_sound(grid, neighbor) and not (neighbor == destination and allow_blocked_destination)): continue
 			distance[neighbor] = steps + 1
 			queue.append(neighbor)
 	return false
+
+
+## Return the actual listening point for a sound receipt.
+static func hearing_position(observer, position: Vector2i, sound_position: Vector2i, grid: HexGrid, noise: Dictionary, source, context: Dictionary, source_plane: String = "", object_origin := false) -> Dictionary:
+	var actual_plane := source_plane if not source_plane.is_empty() else BorrowedSenses.plane(source, grid, context)
+	if BorrowedSenses.plane(observer, grid, context) != actual_plane: return {}
+	if can_hear(observer, sound_position, position, grid, noise, source, context, actual_plane, object_origin):
+		return {"position": position}
+	if observer is Character:
+		for view in BorrowedSenses.viewpoints(observer, grid, "hear"):
+			if can_hear(view.actor, sound_position, view.position, grid, noise, source, context, actual_plane, object_origin):
+				return {"position": view.position}
+	return {}
 
 
 static func _blocks_sound(grid: HexGrid, position: Vector2i) -> bool:
@@ -198,13 +232,15 @@ static func emit(state: CombatState, event: Dictionary) -> void:
 	var noise: Dictionary = event.get("noise", {})
 	if actor == null or source == null or not event.get("position") is Vector2i or not error(noise).is_empty(): return
 	if CombatPerception._has_condition(source, "silenced"): return
-	var represented_creature: bool = source is Character or (source is Dictionary and source.has("is_alive") and source.has("id"))
+	# A relayed spell's sound identifies its effect point, not the caster's location.
+	var represented_creature: bool = event.get("source_kind") != "spell_effect" and (source is Character or (source is Dictionary and source.has("is_alive") and source.has("id")))
 	if noise.volume == "loud" and represented_creature: OrdinaryActionRules.remove_hidden(source)
 	for participant in state.player_entities + state.monster_entities:
 		var observer = participant.get("character", participant)
 		if not OrdinaryActionRules._alive(observer): continue
-		if can_hear(observer, participant.hex_position, event.position, state.hex_grid, noise, source, LocalRoomCombat.room(), str(event.get("source_plane", "")), str(event.get("source_kind", "")) == "object"):
-			event.heard_by[CombatAction.actor_id(observer)] = participant.hex_position
+		var heard := hearing_position(observer, participant.hex_position, event.position, state.hex_grid, noise, source, LocalRoomCombat.room(), str(event.get("source_plane", "")), str(event.get("source_kind", "")) == "object")
+		if not heard.is_empty():
+			event.heard_by[CombatAction.actor_id(observer)] = heard.position
 			if noise.volume == "loud" and represented_creature and CombatAction.actor_id(observer) != CombatAction.actor_id(source): CombatPerception.reveal_location(observer, source, event.position, state.hex_grid)
 
 
@@ -222,7 +258,11 @@ static func room_interact(room: Dictionary, actor: Character, party: Array, grid
 	if abs(LocalRoomRules.altitude_feet(room, actor.character_id) - object_altitude) > 5: return LocalRoomRules.failure("Move within 5 feet of the object first.")
 	var context := LocalRoomSearchRules.check_context(room, actor, grid, party)
 	context["allow_whole_damage_choice"] = allow_whole_damage_choice
+	context["local_ward_delivery"] = true
 	var result := LocalRoomRules.interact(room, id, action, actor, instance_id, context)
+	if action in LocalRoomRules.OBJECT_TOUCH_ACTIONS and not ContainmentRules.involved(room, "object", id) and ContainmentRules.relation(room, "character", actor.character_id).is_empty() and actor.is_alive and not CombatAction.is_incapacitated(actor) and HexUtils.get_distance(context.actor_position, LocalRoomRules.coord(object.position)) <= 1:
+		var alarms := LocalRoomAreas.touch_object(room, actor.character_id, id, int(GameManager.campaign_elapsed_seconds))
+		result["ward_alerts"] = LocalRoomAreas.deliver_alarms(room, alarms, party, grid)
 	if result.has("room_strike"):
 		result.room_strike["origin"] = LocalRoomRules.coord(room.party_positions[actor.character_id])
 		result.room_strike["object_position"] = LocalRoomRules.coord(object.position)
@@ -274,14 +314,13 @@ static func _finish_room_noise(room: Dictionary, actor: Character, party: Array,
 		result["heard_by"] = []
 		return result
 	# Resolve the operation first, so an opened door no longer blocks its sound.
-	for position in grid.tiles: grid.get_tile(position).custom_properties["blocks_sound"] = LocalRoomRules.blocks_sound(room, position)
 	var origin: Vector2i = captured_origin if captured_origin is Vector2i else LocalRoomRules.coord(room.party_positions[actor.character_id])
-	var heard: Array[String] = []
-	for observer in party:
-		if not observer.is_alive or not room.party_positions.has(observer.character_id) or not ContainmentRules.relation(room, "character", observer.character_id).is_empty(): continue
-		if can_hear(observer, LocalRoomRules.coord(room.party_positions[observer.character_id]), origin, grid, noise, actor, room): heard.append(observer.character_id)
+	var heard := room_listeners(room, party, grid, noise, origin, actor)
 	if noise.volume == "loud": OrdinaryActionRules.remove_hidden(actor)
 	result["noise"] = noise.duplicate(true)
 	result["heard_by"] = heard
+	var spoken: Array = result.get("spoken_messages", [])
+	spoken.append_array(ObjectMarkRules.room_sound(room, grid, origin, actor, noise))
+	result["spoken_messages"] = spoken
 	result["message"] = str(result.get("message", "")) + " %s sound; heard by %d party member(s)." % [str(noise.volume).capitalize(), heard.size()]
 	return result

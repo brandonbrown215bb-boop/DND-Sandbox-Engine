@@ -288,7 +288,7 @@ static func choose_target_options(cast: SpellCastContext) -> bool:
 ## legal equipment policy, asked before any cost. Cancel or a stale answer spends nothing.
 static var _projection_request_serial := 0
 
-const EQUIPMENT_LABELS := {"merged": "Merged — gear melds into the form", "worn": "Worn — gear stays worn", "dropped": "Dropped — gear is set aside"}
+const EQUIPMENT_LABELS := {"merged": "Merged — gear melds into the form", "worn": "Worn — gear stays worn", "dropped": "Dropped — gear falls in your space"}
 
 static func projection_options(spell: Dictionary) -> Dictionary:
 	var effect := ActorProjectionRules._effect(spell)
@@ -314,6 +314,16 @@ static func _ask_projection(cast: SpellCastContext, title: String, options: Arra
 	if mine != _projection_request_serial or (cast.commit_guard.is_valid() and not cast.commit_guard.call()): return {"stale": true}
 	if picked.is_empty() or options.all(func(o): return str(o.id) != picked): return {"canceled": true}
 	return {"value": picked}
+
+static func choose_wild_shape_equipment(host: SpellCastContext, form: Dictionary) -> String:
+	var options := DruidRules.equipment_options(host.caster, form, host)
+	if options.size() == 1 or GameManager.test_mode: return str(options[0])
+	var rows: Array = []
+	for policy in options:
+		rows.append({"id": policy, "label": EQUIPMENT_LABELS[policy]})
+	var result := await _ask_projection(host, "Choose how equipment is handled", rows)
+	return str(result.get("value", ""))
+
 
 static func choose_projection_options(cast: SpellCastContext) -> bool:
 	var options := projection_options(cast.spell)

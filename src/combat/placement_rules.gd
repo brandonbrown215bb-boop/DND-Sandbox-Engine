@@ -78,7 +78,9 @@ static func legal_error(state, origin: Vector2i, hex: Vector2i, size: String, ra
 	var ctx := _context(state)
 	ctx.merge(context_overrides, true)
 	var plane := str(ctx.get("plane", PhysicalFactsRules.DEFAULT_PLANE))
-	if state != null and "placement_plane" in state:
+	if ctx.has("placement_plane"):
+		plane = str(ctx.placement_plane)
+	elif state != null and "placement_plane" in state:
 		plane = str(state.placement_plane)
 	elif state != null and "caster" in state and state.caster is Character:
 		plane = PhysicalFactsRules.get_plane(state.caster, ctx)
@@ -89,10 +91,13 @@ static func legal_error(state, origin: Vector2i, hex: Vector2i, size: String, ra
 				break
 	for cell in footprint(size):
 		var destination := hex + cell
+		if ctx.has("max_landing_floor") and LocalRoomRules.elevation_feet(ctx.room, destination) > int(ctx.max_landing_floor):
+			return "Landing floor is above the creature."
 		if prior_cells.has(destination): return "Position %s overlaps another reserved footprint." % str(destination)
 		for entity in ctx.get("players", []) + ctx.get("monsters", []):
 			var actor: Variant = entity.get("character", entity)
-			if is_same(actor, ctx.get("ignore_entity", null)): continue
+			if is_same(actor, ctx.get("ignore_entity", null)) or CombatAction.has_condition(actor, "ethereal") or PhysicalFactsRules.get_plane(actor, ctx) != plane: continue
+			if actor is Character and not ContainmentRules.relation(ctx.room, "character", actor.character_id).is_empty(): continue
 			var alive: bool = actor.is_alive if actor is Character else bool(entity.get("is_alive", false))
 			if not alive: continue
 			var entity_hex: Vector2i = entity.get("hex_position", Vector2i(99999, 99999))
@@ -157,3 +162,14 @@ static func decode(raw: Variant) -> Array[Vector2i]:
 		for p in raw:
 			if p is Array and p.size() == 2: out.append(Vector2i(int(p[0]), int(p[1])))
 	return out
+
+
+## Map-bounded return or landing, including the preferred space itself.
+static func nearest(state, preferred: Vector2i, size: String, reserved: Array = [], overrides: Dictionary = {}) -> Variant:
+	var grid := _grid(state)
+	if grid == null: return null
+	var cells := grid.tiles.keys()
+	cells.sort_custom(func(a, b): return [HexUtils.get_distance(preferred, a), a.x, a.y] < [HexUtils.get_distance(preferred, b), b.x, b.y])
+	for cell in cells:
+		if legal_error(state, preferred, cell, size, -1, reserved, overrides).is_empty(): return cell
+	return null

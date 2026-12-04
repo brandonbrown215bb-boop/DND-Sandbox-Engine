@@ -24,6 +24,7 @@ var is_revealed: bool = false
 var monster_ids: Array = []
 var loot_item_ids: Array = []
 var event_id: String = ""
+var positioned_trap := false
 
 
 ## Map string name from JSON or generator to RoomType.
@@ -49,6 +50,7 @@ func to_dict() -> Dictionary:
 		"monster_ids": monster_ids.duplicate(),
 		"loot_item_ids": loot_item_ids.duplicate(),
 		"event_id": event_id,
+		"positioned_trap": positioned_trap,
 	}
 
 
@@ -66,4 +68,5 @@ static func from_dict(data: Dictionary) -> Room:
 	room.monster_ids.assign(data.get("monster_ids", []))
 	room.loot_item_ids.assign(data.get("loot_item_ids", []))
 	room.event_id = str(data.get("event_id", ""))
+	room.positioned_trap = bool(data.get("positioned_trap", false))
 	return room

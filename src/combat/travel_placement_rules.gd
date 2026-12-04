@@ -41,10 +41,14 @@ static func destination_error(state, traveler, origin: Vector2i, destination: Ve
 	if destination == origin: return "Choose a different space to teleport to."
 	if grid == null or not grid.has_tile(destination): return "That teleport destination is not on the map."
 	if HexUtils.get_distance(origin, destination) > reach: return "That teleport destination is out of range."
-	if requires_sight(spell) and not Targeting.has_line_of_sight(origin, destination, grid): return "That teleport destination is not visible."
 	if traveler == null: return "No traveler is represented for that teleport."
+	var context := PlacementRules._context(state)
+	var plane := str(context.get("plane", PhysicalFactsRules.DEFAULT_PLANE))
+	if CombatAction.has_condition(traveler, "ethereal") or PhysicalFactsRules.get_plane(traveler, context) != plane:
+		return "That teleport destination is on a different plane."
+	if requires_sight(spell) and not CombatPerception.can_see_target(traveler, null, origin, destination, grid): return "That teleport destination is not visible."
 	var size := PhysicalFactsRules.get_size(traveler)
-	var error := PlacementRules.legal_error(state, origin, destination, size, reach, reserved, {"ignore_entity": traveler})
+	var error := PlacementRules.legal_error(state, origin, destination, size, reach, reserved, {"ignore_entity": traveler, "placement_plane": plane})
 	return "" if error.is_empty() else "That teleport destination is not available: %s" % error
 
 ## Review 066 R1 / Batch 076: forced-movement step legality. A legal start is

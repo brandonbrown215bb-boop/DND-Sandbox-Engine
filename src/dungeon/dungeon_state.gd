@@ -204,6 +204,7 @@ func _on_room_clicked(coord: Vector2i) -> void:
 		var current: Room = rooms.get(coord)
 		if current == null: return
 		if _clear_reward_pending() and current.type == Room.RoomType.BOSS: _clear_dungeon_successfully()
+		elif current.positioned_trap: _enter_local_room(str(current.id))
 		elif current.type in [Room.RoomType.LOOT, Room.RoomType.TRAP] and not current.is_cleared: _resolve_room_encounter(current)
 		elif dungeon_data.get("tactical_rooms", {}).has(str(current.id)): _enter_local_room(str(current.id))
 		return
@@ -243,7 +244,7 @@ func _on_room_clicked(coord: Vector2i) -> void:
 
 
 func _resolve_room_encounter(room: Room) -> void:
-	if dungeon_data.get("tactical_rooms", {}).has(str(room.id)):
+	if room.positioned_trap or dungeon_data.get("tactical_rooms", {}).has(str(room.id)):
 		_enter_local_room(str(room.id))
 		return
 	if room.is_cleared:
@@ -535,13 +536,17 @@ func _save_dungeon_state_to_manager() -> void:
 
 
 func _enter_local_room(id: String) -> void:
-	var definition: Dictionary = dungeon_data.get("tactical_rooms", {}).get(id, {})
+	var room: Room = rooms.get(party_position)
+	var positioned := room != null and room.positioned_trap and str(room.id) == id
+	var definition: Dictionary = dungeon_data.get("positioned_trap_room", {}) if positioned else dungeon_data.get("tactical_rooms", {}).get(id, {})
 	var members := PartyManager.get_active_characters()
 	if definition.is_empty() or members.is_empty(): return
 	if local_view != null: local_view.stop()
 	if not local_rooms.has(id):
 		local_rooms[id] = LocalRoomRules.create(definition, members)
-		if dungeon_id in GameManager.cleared_dungeons: local_rooms[id]["encounter_cleared"] = true
+		if positioned or dungeon_id in GameManager.cleared_dungeons: local_rooms[id]["encounter_cleared"] = true
+	elif positioned and local_room_id != id:
+		PositionedTrapRules.revisit(local_rooms[id])
 	# New companions may join between visits; reserve an unoccupied spawn for them.
 	var positions: Dictionary = local_rooms[id]["party_positions"]
 	var altitudes: Dictionary = local_rooms[id].get("party_altitudes", {}).duplicate(true)

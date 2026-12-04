@@ -195,8 +195,35 @@ static func _choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 			return false
 		cast.spell["_find_steed_choice"] = steed_choice
 	var spell_name: String = cast.spell.get("name", "Spell")
-	if FamiliarSpellDelivery.eligible(cast.spell) and not FamiliarSpellDelivery.creature(cast.caster, cast.players).is_empty():
-		cast.spell["_familiar_delivery"] = await cast.hud.request_reaction(cast.owner_label, "familiar:touch_delivery", "Your familiar can deliver this Touch spell within 5 feet of itself, using its Reaction. You spend the spell's normal action and resources.", "Deliver through familiar?", "Use familiar", "Touch delivery")
+	var familiar := FamiliarSpellDelivery.creature(cast.caster, cast.players, true, cast.grid) if not cast.ready_sound_host and FamiliarSpellDelivery.eligible(cast.spell) else {}
+	if not familiar.is_empty():
+		var reach := int(FamiliarRules.remote_policy().delivery.reach_feet)
+		var offer_turn := CombatAction.active_turn_serial
+		if cast.set_resolving.is_valid(): cast.set_resolving.call(true)
+		var accepted := await cast.hud.request_reaction(cast.owner_label, "familiar:touch_delivery", "Your familiar can deliver this Touch spell within %d feet of itself, using its Reaction. You spend the spell's normal action and resources." % reach, "Deliver through familiar?", "Use familiar", "Touch delivery")
+		if offer_turn != CombatAction.active_turn_serial: return false
+		if cast.set_resolving.is_valid(): cast.set_resolving.call(false)
+		if accepted:
+			cast.spell["_familiar_delivery"] = true
+			cast.spell["_familiar_sensor"] = CombatAction.actor_id(familiar.character)
+	if not cast.ready_sound_host and not bool(cast.spell.get("_familiar_delivery", false)) and BorrowedSenses.offer_origin(cast.spell):
+		var options := BorrowedSenses.cast_origins(cast.caster, cast.grid)
+		if not options.is_empty():
+			var ids: Array[String] = [""]
+			var labels := {"": "My space"}
+			for option in options:
+				ids.append(option.source)
+				labels[option.source] = option.actor.character_name + "'s space"
+			var offer_turn := CombatAction.active_turn_serial
+			if cast.set_resolving.is_valid(): cast.set_resolving.call(true)
+			var selected := await cast.hud._request_popup_choice("Cast from which space?", ids, labels)
+			if offer_turn != CombatAction.active_turn_serial: return false
+			if cast.set_resolving.is_valid(): cast.set_resolving.call(false)
+			for option in options:
+				if option.source != selected: continue
+				cast.spell["_borrowed_origin"] = selected
+				cast.spell["_borrowed_sensor"] = CombatAction.actor_id(option.actor)
+				break
 	cast.hud.add_log("Casting %s. Select target hex." % spell_name)
 	var count := SpellCastTargeting._spell_projectile_total(cast, cast.spell)
 	if SpellProjectileResolver.is_projectile(cast.spell):

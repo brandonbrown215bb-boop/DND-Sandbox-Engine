@@ -39,3 +39,23 @@ Brandon's ruling: "the wording is 'past 1 hour': reset only after more than one 
 - Movement inside a single clock jump is not modelled.
 - Combat-grid positions are not used.
 - The work site is the carried item's start cell, not a room object.
+
+## Timed room casting
+
+Room casts reuse the same represented location as work. The caster starts
+with an exact target or selected recipients and the normal source payment.
+Movement checks each traversed cell. Incapacitation, a failed Concentration
+save, loss of the exact required target or component, and leaving the room can
+interrupt. For a participant-range spell, a departing recipient drops out
+permanently and the cast continues for the others. If nobody remains, the
+cast ends. The campaign clock completes the cast at its deadline. Finish
+casting advances only the remaining time. Effects and component consumption
+happen on successful completion.
+
+The room controls currently cover Prayer of Healing, the exact worn armor
+Mending can repair, Identify on a party member or carried copy, and Alarm on
+a door. Identify and Alarm rituals use a selected eligible ritual permission
+and add its ritual time to the base casting time. An open cast blocks
+checkpoints. Completed outcomes use regular actor and room saves. Crafting
+and the remaining native spell paths retain their existing hosts. The room
+host does not carry an open cast into initiative or the overworld.

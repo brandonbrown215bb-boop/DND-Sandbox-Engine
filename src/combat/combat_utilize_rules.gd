@@ -6,6 +6,7 @@ const ACTIONS := ["open", "close", "lock", "unlock", "pick_lock", "pry", "seal",
 
 
 static func error(state: CombatState, actor: Character, room: Dictionary, object: Dictionary, position: Vector2i) -> String:
+	if CombatAction.has_marker(actor, "gaseous_movement"): return "A gaseous creature cannot manipulate objects."
 	if not LocalRoomSearchRules.known(object, actor): return "There is no known object there."
 	if room.is_empty() or not is_same(LocalRoomCombat.room(), room): return "This encounter has no matching room."
 	if object.is_empty() or not is_same(LocalRoomRules.get_object(room, str(object.get("id", ""))), object) or bool(object.get("removed", false)) or LocalRoomRules.coord(object.position) != position: return "That exact object is no longer here."

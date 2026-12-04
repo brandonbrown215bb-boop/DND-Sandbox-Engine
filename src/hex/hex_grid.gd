@@ -46,6 +46,7 @@ var perception_participants: Array[Dictionary] = []
 ## Live creature records, including undiscovered monsters (render visibility is irrelevant).
 var cover_participants: Array = []
 var cover_plane := "material"
+var remote_sensor_room_key := ""
 var perception_observer: Character
 
 ## Source-keyed areas that add one movement point to each affected hex.
@@ -54,16 +55,34 @@ var difficult_terrain_sources: Dictionary = {}
 ## Source-keyed absolute movement costs for effects such as Plant Growth.
 var movement_cost_override_sources: Dictionary = {}
 
+var _cached_shell: VttShell
+var _cached_shell_parent: Node
+var _shell_looked_up := false
+
 
 func _ready() -> void:
 	# Ensure we receive input events
 	set_process_input(true)
 
 
+func _get_vtt_shell() -> VttShell:
+	var parent := get_parent()
+	if parent == null:
+		_cached_shell = null
+		_cached_shell_parent = null
+		_shell_looked_up = false
+		return null
+	if not _shell_looked_up or _cached_shell_parent != parent or (_cached_shell != null and not is_instance_valid(_cached_shell)):
+		_cached_shell_parent = parent
+		_cached_shell = parent.find_child("Root", true, false) as VttShell
+		_shell_looked_up = true
+	return _cached_shell
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_processing_input() or ModalSurface.blocks_world():
 		return
-	var shell := get_parent().find_child("Root", true, false) as VttShell
+	var shell := _get_vtt_shell()
 	if shell != null and not shell.allows_world_point(get_viewport().get_mouse_position()):
 		return
 	if event is InputEventMouseMotion:
@@ -121,6 +140,13 @@ func _draw() -> void:
 		if tile.is_revealed and not tile.location_name.is_empty():
 			# Name rendering is handled by Label nodes; this is just the hex shape
 			pass
+
+	for coord in tiles:
+		var tint: Color = tiles[coord].custom_properties.get("ground_hazard_tint", Color.TRANSPARENT)
+		if tint.a == 0.0: continue
+		var center := HexUtils.hex_to_pixel(coord)
+		var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
+		HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, tint, 1.5, points)
 
 	# Draw highlights (movement range, attack range, etc.)
 	for coord in _difficult_terrain_hexes():
@@ -295,22 +321,22 @@ func _draw() -> void:
 					draw_circle(dot_pos, 3.5, dot_color)
 					draw_circle(dot_pos, 3.5, Color.BLACK, false, 1.0)
 
-					# --- Enemy intent preview (P1 readability) ---
-					var intent_text: String = ""
-					if entity.has("monster"):
-						var mdict: Dictionary = entity["monster"]
-						intent_text = str(mdict.get("intent_text", ""))
-					elif entity.has("intent"):
-						intent_text = entity.get("intent", "")
-					if not intent_text.is_empty():
-						var fnt := ThemeDB.fallback_font
-						var fs := 11
-						var tpos := Vector2(center.x, center.y - 34.0)
-						var tsize := fnt.get_string_size(intent_text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-						# Badge background
-						draw_rect(Rect2(tpos.x - tsize.x / 2.0 - 3.0, tpos.y - 2.0, tsize.x + 6.0, fs + 4.0), Color(0.08, 0.08, 0.12, 0.85))
-						draw_rect(Rect2(tpos.x - tsize.x / 2.0 - 3.0, tpos.y - 2.0, tsize.x + 6.0, fs + 4.0), Color(1.0, 0.5, 0.3, 0.9), false, 1.0)
-						draw_string(fnt, tpos, intent_text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs, Color(1.0, 0.8, 0.6))
+			# --- Enemy intent preview (P1 readability) ---
+			var intent_text: String = ""
+			if entity.has("monster"):
+				var mdict: Dictionary = entity["monster"]
+				intent_text = str(mdict.get("intent_text", ""))
+			elif entity.has("intent"):
+				intent_text = entity.get("intent", "")
+			if not intent_text.is_empty():
+				var fnt := ThemeDB.fallback_font
+				var fs := 11
+				var tpos := Vector2(center.x, center.y - 34.0)
+				var tsize := fnt.get_string_size(intent_text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
+				# Badge background
+				draw_rect(Rect2(tpos.x - tsize.x / 2.0 - 3.0, tpos.y - 2.0, tsize.x + 6.0, fs + 4.0), Color(0.08, 0.08, 0.12, 0.85))
+				draw_rect(Rect2(tpos.x - tsize.x / 2.0 - 3.0, tpos.y - 2.0, tsize.x + 6.0, fs + 4.0), Color(1.0, 0.5, 0.3, 0.9), false, 1.0)
+				draw_string(fnt, tpos, intent_text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs, Color(1.0, 0.8, 0.6))
 
 
 ## Generate the pointy-top hex polygon vertices.

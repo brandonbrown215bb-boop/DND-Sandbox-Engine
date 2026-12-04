@@ -49,7 +49,7 @@
     "value": 1
   },
   {
-    "id": "thieves_tools", "tool_use": {"ability": "DEX", "tasks": [{"id": "pick_lock", "name": "Pick a lock", "dc": 15, "skills": ["Sleight of Hand"], "operation": "pick_lock"}, {"id": "disarm_trap", "name": "Disarm a trap", "dc": 15, "skills": ["Sleight of Hand"], "blocked": "room traps don't exist yet (CXM-65)"}]},
+    "id": "thieves_tools", "tool_use": {"ability": "DEX", "tasks": [{"id": "pick_lock", "name": "Pick a lock", "dc": 15, "skills": ["Sleight of Hand"], "operation": "pick_lock"}, {"id": "disarm_trap", "name": "Disarm a trap", "dc": 15, "skills": ["Sleight of Hand"], "operation": "disarm_trap"}]},
     "name": "Thieves' Tools",
     "description": "A set of lockpicks and tools for disarming traps.",
     "type": "tool",

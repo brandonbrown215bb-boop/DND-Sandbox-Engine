@@ -29,6 +29,8 @@ static func saved_state_error(dto: Dictionary) -> String:
 	var serial: Variant = dto.get("spell_cast_serial", 0)
 	if not (serial is int or serial is float) or not is_finite(float(serial)) or float(serial) != floor(float(serial)) or int(serial) < 0:
 		return "invalid saved spell cast serial"
+	var wild_shape_error := DruidRules.saved_error(dto)
+	if not wild_shape_error.is_empty(): return wild_shape_error
 	var projection_state_error := ActorProjectionRules.saved_state_error(dto)
 	if not projection_state_error.is_empty(): return projection_state_error
 	var carrier_error := SourceBenefitRules.saved_cast_error(dto)
@@ -150,6 +152,8 @@ static func saved_state_error(dto: Dictionary) -> String:
 		var identify_kind := str(identify_target.get("kind", "")) if identify_target is Dictionary else ""
 		var valid_identify_target := identify_target is Dictionary and ((identify_kind == "item" and not str(identify_target.get("item_id", "")).is_empty()) or (identify_kind == "creature" and not str(identify_target.get("target_id", "")).is_empty()))
 		var valid_identify_record: bool = str(record.get("spell_id", "")) == "identify" and valid_identify_target and record["conditions"].is_empty() and bool(record.get("concentration", false))
+		var valid_remote_sensor: bool = record.has("remote_sensor") and RoomRemoteSensor.saved_error(dto, record).is_empty()
+		if record.has("remote_sensor") and not valid_remote_sensor: return "invalid saved remote sensor"
 		var valid_area_marker_record: bool = (str(record.get("spell_id", "")) in SpellEffects.PERSISTED_AREA_MARKER_SPELLS or DataLoader.get_spell(str(record.get("spell_id", ""))).has("retarget")) and record["conditions"].is_empty() and bool(record.get("concentration", false))
 		var link_value: Variant = record.get("damage_link", null)
 		var valid_damage_link: bool = link_value is Dictionary and str(record.get("recipient_id", "")) == str(dto.get("character_id", "")) and str(record.get("recipient_id", "")) != str(record.get("caster_id", "")) and DamageLinkRules.link_error(link_value).is_empty() and _definition_has_damage_link(DataLoader.get_spell(spell_id), link_value)
@@ -167,7 +171,7 @@ static func saved_state_error(dto: Dictionary) -> String:
 			if not created_error.is_empty(): return created_error
 		for transient in ["_damage_cause", "countereffect_receipts", "replacement_receipts", "_response_depth"]:
 			if record.has(transient): return "transient damage response state cannot be saved"
-		if not (save_dc is int or save_dc is float) or not is_finite(float(save_dc)) or float(save_dc) != floor(float(save_dc)) or int(save_dc) < 0 or int(save_dc) > 100 or not record.get("concentration", null) is bool or (record["conditions"].is_empty() and not valid_aid_record and not valid_barkskin_record and not valid_goodberry_record and not valid_identify_record and not valid_area_marker_record and not record.has("source_benefits") and not record.has("created_actors") and not record.has("projection") and not record.has("magic_suppression") and not record.has("max_hp_source") and not valid_damage_link and not valid_response and damage_budget_cap <= 0):
+		if not (save_dc is int or save_dc is float) or not is_finite(float(save_dc)) or float(save_dc) != floor(float(save_dc)) or int(save_dc) < 0 or int(save_dc) > 100 or not record.get("concentration", null) is bool or (record["conditions"].is_empty() and not valid_aid_record and not valid_barkskin_record and not valid_goodberry_record and not valid_identify_record and not valid_area_marker_record and not valid_remote_sensor and not record.has("source_benefits") and not record.has("created_actors") and not record.has("projection") and not record.has("magic_suppression") and not record.has("max_hp_source") and not valid_damage_link and not valid_response and damage_budget_cap <= 0):
 			return "invalid saved spell effect rules"
 		if record.has("aid_hp_bonus") and (not valid_aid_record or str(record.get("spell_id", "")) != "aid"):
 			return "invalid saved Aid bonus"

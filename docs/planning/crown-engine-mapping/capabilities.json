@@ -685,7 +685,7 @@
       "title": "Fallback movement and actual jumps",
       "slice_owner": "S-239; S-179 reuse",
       "reuse": "Combat mode/surface/terrain queries and initial zero-spend refusal; form-specific printed speeds.",
-      "remaining": "Double-cost fallback climb/swim, crawl/voluntary stand/STR or declared DEX jumps; Jump spends10ft once-turn for up to30ft, not teleport. Moving footprints/room hosts only concrete consumers.",
+      "remaining": "Remaining consumers include Step of the Wind jump scaling, Cat/Frog autonomous jumps, Halfling Nimbleness and eligible occupied-space passage, moving footprints, item-granted jumps and room-exploration jump controls.",
       "prerequisites": [],
       "concrete_consumers": "Jump/Otherworldly Leap, Step of Wind/Second Story, Cat/Frog leaps, Halfling Nimbleness, Spider Climb/form sizes.",
       "acceptance": "Actual route at/under budget, running/standing jumps, DEX substitution, Prone/Speed0, hands/surface and larger creature passage. Refusal spends0; once-turn Jump/budget survives interruption; no overlap or invented OA immunity.",
@@ -699,9 +699,8 @@
         "gameplay_proof"
       ],
       "state": "planning_only",
-      "validation": "Fallback climb/swim cost already exists in PhysicalFactsRules.attempt_movement_step (src/combat/physical_facts_rules.gd:734), but only checks call it. Wire it into production movement. Jump is native (src/combat/combat_state.gd:2793).",
       "engine_state": "partial_contract_missing_or_unverified_named_hosts",
-      "proof_state": "No gameplay acceptance performed here; reuse only the registry's named verified boundaries."
+      "proof_state": "Bounded Step 26 combat logic proof. Owner playtest is pending. See the slice registry."
     },
     {
       "id": "GRANTED_MOVE",
@@ -710,7 +709,7 @@
       "title": "Post-hit, Reaction and compelled movement",
       "slice_owner": "S-241/S-183/S-269; S-179/S-148 reuse",
       "reuse": "Open Hand15ft Push and shared/Thunderwave push delivered; ordinary child movement and actor budgets.",
-      "remaining": "Whispers target Reaction safe route; Command five orders/Fear Dash/drop; Champion/Fighter/Rogue half-Speed no-OA; Repelling Blast and charge history. Every source owns budget and OA policy.",
+      "remaining": "Verify the existing Command, monster Turn Undead and Repelling Blast paths. Fear has monster flee/drop support and still needs player Dash/drop and exact timing. Gust of Wind recurring force and directional costs, Boar/Elk charge history and Deer/Owl/Bubble Dash follow-ups still need their full production paths.",
       "prerequisites": [],
       "concrete_consumers": "Whispers/Command/Fear/Gust, Turn Undead; Champion critical/Tactical Shift/Withdraw; Boar/Elk charge, Deer/Owl/Bubble Dash.",
       "acceptance": "Actual input/AI safe/blocked/no-exit routes; Reaction belongs to target. Whispers can provoke under movement rules; Push neither provokes nor spends voluntary movement. Half-Speed moves and forced hazard crossings settle once, stale post-hit choices cannot replay.",
@@ -725,9 +724,8 @@
         "gameplay_proof"
       ],
       "state": "planning_only",
-      "validation": "Command's orders (src/combat/combat_state.gd:1258) and Repelling Blast (src/spells/spell_effect_application.gd) are native. Dissonant Whispers and Fear are new.",
       "engine_state": "partial_contract_missing_or_unverified_named_hosts",
-      "proof_state": "No gameplay acceptance performed here; reuse only the registry's named verified boundaries.",
+      "proof_state": "Bounded Step 26 combat logic proof. Owner playtest is pending. See the slice registry.",
       "conditional_prerequisites": {
         "MOVE": "Only an actual route requiring fallback climb/swim/jump/stand; floor movement reuses accepted S-179."
       }

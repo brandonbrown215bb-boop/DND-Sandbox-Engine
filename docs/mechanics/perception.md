@@ -26,8 +26,7 @@ fog and darkness within range, while respecting wall LOS. Truesight pierces
 ordinary/magical darkness and Invisible within range; it does not overcome
 Blinded or fog. Native Darkvision, See Invisibility and True Seeing spell
 sources remain in use and lose their benefits when their sources end.
-The existing familiar-senses path remains intact; this is not a new remote
-sensor control or origin implementation.
+Borrowed viewpoints use the same illumination, obscuration and sense checks.
 
 Ambient light and portable light radii still come from their existing owners.
 The same wall LOS now prevents portable illumination passing through a wall.
@@ -43,6 +42,41 @@ Removing an area clears only its own entry/condition grants. Overlapping
 obstruction and unrelated unsourced native conditions remain effective.
 Light/Darkness cancellation thresholds and broader area-kind lifecycle work
 remain S-274/S-276.
+
+## Borrowed senses and cast origin
+
+An observer can use their own senses and any live borrowed channels. The
+borrowed check uses the sensor's location and actual senses. It never follows
+the sensor's own borrowed links or transfers its private location knowledge.
+Sound follows the existing noise routes, measured from the listening point.
+Any spell still needs a clear effect path from its chosen casting origin.
+
+| Source | Senses | Timing and origin |
+| --- | --- | --- |
+| Find Familiar, including Wild Companion and Pact of the Chain | The familiar's sight, hearing and special senses | Bonus Action within 100 feet on the same plane. Ends at the start of the owner's next turn or when the familiar is out of range, unavailable or on another plane. Touch delivery is separately available within 100 feet and spends the familiar's Reaction. |
+| Gaze of Two Minds | The willing creature's sight, hearing and special senses | Bonus Action to touch and gain consent. Maintain with a Bonus Action on later turns. The link ends at the end of the next unmaintained turn, on plane separation or when the creature is lost. Within 60 feet, the caster can choose their space or the linked creature's space for a supported spell. |
+| Clairvoyance | Ordinary sight or hearing from one fixed point | Ten-minute room cast with the matching 100 GP focus. Switch channels with a Bonus Action. The sensor lasts up to ten minutes with Concentration. It provides perception in its represented room and plane and grants no alternate cast origin. |
+
+Find Familiar's `remote_link` defines the familiar bond's range, channels,
+activation, expiry, and delivery reach and Reaction. The Warlock's
+`borrowed_senses` invocation effect declares touch range, channels, upkeep,
+expiry and spell-origin permission. A spell with `room_effect.type:
+remote_sensor` declares its placement rule, plane requirement, initial foci and
+switch cost. The standard spell fields set casting time, range and Concentration
+duration. The chosen origin is local to the invocation. Components,
+Counterspell visibility, spell payment and effect ownership use the caster.
+
+Gaze's consent picker uses represented player-controlled creatures in combat.
+The alternate-origin picker covers ordinary battle casting. Held spells, item
+activations and spell-granted weapon attacks use their existing origin paths.
+Clairvoyance places into the current represented room, using a visible hex or
+an obvious spot immediately past a visible door or corner. Mapping a place from
+campaign memory or a different room and revealing the orb to special observers
+are outside this slice. The fixed position and chosen channel survive supported
+checkpoints with the concentration record. Creature links end with the encounter.
+
+See [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
+for Gaze of Two Minds (p.73), Clairvoyance (p.115), and Find Familiar (p.130).
 
 ## Authored senses and darkness exceptions
 

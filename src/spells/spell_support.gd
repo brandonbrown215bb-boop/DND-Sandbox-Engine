@@ -35,6 +35,9 @@ static func availability(spell: Dictionary) -> Dictionary:
 		return {"available": illusion_error.is_empty(), "reason": illusion_error}
 	if spell.has("execution"):
 		var error := SharedSpell.content_error(spell)
+		var mark: Variant = spell.get("object_mark", {})
+		if error.is_empty() and GameManager.current_state == GameManager.GameState.COMBAT and (mark.has("lock") or mark.has("release_lock")):
+			return {"available": false, "reason": "Use the local room object controls."}
 		if error.is_empty() and str(spell.get("casting_time", "action")) in ["minute", "hour"] and GameManager.current_state == GameManager.GameState.COMBAT:
 			return {"available": false, "reason": "%s takes longer than a turn to cast; cast it while exploring." % str(spell.get("name", "That spell"))}
 		return {"available": error.is_empty(), "reason": error}

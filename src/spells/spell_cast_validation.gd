@@ -225,7 +225,7 @@ static func validate_actor(cast: SpellCastContext) -> bool:
 		cast.hud.add_log("Action Surge cannot grant a Magic action.")
 		return false
 	cast.spell_origin = SpellGrantedActions.origin(cast.caster, cast.spell, cast.players[cast.player_index].get("hex_position", Vector2i.ZERO))
-	if not FamiliarSpellDelivery.validate(cast):
+	if not BorrowedSenses.validate_cast_origin(cast):
 		cast.highlight_reachable.call()
 		return false
 	cast.target_type = str(cast.spell.get("target", "single"))
@@ -300,6 +300,18 @@ static func validate_creatures_and_components(cast: SpellCastContext) -> bool:
 			cast.hud.add_log("[color=orange]%s needs a living ally target.[/color]" % cast.spell.get("name", "This spell"))
 			cast.highlight_reachable.call()
 			return false
+	if cast.spell.get("shape_shift", false):
+		var shape_coords: Array = [cast.target_coord]
+		shape_coords.append_array(cast.extra_target_coords)
+		if cast.additional_target_coord != Vector2i(9999, 9999): shape_coords.append(cast.additional_target_coord)
+		for index in shape_coords.size():
+			var target = cast.caster if cast.target_type == "self" else _physical_target(cast, shape_coords[index], index)
+			if target is Character:
+				var lock_error := ActorProjectionRules.shape_change_error(target)
+				if not lock_error.is_empty():
+					cast.hud.add_log(lock_error)
+					cast.highlight_reachable.call()
+					return false
 	cast.command_selection = []
 	if str(cast.spell.get("id", "")) in ["command", "longstrider"] or SpellProjectileResolver.is_projectile(cast.spell) or int(cast.spell.get("area_point_count", 1)) > 1 or SpellCastTargeting._spell_upcast_maximum_targets(cast, cast.spell) > 1:
 		cast.command_selection.append_array(cast.extra_target_coords)

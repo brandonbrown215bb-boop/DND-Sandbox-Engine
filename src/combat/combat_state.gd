@@ -48,6 +48,12 @@ var _movement_speed_shortfall := 0.0
 var _movement_speed_owner: Character
 var _movement_speed_snapshot := 0.0
 var active_movement_mode := "walk"
+var _jump_runup_feet := 0
+var _jump_runup_end := Vector2i.ZERO
+var _jump_runup_event := ""
+const JUMP_MODES := ["long_jump", "high_jump", "spell_jump"]
+var _reachable_cache_key: Array = []
+var _reachable_cache: Dictionary = {}
 ## The shared board retains its last player observer during monster turns.
 var perception_viewer: Character
 var extra_movement_speed_hexes := 0.0
@@ -73,7 +79,7 @@ var pending_feature_data: Dictionary = {}
 var ordinary_cost := "action"
 var fighter_move_choices: Dictionary = {}
 var fighter_move_waiting := false
-var fighter_move_straight := false
+var fighter_move_receipt: Dictionary = {}
 var fighter_move_resolving := false
 var fighter_move_done := false
 var fighter_move_entity: Dictionary = {}
@@ -220,6 +226,7 @@ func _on_sheet_pressed() -> void:
 
 
 func _update_grid_entities(observer_override: Character = null) -> void:
+	_invalidate_reachable_cache()
 	if hex_grid != null: hex_grid.cover_participants = player_entities + monster_entities
 	LocalRoomCombat.bind_grid(hex_grid)
 	ItemProjectionRules.refresh(self)
@@ -245,6 +252,10 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 	hud.light_marker_covered = bool(light_spell_markers.get(active_character_id, {}).get("covered", false))
 	hud.mage_hand_active = mage_hand_markers.has(active_character_id)
 	_cleanup_dead_familiars()
+	for entry in player_entities:
+		var observer: Character = entry.get("character")
+		if observer == null: continue
+		for source in observer.borrowed_senses.keys(): BorrowedSenses.actor_link(observer, str(source), hex_grid)
 	_sync_find_steeds()
 	AuraRules.refresh_party_context(player_entities)
 	
@@ -271,8 +282,8 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 				"spell_emanation_color": emanation_color,
 			})
 			for light_record in character.inventory.owned_instances():
-				var bright_radius := LightSourceRules.bright_radius_hexes(light_record)
-				var dim_radius := LightSourceRules.dim_radius_hexes(light_record)
+				var bright_radius := LightSourceRules.bright_radius_hexes(light_record, character)
+				var dim_radius := LightSourceRules.dim_radius_hexes(light_record, character)
 				if dim_radius <= 0:
 					continue
 				hex_grid.add_entity({
@@ -287,7 +298,8 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 	# Add monsters
 	for m in monster_entities:
 		if m.get("is_alive", true):
-			if perception_viewer != null and viewer_position is Vector2i and not CombatPerception.can_locate_target(perception_viewer, m, viewer_position, m["hex_position"], hex_grid): continue
+			if perception_viewer != null and viewer_position is Vector2i and not CombatPerception.can_locate_target(perception_viewer, m, viewer_position, m["hex_position"], hex_grid):
+				if not CombatAction.has_condition(perception_viewer, "ethereal") or not CombatPerception.can_perceive_target(perception_viewer, m, viewer_position, m["hex_position"], hex_grid): continue
 			hex_grid.add_entity({
 				"hex_position": m.get("hex_position", Vector2i.ZERO),
 				"color": m.get("color", Color.RED),
@@ -603,13 +615,11 @@ func _cleanup_dead_familiars() -> void:
 		var record := FamiliarRules.state(owner_character)
 		if not record.is_empty() and not bool(record.get("pocket", false)) and familiar != null and familiar.is_alive:
 			FamiliarRules.update_hp(owner_character, familiar.current_hp)
-			if owner_character.familiar_senses == familiar:
-				owner_character.familiar_senses_position = entity["hex_position"]
 			if not LocalRoomCombat.room().is_empty():
 				FamiliarRules.set_position(owner_character, str(LocalRoomCombat.room()["id"]), entity["hex_position"])
 			continue
 		if familiar != null and not familiar.is_alive: FamiliarRules.forget(owner_character)
-		if owner_character != null: owner_character.familiar_senses = null
+		if owner_character != null: owner_character.borrowed_senses.erase("familiar_senses")
 		var removed_id := str(entity.get("combat_id", ""))
 		for monster in monster_entities:
 			if str(monster.get("familiar_helped_by", "")) == removed_id: monster.erase("familiar_helped_by")
@@ -1037,11 +1047,13 @@ func _start_combat_turn() -> void:
 	pending_action_type = ""
 	hex_grid.clear_highlights()
 	_clear_path_preview()
+	_invalidate_reachable_cache()
 
 	var is_player: bool = active_combatant["is_player"]
 	if is_player:
 		# Player Turn
 		active_character = active_combatant["entity"]
+		GroundHazardRules.start_turn(active_character)
 		ready_actions.clear_owner(active_character)
 		CheckHelpRules.start_turn(active_character, player_entities.map(func(entry): return entry.get("character")))
 		OrdinaryActionRules.start_turn(active_character, monster_entities)
@@ -1054,7 +1066,7 @@ func _start_combat_turn() -> void:
 		attack_action_damage_choice = {}
 		attack_action_loading_fired = []
 		light_attack_weapon = {}
-		active_character.familiar_senses = null
+		BorrowedSenses.tick(active_character, "start")
 		active_character.feature_uses.erase("stunning_strike_used")
 		if active_character.feature_uses.has("monk_patient_dodge"):
 			active_character.remove_condition("dodging")
@@ -1076,8 +1088,9 @@ func _start_combat_turn() -> void:
 			if not is_inside_tree(): return
 			_expire_conjure_fey_frightened(active_character)
 			await _advance_cloudkill_zones_for_caster(active_character)
+			if player_entities[current_player_idx].has("phase_return"):
+				await _return_from_ethereal(active_character, player_entities[current_player_idx], true)
 			await _resolve_spell_zone_start_turn(active_character, player_entities[current_player_idx].get("hex_position", Vector2i.ZERO))
-			if CombatAction.has_condition(active_character, "ethereal"): _return_from_ethereal(active_character, player_entities[current_player_idx])
 			if _has_turn_start_source_damage(active_character): await _apply_turn_start_source_damage(active_character)
 			# A zone condition such as nauseated takes this turn's Action and Bonus Action.
 			if not CombatAction.conditions_with_consequence(active_character, "no_action_or_bonus").is_empty():
@@ -1093,8 +1106,8 @@ func _start_combat_turn() -> void:
 		_tick_concentration_duration(active_character)
 		_tick_spell_effect_boundary(active_character, "start")
 		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
-		for fall_message in LocalRoomCombat.reconcile_flight_altitudes(player_entities):
-			hud.add_log(fall_message)
+		await _return_expired_phases()
+		await _reconcile_room_landings()
 		if _check_battle_end_conditions():
 			return
 		SpellEffects.apply_turn_start(active_character)
@@ -1158,15 +1171,10 @@ func _start_combat_turn() -> void:
 			_end_active_turn()
 			return
 
-		var speed_val := _movement_speed_feet("walk", active_character) / 5.0
-		if active_character.has_condition("prone") and not CombatAction.is_incapacitated(active_character) and speed_val > 0:
-			active_character.remove_condition("prone")
-			speed_val /= 2.0
-			hud.add_log("%s stands from Prone, spending half its movement." % active_character.character_name)
-		remaining_speed = speed_val
-		active_movement_mode = "walk"
-		hud.set_movement_modes(active_character, active_movement_mode, _movement_speed_overrides(active_character))
+		remaining_speed = _movement_speed_feet("walk", active_character) / 5.0
+		active_movement_mode = "crawl" if active_character.has_condition("prone") else "walk"
 		_reset_turn_action_economy()
+		hud.set_movement_modes(active_character, active_movement_mode, _movement_speed_overrides(active_character))
 		_apply_turn_start_marker_save(active_character)
 		if player_entities[current_player_idx].get("is_created_actor", false): # Batch 056 S-157: its own turn and budget.
 			var created_line := CreatedCommandRules.take_turn(self, player_entities[current_player_idx])
@@ -1192,7 +1200,6 @@ func _start_combat_turn() -> void:
 			return
 		
 		# Reset once-per-turn features/restrictions for this player
-		active_character.feature_uses.erase("jump_spell_used_this_turn")
 		active_character.feature_uses.erase("sorcerer_arcane_apotheosis_used_this_turn")
 		active_character.feature_uses.erase("sorcerer_levelled_spell_cast_this_turn")
 		active_character.feature_uses.erase("sorcerer_quickened_spell_cast_this_turn")
@@ -1225,6 +1232,7 @@ func _start_combat_turn() -> void:
 	else:
 		# Monster Turn
 		var monster: Dictionary = active_combatant["entity"]
+		GroundHazardRules.start_turn(monster)
 		if monster.has("action_resources"):
 			var resource_turn := CombatAction.active_turn_serial
 			await _recover_combat_pools(_monster_action_actor(monster), "turn_started", resource_turn)
@@ -1271,7 +1279,7 @@ func _start_combat_turn() -> void:
 		# Compute the monster's planned action from current state and surface it
 		# above the token so the player can read what's coming.
 		var monster_coord: Vector2i = monster.get("hex_position", Vector2i.ZERO)
-		var intent := AIController.get_monster_action(monster, monster_coord, hex_grid, player_entities, _all_live_combat_entities())
+		var intent := AIController.get_monster_action(monster, monster_coord, hex_grid, player_entities, _all_live_combat_entities(), _enemy_step_movement_cost.bind(monster))
 		monster["intent"] = intent
 		_intent_preview = _describe_intent(monster, intent)
 		monster["intent_text"] = _intent_preview
@@ -1541,8 +1549,9 @@ func _resolve_character_command(character: Character, entity: Dictionary, comman
 		if caster != null and (caster.character_id == caster_id or str(caster.get_instance_id()) == caster_id):
 			caster_coord = player.get("hex_position", Vector2i.ZERO)
 			break
+	var mode := "crawl" if character.has_condition("prone") else "walk"
 	var movement_budget := float(character.get_speed()) * 2.0 if action == "flee" else float(character.get_speed())
-	var reachable: Dictionary = _player_reachable(origin, movement_budget, character)
+	var reachable: Dictionary = _player_reachable(origin, movement_budget, character, mode)
 	var destination := origin
 	var best_distance := HexUtils.get_distance(origin, caster_coord)
 	for candidate_value in reachable:
@@ -1557,11 +1566,11 @@ func _resolve_character_command(character: Character, entity: Dictionary, comman
 			best_distance = distance
 			destination = candidate
 	if destination != origin:
-		var path := _player_path(origin, destination, character)
+		var path := _player_path(origin, destination, character, mode)
 		if character.has_condition("frightened") and _path_breaks_fear(character, path, _all_live_combat_entities()):
 			hud.add_log("%s cannot willingly move closer to the source of their fear." % character.character_name)
 			return
-		await _check_opportunity_attacks_for_path(character, entity, path, false)
+		await _check_opportunity_attacks_for_path(character, entity, path, false, mode)
 	hud.add_log("%s %s and ends their turn." % [character.character_name, "approaches" if action == "approach" else "flees"])
 
 
@@ -1654,8 +1663,9 @@ func _run_monster_ai() -> void:
 	
 	# Get AI decision
 	var fear_candidates := _all_live_combat_entities()
-	var decision := AIController.get_monster_action(monster, monster_coord, hex_grid, player_entities, fear_candidates)
-	var command := AICommand.from_decision(decision, monster, player_entities, hex_grid, fear_candidates)
+	var movement_cost := _enemy_step_movement_cost.bind(monster)
+	var decision := AIController.get_monster_action(monster, monster_coord, hex_grid, player_entities, fear_candidates, movement_cost)
+	var command := AICommand.from_decision(decision, monster, player_entities, hex_grid, fear_candidates, movement_cost)
 	if command == null:
 		hud.add_log("%s holds: invalid AI action was rejected." % monster["name"])
 		_update_grid_entities()
@@ -1787,7 +1797,14 @@ func _apply_turn_end_rolls(entity) -> Array[Dictionary]:
 		var hit := face >= int(roll.min)
 		var spell_name := str(DataLoader.get_spell(str(record.get("spell_id", ""))).get("name", "the spell"))
 		if hit:
-			SpellEffects.grant(entity, record, str(roll.condition))
+			if str(roll.condition) == "ethereal":
+				if PhysicalFactsRules.get_plane(entity, LocalRoomCombat.room()) == "ethereal": continue
+				var entry: Dictionary = _fighter_entity(entity) if entity is Character else entity
+				if not entry.is_empty():
+					entry["phase_return"] = {"origin": entry.hex_position, "source": str(source), "plane": PhysicalFactsRules.get_plane(entity, LocalRoomCombat.room())}
+					CombatAction.apply_condition(entity, "ethereal", 999, "combat:phase_return")
+			else:
+				SpellEffects.grant(entity, record, str(roll.condition))
 			hud.add_log("[color=cyan]%s rolls %d for %s and vanishes to the Ethereal Plane until its next turn.[/color]" % [label, face, spell_name] if str(roll.condition) == "ethereal" else "%s rolls %d for %s." % [label, face, spell_name])
 		else:
 			hud.add_log("%s rolls %d for %s and stays put." % [label, face, spell_name])
@@ -1797,34 +1814,49 @@ func _apply_turn_end_rolls(entity) -> Array[Dictionary]:
 	return receipts
 
 
-## Batch 009: back from the Ethereal Plane at the start of the holder's turn,
-## into its space or the nearest unoccupied one.
-func _return_from_ethereal(entity, entry: Dictionary) -> void:
-	for source in SpellEffects.records(entity).keys():
-		var record: Dictionary = SpellEffects.records(entity).get(source, {})
-		if "ethereal" in record.get("conditions", []):
-			CombatAction.remove_condition_source(entity, str(source), ["ethereal"])
-			record.get("conditions", []).erase("ethereal")
-	if CombatAction.has_condition(entity, "ethereal"): return
-	var here: Vector2i = entry.get("hex_position", Vector2i.ZERO)
-	var occupied_by_other := func(hex: Vector2i) -> bool:
-		for p in player_entities:
-			if p != entry and p.get("hex_position") == hex and p.get("character") != null and p.character.is_alive: return true
-		for m in monster_entities:
-			if m.get("hex_position") == hex and bool(m.get("is_alive", false)): return true
-		return false
-	if occupied_by_other.call(here):
-		for radius in range(1, 6):
-			var found := false
-			for cell in HexUtils.get_hexes_in_range(here, radius).filter(func(c): return HexUtils.get_distance(c, here) == radius):
-				if hex_grid.has_tile(cell) and hex_grid.is_hex_passable(cell) and not occupied_by_other.call(cell):
-					entry["hex_position"] = cell
-					found = true
-					break
-			if found: break
+func _return_from_ethereal(entity, entry: Dictionary, offer_choice: bool = false) -> void:
+	var phase: Dictionary = entry.get("phase_return", {})
+	if phase.is_empty(): return
+	var here: Vector2i = phase.origin
+	var size := PhysicalFactsRules.get_size(entity)
+	var context := {"ignore_entity": entity, "placement_plane": phase.plane}
+	var choices: Array[Vector2i] = []
+	for cell in HexUtils.get_hexes_in_range(here, 2):
+		if PlacementRules.legal_error(self, here, cell, size, -1, [], context).is_empty() and CombatPerception.can_see_target(entity, null, here, cell, hex_grid):
+			choices.append(cell)
+	var landing: Variant = null
+	if offer_choice and not GameManager.test_mode and choices.size() > 1:
+		var options: Array[String] = []
+		var labels := {}
+		for cell in choices:
+			var key := str(cell)
+			options.append(key)
+			labels[key] = "Original space %s" % key if cell == here else "Space %s" % key
+		var selected := await hud._request_popup_choice("Return from the Ethereal Plane", options, labels)
+		if not is_same(entry.get("phase_return", {}), phase): return
+		if selected in options:
+			var cell := choices[options.find(selected)]
+			if PlacementRules.legal_error(self, here, cell, size, -1, [], context).is_empty() and CombatPerception.can_see_target(entity, null, here, cell, hex_grid): landing = cell
+	if landing == null:
+		var visible := choices.filter(func(cell): return PlacementRules.legal_error(self, here, cell, size, -1, [], context).is_empty() and CombatPerception.can_see_target(entity, null, here, cell, hex_grid))
+		visible.sort_custom(func(a, b): return [HexUtils.get_distance(here, a), a.x, a.y] < [HexUtils.get_distance(here, b), b.x, b.y])
+		landing = visible[0] if not visible.is_empty() else PlacementRules.nearest(self, here, size, [], context)
+	if landing == null: return
+	entry.erase("phase_return")
+	CombatAction.remove_condition_source(entity, "combat:phase_return", ["ethereal"])
+	entry["hex_position"] = landing
+	if landing != here: LocalRoomCombat.ground(entry, landing)
 	var label: String = entity.character_name if entity is Character else str(entity.get("name", "The creature"))
 	hud.add_log("%s returns from the Ethereal Plane." % label)
 	_update_grid_entities()
+
+
+func _return_expired_phases() -> void:
+	for entry in player_entities:
+		var actor: Character = entry.get("character")
+		var phase: Dictionary = entry.get("phase_return", {})
+		if actor != null and not phase.is_empty() and not SpellEffects.records(actor).has(phase.source):
+			await _return_from_ethereal(actor, entry, true)
 
 
 func _resolve_monster_command(monster: Dictionary, command: Dictionary) -> void:
@@ -2093,10 +2125,8 @@ func _execute_monster_actor_action(monster: Dictionary, target_name: String, act
 		var resolved := int(damaged_by_target.get(recipient, 0))
 		if resolved > 0 and recipient.is_alive:
 			await _check_concentration_save(recipient, resolved)
-			if _monster_turn_owned(turn, monster) and recipient.is_alive:
-				var rec_pos: Variant = AICommand._target_position(recipient.character_name, player_entities)
-				if rec_pos is Vector2i:
-					await _fire_reaction_trigger(recipient, "on_damaged_by_creature", monster, rec_pos, monster.get("hex_position", Vector2i.ZERO))
+			if _monster_turn_owned(turn, monster):
+				await _offer_damage_reaction(recipient, monster, resolved)
 		elif not recipient.is_alive:
 			_end_concentration(recipient)
 
@@ -2304,8 +2334,7 @@ func _execute_monster_attack(monster: Dictionary, target_player_name: String, at
 	hud.add_log(result.get("message", "Miss!"))
 	if result.get("hit", false):
 		await _fire_reaction_trigger(target_char, "on_hit_by_attack", monster, target_pos, monster.get("hex_position", monster_origin))
-	if int(result.get("damage", 0)) > 0:
-		await _fire_reaction_trigger(target_char, "on_damaged_by_creature", monster, target_pos, monster.get("hex_position", monster_origin))
+	await _offer_damage_reaction(target_char, monster, int(result.get("resolved", result.get("damage", 0))) + rider_resolved + int(creature_mastery.get("damage", 0)))
 
 	# --- Feedback / juice ---
 	var m_dmg: int = int(result.get("damage", 0))
@@ -2489,7 +2518,7 @@ func _execute_monster_spell(monster: Dictionary, target_player_name: String, spe
 	if not payment.get("success", false): return
 	if _monster_somatic_failed(monster, caster, spell_data): return
 	host.slot_level_used = int(payment.get("slot_level", 0))
-	host.incoming_slot_spent = host.slot_level_used > 0 and not bool(payment.get("slot_recalled", false))
+	host.incoming_slot_spent = payment.has("slot_pool_id") and not bool(payment.get("slot_recalled", false))
 	host.incoming_slot_pool_id = str(payment.get("slot_pool_id", "ordinary"))
 	host.counterspell_decisions = spell_reaction_decisions
 	# Use the same captured source and replacement-concentration preparation as HUD casts.
@@ -2518,8 +2547,7 @@ func _execute_monster_spell(monster: Dictionary, target_player_name: String, spe
 			_flash_hex(target_pos, Color(0.7, 0.2, 1.0, 0.6))
 		if resolved_damage > 0:
 			await _check_concentration_save(target_char, resolved_damage)
-		if resolved_damage > 0 and target_char.is_alive and SpellPermissionRules.spell_ids(target_char).any(func(id): return DataLoader.get_spell(id).has("reaction_trigger")):
-			await _fire_reaction_trigger(target_char, "on_damaged_by_creature", monster, target_pos, monster.get("hex_position", Vector2i.ZERO))
+		await _offer_damage_reaction(target_char, monster, resolved_damage)
 	if not target_char.is_alive:
 		hud.add_log("[color=red]%s was knocked out by %s's spell![/color]" % [target_char.character_name, monster.get("name", "Monster")])
 	SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
@@ -2575,7 +2603,7 @@ func _execute_monster_area_spell(monster: Dictionary, center: Vector2i, spell_id
 	if not payment.get("success", false): return
 	if _monster_somatic_failed(monster, caster, spell_data): return
 	host.slot_level_used = int(payment.get("slot_level", 0))
-	host.incoming_slot_spent = host.slot_level_used > 0 and not bool(payment.get("slot_recalled", false))
+	host.incoming_slot_spent = payment.has("slot_pool_id") and not bool(payment.get("slot_recalled", false))
 	host.incoming_slot_pool_id = str(payment.get("slot_pool_id", "ordinary"))
 	var resolution := SpellResolutionContext.new()
 	resolution.caster = caster
@@ -2778,19 +2806,86 @@ func _clear_monk_turn_effects(monk: Character) -> void:
 			monster.erase("stunning_strike_slow_sources")
 
 
+func _reaction_entity(actor: Variant) -> Dictionary:
+	if actor is Character: return _fighter_entity(actor)
+	if actor is Dictionary and monster_entities.any(func(entry): return is_same(entry, actor)): return actor
+	return {}
+
+
+func _offer_damage_reaction(recipient: Variant, source: Variant, resolved: int) -> void:
+	if resolved <= 0 or _battle_ending or is_same(recipient, source): return
+	if source is Character and source.feature_uses.get("monster_source") is Dictionary:
+		source = source.feature_uses.monster_source
+	var target_entry := _reaction_entity(recipient)
+	var source_entry := _reaction_entity(source)
+	if target_entry.is_empty() or source_entry.is_empty(): return
+	if recipient is Character:
+		await _fire_reaction_trigger(recipient, "on_damaged_by_creature", source, target_entry.hex_position, source_entry.hex_position)
+	elif source is Character:
+		await _monster_triggered_spell(recipient, "on_damaged_by_creature", source)
+
+
+func _monster_triggered_spell(monster: Dictionary, kind: String, source: Variant) -> void:
+	if not bool(monster.get("reaction_available", true)) or not OrdinaryActionRules._alive(monster) or CombatAction.is_incapacitated(monster): return
+	var source_entry := _reaction_entity(source)
+	if source_entry.is_empty() or CombatPerception.on_other_plane(monster, source): return
+	var here: Vector2i = monster.hex_position
+	var there: Vector2i = source_entry.hex_position
+	var distance := HexUtils.get_distance(here, there) * 5
+	var visible := CombatPerception.can_see_target(monster, source, here, there, hex_grid)
+	var caster := _make_monster_spellcaster(monster)
+	caster.reaction_available = true
+	caster.spell_slots = monster.get("spell_slots", {}).duplicate(true)
+	var event := ReactionTriggers.make_event(kind, caster, source, distance, visible)
+	for entry in monster.get("spells", []):
+		var spell := _monster_spell_profile(monster, DataLoader.get_spell(str(entry.get("id", ""))), entry)
+		if not ReactionTriggers.filter_reason(caster, spell.get("reaction_trigger", {}), event).is_empty(): continue
+		if spell.get("target", "") != "single" or not SpellSupport.is_available(spell): continue
+		if not ReactionTriggers.target_error(caster, spell, event).is_empty(): continue
+		var payment := _pay_monster_reaction(caster, monster, entry, spell)
+		if payment.is_empty(): continue
+		spell["_reaction_trigger_paid"] = true
+		var cast := CombatAction.resolve_spell(caster, source, spell, false, {}, [], int(payment.get("slot_level", 0)), distance)
+		monster["spell_cast_serial"] = caster.spell_cast_serial
+		hud.add_log("%s uses %s in response. %s" % [caster.character_name, spell.name, cast.get("message", "")])
+		if source is Character:
+			var damage := int(cast.get("resolved", cast.get("damage", 0)))
+			if not source.is_alive: _end_concentration(source)
+			elif damage > 0: await _check_concentration_save(source, damage)
+		break
+	ReactionTriggers.close(event)
+
+
+func _pay_monster_reaction(caster: Character, monster: Dictionary, entry: Dictionary, spell: Dictionary) -> Dictionary:
+	if not monster.get("reaction_available", true): return {}
+	var live_entry := SharedActorAction.spell_entry(monster, str(spell.id))
+	if live_entry != entry or _monster_spell_profile(monster, DataLoader.get_spell(str(spell.id)), live_entry) != spell: return {}
+	if not SharedActorAction.spell_available(monster, live_entry, spell) or not SpellPermissionRules.reaction_cast_error(caster, spell, monster).is_empty(): return {}
+	caster.spell_slots = monster.get("spell_slots", {}).duplicate(true)
+	var cost := _spend_monster_spell_cost(monster, caster, spell, entry)
+	if not cost.get("success", false): return {}
+	caster.reaction_available = false
+	monster["reaction_available"] = false
+	monster["spell_slots"] = caster.spell_slots.duplicate(true)
+	return {"success":true, "spell":spell, "slot_level":cost.slot_level, "reaction_spent":true}
+
+
 ## Batch 065 (queue item 6): fire one data-declared reaction trigger. Only
 ## spells and modes whose data declares a matching `reaction_trigger` are
 ## offered (no engine default). Each prompt goes through the existing
 ## request_reaction path; a declined prompt, a cancelled payment or a refusal
 ## spends nothing. The first confirmed reaction spends the Reaction and closes
 ## the event, so later offers for it are stale.
-func _fire_reaction_trigger(reactor: Character, kind: String, source: Variant, reactor_pos: Vector2i, source_pos: Vector2i) -> Array[Dictionary]:
+func _fire_reaction_trigger(reactor: Character, kind: String, source: Variant, reactor_pos: Vector2i, source_pos: Vector2i, fixed_source_position: bool = false) -> Array[Dictionary]:
+	if CombatPerception.on_other_plane(reactor, source): return []
 	var receipts: Array[Dictionary] = []
 	if reactor == null or not reactor.is_alive: return receipts
-	var distance := HexUtils.get_distance(reactor_pos, source_pos) * 5
-	var visible := CombatPerception.can_see_target(reactor, source, reactor_pos, source_pos, hex_grid)
+	var self_fall := kind == "on_creature_falls" and is_same(reactor, source)
+	var distance := 0 if self_fall else HexUtils.get_distance(reactor_pos, source_pos) * 5
+	var visible := self_fall or CombatPerception.can_see_target(reactor, source, reactor_pos, source_pos, hex_grid)
 	var event := ReactionTriggers.make_event(kind, reactor, source, distance, visible)
 	var offered_turn := CombatAction.active_turn_serial
+	var original_source_position: Variant = _reaction_entity(source).get("hex_position")
 	var source_name: String = str(source.get("name", "the creature")) if source is Dictionary else (source.character_name if source is Character else "the creature")
 	for offer in ReactionTriggers.offers(reactor, event):
 		if not bool(event.open): break
@@ -2807,21 +2902,17 @@ func _fire_reaction_trigger(reactor: Character, kind: String, source: Variant, r
 		# Prompts can outlive their turn or an effect that moved/removed the source.
 		if offered_turn != CombatAction.active_turn_serial or _battle_ending:
 			ReactionTriggers.close(event)
-		var live_reactor := CreatedCommandRules._entity(self, reactor.character_id)
-		if live_reactor.is_empty():
-			for entity in player_entities:
-				if entity.get("character") == reactor: live_reactor = entity
-		var live_source: Dictionary = source if source is Dictionary else {}
-		if source is Character:
-			for entity in player_entities:
-				if entity.get("character") == source: live_source = entity
-		if live_reactor.is_empty() or live_source.is_empty() or (source is Dictionary and not monster_entities.any(func(m): return is_same(m, source))):
+		var live_reactor := _reaction_entity(reactor)
+		var live_source := _reaction_entity(source)
+		if live_reactor.is_empty() or live_source.is_empty() or CombatPerception.on_other_plane(reactor, source):
+			ReactionTriggers.close(event)
+		elif fixed_source_position and live_source.get("hex_position") != original_source_position:
 			ReactionTriggers.close(event)
 		else:
 			var here: Vector2i = live_reactor.get("hex_position", reactor_pos)
-			var there: Vector2i = live_source.get("hex_position", source_pos)
-			event.distance_feet = HexUtils.get_distance(here, there) * 5
-			event.source_visible = CombatPerception.can_see_target(reactor, source, here, there, hex_grid)
+			var there: Vector2i = source_pos if fixed_source_position else live_source.get("hex_position", source_pos)
+			event.distance_feet = 0 if self_fall else HexUtils.get_distance(here, there) * 5
+			event.source_visible = self_fall or CombatPerception.can_see_target(reactor, source, here, there, hex_grid)
 		var receipt := ReactionTriggers.confirm(reactor, offer, event, accepted, choice)
 		receipt["offer"] = offer.duplicate()
 		receipts.append(receipt)
@@ -2833,7 +2924,8 @@ func _fire_reaction_trigger(reactor: Character, kind: String, source: Variant, r
 			var cast := CombatAction.resolve_spell(reactor, recipient, receipt.spell, false, {}, [], int(receipt.get("slot_level", 0)), 0 if is_same(recipient, reactor) else int(event.distance_feet))
 			receipt["cast_result"] = cast
 			hud.add_log("[color=cyan]%s uses %s in response.[/color] %s" % [reactor.character_name, str(offer.name), str(cast.get("message", ""))])
-			if source is Dictionary and int(source.get("current_hp", 1)) <= 0 and bool(source.get("is_alive", true)):
+			if source is Dictionary and int(source.get("current_hp", 1)) <= 0 and not source.get("_defeat_processed", false):
+				source["_defeat_processed"] = true
 				source["is_alive"] = false
 				tracker.remove_combatant(str(source.get("id", "")))
 				_trigger_enemy_defeat_features(source, reactor)
@@ -2918,9 +3010,9 @@ func _offer_deflect_redirect(monk: Character, origin: Vector2i, attack: Dictiona
 
 
 func _collect_counterspell_decisions(caster: Character, spell_data: Dictionary = {}, caster_position: Vector2i = Vector2i.ZERO, visibility_target = null) -> Dictionary:
-	var decisions: Dictionary = {}
+	var decisions := {"observed_cast_responses": {}}
 	var observers: Array[Character] = []
-	if caster == null: return {"decisions":decisions,"observers":observers}
+	if caster == null or spell_data.get("_skip_counterspell", false): return {"decisions":decisions,"observers":observers}
 	# This reaction window observes a perceptible component-bearing cast.
 	var components: Array = spell_data.get("components", [])
 	if not components.any(func(component): return str(component) in ["V", "S", "M"]):
@@ -2942,28 +3034,59 @@ func _collect_counterspell_decisions(caster: Character, spell_data: Dictionary =
 		if permission.get("id", "") == spell_data.get("_source_permission_id", ""):
 			incoming.decisions["cast_payment_receipt"] = {"permission_kind":permission.get("kind", "")}
 	var visible_target = visibility_target if visibility_target != null else caster
-	for player_entity in player_entities:
+	var turn := CombatAction.active_turn_serial
+	for player_entity in player_entities.duplicate():
 		var observer: Character = player_entity.get("character")
-		if observer == null or observer == caster or not observer.is_alive or not observer.reaction_available or CombatAction.is_incapacitated(observer): continue
-		var observer_position: Vector2i = player_entity.get("hex_position", Vector2i.ZERO)
-		var distance_feet := HexUtils.get_distance(observer_position, caster_position) * 5
-		if not CombatPerception.can_see_target(observer, visible_target, observer_position, caster_position, hex_grid) or not CombatAction.spell_target_is_visible_to(observer, visible_target, {"requires_target_sight":true}, distance_feet): continue
+		if observer == null or observer == caster: continue
 		for stopping in stopping_spells:
 			var id := str(stopping.id)
-			if not Targeting.is_in_range(observer_position, caster_position, int(stopping.get("range", 12))) or SpellPermissionRules.payment_choices(observer, id).is_empty(): continue
+			var live := _observed_cast_is_eligible.bind(observer, visible_target, caster_position, stopping, turn)
+			if not live.call() or SpellPermissionRules.payment_choices(observer, id).is_empty(): continue
 			if stopping.has("cancellation_rule") and not CastInterruptionRules.is_cast_matching_cancellation(incoming, stopping.cancellation_rule).get("matches", false): continue
-			if observer not in observers: observers.append(observer)
 			var detail := "You see %s casting a spell. Use %s to try to interrupt it?" % [caster.character_name, str(stopping.get("name", id))]
-			if id == "counterspell": detail = "You see %s casting a spell within 60 feet. Force a Constitution save against your spell save DC to interrupt it?" % caster.character_name
-			var accepted := await hud.request_reaction(_owner_label_for_character(observer), id, detail)
-			if not accepted: continue
+			var label := _owner_label_for_character(observer)
+			var accepted := await hud.request_reaction(label, id, detail, "Use this Reaction?", "Use Reaction", "%s — %s" % [stopping.get("name", id), label])
+			if not accepted or not live.call(): continue
 			var payment := await hud.request_spell_payment(observer, id)
-			if payment.is_empty(): continue
+			if payment.is_empty() or not live.call(): continue
+			observers.append(observer)
+			decisions.observed_cast_responses[SpellEffects.caster_id(observer)] = {"spell_id": id, "guard": live}
 			decisions[SpellPermissionRules.reaction_key(observer, id)] = payment
-			if id == "counterspell": decisions["counterspell:%s" % observer.character_name] = true
-			else: decisions["stopping_spell:%s" % observer.character_name] = id
 			break
+	# Hostile spellcasters observe player casts using their live stat block.
+	if visible_target is Character:
+		for monster in monster_entities:
+			if not monster.get("reaction_available", true) or not monster.get("is_alive", false) or monster.get("spells", []).is_empty(): continue
+			for stopping in stopping_spells:
+				var entry := SharedActorAction.spell_entry(monster, str(stopping.id))
+				if not SharedActorAction.spell_available(monster, entry, stopping) or stopping.has("stopping_cost_policy") or stopping.get("cancellation_rule", {}).has("stopping_cost_policy"): continue
+				if stopping.has("cancellation_rule") and not CastInterruptionRules.is_cast_matching_cancellation(incoming, stopping.cancellation_rule).get("matches", false): continue
+				var observer := _make_monster_spellcaster(monster)
+				observer.reaction_available = true
+				var profile := _monster_spell_profile(monster, stopping, entry)
+				var live := _observed_cast_is_eligible.bind(observer, visible_target, caster_position, profile, turn, monster)
+				if not live.call() or not SpellPermissionRules.reaction_cast_error(observer, profile, monster).is_empty(): continue
+				observers.append(observer)
+				decisions.observed_cast_responses[SpellEffects.caster_id(observer)] = {
+					"spell_id":profile.id, "guard":live, "pay":_pay_monster_reaction.bind(observer, monster, entry.duplicate(true), profile)
+				}
+				break
 	return {"decisions":decisions,"observers":observers}
+
+
+func _observed_cast_is_eligible(observer: Character, source: Variant, original_position: Vector2i, stopping: Dictionary, turn: int, monster: Dictionary = {}) -> bool:
+	if turn != CombatAction.active_turn_serial or _battle_ending: return false
+	var observer_body: Variant = observer if monster.is_empty() else monster
+	var observer_entry := _reaction_entity(observer_body)
+	var source_entry := _reaction_entity(source)
+	if observer_entry.is_empty() or source_entry.is_empty() or not OrdinaryActionRules._alive(source): return false
+	if not monster.is_empty() and (not monster.get("reaction_available", true) or not monster.get("is_alive", false) or CombatAction.is_incapacitated(monster)): return false
+	var here: Vector2i = observer_entry.hex_position
+	var there: Vector2i = source_entry.hex_position
+	if there != original_position or CombatPerception.on_other_plane(observer_body, source) or not Targeting.has_line_of_effect(here, there, hex_grid): return false
+	var trigger: Dictionary = stopping.get("reaction_trigger", {"event": "on_observed_cast", "range_feet": int(stopping.get("range", 12)) * 5, "requires_sight": true})
+	var event := ReactionTriggers.make_event("on_observed_cast", observer, source, HexUtils.get_distance(here, there) * 5, CombatPerception.can_see_target(observer_body, source, here, there, hex_grid))
+	return ReactionTriggers.filter_reason(observer, trigger, event).is_empty()
 
 
 static func _make_temp_monster_character(m: Dictionary) -> Character:
@@ -3147,47 +3270,58 @@ static func _sync_consumed_monster_attack_conditions(monster: Dictionary, attack
 
 
 func _highlight_reachable() -> void:
+	_invalidate_reachable_cache()
 	_sync_changed_movement_speed()
+	if active_character != null and active_character.has_condition("prone"):
+		active_movement_mode = "crawl"
+	elif active_movement_mode == "crawl" or (active_movement_mode in JUMP_MODES and child_actions.current("move")):
+		active_movement_mode = "walk"
 	_clear_path_preview()
 	if hex_grid == null or player_entities.is_empty() or current_player_idx < 0 or current_player_idx >= player_entities.size():
 		return
 	hud.set_movement_modes(active_character, active_movement_mode, _movement_speed_overrides(active_character))
 	var pos: Vector2i = player_entities[current_player_idx]["hex_position"]
-	var reachable := _player_reachable(pos, remaining_speed, active_character)
-	if active_character.has_condition("frightened"):
-		for candidate in reachable.keys().duplicate():
-			var fear_path := _player_path(pos, candidate, active_character)
-			if _path_breaks_fear(active_character, fear_path, _all_live_combat_entities()):
-				reachable.erase(candidate)
-	
-	# Don't draw A* route on active player hex
 	var highlights := {}
-	for hex in reachable:
-		if hex == pos: continue
-		highlights[hex] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.MOVEMENT]
-	if _can_use_spell_jump() and remaining_speed >= 2.0:
-		for hex in hex_grid.tiles:
-			if _spell_jump_move_cost(pos, hex, reachable) >= 0.0:
-				highlights[hex] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.MOVEMENT]
-	
+	if active_movement_mode in JUMP_MODES:
+		for coord in HexUtils.get_hexes_in_range(pos, maxi(6, active_character.long_jump_feet() / 5)):
+			if not _player_jump_route(pos, coord).is_empty():
+				highlights[coord] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.MOVEMENT]
+	else:
+		var allowance := minf(remaining_speed, float(child_actions.frame.current.distance)) if child_actions.current("move") else remaining_speed
+		for coord in _cached_player_reachable(pos, allowance, active_character):
+			if coord == pos: continue
+			if active_character.has_condition("frightened") and _path_breaks_fear(active_character, _player_path(pos, coord, active_character), _all_live_combat_entities()): continue
+			highlights[coord] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.MOVEMENT]
+
 	hex_grid.set_highlights(highlights)
 
 
 func _on_movement_mode_selected(mode: String) -> void:
+	if active_character == null or current_player_idx < 0 or not active_combatant.get("is_player", false) or not is_same(active_combatant.get("entity"), active_character):
+		return
+	if resolving_player_action or _cast_in_progress or fighter_move_waiting or not ready_actions.selection.is_empty() or ready_actions.delivering or not child_actions.frame.is_empty() or not pending_action_type.is_empty():
+		hud.set_movement_modes(active_character, active_movement_mode, _movement_speed_overrides(active_character))
+		return
 	_sync_changed_movement_speed()
-	if active_character == null:
-		hud.set_movement_modes(active_character, active_movement_mode, _movement_speed_overrides(active_character))
+	var choices := _movement_speed_overrides(active_character)
+	if int(choices.get(mode, 0)) <= 0 and not (mode == "stand" and active_character.has_condition("prone")):
+		hud.set_movement_modes(active_character, active_movement_mode, choices)
 		return
-	if mode not in ["walk", "climb", "swim", "fly"] or _movement_speed_feet(mode, active_character) <= 0:
-		hud.set_movement_modes(active_character, active_movement_mode, _movement_speed_overrides(active_character))
-		return
-	var prone_factor := 0.5 if active_character.has_condition("prone") else 1.0
-	var used_speed := maxf(0.0, _active_movement_speed_hexes() * prone_factor + extra_movement_speed_hexes - remaining_speed + _movement_speed_shortfall)
-	active_movement_mode = mode
-	var available_speed := _active_movement_speed_hexes() * prone_factor + extra_movement_speed_hexes - used_speed
-	active_character.feature_uses.erase("find_steed_just_mounted_this_turn")
-	_set_remaining_movement(available_speed)
-	_movement_speed_snapshot = _active_movement_speed_hexes()
+	if mode == "stand":
+		var cost := float(choices.stand) / 10.0
+		if cost <= 0.0 or remaining_speed < cost or CombatAction.is_incapacitated(active_character):
+			hud.add_log("Standing requires half your Speed in remaining movement.")
+		else:
+			remaining_speed -= cost
+			active_character.remove_condition("prone")
+			_jump_runup_feet = 0
+			active_movement_mode = "walk"
+			hud.add_log("%s stands from Prone." % active_character.character_name)
+	else:
+		var used_speed := _active_movement_speed_hexes() + extra_movement_speed_hexes - remaining_speed + _movement_speed_shortfall
+		active_movement_mode = mode
+		_set_remaining_movement(_active_movement_speed_hexes() + extra_movement_speed_hexes - maxf(0.0, used_speed))
+		_movement_speed_snapshot = _active_movement_speed_hexes()
 	_highlight_reachable()
 
 
@@ -3211,6 +3345,7 @@ func _on_flight_altitude_delta(delta_feet: int) -> void:
 		var levitating_altitudes: Dictionary = room.get("party_altitudes", {}).duplicate(true)
 		levitating_altitudes[active_character.character_id] = next_levitating_altitude
 		room["party_altitudes"] = levitating_altitudes
+		room.get_or_add("party_altitude_modes", {})[active_character.character_id] = "levitate"
 		remaining_speed -= 1.0
 		player_moved_this_turn = true
 		hud.add_log("%s levitates to altitude %d ft." % [active_character.character_name, next_levitating_altitude])
@@ -3253,7 +3388,9 @@ func _movement_speed_feet(mode: String, character: Character) -> int:
 	if character == null:
 		return 0
 	if not PaladinRules.find_steed_is_mounted(character):
-		var speed_feet := character.movement_speed_feet(mode)
+		if mode in JUMP_MODES or mode == "crawl":
+			return character.movement_speed_feet("walk")
+		var speed_feet := character.movement_speed_feet("walk" if mode == "careful" else mode)
 		return character.movement_speed_feet("walk") if mode in ["climb", "swim"] and speed_feet <= 0 else speed_feet
 	var steed := _find_steed_entity(character)
 	var steed_character: Character = steed.get("character")
@@ -3265,8 +3402,15 @@ func _movement_speed_feet(mode: String, character: Character) -> int:
 func _movement_speed_overrides(character: Character) -> Dictionary:
 	if character == null:
 		return {}
+	if character.has_condition("prone"):
+		return {"crawl": _movement_speed_feet("crawl", character), "stand": _movement_speed_feet("crawl", character)}
+	var can_jump := not PaladinRules.find_steed_is_mounted(character) and not CombatAction.is_speed_zero(character)
 	return {
+		"long_jump": _movement_speed_feet("walk", character) if can_jump else 0,
+		"high_jump": _movement_speed_feet("walk", character) if can_jump and not LocalRoomCombat.room().is_empty() else 0,
+		"spell_jump": _movement_speed_feet("walk", character) if can_jump and _can_use_spell_jump() else 0,
 		"walk": _movement_speed_feet("walk", character),
+		"careful": _movement_speed_feet("walk", character) if not LocalRoomCombat.room().is_empty() and can_jump else 0,
 		"climb": _movement_speed_feet("climb", character),
 		"swim": _movement_speed_feet("swim", character),
 		"fly": _movement_speed_feet("fly", character),
@@ -3370,15 +3514,54 @@ func _can_use_spell_jump() -> bool:
 	return active_character != null and active_character.has_condition("jumping") and not bool(active_character.feature_uses.get("jump_spell_used_this_turn", false))
 
 
-func _spell_jump_move_cost(origin: Vector2i, destination: Vector2i, reachable: Dictionary) -> float:
-	if not _can_use_spell_jump() or remaining_speed < 2.0 or destination == origin:
-		return -1.0
-	if HexUtils.get_distance(origin, destination) > 6 or not hex_grid.is_hex_passable(destination) or _is_occupied_hex(destination):
-		return -1.0
-	var walking_cost := float(reachable.get(destination, INF))
-	if walking_cost <= remaining_speed:
-		return -1.0
-	return 2.0
+func _jump_runup_at(entity: Dictionary, origin: Vector2i) -> int:
+	return _jump_runup_feet if _jump_runup_end == origin and _jump_runup_event == str(entity.get("_spatial_movement_event", "")) else 0
+
+
+func _player_jump_route(origin: Vector2i, destination: Vector2i) -> Dictionary:
+	var actor := active_character
+	if origin == destination or actor.has_condition("prone") or CombatAction.is_speed_zero(actor) or PaladinRules.find_steed_is_mounted(actor) or not _held_grips(actor).is_empty():
+		return {}
+	var distance := HexUtils.get_distance(origin, destination) * 5
+	var running := _jump_runup_at(player_entities[current_player_idx], origin) >= 10
+	var room := LocalRoomCombat.room()
+	var floor := LocalRoomRules.elevation_feet(room, origin)
+	var rise := LocalRoomRules.elevation_feet(room, destination) - floor
+	var cost := float(distance) / 5.0
+	match active_movement_mode:
+		"spell_jump":
+			if not _can_use_spell_jump() or distance > 30 or rise > 0: return {}
+			cost = 2.0
+		"long_jump":
+			if distance > actor.long_jump_feet(running) or rise > 0: return {}
+		"high_jump":
+			if distance != 5 or rise <= 0 or rise > actor.high_jump_feet(running): return {}
+			cost = float(maxi(distance, rise)) / 5.0
+	if cost > remaining_speed or not _player_can_enter(destination, actor, "walk"):
+		return {}
+	var path := HexUtils.hex_line(origin, destination)
+	for index in range(1, path.size()):
+		if not _jump_can_cross(actor, path[index - 1], path[index], floor, active_movement_mode == "high_jump", index == path.size() - 1):
+			return {}
+	if actor.has_condition("frightened") and _path_breaks_fear(actor, path, _all_live_combat_entities()):
+		return {}
+	return {"path": path, "cost": cost}
+
+
+func _jump_can_cross(actor: Character, from_hex: Vector2i, to_hex: Vector2i, floor: int, high_jump: bool, landing: bool) -> bool:
+	if not hex_grid.has_tile(to_hex) or _spell_zones()._antilife_shell_blocks_crossing(actor, from_hex, to_hex):
+		return false
+	if landing and not _player_can_enter(to_hex, actor, "walk"):
+		return false
+	var room := LocalRoomCombat.room()
+	var height := LocalRoomRules.elevation_feet(room, to_hex)
+	if LocalRoomRules.has_wall(room, to_hex) or bool(hex_grid.tiles[to_hex].custom_properties.get("blocks_movement", false)):
+		return false
+	if not high_jump and height > floor: return false
+	if not landing and _spell_zones()._is_occupied_hex(actor, to_hex): return false
+	for object in CombatObjectRules.all_at(hex_grid, to_hex):
+		if object.get("fixed", false) or object.get("blocks_movement", false): return false
+	return LocalRoomRules.ceiling_feet(room, to_hex) >= maxi(floor, height) + 5
 
 
 # --- Action handlers ---
@@ -3391,16 +3574,16 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 		if action_type == "cancel": ready_actions.cancel_selection()
 		return
 	if _monster_concentration_flushing or not _monster_concentration_damage.is_empty(): return
+	if fighter_move_waiting:
+		if action_type == "cancel":
+			fighter_move_done = true
+		return
 	if _pool_recovery_pending or _cast_in_progress: return
 	if not child_actions.frame.is_empty():
 		if action_type == "cancel" and not resolving_player_action:
 			pending_action_type = ""
 			pending_spell_data = {}
 			await child_actions.cancel(self)
-		return
-	if fighter_move_waiting:
-		if action_type == "cancel":
-			fighter_move_done = true
 		return
 	if not active_combatant.get("is_player", false) or not is_same(active_combatant.get("entity"), active_character): return
 	if resolving_player_action or current_player_idx < 0:
@@ -3460,6 +3643,10 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 	hud.hide_hint()
 
 	match action_type:
+		"ground_ignite":
+			pending_action_type = "ground_ignite"
+			hud.show_hint("Choose the oil-covered hex.")
+			return
 		"toggle_shield":
 			var shield_result := _toggle_shield_from_equipment_control()
 			hud.add_log(str(shield_result.get("message", "Equipment unchanged.")))
@@ -3493,6 +3680,17 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 			if not ProtectionRules.answer(protection_owner,request,selected_id): hud.add_log("That protection choice is no longer available.")
 			hud.update_hud(active_character,tracker)
 			return
+		"end_gaseous_form":
+			if not _can_spend_action_cost("magic_action"): return
+			var ended := LocalRoomRules.end_gaseous_form(active_character)
+			if not ended.get("success", false): return
+			_spend_action_cost("magic_action")
+			hud.add_log(str(ended.message))
+			await _reconcile_room_landings()
+			_sync_changed_movement_speed()
+			_update_grid_entities()
+			hud.update_hud(active_character, tracker)
+			_highlight_reachable()
 		"dismiss_source_benefit":
 			if SourceBenefitRules.dismiss(active_character, str(extra_data.get("source_instance_id", ""))):
 				hud.add_log("The selected spell benefit ends.")
@@ -3702,6 +3900,9 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 				_highlight_spell_targets()
 		"use_feature":
 			var feature: Dictionary = extra_data.get("feature", {})
+			if feature.has("borrowed_senses") or feature.has("sensor_source"):
+				await _use_remote_sense_feature(feature)
+				return
 			if feature.has("child_actions"):
 				await child_actions.start(self, feature)
 				return
@@ -3764,21 +3965,45 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 				hud.add_log("%s: select a valid target or destination." % feature.get("name", "Steed feature"))
 				_highlight_steed_feature_targets(feature)
 				return
+			if str(feature.get("id", "")) == "familiar_movement_form":
+				var actor := active_character
+				var turn := CombatAction.active_turn_serial
+				var forms := FamiliarRules.movement_forms(actor)
+				var choices: Array[String] = [""]
+				var labels := {"": "Cancel"}
+				for key in forms:
+					choices.append(str(key))
+					labels[key] = str(key).capitalize()
+				if not FamiliarRules.selected_movement_form(actor).is_empty():
+					choices.append("normal")
+					labels["normal"] = "Return to true form"
+				resolving_player_action = true
+				var selected := await hud._request_popup_choice("Shape-Shift", choices, labels)
+				resolving_player_action = false
+				if selected.is_empty() or turn != CombatAction.active_turn_serial or actor != active_character or _battle_ending or not actor.is_alive or CombatAction.is_incapacitated(actor) or not _can_spend_action_cost("action"): return
+				if FamiliarRules.change_movement_form(actor, "" if selected == "normal" else selected):
+					_spend_action_cost("action")
+					hud.add_log("%s changes form." % actor.character_name)
+					await _completed_player_action()
+					hud.update_hud(actor, tracker)
+					_highlight_reachable()
+				return
 			if str(feature.get("id", "")) == "familiar_help":
 				pending_action_type = "familiar_help"
 				hud.add_log("Help: select an enemy within 5 feet.")
 				_highlight_familiar_help_targets()
 				return
 			if str(feature.get("id", "")) == "familiar_senses":
-				var sense_entity := FamiliarSpellDelivery.creature(active_character, player_entities, false)
-				if sense_entity.is_empty() or not turn_budget.can_spend("bonus_action"):
-					hud.add_log("Sharing senses needs a conscious familiar within 100 feet and your Bonus Action.")
+				var sense_entity := FamiliarSpellDelivery.creature(active_character, player_entities, false, hex_grid)
+				var cost := str(feature.action_cost)
+				if sense_entity.is_empty() or not turn_budget.can_spend(cost):
+					hud.add_log("Sharing senses needs your present familiar within %d feet on this plane." % int(FamiliarRules.remote_policy().link_range_feet))
 					return
-				active_character.familiar_senses = sense_entity["character"]
-				active_character.familiar_senses_position = sense_entity["hex_position"]
-				_spend_action_cost("bonus_action")
-				hud.add_log("You perceive through your familiar until the start of your next turn, including its special senses.")
+				BorrowedSenses.connect_actor(active_character, str(feature.id), sense_entity.character, FamiliarRules.remote_policy())
+				_spend_action_cost(cost)
+				hud.add_log("You can see and hear through your familiar until your next turn.")
 				await _completed_player_action()
+				_update_grid_entities()
 				hud.update_hud(active_character, tracker)
 				return
 			if str(feature.get("id", "")) in ["familiar_dismiss", "familiar_recall", "familiar_release"]:
@@ -3800,9 +4025,11 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 					if bool(familiar_record.get("pocket", false)): return
 					_cleanup_dead_familiars()
 					FamiliarRules.set_pocket(active_character, true)
+					active_character.borrowed_senses.erase("familiar_senses")
 					hud.add_log("Your familiar waits in its pocket dimension.")
 				else:
 					FamiliarRules.forget(active_character)
+					active_character.borrowed_senses.erase("familiar_senses")
 					hud.add_log("Your familiar is released; another summon requires a new resource.")
 				_spend_action_cost("magic_action")
 				_update_grid_entities()
@@ -3839,10 +4066,14 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 				return
 			if str(feature.get("resolver", "")) == "druid_rules" and str(feature.get("id", "")) == "druid_wild_resurgence":
 				var resurgence_state := DruidRules.wild_resurgence_state(active_character)
+				var mode := str(resurgence_state.get("mode", ""))
+				if str(extra_data.get("wild_resurgence_mode", mode)) != mode:
+					hud.add_log("That Wild Resurgence exchange is unavailable.")
+					return
 				var slot := {}
 				var owner := active_character
 				var turn := CombatAction.active_turn_serial
-				if resurgence_state.get("mode") == "slot_to_wild_shape":
+				if mode == "slot_to_wild_shape":
 					slot = await hud.request_slot_source(resurgence_state.slot_sources)
 					if slot.is_empty() or active_character != owner or CombatAction.active_turn_serial != turn:
 						return
@@ -3855,23 +4086,36 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 				_highlight_reachable()
 				return
 			if str(feature.get("resolver", "")) == "druid_rules" and str(feature.get("id", "")) == "druid_wild_shape":
-				var form_id := await hud.request_wild_shape_form(active_character)
-				if form_id.is_empty():
+				var actor := active_character
+				var turn := CombatAction.active_turn_serial
+				var host := _spell_cast_context()
+				host.commit_guard = func(): return actor == active_character and turn == CombatAction.active_turn_serial and not _battle_ending and actor.is_alive and not CombatAction.is_incapacitated(actor) and _can_spend_action_cost("bonus_action")
+				resolving_player_action = true
+				var form_id := await hud.request_wild_shape_form(actor)
+				if form_id.is_empty() or not host.commit_guard.call():
+					resolving_player_action = false
 					return
 				if form_id == "__revert":
-					if DruidRules.revert(active_character):
-						_spend_action_cost("bonus_action")
-						hud.add_log("%s returns to normal form." % active_character.character_name)
-					else: return
+					if not DruidRules.revert(actor):
+						resolving_player_action = false
+						return
+					hud.add_log("%s returns to normal form." % actor.character_name)
 				else:
-					var shape_result := DruidRules.transform(active_character, form_id)
+					var equipment := await SpellCastChoices.choose_wild_shape_equipment(host, DruidRules.form_data(form_id))
+					if equipment.is_empty() or not host.commit_guard.call():
+						resolving_player_action = false
+						return
+					var shape_result := DruidRules.transform(actor, form_id, equipment, _spell_cast_context())
 					if not shape_result.get("success", false):
+						resolving_player_action = false
 						hud.add_log(str(shape_result.get("message", "Wild Shape failed.")))
 						return
-					_spend_action_cost("bonus_action")
-					hud.add_log("%s becomes a %s and gains %d Temporary Hit Points." % [active_character.character_name, str(shape_result["form"].get("name", "Beast")), active_character.level])
+					hud.add_log("%s becomes a %s with %d Temporary Hit Points." % [actor.character_name, str(shape_result.form.name), actor.temp_hp])
+				_spend_action_cost("bonus_action")
+				resolving_player_action = false
+				_update_grid_entities()
 				await _completed_player_action()
-				hud.update_hud(active_character, tracker)
+				hud.update_hud(actor, tracker)
 				_highlight_reachable()
 				return
 			if str(feature.get("resolver", "")) == "cleric_rules" and str(feature.get("id", "")) == "cleric_divine_intervention":
@@ -4167,10 +4411,67 @@ func _apply_ordinary_effect(action: String) -> void:
 
 
 ## Call only after a paid item/feature operation has finished its choices and effects.
+func _use_remote_sense_feature(feature: Dictionary) -> void:
+	var owner := active_character
+	var cost := str(feature.action_cost)
+	if not _can_spend_action_cost(cost): return
+	if feature.has("sensor_source"):
+		var sense := BorrowedSenses.switch_sense(owner, str(feature.sensor_source), hex_grid)
+		if sense.is_empty():
+			hud.add_log("The sensor is no longer available here.")
+			return
+		_spend_action_cost(cost)
+		hud.add_log("You can now %s through the sensor." % sense)
+	else:
+		var source := str(feature.id)
+		var policy: Dictionary = feature.borrowed_senses
+		var link := BorrowedSenses.actor_link(owner, source, hex_grid)
+		var sensor: Character
+		if not link.is_empty():
+			cost = str(policy.upkeep_cost)
+			if int(link.turn) == CombatAction.active_turn_serial or not _can_spend_action_cost(cost): return
+			sensor = link.actor
+		else:
+			cost = str(policy.action_cost)
+			if not _can_spend_action_cost(cost): return
+			var targets := {}
+			var ids: Array[String] = [""]
+			var labels := {"": "Cancel"}
+			for entry in player_entities:
+				var candidate: Character = entry.character
+				if not BorrowedSenses.can_touch(owner, candidate, policy, hex_grid): continue
+				var id := CombatAction.actor_id(candidate)
+				ids.append(id)
+				targets[id] = candidate
+				labels[id] = candidate.character_name
+			if targets.is_empty():
+				hud.add_log("%s needs a willing creature you can touch." % feature.name)
+				return
+			var turn := CombatAction.active_turn_serial
+			resolving_player_action = true
+			var selected := await hud._request_popup_choice(str(feature.name), ids, labels)
+			sensor = targets.get(selected)
+			var willing := false
+			if sensor != null and owner == active_character and turn == CombatAction.active_turn_serial:
+				willing = await hud.request_reaction(_owner_label_for_character(sensor), "borrowed_senses:consent",
+					"%s wants to share your senses." % owner.character_name, "Share your senses?", "Allow", str(feature.name))
+			resolving_player_action = false
+			if not willing or owner != active_character or turn != CombatAction.active_turn_serial or _battle_ending or CombatAction.is_incapacitated(owner) or not _can_spend_action_cost(cost) or BorrowedSenses.feature(owner, source).is_empty() or not BorrowedSenses.can_touch(owner, sensor, policy, hex_grid): return
+		BorrowedSenses.connect_actor(owner, source, sensor, policy)
+		_spend_action_cost(cost)
+		hud.add_log("%s shares %s's senses." % [feature.name, sensor.character_name])
+	await _completed_player_action()
+	_update_grid_entities()
+	hud.update_hud(owner, tracker)
+
+
 func _completed_player_action(actor: Character = null, noise: Dictionary = {}) -> void:
 	if actor == null: actor = active_character
 	var entity := ready_actions.owner_entity(self, actor)
 	if entity.is_empty() or not is_inside_tree() or _battle_ending: return
+	await _return_expired_phases()
+	await _reconcile_room_landings()
+	if not is_inside_tree() or _battle_ending: return
 	var position: Vector2i = entity.hex_position
 	if not noise.is_empty(): await ready_actions.publish(self, {"type":"sound", "actor":actor, "position":position, "noise":noise})
 	await ready_actions.publish(self, {"type":"action", "actor":actor, "position":position})
@@ -4551,7 +4852,7 @@ func _resolve_player_weapon_attack_roll(attacker: Character, target, weapon: Dic
 func _pending_spell_origin() -> Vector2i:
 	var origin: Vector2i = player_entities[current_player_idx]["hex_position"]
 	origin = SpellGrantedActions.origin(active_character, pending_spell_data, origin)
-	return FamiliarSpellDelivery.origin(active_character, player_entities, pending_spell_data, origin)
+	return BorrowedSenses.spell_origin(active_character, player_entities, pending_spell_data, origin, hex_grid)
 
 
 func _highlight_spell_targets() -> void:
@@ -4733,6 +5034,22 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 	if ready_actions.choose_hex(coord): return
 	if ready_actions.delivering: return
 	if _monster_concentration_flushing or not _monster_concentration_damage.is_empty(): return
+	if fighter_move_waiting:
+		if fighter_move_done or fighter_move_resolving: return
+		if coord in fighter_move_choices:
+			fighter_move_resolving = true
+			var receipt := fighter_move_receipt
+			var actor: Character = receipt.get("actor")
+			var entity := fighter_move_entity
+			if _granted_move_current(receipt, entity):
+				var paths := _fighter_movement_choices(actor, receipt.toward)
+				if paths.has(coord):
+					var path: Array[Vector2i] = paths[coord]
+					if actor == active_character: _jump_runup_feet = 0
+					await _check_opportunity_attacks_for_path(actor, entity, path, false, str(receipt.mode), false)
+			fighter_move_resolving = false
+			fighter_move_done = true
+		return
 	if _pool_recovery_pending or _cast_in_progress: return
 	if not child_actions.frame.is_empty() and not child_actions.valid(self):
 		child_actions.clear()
@@ -4746,31 +5063,28 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		if not reachable.has(coord) or float(reachable[coord]) > float(child_actions.frame.current.distance) or coord == move_origin: return
 		pending_action_type = ""
 	_sync_changed_movement_speed()
-	if fighter_move_waiting:
-		if fighter_move_done or fighter_move_resolving: return
-		if coord in fighter_move_choices:
-			var entity: Dictionary = fighter_move_entity
-			fighter_move_resolving = true
-			var origin: Vector2i = entity.hex_position
-			var path := HexUtils.hex_line(origin, coord) if fighter_move_straight else HexUtils.find_path(origin, coord, func(hex): return hex_grid.is_hex_passable(hex) and (hex == origin or not _fighter_hex_occupied(hex)), hex_grid.get_hex_cost)
-			var actor: Character = entity.get("character")
-			for index in range(1, path.size()):
-				if not CombatAction.resolve_movement_step(entity, path[index - 1], path[index]).get("success", false): break
-				_publish_source_range_events()
-				_sync_mounted_steed_position(actor, path[index])
-				if await _apply_room_fall_damage(actor, path[index - 1], path[index]): break
-				await _resolve_spell_zone_entries(actor, path[index - 1], path[index])
-				await _resolve_spell_zone_movement(actor, path[index])
-				await ready_actions.publish(self, {"type":"movement", "actor":actor, "position":path[index], "from":path[index - 1]})
-				if entity.get("hex_position") != path[index]: break
-				if not actor.is_alive: break
-			fighter_move_resolving = false
-			fighter_move_done = true
-		return
 	if not active_combatant.get("is_player", false) or not is_same(active_combatant.get("entity"), active_character): return
 	if current_player_idx == -1 or resolving_player_action: return # Not player turn
 
 	var player_pos: Vector2i = player_entities[current_player_idx]["hex_position"]
+	if pending_action_type in ["ground_deploy", "ground_ignite"]:
+		var operation := pending_action_type
+		var source := str(pending_feature_data.get("instance_id", ""))
+		_cancel_pending_action()
+		if not _can_spend_action_cost("action"): return
+		var room := LocalRoomCombat.room()
+		var altitude := int(player_entities[current_player_idx].get("altitude_feet", LocalRoomRules.elevation_feet(room, player_pos)))
+		var result := GroundHazardRules.deploy(room, active_character, source, player_pos, altitude, coord) if operation == "ground_deploy" else GroundHazardRules.patch_action(room, active_character, player_pos, altitude, coord, "ignite", false)
+		hud.add_log(str(result.get("message", "")))
+		if result.get("success", false):
+			if operation == "ground_ignite":
+				_spell_zones().ground_fire_deadlines[result.area_id] = {"owner": active_character.character_id,
+					"round": tracker.current_round + int(result.burn_rounds), "room_deadline": result.room_deadline}
+			_spend_action_cost("action")
+			await _completed_player_action()
+		_update_grid_entities()
+		_highlight_reachable()
+		return
 	if pending_action_type == "equipment_binding":
 		await _apply_equipment_binding(coord, player_pos)
 		return
@@ -5427,6 +5741,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		await _finish_fighter_attack(clicked_monster, weapon, result)
 		await _offer_stunning_strike(clicked_monster, weapon, result)
 		if not parent_strike: await _offer_unarmed_hit_grip(active_character, clicked_monster, weapon, result)
+		await _offer_damage_reaction(clicked_monster, active_character, int(result.get("resolved", result.get("damage", 0))))
 
 		hud.add_log(result.get("message", "Miss!"), false) # The settled attack card owns this outcome.
 
@@ -5453,7 +5768,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		# Extra Attack is part of one Attack action, not a second action-cost.
 		# Resolve the additional swings through the same CombatAction boundary.
 		for extra_index in (0 if parent_strike or _has_attack_substitutions() else remaining_attack_swings):
-			if not clicked_monster.get("is_alive", false):
+			if not clicked_monster.get("is_alive", false) or CombatAction.is_incapacitated(active_character):
 				break
 			var live_origin: Vector2i = player_entities[current_player_idx]["hex_position"]
 			if not Targeting.is_in_range(live_origin, clicked_monster["hex_position"], max_range):
@@ -5494,6 +5809,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			await _finish_fighter_attack(clicked_monster, weapon, extra_result)
 			await _offer_stunning_strike(clicked_monster, weapon, extra_result)
 			await _offer_unarmed_hit_grip(active_character, clicked_monster, weapon, extra_result)
+			await _offer_damage_reaction(clicked_monster, active_character, int(extra_result.get("resolved", extra_result.get("damage", 0))))
 			hud.add_log("[color=cyan]Extra Attack %d: %s[/color]" % [extra_index + 1, extra_result.get("message", "Miss!")], false)
 			if int(clicked_monster.get("current_hp", 0)) <= 0:
 				clicked_monster["is_alive"] = false
@@ -5508,7 +5824,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		if not activity_draft.is_empty():
 			ActivityHistory.publish(activity_draft)
 
-		await _offer_light_attack(clicked_monster)
+		if not CombatAction.is_incapacitated(active_character): await _offer_light_attack(clicked_monster)
 		resolving_player_action = false
 		_check_battle_end_conditions()
 		if parent_strike:
@@ -5744,57 +6060,41 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			return
 		await _execute_player_spell(coord)
 	else:
-		# Regular movement click
-		var reachable := _player_reachable(player_pos, remaining_speed, active_character)
-		var jump_cost := _spell_jump_move_cost(player_pos, coord, reachable)
-		var use_spell_jump := jump_cost >= 0.0
-		if (reachable.has(coord) or use_spell_jump) and coord != player_pos:
-			var prospective_path: Array[Vector2i] = HexUtils.hex_line(player_pos, coord) if use_spell_jump else _player_path(player_pos, coord, active_character)
-			if active_character.has_condition("frightened") and _path_breaks_fear(active_character, prospective_path, _all_live_combat_entities()):
+		var mode := "crawl" if active_character.has_condition("prone") else active_movement_mode
+		var jumping := mode in JUMP_MODES
+		var route := _player_jump_route(player_pos, coord) if jumping and not child_move else {}
+		if not jumping:
+			var reachable := _player_reachable(player_pos, remaining_speed, active_character, mode)
+			if reachable.has(coord) and coord != player_pos:
+				route = {"path": _player_path(player_pos, coord, active_character, mode), "cost": reachable[coord]}
+		if not route.is_empty():
+			var path: Array[Vector2i] = route.path
+			if path.size() < 2 or (active_character.has_condition("frightened") and _path_breaks_fear(active_character, path, _all_live_combat_entities())):
 				return
-			active_character.feature_uses.erase("find_steed_just_mounted_this_turn")
+			var actor := active_character
+			var entity := player_entities[current_player_idx]
+			actor.feature_uses.erase("find_steed_just_mounted_this_turn")
 			player_moved_this_turn = true
 			resolving_player_action = true
-			var path: Array[Vector2i] = prospective_path
-			var cost: float = jump_cost if use_spell_jump else float(reachable[coord])
-			remaining_speed -= cost
-			if use_spell_jump:
-				active_character.feature_uses["jump_spell_used_this_turn"] = true
-			
-			var disengaged := active_character.has_condition("disengaging")
-			if not disengaged and path.size() >= 2:
-				await _check_opportunity_attacks_for_path(active_character, player_entities[current_player_idx], path, false)
-			elif disengaged and path.size() >= 2:
-				for path_index in range(1, path.size()):
-					var movement_result := CombatAction.resolve_movement_step(player_entities[current_player_idx], path[path_index - 1], path[path_index])
-					if not movement_result.get("success", false):
-						break
-					await _drag_grip_victims(active_character, path[path_index - 1], path[path_index])
-					_publish_source_range_events()
-					_sync_mounted_steed_position(active_character, path[path_index])
-					if await _apply_room_fall_damage(active_character, path[path_index - 1], path[path_index]):
-						break
-					await _resolve_spell_zone_entries(active_character, path[path_index - 1], path[path_index])
-					await _resolve_spell_zone_movement(active_character, path[path_index])
-					await ready_actions.publish(self, {"type":"movement", "actor":active_character, "position":path[path_index], "from":path[path_index - 1]})
-					if player_entities[current_player_idx].get("hex_position") != path[path_index]: break
-					if not active_character.is_alive: break
-			else:
-				# Teleport normally if disengaged or path too short
-				CombatAction.resolve_movement_step(player_entities[current_player_idx], player_pos, coord)
-				_publish_source_range_events()
-				_sync_mounted_steed_position(active_character, coord)
-				await _resolve_spell_zone_entries(active_character, player_pos, coord)
-				await ready_actions.publish(self, {"type":"movement", "actor":active_character, "position":coord, "from":player_pos})
-			
-			if active_character.is_alive:
-				hud.add_log("%s leapt, spending 10 feet of movement." % active_character.character_name if use_spell_jump else "%s moved." % active_character.character_name)
-			if _conjure_animals_zone_source_for_caster(active_character) != "":
-				active_character.feature_uses["conjure_animals_moved_this_turn"] = true
-				_refresh_conjure_animals_strength_advantage(active_character)
-			if _conjure_celestial_zone_source_for_caster(active_character) != "":
-				active_character.feature_uses["conjure_celestial_moved_this_turn"] = true
-			
+			remaining_speed -= float(route.cost)
+			if mode == "spell_jump":
+				actor.feature_uses["jump_spell_used_this_turn"] = true
+			var runup := _jump_runup_at(entity, player_pos)
+			_jump_runup_feet = 0
+			await _check_opportunity_attacks_for_path(actor, entity, path, false, mode, true)
+			if mode == "walk" and entity.hex_position == coord and not actor.has_condition("prone"):
+				_jump_runup_feet = runup + (path.size() - 1) * 5
+				_jump_runup_end = coord
+				_jump_runup_event = str(entity.get("_spatial_movement_event", ""))
+			if mode == "spell_jump" or actor.has_condition("prone"):
+				active_movement_mode = "crawl" if actor.has_condition("prone") else "walk"
+			if actor.is_alive:
+				hud.add_log("%s jumped." % actor.character_name if jumping else "%s moved." % actor.character_name)
+			if _conjure_animals_zone_source_for_caster(actor) != "":
+				actor.feature_uses["conjure_animals_moved_this_turn"] = true
+				_refresh_conjure_animals_strength_advantage(actor)
+			if _conjure_celestial_zone_source_for_caster(actor) != "":
+				actor.feature_uses["conjure_celestial_moved_this_turn"] = true
 			_highlight_reachable()
 			resolving_player_action = false
 
@@ -5835,6 +6135,8 @@ func _execute_player_spell(target_coord: Vector2i, additional_target_coord: Vect
 	cast.damage_receipts.clear()
 	await _execute_selected_spell(cast)
 	last_spell_damage_receipts = cast.damage_receipts.duplicate(true)
+	for event in cast.creature_damage_events:
+		await _offer_damage_reaction(event.target, actor, int(event.amount))
 	if cast.successful or cast.interrupted:
 		await ready_actions.publish(self, {"type":"cast", "actor":actor, "position":ready_actions.owner_entity(self, actor).get("hex_position", Vector2i.ZERO), "components":cast.spell.get("components", [])})
 	_cast_in_progress = false
@@ -5861,10 +6163,13 @@ func _execute_selected_spell(cast: SpellCastContext) -> void:
 		return
 	if not SpellCastResources.commit_spell_resource(cast):
 		return
+	await _collect_spell_cast_reactions(cast)
+	if SpellCastReactions.interrupt_before_effects(cast):
+		await _finish_spell_cast(cast)
+		return
 	if await _resolve_spell_cast_movement(cast):
 		SpellCastResults._publish_completed_cast(cast)
 		return
-	await _collect_spell_cast_reactions(cast)
 	if await _resolve_spell_cast_markers(cast):
 		cast.successful = true # Marker handlers return only after accepting/settling this cast.
 		SpellCastResults._publish_completed_cast(cast)
@@ -5884,14 +6189,13 @@ func _sync_changed_movement_speed() -> void:
 		return
 	var delta := current_speed - _movement_speed_snapshot
 	_movement_speed_snapshot = current_speed
-	if active_character != null and active_character.has_condition("prone"):
-		delta /= 2.0
 	_set_remaining_movement(remaining_speed - _movement_speed_shortfall + delta)
 
 func _set_remaining_movement(allowance: float) -> void:
 	remaining_speed = maxf(0.0, allowance)
 	# A later speed increase must not refund distance spent above a reduced speed.
 	_movement_speed_shortfall = maxf(0.0, -allowance)
+	_invalidate_reachable_cache()
 
 ## Recheck exact source owners after a real encounter position change.
 func _publish_source_range_events() -> void:
@@ -5904,6 +6208,7 @@ func _publish_source_range_events() -> void:
 		var id := SpellEffects.caster_id(actor)
 		positions[id] = player.get("hex_position", Vector2i.ZERO)
 		actors.append(actor)
+		for source in actor.borrowed_senses.keys(): BorrowedSenses.actor_link(actor, str(source), hex_grid)
 	for monster in monster_entities:
 		var id := str(monster.get("id", ""))
 		if id.is_empty(): continue
@@ -5995,6 +6300,7 @@ func _spell_cast_context(target_coord: Vector2i = Vector2i.ZERO, additional_targ
 	cast.push_blocked_hexes = _spell_push_blocked_hexes
 	cast.redraw_entities = _update_grid_entities
 	cast.push_combat_target = _push_combat_target
+	cast.resolve_reaction_move = _resolve_reaction_move
 	cast.publish_combat_event = func(event: Dictionary): await ready_actions.publish(self, event)
 	return cast
 
@@ -6074,7 +6380,7 @@ func _spell_decisions_for_target(cast_decisions: Dictionary, first_target: bool)
 
 
 func _collect_spell_shield_decision(target: Character, spell_data: Dictionary, existing_decisions: Dictionary) -> Dictionary:
-	if target == null or not target.reaction_available or SpellPermissionRules.payment_choices(target, "shield").is_empty():
+	if target == null or not target.reaction_available or existing_decisions.get("observed_cast_responses", {}).has(SpellEffects.caster_id(target)) or SpellPermissionRules.payment_choices(target, "shield").is_empty():
 		return {}
 	for decision_key in existing_decisions:
 		if str(decision_key) == "counterspell:%s" % target.character_name and bool(existing_decisions[decision_key]):
@@ -6125,17 +6431,19 @@ func _on_hex_hovered(coord: Vector2i) -> void:
 	# --- Move-path preview (P1 readability) ---
 	# When no offensive action is pending, show the route to the hovered
 	# reachable hex so the player commits with eyes open (no blind teleport).
-	if pending_action_type == "" and active_character != null and not _battle_ending:
+	if pending_action_type == "" and active_character != null and current_player_idx >= 0 and not fighter_move_waiting and not _battle_ending:
 		_clear_path_preview()
 		var player_pos: Vector2i = player_entities[current_player_idx]["hex_position"]
 		if coord != player_pos and active_character.is_alive:
-			var reachable := _player_reachable(player_pos, remaining_speed, active_character)
-			if coord in reachable:
-				var path := _player_path(player_pos, coord, active_character)
-				for h in path:
-					if h != player_pos:
-						hex_grid.add_highlight(h, HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.PATH])
-						_path_preview_hexes.append(h)
+			var path: Array = []
+			if active_movement_mode in JUMP_MODES:
+				path = _player_jump_route(player_pos, coord).get("path", [])
+			elif coord in _cached_player_reachable(player_pos, remaining_speed, active_character):
+				path = _player_path(player_pos, coord, active_character)
+			for h in path:
+				if h != player_pos:
+					hex_grid.add_highlight(h, HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.PATH])
+					_path_preview_hexes.append(h)
 		return
 
 	# For spell casting, overlay targeting shapes (e.g. highlight AoE sphere or cone on hover)
@@ -6216,10 +6524,17 @@ func _end_active_turn() -> void:
 		_resolve_condition_spell_repeat_saves(active_character)
 		_apply_turn_end_rolls(active_character)
 		await _resolve_spell_zone_end_turn(active_character, player_entities[current_player_idx].get("hex_position", Vector2i.ZERO))
+		var breathing_room := LocalRoomCombat.room()
+		var breathing_cell: Vector2i = player_entities[current_player_idx].hex_position
+		var breathing_altitude := int(player_entities[current_player_idx].get("altitude_feet", LocalRoomRules.elevation_feet(breathing_room, breathing_cell)))
+		var medium := BreathRules.medium(breathing_room, active_character, breathing_cell, breathing_altitude)
+		BreathRules.elapsed(active_character, medium, 6)
+		if BreathRules.end_turn(active_character, medium): hud.add_log("%s gains 1 Exhaustion from suffocation." % active_character.character_name)
+		BorrowedSenses.tick(active_character, "end")
 		_tick_spell_effect_boundary(active_character, "end")
 		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
-		for fall_message in LocalRoomCombat.reconcile_flight_altitudes(player_entities):
-			hud.add_log(fall_message)
+		await _return_expired_phases()
+		await _reconcile_room_landings()
 		if _check_battle_end_conditions():
 			return
 		active_character.tick_conditions()
@@ -6287,6 +6602,7 @@ func _start_created_actor_interval() -> void:
 	active_combatant = tracker.get_active()
 	active_character = null
 	current_player_idx = -1
+	_invalidate_reachable_cache()
 	pending_action_type = ""
 	hex_grid.clear_highlights()
 	hud.update_hud(null, tracker)
@@ -6478,6 +6794,9 @@ func _end_battle(result: String) -> void:
 	CreatedCreatureCombat.capture(self)
 	_cleanup_dead_familiars()
 	_sync_find_steeds()
+	for entry in player_entities:
+		if entry.has("phase_return"): await _return_from_ethereal(entry.character, entry)
+	_spell_zones().finish_ground_fire()
 	LocalRoomCombat.capture_spell_zones(player_entities, active_spell_zones)
 	LocalRoomCombat.capture(player_entities, dropped_combat_items, monster_entities)
 	CombatAction.active_turn_actor_id = 0
@@ -6540,7 +6859,7 @@ func _exit_tree() -> void:
 			character.condition_consequence_handler = Callable()
 			# Combat owns these positions; range-only auras cannot outlive it.
 			character.aura_source_memberships.clear()
-			character.familiar_senses = null
+			character.borrowed_senses.clear()
 			ProtectionRules.cancel_choice(character)
 	for monster in monster_entities:
 		monster.erase("_condition_consequence_handler")
@@ -6786,8 +7105,17 @@ func _execute_cleric_turn_undead(feature: Dictionary) -> void:
 
 
 func _execute_item(item: Dictionary, substitution_units: int = 0) -> void:
+	if CombatAction.has_marker(active_character, "gaseous_movement"):
+		hud.add_log("A gaseous creature cannot use carried objects.")
+		return
 	var item_id := str(item.get("id", ""))
 	var item_data := DataLoader.get_item(item_id)
+	if item_data.has("ground_hazard"):
+		if substitution_units > 0 or not _can_spend_action_cost("action") or LocalRoomCombat.room().is_empty(): return
+		pending_action_type = "ground_deploy"
+		pending_feature_data = item.duplicate()
+		hud.show_hint("Choose the ground hex.")
+		return
 	if item_data.has("binding"):
 		if not item.has("instance_id") or str(item.instance_id) not in active_character.inventory.backpack_instances().map(func(copy): return str(copy.instance_id)) or active_character.inventory.get_instance(str(item.instance_id)).get("definition_id") != item_id: return
 		pending_action_type = "equipment_binding"
@@ -6941,54 +7269,69 @@ func _fighter_entity(actor: Character) -> Dictionary:
 
 func _fighter_movement_choices(actor: Character, toward: Variant = null) -> Dictionary:
 	var entity := _fighter_entity(actor)
-	if entity.is_empty():
-		return {}
-	var origin: Vector2i = entity["hex_position"]
-	var maximum := float(actor.get_speed()) / 2.0
+	if entity.is_empty() or CombatAction.is_speed_zero(actor): return {}
+	var origin: Vector2i = entity.hex_position
+	var mode := "crawl" if actor.has_condition("prone") else "walk"
+	var maximum := float(_movement_speed_feet(mode, actor)) / 10.0
+	var paths := {}
 	if toward != null:
-		var straight_choices := {}
+		var path: Array[Vector2i] = [origin]
 		var spent := 0.0
-		for hex in HexUtils.hex_line(origin, toward):
-			if hex == origin:
-				continue
-			spent += hex_grid.get_hex_cost(hex)
-			if spent > maximum or not hex_grid.is_hex_passable(hex) or _fighter_hex_occupied(hex):
-				break
-			straight_choices[hex] = spent
-		return straight_choices
-	var choices := HexUtils.get_reachable(origin, maximum, func(hex: Vector2i): return hex_grid.is_hex_passable(hex) and (hex == origin or not _fighter_hex_occupied(hex)), hex_grid.get_hex_cost)
-	choices.erase(origin)
-	return choices
+		for coord in HexUtils.hex_line(origin, toward).slice(1):
+			if not _player_can_enter(coord, actor, mode): break
+			spent += _player_step_movement_cost(path[-1], coord, actor, mode)
+			if spent > maximum: break
+			path.append(coord)
+			if _path_breaks_fear(actor, path, _all_live_combat_entities()): break
+			paths[coord] = path.duplicate()
+		return paths
+	for coord in _player_reachable(origin, maximum, actor, mode):
+		if coord == origin: continue
+		var path := _player_path(origin, coord, actor, mode)
+		if path.size() > 1 and not _path_breaks_fear(actor, path, _all_live_combat_entities()):
+			paths[coord] = path
+	return paths
+
+
+func _granted_move_current(receipt: Dictionary, entity: Dictionary) -> bool:
+	var actor: Character = receipt.get("actor")
+	return actor != null and actor.is_alive and not CombatAction.is_incapacitated(actor) and not _battle_ending and receipt.turn == CombatAction.active_turn_serial and is_same(_fighter_entity(actor), entity) and entity.get("hex_position") == receipt.origin and actor.has_condition("prone") == (receipt.mode == "crawl")
 
 
 func _offer_fighter_movement(label: String, actor: Character = null, toward: Variant = null) -> void:
 	if actor == null:
 		actor = active_character
 	var entity := _fighter_entity(actor)
-	if entity.is_empty():
-		return
-	var choices := _fighter_movement_choices(actor, toward)
-	if choices.is_empty():
-		return
+	if entity.is_empty() or fighter_move_waiting: return
+	var receipt := {"actor": actor, "origin": entity.hex_position, "turn": CombatAction.active_turn_serial, "toward": toward, "mode": "crawl" if actor.has_condition("prone") else "walk"}
+	if not _granted_move_current(receipt, entity) or _fighter_movement_choices(actor, toward).is_empty(): return
 	var detail := "Move up to half Speed%s without Opportunity Attacks. Normal movement is preserved." % (" straight toward the target" if toward != null else "")
 	if not await hud.request_reaction(_owner_label_for_character(actor), "fighter_movement", detail, "Use %s movement?" % label, "Choose Destination", label):
 		return
+	if not _granted_move_current(receipt, entity): return
+	var choices := _fighter_movement_choices(actor, toward)
+	if choices.is_empty(): return
 	fighter_move_choices = choices
-	fighter_move_straight = toward != null
+	fighter_move_receipt = receipt
 	fighter_move_entity = entity
 	fighter_move_done = false
 	fighter_move_waiting = true
 	var highlights := {}
-	for hex in choices:
-		highlights[hex] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.MOVEMENT]
+	for coord in choices:
+		highlights[coord] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.MOVEMENT]
 	hex_grid.set_highlights(highlights)
 	hud.add_log("%s: choose a highlighted destination, or Cancel." % label)
-	while not fighter_move_done and not _battle_ending:
+	while not fighter_move_done and _granted_move_current(receipt, entity):
+		await get_tree().process_frame
+	# Keep the continuation open during any hazard or Ready prompts on the route.
+	while fighter_move_resolving and not _battle_ending:
 		await get_tree().process_frame
 	fighter_move_waiting = false
-	fighter_move_choices.clear()
+	fighter_move_choices = {}
 	fighter_move_entity = {}
+	fighter_move_receipt = {}
 	_update_grid_entities()
+	if active_character != null and not _battle_ending and active_combatant.get("is_player", false): _highlight_reachable()
 
 
 func _collect_attack_inspiration_decision(actor: Character) -> Dictionary:
@@ -7035,7 +7378,8 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 			await _push_combat_target(target, entity["hex_position"], int(barbarian_effects["push_distance"]), false)
 		if bool(barbarian_effects.get("move_after_push", false)):
 			await _offer_fighter_movement("Forceful Blow", actor, target["hex_position"])
-	if result.get("crit", false) and actor.has_feature("champion_remarkable_athlete"):
+	if result.get("crit", false) and not result.get("critical_move_offered", false) and actor.has_feature("champion_remarkable_athlete"):
+		result["critical_move_offered"] = true
 		await _offer_fighter_movement("Remarkable Athlete", actor)
 	if result.get("hit", false) and result.get("mastery", "") == "push":
 		await _offer_push_mastery(actor, target, entity["hex_position"])
@@ -7233,12 +7577,9 @@ func _push_combat_target(target, origin: Vector2i, distance: int = 2, size_limit
 		# Review 066 R1: an illegal start still never enters terrain the footprint cannot occupy.
 		if TravelPlacementRules.forced_step_blocked(self, from_hex, to_hex, pushed_size, pushed_actor):
 			break
-		CombatAction.resolve_movement_step(entity, from_hex, to_hex)
-		_enforce_grip_range()
-		if target is Character:
-			await _apply_room_fall_damage(target, from_hex, to_hex)
-		else:
-			_apply_forced_movement_fall_damage(target, from_hex, to_hex)
+		if not CombatAction.resolve_movement_step(entity, from_hex, to_hex, "forced").get("success", false): break
+		_publish_source_range_events()
+		await _apply_room_fall_damage(pushed_actor, from_hex, to_hex, "forced")
 		if (target is Character and not target.is_alive) or (target is Dictionary and not bool(target.get("is_alive", true))): break
 		await _resolve_spell_zone_entries(target, from_hex, to_hex)
 		await _resolve_spell_zone_movement(target, to_hex)
@@ -7247,25 +7588,6 @@ func _push_combat_target(target, origin: Vector2i, distance: int = 2, size_limit
 		if (target is Character and not target.is_alive) or (target is Dictionary and not bool(target.get("is_alive", true))): break
 	_update_grid_entities()
 	return HexUtils.get_distance(start, entity["hex_position"]) * 5
-
-
-func _apply_forced_movement_fall_damage(target: Dictionary, from_hex: Vector2i, to_hex: Vector2i) -> void:
-	var room := LocalRoomCombat.room()
-	if room.is_empty():
-		return
-	var drop_feet := LocalRoomRules.elevation_feet(room, from_hex) - LocalRoomRules.elevation_feet(room, to_hex)
-	if drop_feet < 10 or int(target.get("fly_speed_feet", 0)) > 0:
-		return
-	var damage := 0
-	for _die in LocalRoomRules.fall_dice_for_drop(drop_feet):
-		damage += Dice.roll(6)
-	CombatAction.resolve_damage(target, damage, "bludgeoning")
-	hud.add_log("%s is pushed %d feet down and takes %d falling damage." % [target.get("name", "The creature"), drop_feet, damage])
-	if int(target["current_hp"]) <= 0 and bool(target.get("is_alive", true)):
-		target["is_alive"] = false
-		tracker.remove_combatant(str(target.get("id", "")))
-		_trigger_enemy_defeat_features(target)
-		_check_battle_end_conditions()
 
 
 func _spell_push_blocked_hexes(excluded_player: Character, excluded_monster: Dictionary) -> Array[Vector2i]:
@@ -7451,7 +7773,7 @@ func _toggle_shield_from_equipment_control() -> Dictionary:
 
 func _action_cost_for_command(action_type: String, extra_data: Dictionary) -> String:
 	if action_type == "toggle_shield": return "action"
-	if action_type == "extinguish_light": return "action"
+	if action_type in ["ground_ignite", "extinguish_light"]: return "action"
 	if action_type == "hood_light": return "bonus_action"
 	if action_type == "investigate_illusion": return "action"
 	if action_type == "use_item": return CombatTurnBudget.budget_kind(str(DataLoader.get_item(str(extra_data.get("item", {}).get("id", ""))).get("action_cost", "action")))
@@ -7459,7 +7781,7 @@ func _action_cost_for_command(action_type: String, extra_data: Dictionary) -> St
 		return "free"
 	if action_type == "activate_magic_item":
 		return str(extra_data.get("cost", "magic_action"))
-	if action_type in ["control_mage_hand", "dismiss_mage_hand"]:
+	if action_type in ["control_mage_hand", "dismiss_mage_hand", "end_gaseous_form"]:
 		return "magic_action"
 	if action_type == "dismiss_light":
 		return "action"
@@ -7511,12 +7833,14 @@ func _reset_turn_action_economy() -> void:
 	attack_unit_substitution = {}
 	turn_budget.reset(active_character, player_entities)
 	player_moved_this_turn = false
+	_jump_runup_feet = 0
 	extra_movement_speed_hexes = 0.0
 	_movement_speed_shortfall = 0.0
 	_movement_speed_owner = active_character
 	_movement_speed_snapshot = _active_movement_speed_hexes()
 	rogue_steady_aim_armed = false
 	if active_character != null:
+		active_character.feature_uses.erase("jump_spell_used_this_turn")
 		active_character.feature_uses.erase("conjure_animals_moved_this_turn")
 		active_character.feature_uses.erase("conjure_animals_pack_moved_this_turn")
 		active_character.feature_uses.erase("conjure_celestial_moved_this_turn")
@@ -8103,13 +8427,10 @@ func _player_movement_cost(coord: Vector2i, character: Character, movement_mode:
 		cost = 1.0
 	elif LocalRoomRules.requires_surface_traversal(surface):
 		cost = 1.0 + (1.0 if not ignores_difficult_terrain and hex_grid.is_difficult_terrain(coord) else 0.0)
-	if not room.is_empty():
-		if LocalRoomRules.has_wall(room, coord) and mode == "climb":
-			cost += float(LocalRoomRules.wall_height_feet(room, coord)) / 5.0
-	if mode == "climb" and character != null and character.movement_speed_feet("climb") <= 0 and not SpellEffects.has_spell(character, "spider_climb"):
-		cost += 1.0
-	if mode == "swim" and character != null and character.movement_speed_feet("swim") <= 0 and not (character != null and SpellEffects.has_spell(character, "freedom_of_movement")):
-		cost += 1.0
+	var mode_extra := _movement_mode_extra(character, mode)
+	if mode == "climb" and LocalRoomRules.has_wall(room, coord):
+		cost += float(LocalRoomRules.wall_height_feet(room, coord)) / 5.0 * (1.0 + mode_extra)
+	cost += mode_extra
 	if not ignores_difficult_terrain and _spirit_guardians_movement_slowed(character, coord):
 		cost *= 2.0
 	return cost
@@ -8125,14 +8446,17 @@ func _movement_surface_at(coord: Vector2i) -> String:
 func _player_step_movement_cost(from_hex: Vector2i, to_hex: Vector2i, character: Character, movement_mode: String = "") -> float:
 	var mode := active_movement_mode if movement_mode.is_empty() else movement_mode
 	if _spell_zones()._antilife_shell_blocks_crossing(character, from_hex, to_hex):
-		return 9999.0
-	var cost := _player_movement_cost(to_hex, character, movement_mode) + _grip_drag_cost(character)
+		return INF
+	var drag := _grip_drag_step(character, from_hex, to_hex)
+	if drag.get("blocked", false):
+		return INF
+	var cost := _player_movement_cost(to_hex, character, movement_mode) + _grip_drag_cost(character, drag.get("actor"))
 	var room := LocalRoomCombat.room()
-	if not room.is_empty() and mode == "walk":
+	if not room.is_empty() and mode in ["walk", "crawl", "careful"]:
 		var rise_feet := LocalRoomRules.elevation_feet(room, to_hex) - LocalRoomRules.elevation_feet(room, from_hex)
 		if rise_feet > 0:
 			cost += float(rise_feet) / 5.0
-	return cost
+	return cost * 2.0 if mode == "careful" else cost
 
 
 ## Batch 009: only offer fall reactions when some party member has one.
@@ -8145,59 +8469,91 @@ func _anyone_reacts_to_falls() -> bool:
 	return false
 
 
-func _apply_room_fall_damage(target, from_hex: Vector2i, to_hex: Vector2i, movement_mode: String = "") -> bool:
+func _reconcile_room_landings() -> void:
 	var room := LocalRoomCombat.room()
-	if room.is_empty():
-		return false
-	var height_change := LocalRoomRules.elevation_feet(room, to_hex) - LocalRoomRules.elevation_feet(room, from_hex)
-	if height_change > -10:
-		return false
-	var can_fly := (movement_mode == "fly" if not movement_mode.is_empty() else active_movement_mode == "fly") if target is Character and (target == active_character or not movement_mode.is_empty()) else int(target.get("fly_speed_feet", 0)) > 0 if target is Dictionary else false
-	if can_fly:
-		return false
-	if _anyone_reacts_to_falls():
-		var faller_hex := to_hex
+	for entry in player_entities.duplicate() + monster_entities.duplicate():
+		var actor = entry.get("character", entry)
+		if not (actor.is_alive if actor is Character else actor.get("is_alive", false)): continue
+		var returning: bool = actor is Character and actor.feature_uses.has("gas_return_pending") and not CombatAction.has_marker(actor, "gaseous_movement")
+		if CombatAction.has_condition(actor, "ethereal") or (not returning and (room.is_empty() or LocalRoomRules.can_stay_aloft(actor))): continue
+		var here: Vector2i = entry.hex_position
+		var floor_feet := LocalRoomRules.elevation_feet(room, here)
+		var altitude := int(entry.get("altitude_feet", floor_feet))
+		var gentle: bool = actor is Character and room.get("party_altitude_modes", {}).get(actor.character_id) == "levitate"
+		if altitude <= floor_feet and not gentle and not returning: continue
+		var landing = PlacementRules.nearest(self, here, PhysicalFactsRules.get_size(actor), [], {"ignore_entity": actor, "placement_plane": PhysicalFactsRules.get_plane(room), "max_landing_floor": altitude})
+		if landing == null: continue
+		if actor is Character: actor.feature_uses.erase("gas_return_pending")
+		if returning and landing == here and LocalRoomRules.can_stay_aloft(actor): continue
+		var drop := maxi(0, altitude - LocalRoomRules.elevation_feet(room, landing))
+		await _settle_room_landing(actor, entry, landing, drop, gentle)
+		if _battle_ending: return
+
+
+func _apply_room_fall_damage(target, from_hex: Vector2i, to_hex: Vector2i, mode: String = "") -> bool:
+	var room := LocalRoomCombat.room()
+	if room.is_empty() or mode in ["fly", "levitate"] or (mode == "forced" and LocalRoomRules.can_stay_aloft(target)): return false
+	var entry: Dictionary = _fighter_entity(target) if target is Character else target
+	if entry.is_empty(): return false
+	var altitude := LocalRoomRules.elevation_feet(room, from_hex)
+	var drop := altitude - LocalRoomRules.elevation_feet(room, to_hex)
+	if drop >= 10: entry["altitude_feet"] = altitude
+	return await _settle_room_landing(target, entry, to_hex, drop, false, from_hex)
+
+
+func _settle_room_landing(target, entry: Dictionary, landing: Vector2i, drop: int, gentle: bool = false, fall_origin: Variant = null) -> bool:
+	var room := LocalRoomCombat.room()
+	var label: String = target.character_name if target is Character else str(target.get("name", "The creature"))
+	var turn := CombatAction.active_turn_serial
+	var from: Vector2i = entry.hex_position
+	var trigger_position: Vector2i = fall_origin if fall_origin is Vector2i else from
+	if drop >= 10 and not gentle and _anyone_reacts_to_falls():
 		for reactor_entry in player_entities:
 			var reactor: Character = reactor_entry.get("character")
-			if reactor == null or not reactor.is_alive or CombatAction.has_condition(target, "feather_falling"): continue
-			await _fire_reaction_trigger(reactor, "on_creature_falls", target, reactor_entry.get("hex_position", Vector2i.ZERO), faller_hex)
-	if CombatAction.has_condition(target, "feather_falling"):
-		last_fall_feather.append({"target": target, "drop_feet": -height_change})
-		for source in SpellEffects.records(target).keys():
-			if "feather_falling" in SpellEffects.records(target)[source].get("conditions", []): SpellEffects.remove(target, str(source), "landed")
-		hud.add_log("%s drifts down %d feet and lands unharmed." % [target.character_name if target is Character else str(target.get("name", "The creature")), -height_change])
+			if reactor == null or not reactor.is_alive or CombatAction.has_marker(target, "no_fall_damage"): continue
+			await _fire_reaction_trigger(reactor, "on_creature_falls", target, reactor_entry.hex_position, trigger_position, true)
+			if turn != CombatAction.active_turn_serial or _battle_ending or entry.hex_position != from: return true
+	entry["hex_position"] = landing
+	LocalRoomCombat.ground(entry, landing)
+	if gentle:
+		hud.add_log("%s floats gently down as Levitate ends." % label)
 		return false
-	var dice_count := LocalRoomRules.fall_dice_for_drop(-height_change)
-	var damage := 0
-	for _die in dice_count:
-		damage += Dice.roll(6, target if target is Character else null)
+	if drop < 10: return false
+	if CombatAction.has_marker(target, "no_fall_damage"):
+		last_fall_feather.append({"target": target, "drop_feet": drop})
+		LocalRoomRules.finish_protected_landing(target)
+		hud.add_log("%s drifts down %d feet and lands unharmed." % [label, drop])
+		return false
+	var was_alive: bool = target.is_alive if target is Character else target.get("is_alive", false)
+	var damage := LocalRoomRules.apply_falling_damage(target, drop)
+	hud.add_log("%s falls %d feet and takes %d damage." % [label, drop, damage])
 	if target is Character:
-		target.take_damage(damage)
-		hud.add_log("%s falls %d feet and takes %d damage." % [target.character_name, -height_change, damage])
-		if damage > 0 and target.is_alive:
-			await _check_concentration_save(target, damage)
+		if damage > 0 and target.is_alive: await _check_concentration_save(target, damage)
 		if not target.is_alive:
 			_end_concentration(target)
 			_check_battle_end_conditions()
 			return true
-	elif target is Dictionary:
-		target["current_hp"] = maxi(0, int(target.get("current_hp", 0)) - damage)
-		hud.add_log("%s falls %d feet and takes %d damage." % [target.get("name", "The creature"), -height_change, damage])
-		if int(target["current_hp"]) <= 0 and bool(target.get("is_alive", true)):
-			target["is_alive"] = false
-			tracker.remove_combatant(str(target.get("id", "")))
-			_trigger_enemy_defeat_features(target)
-			_check_battle_end_conditions()
-			return true
+	elif was_alive and int(target.get("current_hp", 0)) <= 0:
+		target["is_alive"] = false
+		tracker.remove_combatant(str(target.get("id", "")))
+		_trigger_enemy_defeat_features(target)
+		_check_battle_end_conditions()
+		return true
 	return false
 
 
 func _player_can_enter(coord: Vector2i, character: Character, movement_mode: String = "") -> bool:
 	var mode := active_movement_mode if movement_mode.is_empty() else movement_mode
+	if character != null and (CombatAction.is_speed_zero(character) or CombatAction.has_condition(character, "ethereal") or (character.has_condition("prone") and mode != "crawl")): return false
 	if hex_grid == null or not hex_grid.has_tile(coord): return false
+	if CombatAction.has_marker(character, "gaseous_movement"):
+		var entry := _fighter_entity(character)
+		var room := LocalRoomCombat.room()
+		var altitude := int(entry.get("altitude_feet", LocalRoomRules.elevation_feet(room, entry.get("hex_position", coord))))
+		return mode == "fly" and LocalRoomRules.gas_can_cross(room, hex_grid, coord, altitude)
 	for player in player_entities:
 		var occupant: Character = player.get("character")
-		if player.get("hex_position") == coord and occupant != null and occupant != character and occupant.is_alive and not (bool(player.get("is_steed", false)) and player.get("steed_owner") == character): return false
+		if player.get("hex_position") == coord and occupant != null and occupant != character and occupant.is_alive and not CombatAction.has_condition(occupant, "ethereal") and not CombatAction.has_marker(occupant, "gaseous_movement") and not (bool(player.get("is_steed", false)) and player.get("steed_owner") == character): return false
 	for monster in monster_entities:
 		if monster.get("hex_position") == coord and monster.get("is_alive", false): return false
 	for object in CombatObjectRules.all_at(hex_grid, coord):
@@ -8205,7 +8561,7 @@ func _player_can_enter(coord: Vector2i, character: Character, movement_mode: Str
 	var room := LocalRoomCombat.room()
 	var surface := _movement_surface_at(coord)
 	if character != null:
-		var req := PhysicalFactsRules.check_surface_and_hand_requirements(character, mode, surface)
+		var req := PhysicalFactsRules.check_surface_and_hand_requirements(character, "walk" if mode in ["crawl", "careful"] else mode, surface)
 		if not req.allowed:
 			return false
 	if room.is_empty():
@@ -8234,11 +8590,51 @@ func _player_can_enter(coord: Vector2i, character: Character, movement_mode: Str
 	return hex_grid.is_hex_passable(coord)
 
 
+func _invalidate_reachable_cache() -> void:
+	_reachable_cache_key.clear()
+	_reachable_cache.clear()
+
+
+func _reachable_cache_signature(origin: Vector2i, movement_budget: float, character: Character, movement_mode: String = "") -> Array:
+	var mode := active_movement_mode if movement_mode.is_empty() else movement_mode
+	var entity_altitude := 0
+	if current_player_idx >= 0 and current_player_idx < player_entities.size() and player_entities[current_player_idx].get("character") == character:
+		entity_altitude = int(player_entities[current_player_idx].get("altitude_feet", 0))
+	return [
+		origin,
+		movement_budget,
+		character,
+		mode,
+		CombatAction.active_turn_serial,
+		_spell_zone_serial,
+		entity_altitude,
+		hex_grid,
+		hex_grid.tiles.size() if hex_grid != null else 0,
+		hex_grid.entities.size() if hex_grid != null else 0,
+		hex_grid.difficult_terrain_sources.size() if hex_grid != null else 0,
+		hex_grid.movement_cost_override_sources.size() if hex_grid != null else 0,
+	]
+
+
+func _cached_player_reachable(origin: Vector2i, movement_budget: float, character: Character, movement_mode: String = "") -> Dictionary:
+	var key := _reachable_cache_signature(origin, movement_budget, character, movement_mode)
+	if _reachable_cache_key == key:
+		return _reachable_cache
+	_reachable_cache = _player_reachable(origin, movement_budget, character, movement_mode)
+	_reachable_cache_key = key
+	return _reachable_cache
+
+
 func _player_reachable(origin: Vector2i, movement_budget: float, character: Character, movement_mode: String = "") -> Dictionary:
-	return HexUtils.get_reachable(origin, movement_budget, func(coord: Vector2i): return _player_can_enter(coord, character, movement_mode), func(coord: Vector2i) -> float: return _player_movement_cost(coord, character, movement_mode), func(from_hex: Vector2i, to_hex: Vector2i): return _player_step_movement_cost(from_hex, to_hex, character, movement_mode))
+	var reachable := HexUtils.get_reachable(origin, movement_budget, func(coord: Vector2i): return _player_can_enter(coord, character, movement_mode), func(coord: Vector2i) -> float: return _player_movement_cost(coord, character, movement_mode), func(from_hex: Vector2i, to_hex: Vector2i): return _player_step_movement_cost(from_hex, to_hex, character, movement_mode))
+	if CombatAction.has_marker(character, "gaseous_movement"):
+		for cell in reachable.keys():
+			if cell != origin and LocalRoomRules.has_gas_opening(LocalRoomCombat.room(), hex_grid, cell): reachable.erase(cell)
+	return reachable
 
 
 func _player_path(origin: Vector2i, destination: Vector2i, character: Character, movement_mode: String = "") -> Array[Vector2i]:
+	if CombatAction.has_marker(character, "gaseous_movement") and LocalRoomRules.has_gas_opening(LocalRoomCombat.room(), hex_grid, destination): return []
 	return HexUtils.find_path(origin, destination, func(coord: Vector2i): return _player_can_enter(coord, character, movement_mode), func(coord: Vector2i) -> float: return _player_movement_cost(coord, character, movement_mode), 100, func(from_hex: Vector2i, to_hex: Vector2i): return _player_step_movement_cost(from_hex, to_hex, character, movement_mode))
 
 
@@ -8246,27 +8642,104 @@ func _enemy_movement_cost(coord: Vector2i, mover_id: String = "") -> float:
 	return _spell_zones()._enemy_movement_cost(coord, mover_id)
 
 
-func _enemy_step_movement_cost(from_hex: Vector2i, to_hex: Vector2i, mover: Dictionary) -> float:
-	if _spell_zones()._antilife_shell_blocks_crossing(mover, from_hex, to_hex):
-		return 9999.0
-	var cost := _enemy_movement_cost(to_hex, str(mover.get("id", ""))) + _grip_drag_cost(mover)
-	var room := LocalRoomCombat.room()
-	if not room.is_empty() and int(mover.get("fly_speed_feet", 0)) <= 0:
-		var rise_feet := LocalRoomRules.elevation_feet(room, to_hex) - LocalRoomRules.elevation_feet(room, from_hex)
-		if rise_feet > 0:
-			cost += float(rise_feet) / 5.0
-	return cost
+func _movement_mode_extra(actor, mode: String) -> float:
+	if mode == "crawl": return 1.0
+	if mode in ["climb", "swim"]:
+		return (float(PhysicalFactsRules.calculate_movement_step_cost(actor, mode).cost_feet) - 5.0) / 5.0
+	return 0.0
 
+
+func _enemy_step_movement_cost(from_hex: Vector2i, to_hex: Vector2i, mover: Dictionary) -> float:
+	if not hex_grid.has_tile(to_hex) or CombatAction.is_speed_zero(mover) or _spell_zones()._antilife_shell_blocks_crossing(mover, from_hex, to_hex):
+		return INF
+	if to_hex != mover.get("hex_position") and _spell_zones()._is_occupied_hex(null, to_hex): return INF
+	var room := LocalRoomCombat.room()
+	var surface := _movement_surface_at(to_hex)
+	var mode := "walk"
+	if CombatAction.has_condition(mover, "prone"):
+		mode = "crawl"
+	elif LocalRoomRules.has_wall(room, to_hex):
+		mode = "climb"
+	elif LocalRoomRules.requires_surface_traversal(surface):
+		mode = "swim"
+	if mode != "climb" and bool(hex_grid.tiles[to_hex].custom_properties.get("blocks_movement", false)): return INF
+	for object in CombatObjectRules.all_at(hex_grid, to_hex):
+		if object.get("fixed", false) or object.get("blocks_movement", false): return INF
+	if not PhysicalFactsRules.check_surface_and_hand_requirements(mover, "walk" if mode == "crawl" else mode, surface).allowed:
+		return INF
+	var drag := _grip_drag_step(mover, from_hex, to_hex)
+	if drag.get("blocked", false): return INF
+	var cost := _enemy_movement_cost(to_hex, str(mover.get("id", "")))
+	if mode in ["climb", "swim"] and is_inf(cost):
+		cost = 1.0 + float(hex_grid.is_difficult_terrain(to_hex))
+	if mode == "crawl" and LocalRoomRules.has_wall(room, to_hex): return INF
+	var mode_extra := _movement_mode_extra(mover, mode)
+	if not is_inf(cost) and mode == "climb":
+		cost += float(LocalRoomRules.wall_height_feet(room, to_hex)) / 5.0 * (1.0 + mode_extra)
+	var rise_feet := LocalRoomRules.elevation_feet(room, to_hex) - LocalRoomRules.elevation_feet(room, from_hex)
+	var elevation_cost := maxf(0.0, float(rise_feet) / 5.0) if int(mover.get("fly_speed_feet", 0)) <= 0 else 0.0
+	return cost + mode_extra + _grip_drag_cost(mover, drag.get("actor")) + elevation_cost
 
 
 func _enemy_reachable(origin: Vector2i, movement_budget: float, mover: Dictionary = {}) -> Dictionary:
-	var mover_id := str(mover.get("id", ""))
-	return HexUtils.get_reachable(origin, movement_budget, hex_grid.is_hex_passable, func(coord: Vector2i) -> float: return _enemy_movement_cost(coord, mover_id), func(from_hex: Vector2i, to_hex: Vector2i): return _enemy_step_movement_cost(from_hex, to_hex, mover))
+	return HexUtils.get_reachable(origin, movement_budget, hex_grid.has_tile, hex_grid.get_hex_cost, func(from_hex: Vector2i, to_hex: Vector2i): return _enemy_step_movement_cost(from_hex, to_hex, mover))
 
 
 func _enemy_path(origin: Vector2i, destination: Vector2i, mover: Dictionary) -> Array[Vector2i]:
-	var mover_id := str(mover.get("id", ""))
-	return HexUtils.find_path(origin, destination, hex_grid.is_hex_passable, func(coord: Vector2i) -> float: return _enemy_movement_cost(coord, mover_id), 100, func(from_hex: Vector2i, to_hex: Vector2i): return _enemy_step_movement_cost(from_hex, to_hex, mover))
+	return HexUtils.find_path(origin, destination, hex_grid.has_tile, hex_grid.get_hex_cost, 100, func(from_hex: Vector2i, to_hex: Vector2i): return _enemy_step_movement_cost(from_hex, to_hex, mover))
+
+
+func _obvious_movement_danger(coord: Vector2i) -> bool:
+	if bool(hex_grid.tiles[coord].custom_properties.get("movement_hazard", false)): return true
+	if _movement_surface_at(coord) in ["acid", "lava"]: return true
+	for zone in _spell_zones().active_spell_zones.values():
+		if coord not in zone.get("coords", []) and coord not in zone.get("dangerous_coords", []): continue
+		if str(zone.get("hazard_kind", "")) == "trigger_damage": return true
+		if str(zone.get("spell_id", "")) in ["spike_growth", "wall_of_fire", "cloud_of_daggers", "moonbeam", "cloudkill", "black_tentacles"]:
+			return true
+		if zone.get("shared_zone", false):
+			for trigger in SharedZones.rule(DataLoader.get_spell(str(zone.spell_id))).get("triggers", []):
+				if trigger.has("damage") or trigger.has("save"): return true
+	return false
+
+
+func _resolve_reaction_move(actor, source: Vector2i, effect: Dictionary) -> bool:
+	var monster: bool = actor is Dictionary
+	var entity: Dictionary = actor if monster else _fighter_entity(actor)
+	if entity.is_empty() or CombatAction.is_incapacitated(actor) or CombatAction.is_speed_zero(actor) or CombatAction.has_marker(actor, "no_reactions"):
+		return false
+	if monster and (not entity.get("is_alive", false) or not monster_entities.any(func(entry): return is_same(entry, entity))): return false
+	if not monster and (not actor.is_alive or not actor.reaction_available): return false
+	if monster and not entity.get("reaction_available", true): return false
+	var origin: Vector2i = entity.hex_position
+	var mode := "crawl" if CombatAction.has_condition(actor, "prone") else "walk"
+	var maximum := float(PhysicalFactsRules.get_speed_for_mode(actor, "walk")) / 5.0
+	var can_enter := func(coord: Vector2i) -> bool:
+		if not hex_grid.has_tile(coord): return false
+		if effect.avoid_danger and _obvious_movement_danger(coord): return false
+		return monster or _player_can_enter(coord, actor, mode)
+	var fear_candidates := _all_live_combat_entities()
+	var step_cost := func(from_hex: Vector2i, to_hex: Vector2i) -> float:
+		if CombatAction.frightened_forbids_movement_closer(actor, from_hex, to_hex, fear_candidates): return INF
+		if effect.avoid_danger and LocalRoomRules.elevation_feet(LocalRoomCombat.room(), from_hex) - LocalRoomRules.elevation_feet(LocalRoomCombat.room(), to_hex) >= 10: return INF
+		return _enemy_step_movement_cost(from_hex, to_hex, entity) if monster else _player_step_movement_cost(from_hex, to_hex, actor, mode)
+	var reachable := HexUtils.get_reachable(origin, maximum, can_enter, hex_grid.get_hex_cost, step_cost)
+	var destination := origin
+	var best := HexUtils.get_distance(origin, source)
+	for coord in reachable:
+		var distance := HexUtils.get_distance(coord, source)
+		if distance > best:
+			best = distance
+			destination = coord
+	if destination == origin: return false
+	var path := HexUtils.find_path(origin, destination, can_enter, hex_grid.get_hex_cost, 100, step_cost)
+	if path.size() < 2: return false
+	entity["reaction_available"] = false
+	if not monster: actor.reaction_available = false
+	if not monster and actor == active_character: _jump_runup_feet = 0
+	await _check_opportunity_attacks_for_path(actor, entity, path, monster, mode, bool(effect.provokes))
+	_update_grid_entities()
+	return true
 
 
 func _conjure_fey_targets_within(center: Vector2i) -> Array[Dictionary]:
@@ -8440,8 +8913,8 @@ func _spell_zone_caster(zone: Dictionary) -> Character:
 	return _spell_zones()._spell_zone_caster(zone)
 
 
-func _resolve_spell_zone_entries(target, from_hex: Vector2i, to_hex: Vector2i) -> Array[Dictionary]:
-	return await _spell_zones()._resolve_spell_zone_entries(target, from_hex, to_hex)
+func _resolve_spell_zone_entries(target, from_hex: Vector2i, to_hex: Vector2i, airborne: bool = false) -> Array[Dictionary]:
+	return await _spell_zones()._resolve_spell_zone_entries(target, from_hex, to_hex, airborne)
 
 
 func _resolve_spell_zone_movement(target, to_hex: Vector2i) -> Array[Dictionary]:
@@ -8453,10 +8926,12 @@ func _resolve_spell_zone_path(target, path: Array) -> Array[Dictionary]:
 
 
 func _resolve_spell_zone_end_turn(target, coord: Vector2i) -> Array[Dictionary]:
+	if CombatAction.has_condition(target, "ethereal"): return []
 	return await _spell_zones()._resolve_spell_zone_end_turn(target, coord)
 
 
 func _resolve_spell_zone_start_turn(target, coord: Vector2i) -> Array[Dictionary]:
+	if CombatAction.has_condition(target, "ethereal"): return []
 	return await _spell_zones()._resolve_spell_zone_start_turn(target, coord)
 
 
@@ -8598,29 +9073,44 @@ func _lowest_available_spell_slot(character: Character, max_level: int) -> int:
 	return 0
 
 
-func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: Array, is_entity_monster: bool, movement_mode: String = ""):
-	var mode := active_movement_mode if movement_mode.is_empty() else movement_mode
+func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: Array, is_entity_monster: bool, movement_mode: String = "", provokes: bool = true):
+	var mode := movement_mode if not movement_mode.is_empty() else ("walk" if is_entity_monster else active_movement_mode)
 	if path.size() < 2: return []
 	if entity == null and is_entity_monster: entity = entity_dict
 	var zone_entry_results: Array[Dictionary] = []
-	
+	var jumping := not is_entity_monster and mode in JUMP_MODES
+	var jump_floor := LocalRoomRules.elevation_feet(LocalRoomCombat.room(), path[0])
+	var turn := CombatAction.active_turn_serial
 	for k in range(path.size() - 1):
 		var from_hex: Vector2i = path[k]
 		var to_hex: Vector2i = path[k+1]
+		if turn != CombatAction.active_turn_serial or _battle_ending or entity_dict.get("hex_position") != from_hex:
+			return zone_entry_results
+		var airborne := jumping and k < path.size() - 2
+		if jumping:
+			if CombatAction.is_speed_zero(entity) or CombatAction.has_condition(entity, "prone"): return zone_entry_results
+			if not _jump_can_cross(entity, from_hex, to_hex, jump_floor, mode == "high_jump", not airborne): return zone_entry_results
+		elif is_entity_monster:
+			if is_inf(_enemy_step_movement_cost(from_hex, to_hex, entity_dict)): return zone_entry_results
+		elif not _player_can_enter(to_hex, entity, mode) or is_inf(_player_step_movement_cost(from_hex, to_hex, entity, mode)):
+			return zone_entry_results
+		var drag := {} if jumping else _grip_drag_step(entity, from_hex, to_hex)
+		if drag.get("blocked", false): return zone_entry_results
 		
 		# Move through the shared action boundary before checking reactions.
-		var movement_result := CombatAction.resolve_movement_step(entity_dict, from_hex, to_hex)
+		var movement_result := CombatAction.resolve_movement_step(entity_dict, from_hex, to_hex, "jump" if jumping else "movement", mode == "careful")
 		if not movement_result.get("success", false):
-			return
+			return zone_entry_results
 		if not is_entity_monster:
 			_sync_mounted_steed_position(entity, to_hex)
 		
-		if is_entity_monster:
+		if provokes and is_entity_monster and not CombatAction.has_condition(entity, "disengaging"):
 			# Monster is moving. Check players who can make opportunity attacks.
 			for p in player_entities:
 				var char_data: Character = p["character"]
 				if char_data == null or not char_data.is_alive: continue
-				if not p.get("reaction_available", true): continue
+				if is_same(char_data, drag.get("actor")): continue
+				if not char_data.reaction_available or not p.get("reaction_available", true): continue
 				if CombatAction.is_incapacitated(char_data) or CombatAction.is_charmed_by(char_data, entity_dict) or CombatAction.blocks_opportunity_attack(char_data): continue
 				
 				# Check if player was adjacent at from_hex and is no longer adjacent at to_hex
@@ -8691,9 +9181,10 @@ func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: 
 					if entity_dict["hex_position"] != from_hex:
 						return
 					entity_dict["hex_position"] = to_hex
-		else:
+		elif provokes and not is_entity_monster:
 			# Player is moving. Check monsters who can make opportunity attacks.
 			for m in monster_entities:
+				if is_same(m, drag.get("actor")): continue
 				if entity is Character and entity.has_condition("disengaging"): continue
 				if entity is Character and (entity.has_feature("agile") or (entity.has_feature("flyby") and mode == "fly")): continue
 				if not m["is_alive"]: continue
@@ -8737,14 +9228,25 @@ func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: 
 						_end_concentration(entity)
 						return
 		var actual_hex: Vector2i = entity_dict.get("hex_position", from_hex)
-		if actual_hex != from_hex: await _drag_grip_victims(entity, from_hex, actual_hex)
-		_publish_source_range_events()
-		if actual_hex != from_hex and await _apply_room_fall_damage(entity, from_hex, actual_hex, mode):
+		if CombatAction.has_marker(entity, "gaseous_movement") and LocalRoomRules.has_gas_opening(LocalRoomCombat.room(), hex_grid, actual_hex):
+			if k < path.size() - 2 and _player_can_enter(path[k + 2], entity, mode): continue
+			entity_dict["hex_position"] = from_hex
 			return zone_entry_results
-		zone_entry_results.append_array(await _resolve_spell_zone_entries(entity, from_hex, actual_hex))
-		zone_entry_results.append_array(await _resolve_spell_zone_movement(entity, actual_hex))
+		if actual_hex == to_hex: _apply_grip_drag(drag, from_hex)
+		_publish_source_range_events()
+		var fall_origin: Vector2i = path[0] if jumping else from_hex
+		if not airborne and actual_hex != from_hex and await _apply_room_fall_damage(entity, fall_origin, actual_hex, mode):
+			return zone_entry_results
+		if jumping and not airborne and actual_hex == to_hex and mode != "high_jump" and hex_grid.is_difficult_terrain(actual_hex):
+			var landing := EventResolver.resolve_skill_check(entity, {"ability":"DEX", "skill":"Acrobatics", "dc":10}, {}, _ability_check_context(entity))
+			if not landing.get("success", false):
+				CombatAction.apply_condition(entity, "prone", 999)
+				hud.add_log("%s lands Prone." % entity.character_name)
+		zone_entry_results.append_array(await _resolve_spell_zone_entries(entity, from_hex, actual_hex, airborne))
+		if not airborne:
+			zone_entry_results.append_array(await _resolve_spell_zone_movement(entity, actual_hex))
 		await ready_actions.publish(self, {"type":"movement", "actor":entity, "position":actual_hex, "from":from_hex})
-		if entity_dict.get("hex_position") != actual_hex: return zone_entry_results
+		if entity_dict.get("hex_position") != actual_hex or CombatAction.is_speed_zero(entity) or (mode != "crawl" and CombatAction.has_condition(entity, "prone")): return zone_entry_results
 		if (entity is Character and not entity.is_alive) or (entity is Dictionary and not entity.get("is_alive", true)): return zone_entry_results
 	return zone_entry_results
 
@@ -9105,26 +9607,44 @@ func _try_monster_escape_grip(monster: Dictionary) -> bool:
 		return true
 	return false
 
-func _grip_drag_cost(actor) -> float:
-	for grip in _held_grips(actor):
-		var victim_size := TetherRules.grip_size(grip.victim)
-		var actor_size := TetherRules.grip_size(actor)
-		if actor is Character and TetherRules.grip_benefit(actor, "grip_drag_same_size_free") and victim_size <= actor_size: continue
-		if victim_size > 1 and victim_size > actor_size - 2:
-			return 1.0
-	return 0.0
+func _grip_drag_cost(actor, victim) -> float:
+	if victim == null: return 0.0
+	var victim_size := TetherRules.grip_size(victim)
+	var actor_size := TetherRules.grip_size(actor)
+	if actor is Character and TetherRules.grip_benefit(actor, "grip_drag_same_size_free") and victim_size <= actor_size: return 0.0
+	return 1.0 if victim_size > 1 and victim_size > actor_size - 2 else 0.0
 
 
-func _drag_grip_victims(actor, from_hex: Vector2i, to_hex: Vector2i) -> void:
-	if HexUtils.get_distance(from_hex, to_hex) != 1 or CombatAction.is_incapacitated(actor): return
-	for grip in _held_grips(actor):
+func _grip_drag_step(actor, from_hex: Vector2i, to_hex: Vector2i) -> Dictionary:
+	if HexUtils.get_distance(from_hex, to_hex) != 1: return {}
+	var grips := _held_grips(actor)
+	if grips.is_empty(): return {}
+	var captor := _grip_entity(actor)
+	var drag := {}
+	for grip in grips:
 		var victim := _grip_entity(grip.victim)
 		if victim.is_empty() or victim.hex_position == from_hex: continue
 		var old_position: Vector2i = victim.hex_position
-		if HexUtils.get_distance(old_position, from_hex) != 1: continue
-		if _spell_zones()._antilife_shell_blocks_crossing(grip.victim, old_position, from_hex): continue
-		if not PlacementRules.legal_error(self, from_hex, from_hex, PhysicalFactsRules.get_size(grip.victim), -1, [], {"ignore_entity": grip.victim}).is_empty(): continue
-		CombatAction.resolve_movement_step(victim, old_position, from_hex)
+		if captor.get("hex_position") == from_hex and HexUtils.get_distance(old_position, from_hex) != 1: continue
+		var must_follow := not Targeting.is_in_range(to_hex, old_position, int(grip.reach))
+		if not drag.is_empty():
+			if not must_follow: continue
+			if drag.must_follow: return {"blocked": true}
+		drag = {"actor": grip.victim, "entity": victim, "from": old_position, "grip": grip, "must_follow": must_follow}
+	if drag.is_empty(): return {}
+	# Dragging uses the vacated combat hex and live occupancy. The drawing
+	# list can still show the captor or victim at their old positions.
+	var room := LocalRoomCombat.room()
+	var context := {"room": room, "plane": PhysicalFactsRules.get_plane(room, GameManager.transition_context),
+		"players": player_entities, "monsters": monster_entities, "ignore_entity": actor, "ignore_occupants": true}
+	var space := PhysicalFactsRules.is_space_available(hex_grid, from_hex, PhysicalFactsRules.get_size(drag.actor), PhysicalFactsRules.get_plane(drag.actor, context), context)
+	if not space.available or _spell_zones()._antilife_shell_blocks_crossing(drag.actor, drag.from, from_hex): return {"blocked": true}
+	return drag
+
+
+func _apply_grip_drag(drag: Dictionary, destination: Vector2i) -> void:
+	if drag.is_empty() or drag.grip not in combat_grips or CombatAction.is_incapacitated(drag.grip.captor): return
+	CombatAction.resolve_movement_step(drag.entity, drag.from, destination)
 
 func _apply_monster_hit_grip(monster: Dictionary, victim: Character, attack: Dictionary) -> void:
 	for effect in attack.get("extra_effects", []):

@@ -13,11 +13,11 @@ This is the base-class progression; subclass features are a separate scope.
 
 | Druid level | Base-class features or progression | Status |
 |---:|---|---|
-| 1 | Spellcasting; Druidic; Primal Order | Spellcasting uses the shared casting capacity and saved spell-choice paths. Primal Order uses the shared choice for Magician or Warden. Druidic is reference-only because languages are not represented in character state. |
+| 1 | Spellcasting; Druidic; Primal Order | Spellcasting uses the shared casting capacity and saved spell-choice paths. Primal Order uses the shared choice for Magician or Warden. Druidic is granted as a class-secret language in character state (Step 20); written Druidic notes and Speak with Animals remain separate. |
 | 2 | Wild Shape; Wild Companion | Wild Shape has saved known-form choices and shared Short Rest recovery. Wild Companion summons a saved Fey familiar as a Magic action, paid by a spell slot or Wild Shape use. |
 | 3 | Druid subclass | Shared subclass-selection level; Circle features are separate scope. |
 | 4 | Ability Score Improvement | Uses shared saved ability-improvement entitlement. Wild Shape gains two known-form choices and the CR 1/2 limit. |
-| 5 | Wild Resurgence | Uses the shared spell-slot/resource exchange path. It restores one use to an empty Wild Shape pool once on your turn or adds a level-1 slot once per Long Rest. Both exchanges are free. |
+| 5 | Wild Resurgence | The combat Features menu shows both free exchanges. Spend a spell slot to restore one use to an empty Wild Shape pool once on your turn, or spend a Wild Shape use to create a level-1 slot once per Long Rest. Each row shows its own availability, so you can use both in the same turn when eligible. |
 | 6 | Subclass feature; Wild Shape uses increase to 3 | Subclass progression is separate. Resource capacity is data-driven. |
 | 7 | Elemental Fury | Saved choice reuses the shared feature-choice path. Potent Spellcasting adds Wisdom to Druid cantrip damage; Primal Strike adds a chosen elemental damage rider once per turn on a hit. |
 | 8 | Ability Score Improvement; Wild Shape forms gain flight and higher CR | Shared ability improvement; Wild Shape gains two known-form choices, CR 1 forms, and access to forms with a Fly Speed. The shared world now models bounded flight/altitude; complete Wild Shape form integration is not certified. |
@@ -43,33 +43,45 @@ Magician or Warden in the shared feature-choice field. Magician adds a cantrip
 slot and Wisdom-based Arcana/Nature check bonus; Warden grants Martial weapons
 and Medium Armor training.
 
-The old class data included optional 2014 features and spell-known records.
-Those were removed or replaced in the 2024 progression. Wild Shape resource
-uses scale to three at level 6 and four at level 17, recover one use on a
-Short Rest and all uses on a Long Rest. The Character Sheet saves up to 4/6/8
-learned forms, offers eligible forms by level/Challenge Rating/Fly Speed, and
-lets the Druid replace one learned form after a Long Rest. The curated list
-includes the four recommended forms and additional Beasts through CR 1. Wild
-Shape spends a use, grants Druid-level temporary Hit Points, applies form
-AC/speed/physical scores, records the form for saves, and supports Bonus Action
-reversion. It also reverts on incapacitation, unconsciousness, death, or a
-Long Rest. Form attacks use their curated attack bonuses and damage; Wolf Pack
-Tactics, the Wolf prone rider, Spider poison, and creature skill modifiers use
-the same combat/check boundaries as other features. Spells are blocked while
-shaped. Level-5 Wild Resurgence restores one Wild Shape use from any available
-spell slot when the pool is empty, once during that Druid turn; its reverse
-exchange adds a level-1 slot once between Long Rests, including at ordinary capacity. Both exchanges use
-the class resource and spell-slot state already owned by Character.
+Wild Shape uses recover once on a Short Rest and fully on a Long Rest.
+Class Progression offers 39 staged SRD Beasts at Druid 2 and 46 at Druid 4.
+Learn four or six forms respectively, then replace at most one after each
+completed Long Rest. The maximum CR is 1/4 or 1/2, and a Fly Speed disqualifies
+a form before level 8. Swarms stay out. Only learned, currently eligible forms
+appear when you use Wild Shape.
 
-Wild Companion supports Cat, Owl, Rat, and Spider stat blocks. In combat the
-familiar has its own initiative, can move, Dodge, and use Help to grant
-Advantage on the next allied attack against an adjacent target. It cannot
-attack or cast spells, and drops out of the encounter if defeated. The chosen
-form is stored on the Druid and reappears in later encounters until a Long Rest.
-Later owned-creature work adds borrowed senses, supported Touch delivery and
-authored check Help for those four forms, with stable HP/presence and correct
-ordinary-versus-Wild-Companion lifetimes. See the
-[Find Familiar contract](find-familiar-2024.md) for accepted paths and gaps.
+In combat, choosing a form and confirming equipment costs one Bonus Action
+and one use. The final check uses the current space, actor and gear. The room
+must fit an expanding body. Merged exact copies are inactive. Worn gear keeps
+its slots and benefits when the declared body and size fit. Dropped gear moves
+to the real room floor with its exact copy state, including carried items.
+Encounters without a persistent room can offer merging instead. The current
+picker applies one policy to the whole kit. Worn compatibility for ordinary
+gear is declared for the same-sized Ape and Baboon. Other fitted gear and
+mixed per-copy choices are open.
+
+Wild Shape changes physical ability scores, AC, size, senses, movement and
+available Beast attacks. The Druid keeps the same identity, creature type,
+Hit Points, Hit Dice, mental scores, class features, spell slots, and other
+resources. Beast skill and save modifiers can improve the character's check.
+The form grants Temporary HP equal to the Druid level and restricts new spell
+casts while leaving existing Concentration alone. A Bonus Action can end
+the form early. It also ends on Incapacitated, death or the form clock
+(one hour at Druid 2, two at Druid 4). Reversion keeps any remaining HP and
+never refills resources or collects gear. Both live and reverted states can
+be saved at the normal dungeon entrance checkpoint.
+
+A failed Moonbeam save while shifted forces reversion and blocks another shape
+change until that beam no longer covers the target. Wild Resurgence still
+uses the ordinary spell-slot and class-resource pools at level 5.
+The [slice registry](../planning/vocabulary-slices.md#cxm-55-retained-forms)
+tracks the remaining form behaviors.
+
+Wild Companion uses the same staged Beast catalog for all 24 normal familiar
+choices, including fliers. The Magic action spends a selected kind of cost,
+either a spell slot or Wild Shape. The owner record keeps the exact Fey form
+and its HP until the Druid finishes a Long Rest. See the
+[Find Familiar contract](find-familiar-2024.md) for the inherited controls.
 
 Elemental Fury stores Potent Spellcasting or Primal Strike in the common
 feature-choice state. Potent Spellcasting adds Wisdom to Druid cantrip damage;

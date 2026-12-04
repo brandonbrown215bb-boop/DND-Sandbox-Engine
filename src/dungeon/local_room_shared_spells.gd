@@ -3,7 +3,8 @@ class_name LocalRoomSharedSpells
 extends RefCounted
 
 static func party_spell(spell: Dictionary) -> bool:
-	return SharedSpell.uses(spell) and SpellSupport.is_available(spell) and spell.get("target", "single") in ["single", "self"] and (spell.has("save_exit_placement") or not spell.has("damage") or spell.has("containment_targeting")) and (not spell.has("save") or spell.has("save_exit_placement") or spell.has("containment_targeting"))
+	if not TravelPlacementRules.teleport_effects(spell).is_empty() or spell.get("effects", []).any(func(effect): return effect.has("turn_end_roll")): return false
+	return SharedSpell.uses(spell) and SpellSupport.is_available(spell) and spell.get("target", "single") in ["single", "self", "single_ally"] and not spell.has("object_mark") and (spell.has("save_exit_placement") or not spell.has("damage") or spell.has("containment_targeting")) and (not spell.has("save") or spell.has("save_exit_placement") or spell.has("containment_targeting"))
 
 static func object_spell(spell: Dictionary) -> bool:
 	return SharedSpell.uses(spell) and SpellSupport.is_available(spell) and spell.get("target", "single") == "single" and bool(spell.get("targets_objects", false)) and (spell.has("damage") or spell.has("projectiles") or spell.has("object_mark") or SharedSpell.has_effect(spell, "end_spells"))
@@ -38,16 +39,30 @@ static func cast_creation(state: Dictionary, caster: Character, spell: Dictionar
 		return LocalRoomRules.failure("Choose a self-targeted shared spell with a supported creature factory.")
 	return _cast(state, caster, spell, caster, caster.character_id, party, grid)
 
+static func start_message_mark(state: Dictionary, caster: Character, spell: Dictionary, object: Dictionary, grid: HexGrid, extras: Dictionary, ritual: bool) -> Dictionary:
+	var program := spell.duplicate(true)
+	for field in ["_message_text", "_message_trigger", "_message_repeat"]:
+		if extras.has(field): program[field] = extras[field]
+	var check := func() -> String: return ObjectMarkRules.target_error(object, program)
+	return RoomTimedCast.start(state, caster, program, [object], grid,
+		func(_targets, slot): return ObjectMarkRules.apply(object, caster, program, slot), check, ritual)
+
+
 static func cast_object(state: Dictionary, caster: Character, spell_id: String, object_id: String, party: Array, grid: HexGrid, extras: Dictionary = {}) -> Dictionary:
 	var spell := DataLoader.get_spell(spell_id).duplicate(true)
-	spell.merge(extras, true)
+	for field in ["_message_text", "_message_trigger", "_message_repeat", "_lock_password", "_lock_users"]:
+		if extras.has(field): spell[field] = extras[field]
 	var object := LocalRoomRules.get_object(state, object_id, caster)
 	var boundary_error := ContainmentRules.target_error(caster, object, spell, state, party)
 	if not boundary_error.is_empty(): return LocalRoomRules.failure(boundary_error)
 	if not object_spell(spell) or not CombatObjectRules.can_take_spell_damage(object, true):
 		return LocalRoomRules.failure("Choose a shared object spell and an eligible object.")
-	if spell.get("object_mark", {}).has("message") and str(spell.get("_message_text", "")).strip_edges().is_empty():
-		return LocalRoomRules.failure("There is no message to implant.") # Checked before any slot or component is spent.
+	if spell.has("object_mark"):
+		var mark_error := ObjectMarkRules.target_error(object, spell)
+		if not mark_error.is_empty(): return LocalRoomRules.failure(mark_error)
+		var users: Variant = spell.get("_lock_users", [])
+		if not users is Array or users.size() > 4 or users.any(func(id): return not party.any(func(member): return member.character_id == id)) or str(spell.get("_lock_password", "")).length() > 80:
+			return LocalRoomRules.failure("Choose represented party members and a password of 80 characters or fewer.")
 	var target := CombatObjectRules.make_resolution_target(object)
 	# Room object transactions own defenses, damage thresholds and broken locks.
 	target["damage_immunities"] = []
@@ -55,11 +70,6 @@ static func cast_object(state: Dictionary, caster: Character, spell_id: String, 
 	target["damage_vulnerabilities"] = []
 	var result := _cast(state, caster, spell, target, object_id, party, grid, object)
 	if result.get("success", false):
-		if spell.has("object_mark"):
-			var marked := ObjectMarkRules.apply(object, caster, spell, int(result.get("slot_level_used", spell.get("level", 0))))
-			if not marked.get("success", false): return LocalRoomRules.failure(str(marked.get("message", "The object can't hold the spell.")))
-			result["message"] = str(marked.message)
-			return result
 		if not spell.has("damage_type"): return result # e.g. Dispel Magic: no damage to apply
 		result["damage"] = CombatObjectRules.apply_damage(object, int(result.get("damage", 0)), str(spell["damage_type"]), true)
 		if result.get("hit", false) and CombatObjectRules.spell_ignites(spell):
@@ -88,6 +98,10 @@ static func _cast(state: Dictionary, caster: Character, spell: Dictionary, targe
 	if not Targeting.is_in_range(origin, destination, CombatAction.spell_range_in_hexes(spell, caster.level)):
 		return LocalRoomRules.failure("Choose a target within the spell's range.")
 	var distance := HexUtils.get_distance(origin, destination) * 5
+	if not object.is_empty() and spell.has("object_mark"):
+		var target_height := int(object.get("altitude_feet", LocalRoomRules.elevation_feet(state, destination)))
+		if absi(LocalRoomRules.altitude_feet(state, caster.character_id) - target_height) > CombatAction.spell_range_in_hexes(spell, caster.level) * 5:
+			return LocalRoomRules.failure("Choose a target within the spell's range.")
 	var validation := CombatAction.validate_spell_target(caster, target, spell, distance)
 	if not validation.get("success", false): return LocalRoomRules.failure(str(validation["message"]))
 	if not Targeting.has_line_of_sight(origin, destination, grid):
@@ -120,10 +134,18 @@ static func _cast(state: Dictionary, caster: Character, spell: Dictionary, targe
 		var member_position: Variant = positions.get(member.character_id, null)
 		if member_position is Array and member_position.size() >= 2:
 			host.players.append({"character": member, "hex_position": LocalRoomRules.coord(member_position), "is_alive": member.is_alive})
-	var target_noise_error := CombatNoiseRules.capture_target_origin(host)
+	var target_noise_error := ""
+	if not object.is_empty() and spell.get("effect_noise", {}).get("origin") == "target":
+		host.effect_noise_source = object
+		host.effect_noise_source_kind = "object"
+		host.effect_noise_source_id = target_id
+		host.effect_noise_source_position = destination
+		host.effect_noise_source_plane = str(to.plane)
+	else:
+		target_noise_error = CombatNoiseRules.capture_target_origin(host)
 	if not target_noise_error.is_empty(): return LocalRoomRules.failure(target_noise_error)
 	if not CombatNoiseRules.spell_host_error(spell, host).is_empty(): return LocalRoomRules.failure(CombatNoiseRules.spell_host_error(spell, host))
-	if str(spell.get("effect_noise", {}).get("origin", "caster")) == "target" and host.effect_noise_source != target:
+	if str(spell.get("effect_noise", {}).get("origin", "caster")) == "target" and not is_same(host.effect_noise_source, object if not object.is_empty() else target):
 		return LocalRoomRules.failure("Room target-origin sound must use the exact selected target.")
 	var decisions := {"cast_context": host, "grid": grid, "players": host.players, "monsters": host.monsters}
 	var result := CombatAction.resolve_spell(caster, target, spell, true, decisions, [], 0, distance, host)
@@ -131,6 +153,10 @@ static func _cast(state: Dictionary, caster: Character, spell: Dictionary, targe
 		result["_room_exit_receipt"] = {"host": host, "decisions": decisions, "distance": distance, "component": component, "previous_spell": previous_spell, "previous_source": previous_source}
 		return result
 	if not result.get("success", false): return result
+	if spell.has("object_mark") and not object.is_empty():
+		var marked := ObjectMarkRules.apply(object, caster, spell, int(result.get("slot_level_used", spell.get("level", 0))))
+		if not marked.get("success", false): return LocalRoomRules.failure(str(marked.message))
+		result["message"] = str(marked.message)
 	_finish_room_cast(state, caster, spell, target, party, component, previous_spell, previous_source, result, host)
 	return result
 

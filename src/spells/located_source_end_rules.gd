@@ -203,7 +203,7 @@ static func saved_error(room: Dictionary) -> String:
 static func _world_links_error(room: Dictionary) -> String:
 	for object in room.get("objects", []) + room.get("areas", []):
 		if not object is Dictionary: continue # General room validation reports malformed rows.
-		if not object.has("parent_source_id") and not object.has("hazard_kind"): continue
+		if not object.has("parent_source_id") and (not object.has("hazard_kind") or object.get("ground_hazard", false)): continue
 		var found := false
 		for pending in room.get("source_end_continuations", {}).values():
 			for index in pending.receipts.size():
