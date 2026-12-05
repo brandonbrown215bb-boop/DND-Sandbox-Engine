@@ -5,10 +5,12 @@ Status: governed by [ADR-0035](../decisions/0035-code-generated-tabletop-art.md)
 The whole game is one physical object: a wooden table with a hand-drawn map and painted pewter miniatures, lit by one lamp. Nothing is a picture from a generator. Everything is drawn or built by code from game data.
 
 ## The one rule
-**The land is paper. Things are minis.**
-- The world map, room floors seen from far away, labels and routes are ink and watercolour on paper.
+**The world map is paper. Battle rooms are terrain tiles. Things are minis.**
+- The world map, its labels and its routes are ink and watercolour on a paper sheet.
+- A battle room is a set of painted terrain tiles laid out on the table: raised hex tiles, wall pieces, lava and water tiles. They are physical pieces, so they follow the same palette, ink edge and lamp as the minis. Tile colour comes from the same terrain washes as the map.
 - Anything that can move, be picked up, or stuck in place is a 3D miniature: party, monsters, banners, pins, chests, doors.
-- Both sit on the same table, under the same lamp, at every scale. Going from the map to a fight is the camera leaning in. It is never a cut to a different art style.
+- Walls must never hide a piece or a cell you can act on. Keep them low, or cut them away near the camera.
+- Everything sits on the same table, under the same lamp, at every scale. Going from the map to a fight is the camera leaning in and the tiles going down. It is never a cut to a different art style.
 
 ## Palette
 One file of pigments, used by the map, the board and the minis. Don't invent colours inside a feature.
@@ -52,7 +54,7 @@ Damage-type glows (fire, cold, necrotic…) are light, not paint. They're the on
 - Darkness is the absence of the lamp, not a black overlay.
 
 ## Information
-- Art never shows what the party doesn't know. Unknown is blank paper or an empty table, not a dimmed version of the real thing.
+- Art never shows what the party doesn't know. Unknown is blank paper on the map, or bare table where a battle tile would be, not a dimmed version of the real thing.
 - Rumours are pencil marks and wax pins, placed only from the game's rumour list.
 - Unseen enemies aren't drawn unless the rules give a clue.
 - Colour and glow mean something in the rules (faction, damage type, light). Never pick them by position, ID or name.
@@ -62,7 +64,7 @@ Damage-type glows (fire, cold, necrotic…) are light, not paint. They're the on
 - The same hex, monster or spell always draws the same way. Randomness is seeded from stable data (coordinates, stats).
 
 ## Checks for any new art
-1. Does it follow "land is paper, things are minis"?
+1. Does it follow "the map is paper, rooms are terrain tiles, things are minis"?
 2. Does it use only palette colours, the one ink and the one serif?
 3. Is it lit by the lamp, with at most 2–3 engine lights in the scene?
 4. Does it hide what the party doesn't know?

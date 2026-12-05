@@ -14,9 +14,11 @@ the engine already loads.
 
 The whole game uses one style, written down in
 [the style guide](../art/style.md): the game is a table under
-a lamp. The land is paper, and things are minis. Maps, routes and labels are
-ink and watercolour on a paper sheet. Anything that moves, can be picked up or
-is pinned in place is a 3D miniature. There is one palette, one ink colour, one
+a lamp. The world map is paper, battle rooms are painted terrain tiles, and
+things are minis. Maps, routes and labels are ink and watercolour on a paper
+sheet. A battle room is laid out from its data as raised terrain tiles in the
+same palette; walls never hide a piece or a cell the player can act on.
+Anything that moves, can be picked up or is pinned in place is a 3D miniature. There is one palette, one ink colour, one
 serif typeface and one warm lamp. New art is checked against that page's
 checklist before it lands.
 
@@ -28,7 +30,8 @@ monster, spell, item or tile draws exactly like the original. Any randomness is
 seeded from stable data, so the same thing always draws the same way.
 
 Art never shows what the party doesn't know. Unexplored land is blank paper,
-not a dimmed copy of the real map. Unseen enemies aren't drawn unless the rules
+and an unseen battle cell is bare table, not a dimmed copy of the real thing.
+Unseen enemies aren't drawn unless the rules
 give a clue. Rumour marks come only from the game's rumour list. Colour and glow
 mean something in the rules, such as faction, damage type or light. Lit and dark
 areas follow the existing perception and light rules
