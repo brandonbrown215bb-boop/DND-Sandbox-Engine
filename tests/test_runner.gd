@@ -261,6 +261,8 @@ func _ready() -> void:
 	_run_group("spells", func(): Step38Checks.run(_assert))
 	_run_group("spells", func(): Step39Checks.run(_assert))
 	_run_group("classes", func(): LooseEndsChecks.run(_assert))
+	_run_group("classes", func(): Step43InvocationsChecks.run(_assert))
+	_run_group("spells", func(): Step17PartialChecks.run(_assert))
 	# Release the real per-turn attack cache before the scene harness exits.
 	CombatAction.reset_bounded_owner_turn_rider_locks()
 	SpellDamageRolls.clear_pending_requests()
@@ -1454,7 +1456,7 @@ func _test_combat_action() -> void:
 		{"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 8, "CHA": 10})
 	ClassProgression.choose_feature_option(low_wisdom_cleric, "cleric_divine_order", "thaumaturge")
 	_assert(low_wisdom_cleric.get_ability_check_bonus("Arcana") == 1 and low_wisdom_cleric.get_ability_check_bonus("Athletics") == 0, "Thaumaturge's Arcana and Religion bonus has a +1 minimum and affects no other skills")
-	_assert(cleric_spellcasting.get_spellcasting_capacity("cantrips") == 3 and cleric_spellcasting.get_spellcasting_capacity("prepared_spells") == 4 and cleric_spellcasting.known_spells.size() == 6 and not cleric_spellcasting.known_spells.has("thaumaturgy"), "Cleric starts with working recommendations and leaves unavailable cantrip choices pending")
+	_assert(cleric_spellcasting.get_spellcasting_capacity("cantrips") == 3 and cleric_spellcasting.get_spellcasting_capacity("prepared_spells") == 4 and cleric_spellcasting.known_spells.size() == 7 and cleric_spellcasting.known_spells.has("thaumaturgy"), "Cleric starts with all recommended cantrips and prepared spells including thaumaturgy")
 	var cleric_progression_milestones := [
 		{"level": 4, "cantrips": 4, "prepared": 7},
 		{"level": 10, "cantrips": 5, "prepared": 15},

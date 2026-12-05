@@ -1612,7 +1612,21 @@
       "druid",
       "sorcerer",
       "wizard"
-    ]
+    ],
+    "utility_effect": {
+      "kind": "sensory_cantrip",
+      "modes": [
+        "beckon_air",
+        "beckon_earth",
+        "beckon_fire",
+        "beckon_water",
+        "sculpt_element"
+      ],
+      "range_feet": 30
+    },
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
   },
   {
     "id": "etherealness",

@@ -82,33 +82,53 @@ static func available_invocation_selections(c: Character, candidate_selections: 
 	return choices
 
 
+static func _invocation_option(c: Character, option_id: String) -> Dictionary:
+	for option in invocation_options(c):
+		if str(option.get("id", "")) == option_id:
+			return option
+	return {}
+
+
 static func choose_invocations(c: Character, selection_ids: Array[String]) -> bool:
 	if c == null or c.class_id != "warlock" or selection_ids.size() != invocation_capacity(c.level):
 		return false
 	var allowed := available_invocation_selections(c, selection_ids)
-	var unique: Dictionary = {}
+	var seen_counts: Dictionary = {}
 	for selection_id in selection_ids:
-		if selection_id not in allowed or unique.has(selection_id):
+		if selection_id not in allowed:
 			return false
-		unique[selection_id] = true
-	var removed := 0
+		var option := _invocation_option(c, selection_id.split(":")[0])
+		var allow_repeat := bool(option.get("repeatable", false)) and not bool(option.get("choose_damage_cantrip", false))
+		if seen_counts.has(selection_id) and not allow_repeat:
+			return false
+		seen_counts[selection_id] = int(seen_counts.get(selection_id, 0)) + 1
+	var old_counts: Dictionary = {}
 	for old_id in c.warlock_invocations:
-		if old_id not in selection_ids:
-			removed += 1
+		old_counts[old_id] = int(old_counts.get(old_id, 0)) + 1
+	var removed := 0
+	for old_id in old_counts:
+		var kept := int(seen_counts.get(old_id, 0))
+		if kept < int(old_counts[old_id]):
+			removed += int(old_counts[old_id]) - kept
 	if removed > 1 or (removed > 0 and not c.warlock_invocation_replacement_available):
 		return false
 	# Do not allow a dependent invocation to survive removal of its prerequisite.
 	for selection_id in selection_ids:
-		var option_id := selection_id.split(":")[0]
-		for option in invocation_options(c):
-			if str(option.get("id", "")) != option_id:
-				continue
-			for required_id in option.get("requires_invocations", []):
-				if not selection_ids.any(func(value): return str(value).split(":")[0] == str(required_id)):
-					return false
+		var option := _invocation_option(c, selection_id.split(":")[0])
+		for required_id in option.get("requires_invocations", []):
+			if not selection_ids.any(func(value): return str(value).split(":")[0] == str(required_id)):
+				return false
 	c.warlock_invocations = selection_ids.duplicate()
 	c.warlock_invocation_pending = 0
 	c.warlock_invocation_replacement_available = false
+	for effect in selected_invocation_effects(c):
+		if str(effect.get("type", "")) == "spell_free_cast" and not bool(effect.get("at_will", false)):
+			var inv_id := str(effect.get("invocation_id", "warlock_invocation"))
+			var max_uses := int(effect.get("uses", 1))
+			for spell_id in effect.get("spells", []):
+				var pool := _invocation_free_cast_pool(inv_id, str(spell_id))
+				if not c.feature_uses.has(pool):
+					c.feature_uses[pool] = max_uses
 	ClassProgression.apply_feature_choice_grants(c)
 	c.refresh_spell_selection_from_choices()
 	return true
@@ -126,6 +146,7 @@ static func selected_invocation_effects(c: Character) -> Array[Dictionary]:
 				continue
 			for declared in option.get("effects", []):
 				var effect: Dictionary = declared.duplicate(true)
+				effect["invocation_id"] = option_id
 				if parts.size() > 1:
 					effect["spell_ids"] = [parts[1]]
 					effect["invocation_selection"] = selection_id
@@ -392,3 +413,219 @@ static func has_repelling_blast(c: Character, cantrip_id: String = "") -> bool:
 		if parts[0] == "repelling_blast" and (parts.size() == 1 or parts[1] == cantrip_id):
 			return true
 	return false
+
+
+## Data-driven breathing medium check (e.g. underwater breathing from Gift of the Depths).
+static func can_breathe_medium(c: Character, medium: String) -> bool:
+	if c == null or medium.is_empty():
+		return false
+	if medium == "air":
+		return true
+	if medium == "water" and c.has_condition("breathe_water"):
+		return true
+	for effect in c.get_feature_effects("breathing_medium"):
+		if str(effect.get("medium", "")) == medium:
+			return true
+	return false
+
+
+static func _invocation_free_cast_pool(invocation_id: String, spell_id: String) -> String:
+	return "invocation_free_cast:%s:%s" % [invocation_id, spell_id]
+
+
+## Data-driven spell_free_cast lookup for selected invocations (including once-per-rest casts).
+static func invocation_free_cast_spec(c: Character, spell_id: String) -> Dictionary:
+	if c == null or spell_id.is_empty():
+		return {}
+	for effect in selected_invocation_effects(c):
+		if str(effect.get("type", "")) != "spell_free_cast":
+			continue
+		if spell_id not in effect.get("spells", []):
+			continue
+		var spec := effect.duplicate(true)
+		var inv_id := str(effect.get("invocation_id", "warlock_invocation"))
+		spec["resource_id"] = "" if bool(effect.get("at_will", false)) else _invocation_free_cast_pool(inv_id, spell_id)
+		return spec
+	return {}
+
+
+static func has_invocation_free_cast(c: Character, spell_id: String) -> bool:
+	var spec := invocation_free_cast_spec(c, spell_id)
+	if spec.is_empty():
+		return false
+	if bool(spec.get("at_will", false)):
+		return true
+	var pool := str(spec.get("resource_id", ""))
+	return int(c.feature_uses.get(pool, int(spec.get("uses", 1)))) > 0
+
+
+static func spend_invocation_free_cast(c: Character, spell_id: String) -> bool:
+	var spec := invocation_free_cast_spec(c, spell_id)
+	if spec.is_empty():
+		return false
+	if bool(spec.get("at_will", false)):
+		return true
+	var pool := str(spec.get("resource_id", ""))
+	var remaining := int(c.feature_uses.get(pool, int(spec.get("uses", 1))))
+	if remaining <= 0:
+		return false
+	c.feature_uses[pool] = remaining - 1
+	return true
+
+
+static func restore_invocation_free_casts(c: Character, rest_kind: String = "long_rest") -> void:
+	if c == null:
+		return
+	for effect in selected_invocation_effects(c):
+		if str(effect.get("type", "")) != "spell_free_cast" or bool(effect.get("at_will", false)):
+			continue
+		var uses_per := str(effect.get("uses_per", "long_rest"))
+		if rest_kind == "short_rest" and uses_per not in ["short_rest", "short_or_long_rest"]:
+			continue
+		var inv_id := str(effect.get("invocation_id", "warlock_invocation"))
+		var max_uses := int(effect.get("uses", 1))
+		for spell_id in effect.get("spells", []):
+			c.feature_uses[_invocation_free_cast_pool(inv_id, str(spell_id))] = max_uses
+
+
+## Data-driven feat-grant invocation slots (e.g. Lessons of the First Ones -> Origin feat).
+static func invocation_feat_grant_slots(c: Character) -> Array[Dictionary]:
+	var slots: Array[Dictionary] = []
+	if c == null:
+		return slots
+	var counts := {}
+	for effect in selected_invocation_effects(c):
+		if str(effect.get("type", "")) != "feat_grant_choice":
+			continue
+		var inv_id := str(effect.get("invocation_id", "warlock_invocation"))
+		var category := str(effect.get("category", "origin"))
+		var count := maxi(1, int(effect.get("count", 1)))
+		for _i in range(count):
+			var idx := int(counts.get(inv_id, 0))
+			counts[inv_id] = idx + 1
+			slots.append({
+				"slot_id": "invocation_feat:%s:%d" % [inv_id, idx],
+				"invocation_id": inv_id,
+				"category": category,
+			})
+	return slots
+
+
+static func pending_invocation_feat_slots(c: Character) -> Array[Dictionary]:
+	var pending: Array[Dictionary] = []
+	if c == null:
+		return pending
+	for slot in invocation_feat_grant_slots(c):
+		if not c.feature_choices.has(str(slot.slot_id)):
+			pending.append(slot)
+	return pending
+
+
+static func invocation_feat_options(c: Character, category: String = "origin") -> Array[String]:
+	if c == null:
+		return []
+	return FeatRules.options(c, category)
+
+
+static func choose_invocation_feat(c: Character, feat_id: String, picks: Dictionary = {}) -> Dictionary:
+	var pending := pending_invocation_feat_slots(c)
+	if pending.is_empty():
+		return {"success": false, "message": "No invocation feat choice is pending."}
+	var slot: Dictionary = pending[0]
+	var slot_id := str(slot.slot_id)
+	var category := str(slot.category)
+	var picked := FeatRules.selection(feat_id)
+	var chosen_id := str(picked.feat_id)
+	var parameter := str(picked.parameter)
+	var error := FeatRules.eligibility_error(c, chosen_id, category, parameter)
+	if error.is_empty():
+		error = FeatRules.proficiency_picks_error(c, chosen_id, picks)
+	if error.is_empty():
+		error = FeatRules.spell_picks_error(chosen_id, parameter, picks)
+	if not error.is_empty():
+		return {"success": false, "message": error}
+	c.feature_choices[slot_id] = [FeatRules.PREFIX + chosen_id + ("|" + parameter if not parameter.is_empty() else "")]
+	FeatRules._grant_picks(c, chosen_id, slot_id, picks)
+	FeatRules._grant_spells(c, chosen_id, parameter, slot_id, picks)
+	OwnedFeatureSources.sync(c)
+	return {"success": true, "slot_id": slot_id, "feat_id": feat_id, "message": "%s gained." % FeatRules.label(feat_id)}
+
+
+## Data-driven familiar investment helpers (reads granted `familiar_investment` effect).
+static func familiar_investment_spec(owner: Character) -> Dictionary:
+	return granted(owner, "familiar_investment")
+
+
+static func choose_familiar_movement_mode(owner: Character, mode: String) -> bool:
+	var spec := familiar_investment_spec(owner)
+	if spec.is_empty() or mode not in spec.get("movement_modes", []):
+		return false
+	owner.feature_uses["familiar_investment_movement_mode"] = mode
+	return true
+
+
+static func apply_familiar_investment(owner: Character, familiar: Character) -> Dictionary:
+	var spec := familiar_investment_spec(owner)
+	if spec.is_empty() or familiar == null:
+		return {"applied": false}
+	var modes: Array = spec.get("movement_modes", [])
+	var chosen_mode := str(owner.feature_uses.get("familiar_investment_movement_mode", ""))
+	if chosen_mode.is_empty() or chosen_mode not in modes:
+		chosen_mode = str(modes[0]) if not modes.is_empty() else ""
+	var speed_feet := int(spec.get("movement_speed_feet", 40))
+	if not chosen_mode.is_empty() and speed_feet > 0:
+		familiar.movement_speeds_feet[chosen_mode] = maxi(int(familiar.movement_speeds_feet.get(chosen_mode, 0)), speed_feet)
+	var save_dc := familiar_save_dc(owner, 0)
+	if save_dc > 0:
+		familiar.feature_uses["familiar_save_dc_override"] = save_dc
+	return {
+		"applied": true,
+		"movement_mode": chosen_mode,
+		"movement_speed_feet": speed_feet,
+		"save_dc": save_dc,
+	}
+
+
+static func familiar_save_dc(owner: Character, base_dc: int = 0) -> int:
+	var spec := familiar_investment_spec(owner)
+	if not spec.is_empty() and bool(spec.get("use_owner_spell_save_dc", false)):
+		return owner.get_spell_save_dc()
+	return base_dc
+
+
+static func familiar_command_attack_cost(owner: Character) -> String:
+	var spec := familiar_investment_spec(owner)
+	return str(spec.get("command_attack_action_cost", "")) if not spec.is_empty() else ""
+
+
+static func choose_familiar_damage_type(owner: Character, damage_type: String) -> bool:
+	var spec := familiar_investment_spec(owner)
+	if spec.is_empty():
+		return false
+	if not damage_type.is_empty() and damage_type not in spec.get("damage_type_options", []):
+		return false
+	owner.feature_uses["familiar_investment_damage_type"] = damage_type
+	return true
+
+
+static func resolve_familiar_attack_damage_type(owner: Character, base_damage_type: String) -> String:
+	var spec := familiar_investment_spec(owner)
+	if spec.is_empty():
+		return base_damage_type
+	var chosen := str(owner.feature_uses.get("familiar_investment_damage_type", ""))
+	if chosen.is_empty() or chosen not in spec.get("damage_type_options", []):
+		return base_damage_type
+	var replaces: Array = spec.get("replaces_damage_types", [])
+	if replaces.is_empty() or base_damage_type in replaces:
+		return chosen
+	return base_damage_type
+
+
+static func grant_familiar_damage_resistance(owner: Character, familiar_entity, incoming_damage: int, owner_reaction_available: bool = true) -> Dictionary:
+	var spec := familiar_investment_spec(owner)
+	if spec.is_empty() or not bool(spec.get("resistance_reaction", false)):
+		return {"success": false, "damage": incoming_damage, "reaction_spent": false, "resistance_granted": false}
+	if owner == null or not owner.is_alive or CombatAction.is_incapacitated(owner) or not owner_reaction_available or familiar_entity == null:
+		return {"success": false, "damage": incoming_damage, "reaction_spent": false, "resistance_granted": false}
+	var halved := floori(float(maxi(0, incoming_damage)) / 2.0)
+	return {"success": true, "damage": halved, "reaction_spent": true, "resistance_granted": true}

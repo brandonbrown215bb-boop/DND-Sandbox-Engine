@@ -1466,14 +1466,13 @@
   {
     "id": "detect_thoughts",
     "name": "Detect Thoughts",
-    "description": "For the duration, you can read the thoughts of certain creatures. When you cast the spell and as your action on each turn until the spell ends, you can focus your mind on any one creature that you can see within 30 feet of you. If the creature you choose has an Intelligence of 3 or lower or doesn't ...",
+    "description": "For the duration, you can read the thoughts of certain creatures. When you cast the spell and as a Magic action on each turn until the spell ends, you can focus your mind on any one creature that you can see within 30 feet of you. If the creature you choose has an Intelligence of 3 or lower or doesn't speak any language, the creature is unaffected. You initially learn the surface thoughts of the creature, and can probe deeper (Wisdom saving throw).",
     "level": 2,
     "school": "divination",
     "casting_time": "action",
     "range": 0,
     "target": "self",
     "attack_type": "none",
-    "save": "WIS",
     "classes": [
       "bard",
       "sorcerer",
@@ -1488,7 +1487,21 @@
     "material_component_item_id": "copper_piece",
     "material_component_cost": 0.01,
     "duration": "Concentration, up to 1 minute",
-    "concentration": true
+    "duration_seconds": 60,
+    "concentration": true,
+    "utility_effect": {
+      "kind": "thought_probe",
+      "modes": [
+        "surface_thoughts",
+        "deep_probe"
+      ],
+      "range_feet": 30,
+      "min_intelligence": 4,
+      "deep_probe_save": "WIS"
+    },
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
   },
   {
     "id": "disguise_self",
@@ -1602,7 +1615,7 @@
   {
     "id": "druidcraft",
     "name": "Druidcraft",
-    "description": "Whispering to the spirits of nature, you create one of the following effects within range: {'type': 'list', 'items': ['You create a tiny, harmless sensory effect that predicts what the weather will be at your location for the next 24 hours. The effect might manifest as a golden orb for clear skies, ...",
+    "description": "Whispering to the spirits of nature, you create one of the following effects within range: predict the weather for the next 24 hours; make a flower blossom, a seed pod open, or a leaf bud bloom; create a harmless sensory effect such as falling leaves, a puff of wind, or a skunk's odor; or light or snuff out a candle, torch, or campfire.",
     "level": 0,
     "school": "transmutation",
     "casting_time": "action",
@@ -1617,7 +1630,20 @@
       "S"
     ],
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "utility_effect": {
+      "kind": "sensory_cantrip",
+      "modes": [
+        "predict_weather",
+        "blossom",
+        "sensory_effect",
+        "flame_toggle"
+      ],
+      "range_feet": 30
+    },
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
   },
   {
     "id": "eldritch_blast",
@@ -2544,7 +2570,7 @@
   {
     "id": "heat_metal",
     "name": "Heat Metal",
-    "description": "Choose a manufactured metal object, such as a metal weapon or a suit of heavy or medium metal armor, that you can see within range. You cause the object to glow red-hot. Any creature in physical contact with the object takes 2d8 fire damage when you cast the spell. Until the spell ends, you can use ...",
+    "description": "Choose a manufactured metal object, such as a metal weapon or a suit of heavy or medium metal armor, that you can see within range. You cause the object to glow red-hot. Any creature in physical contact with the object takes 2d8 Fire damage when you cast the spell. Until the spell ends, you can take a Bonus Action on each of your later turns to deal this damage again if the object is within range. If a creature is holding or wearing the object and takes the damage from it, the creature must succeed on a Constitution saving throw or drop the object if it can. If it doesn't drop the object, it has Disadvantage on attack rolls and ability checks until the start of your next turn.",
     "level": 2,
     "school": "transmutation",
     "casting_time": "action",
@@ -2554,6 +2580,48 @@
     "damage": "2d8",
     "damage_type": "fire",
     "save": "CON",
+    "requires_target_sight": true,
+    "targets_objects": true,
+    "physical_requirements": {
+      "allowed_materials": [
+        "metal"
+      ]
+    },
+    "upcast": {
+      "starting_level": 2,
+      "damage_per_level": "1d8"
+    },
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "next_attack_disadvantage",
+        "on_failed_save": true,
+        "drops_held_items": true,
+        "expiry": {
+          "boundary": "caster_turn_start",
+          "turns": 1
+        }
+      }
+    ],
+    "granted_action": {
+      "holder": "caster",
+      "action_cost": "bonus_action",
+      "same_turn": false,
+      "label": "Heat Metal (Bonus Action)",
+      "spell": {
+        "target": "single",
+        "range": 12,
+        "damage": "2d8",
+        "damage_type": "fire",
+        "save": "CON",
+        "requires_target_sight": true,
+        "targets_objects": true,
+        "upcast": {
+          "starting_level": 2,
+          "damage_per_level": "1d8"
+        }
+      }
+    },
     "classes": [
       "bard",
       "druid"
@@ -2565,7 +2633,11 @@
     ],
     "material": "a piece of iron and a flame",
     "duration": "Concentration, up to 1 minute",
-    "concentration": true
+    "duration_seconds": 60,
+    "concentration": true,
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
   },
   {
     "id": "hellish_rebuke",
@@ -5095,7 +5167,7 @@
   {
     "id": "thaumaturgy",
     "name": "Thaumaturgy",
-    "description": "You manifest a minor wonder, a sign of supernatural power, within range. You create one of the following magical effects within range: {'type': 'list', 'items': ['Your voice booms up to three times as loud as normal for 1 minute.', 'You cause flames to flicker, brighten, dim, or change color for 1 m...",
+    "description": "You manifest a minor wonder, a sign of supernatural power, within range: your voice booms up to three times as loud as normal for 1 minute (granting Advantage on Charisma (Intimidation) checks); you alter flames; you cause harmless tremors; you create an instantaneous sound; you open or slam shut an unlocked door or window; or you alter the appearance of your eyes.",
     "level": 0,
     "school": "transmutation",
     "casting_time": "action",
@@ -5109,7 +5181,26 @@
       "V"
     ],
     "duration": "1 minute",
-    "concentration": false
+    "duration_seconds": 60,
+    "concentration": false,
+    "utility_effect": {
+      "kind": "sensory_cantrip",
+      "modes": [
+        "booming_voice",
+        "flame_alter",
+        "harmless_tremors",
+        "instantaneous_sound",
+        "door_toggle",
+        "eye_alter"
+      ],
+      "range_feet": 30,
+      "social_advantage_skills": [
+        "Intimidation"
+      ]
+    },
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
   },
   {
     "id": "thorn_whip",
@@ -5228,12 +5319,12 @@
   {
     "id": "unseen_servant",
     "name": "Unseen Servant",
-    "description": "This spell creates an invisible, mindless, shapeless, Medium force that performs simple tasks at your command until the spell ends. The servant springs into existence in an unoccupied space on the ground within range. It has AC 10, 1 hit point, and a Strength of 2, and it can't attack. If it drops t...",
+    "description": "This spell creates an Invisible, mindless, shapeless, Medium force that performs simple tasks at your command until the spell ends. The servant springs into existence in an unoccupied space on the ground within range. It has AC 10, 1 Hit Point, and a Strength of 2, and it can't attack. If it drops to 0 Hit Points or moves more than 60 feet from you, the spell ends.",
     "level": 1,
     "school": "conjuration",
     "casting_time": "action",
     "range": 12,
-    "target": "single",
+    "target": "self",
     "attack_type": "none",
     "classes": [
       "bard",
@@ -5247,8 +5338,29 @@
     ],
     "material": "a bit of string and of wood",
     "duration": "1 hour",
+    "duration_seconds": 3600,
     "concentration": false,
-    "ritual": true
+    "ritual": true,
+    "utility_effect": {
+      "kind": "servant",
+      "modes": [
+        "fetch",
+        "open_unlocked",
+        "interact",
+        "clean"
+      ],
+      "range_feet": 60,
+      "servant_stats": {
+        "ac": 10,
+        "hp": 1,
+        "strength": 2,
+        "max_range_feet": 60,
+        "can_attack": false
+      }
+    },
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
   },
   {
     "id": "vampiric_touch",

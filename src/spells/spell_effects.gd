@@ -661,6 +661,111 @@ static func set_condition_amount(target, cast: Dictionary, condition: String, am
 	amounts[condition] = amount
 	records(target)[source]["condition_amounts"] = amounts
 
+## Record the recipient's chosen condition mode (and optional attitude scope) on its own source record.
+static func set_recipient_mode(target, cast: Dictionary, mode: String, scope_ids: Variant = null) -> void:
+	if target == null or mode.is_empty(): return
+	var source := str(cast.get("source_id", ""))
+	var all_records := records(target)
+	if source.is_empty() or not all_records.has(source): return
+	var record: Dictionary = all_records[source]
+	record["recipient_mode"] = mode
+	record["recipient_id"] = caster_id(target) if target is Character else (str(target.get("id", "")) if target is Dictionary else "")
+	if scope_ids is Array and CombatAction.condition_rule(mode, "attitude_indifferent"):
+		record["attitude_scope_ids"] = scope_ids.duplicate()
+	all_records[source] = record
+	if target is Dictionary: target["spell_effects"] = all_records
+
+## The chosen mode stored on this recipient's exact source record (falls back to single granted condition).
+static func recipient_mode(target, source: String) -> String:
+	if target == null or source.is_empty(): return ""
+	var record: Dictionary = records(target).get(source, {})
+	if record.is_empty(): return ""
+	if record.has("recipient_mode"): return str(record["recipient_mode"])
+	var conds: Array = record.get("conditions", [])
+	return str(conds[0]) if conds.size() == 1 else ""
+
+## Active per-recipient mode metadata keyed by source_id, optionally filtered by spell_id.
+static func recipient_modes(target, spell_id: String = "") -> Dictionary:
+	var out := {}
+	if target == null: return out
+	for source in records(target):
+		var record: Dictionary = records(target)[source]
+		if not spell_id.is_empty() and str(record.get("spell_id", "")) != spell_id: continue
+		var mode := recipient_mode(target, str(source))
+		if mode.is_empty(): continue
+		out[str(source)] = {
+			"recipient_id": str(record.get("recipient_id", "")),
+			"spell_id": str(record.get("spell_id", "")),
+			"caster_id": str(record.get("caster_id", "")),
+			"mode": mode,
+			"attitude_scope_ids": record.get("attitude_scope_ids", []).duplicate(),
+		}
+	return out
+
+## True when target holds an active source grant with the given recipient mode (optionally from caster_id_filter).
+static func has_recipient_mode(target, mode: String, caster_id_filter: String = "") -> bool:
+	if target == null or mode.is_empty(): return false
+	for source in records(target):
+		var record: Dictionary = records(target)[source]
+		if not caster_id_filter.is_empty() and str(record.get("caster_id", "")) != caster_id_filter: continue
+		if recipient_mode(target, str(source)) == mode and has_grant(target, str(source), mode):
+			return true
+	return false
+
+## Per-recipient attitude scope IDs stored on this source record.
+static func recipient_attitude_scope(target, source: String) -> Array:
+	if target == null or source.is_empty(): return []
+	var scope: Variant = records(target).get(source, {}).get("attitude_scope_ids", [])
+	return scope.duplicate() if scope is Array else []
+
+## Generic metal-material check from explicit item/object data (never inferred from names).
+static func is_metal_item(item_or_id) -> bool:
+	if item_or_id == null: return false
+	if item_or_id is String:
+		if item_or_id.is_empty(): return false
+		return is_metal_item(DataLoader.get_item(item_or_id))
+	if item_or_id is Dictionary:
+		var obj: Dictionary = item_or_id.get("world_object", item_or_id) if item_or_id.get("world_object") is Dictionary else item_or_id
+		if obj.has("is_metal"): return bool(obj["is_metal"])
+		if obj.has("definition_id"):
+			var def := DataLoader.get_item(str(obj["definition_id"]))
+			if def.has("is_metal"): return bool(def["is_metal"])
+		if obj.has("item_id"):
+			var def2 := DataLoader.get_item(str(obj["item_id"]))
+			if def2.has("is_metal"): return bool(def2["is_metal"])
+		return PhysicalFactsRules.get_material(obj) == "metal"
+	return false
+
+## Metal items/gear carried or worn by a Character or declared on a monster record.
+static func target_metal_gear(target) -> Array[String]:
+	var found: Array[String] = []
+	if target == null: return found
+	if target is Character:
+		for slot in target.inventory.equipped:
+			var item_id := str(target.inventory.equipped[slot])
+			if not item_id.is_empty() and is_metal_item(item_id) and item_id not in found:
+				found.append(item_id)
+		return found
+	if target is Dictionary:
+		var declared: Variant = target.get("metal_gear", null)
+		if not declared is Array:
+			declared = DataLoader.get_monster(str(target.get("id", ""))).get("metal_gear", [])
+		if declared is Array:
+			for entry in declared:
+				var gear_id := str(entry)
+				if not gear_id.is_empty() and gear_id not in found:
+					found.append(gear_id)
+		if found.is_empty() and is_metal_item(target):
+			found.append(str(target.get("id", "metal_object")))
+	return found
+
+## True when target is a metal object or wears/carries explicit metal gear.
+static func has_metal_target(target) -> bool:
+	if target == null: return false
+	if target is Dictionary and target.has("has_metal_gear") and not bool(target["has_metal_gear"]) and not is_metal_item(target):
+		return false
+	return not target_metal_gear(target).is_empty() or (target is Dictionary and bool(target.get("has_metal_gear", false)))
+
 ## Sum of live granted magnitudes; sources of the same spell do not stack (largest wins per spell).
 static func condition_amount(target, condition: String) -> int:
 	if target == null: return 0

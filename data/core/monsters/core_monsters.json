@@ -79,7 +79,11 @@
       "darkvision": 60
     },
     "proficiency_bonus": 2,
-    "source": "SRD 5.2.1"
+    "source": "SRD 5.2.1",
+    "has_metal_gear": true,
+    "metal_gear": [
+      "scimitar"
+    ]
   },
   {
     "id": "goblin_chief",
@@ -177,7 +181,12 @@
       }
     ],
     "xp": 200,
-    "creature_type": "humanoid"
+    "creature_type": "humanoid",
+    "has_metal_gear": true,
+    "metal_gear": [
+      "morningstar",
+      "chain_mail"
+    ]
   },
   {
     "id": "skeleton",
@@ -239,7 +248,11 @@
       "darkvision": 60
     },
     "proficiency_bonus": 2,
-    "source": "SRD 5.2.1"
+    "source": "SRD 5.2.1",
+    "has_metal_gear": true,
+    "metal_gear": [
+      "shortsword"
+    ]
   },
   {
     "id": "zombie",
@@ -319,7 +332,8 @@
       "darkvision": 60
     },
     "proficiency_bonus": 2,
-    "source": "SRD 5.2.1"
+    "source": "SRD 5.2.1",
+    "has_metal_gear": false
   },
   {
     "id": "wolf",
@@ -374,7 +388,8 @@
     },
     "proficiency_bonus": 2,
     "pack_tactics": true,
-    "source": "SRD 5.2.1"
+    "source": "SRD 5.2.1",
+    "has_metal_gear": false
   },
   {
     "id": "bandit",
@@ -423,7 +438,11 @@
     "xp": 25,
     "creature_type": "humanoid",
     "proficiency_bonus": 2,
-    "source": "SRD 5.2.1"
+    "source": "SRD 5.2.1",
+    "has_metal_gear": true,
+    "metal_gear": [
+      "scimitar"
+    ]
   },
   {
     "id": "giant_spider",
@@ -527,7 +546,8 @@
       "darkvision": 60
     },
     "proficiency_bonus": 2,
-    "source": "SRD 5.2.1"
+    "source": "SRD 5.2.1",
+    "has_metal_gear": false
   },
   {
     "id": "ooze",
@@ -600,7 +620,8 @@
         "description": "Nonmagical ammunition that hits is destroyed; nonmagical weapons that deal damage take a cumulative -1 attack penalty (destroyed at -5)."
       }
     ],
-    "source": "SRD 5.2.1"
+    "source": "SRD 5.2.1",
+    "has_metal_gear": false
   },
   {
     "id": "wight",
@@ -747,7 +768,11 @@
       "darkvision": 60
     },
     "proficiency_bonus": 2,
-    "source": "SRD 5.2.1"
+    "source": "SRD 5.2.1",
+    "has_metal_gear": true,
+    "metal_gear": [
+      "longsword"
+    ]
   },
   {
     "id": "lich_king",
@@ -878,6 +903,7 @@
     ],
     "xp": 3900,
     "is_boss": true,
-    "creature_type": "undead"
+    "creature_type": "undead",
+    "has_metal_gear": false
   }
 ]

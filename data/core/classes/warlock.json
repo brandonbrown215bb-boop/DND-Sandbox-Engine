@@ -662,6 +662,76 @@
       ]
     },
     {
+      "id": "gift_of_the_depths",
+      "name": "Gift of the Depths",
+      "minimum_level": 5,
+      "description": "You can breathe underwater, gain a Swim Speed equal to your Speed, and can cast Water Breathing once per Long Rest without expending a spell slot.",
+      "effects": [
+        {
+          "type": "breathing_medium",
+          "medium": "water"
+        },
+        {
+          "type": "speed_equals",
+          "mode": "swim",
+          "equals": "walk"
+        },
+        {
+          "type": "spell_free_cast",
+          "spells": [
+            "water_breathing"
+          ],
+          "uses": 1,
+          "uses_per": "long_rest"
+        }
+      ]
+    },
+    {
+      "id": "investment_of_the_chain_master",
+      "name": "Investment of the Chain Master",
+      "minimum_level": 5,
+      "requires_invocations": [
+        "pact_of_the_chain"
+      ],
+      "description": "Your familiar gains a 40-foot Fly or Swim Speed, can be commanded to take the Attack action as a Bonus Action, can deal Necrotic or Radiant damage with its attacks, uses your spell save DC for its saving throws, and can gain Resistance to incoming damage when you use your Reaction.",
+      "effects": [
+        {
+          "type": "familiar_investment",
+          "movement_modes": [
+            "fly",
+            "swim"
+          ],
+          "movement_speed_feet": 40,
+          "command_attack_action_cost": "bonus_action",
+          "damage_type_options": [
+            "necrotic",
+            "radiant"
+          ],
+          "replaces_damage_types": [
+            "bludgeoning",
+            "piercing",
+            "slashing"
+          ],
+          "use_owner_spell_save_dc": true,
+          "resistance_reaction": true
+        }
+      ]
+    },
+    {
+      "id": "lessons_of_the_first_ones",
+      "name": "Lessons of the First Ones",
+      "minimum_level": 2,
+      "repeatable": true,
+      "description": "You have received knowledge from an elder entity of the multiverse, allowing you to gain one Origin feat of your choice. You can take this invocation more than once, choosing a different Origin feat each time.",
+      "effects": [
+        {
+          "type": "feat_grant_choice",
+          "category": "origin",
+          "count": 1
+        }
+      ]
+    },
+    {
       "id": "lifedrinker",
       "name": "Lifedrinker",
       "minimum_level": 9,

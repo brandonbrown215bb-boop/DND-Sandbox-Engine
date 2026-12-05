@@ -15,7 +15,9 @@
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
-    "value": 15
+    "value": 15,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "rapier",
@@ -32,7 +34,9 @@
     "mastery": "vex",
     "ability": "DEX",
     "range": 1,
-    "value": 25
+    "value": 25,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "dagger",
@@ -54,7 +58,9 @@
     "normal_range_feet": 20,
     "long_range_feet": 60,
     "thrown_range": 4,
-    "value": 2
+    "value": 2,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "handaxe",
@@ -75,7 +81,9 @@
     "normal_range_feet": 20,
     "long_range_feet": 60,
     "thrown_range": 4,
-    "value": 5
+    "value": 5,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "quarterstaff",
@@ -93,7 +101,9 @@
     "versatile_damage": "1d8",
     "ability": "STR",
     "range": 1,
-    "value": 2
+    "value": 2,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "shortbow",
@@ -115,7 +125,9 @@
     "range": 16,
     "normal_range_feet": 80,
     "long_range_feet": 320,
-    "value": 25
+    "value": 25,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "longbow",
@@ -138,7 +150,9 @@
     "range": 30,
     "normal_range_feet": 150,
     "long_range_feet": 600,
-    "value": 50
+    "value": 50,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "club",
@@ -155,7 +169,9 @@
     "mastery": "slow",
     "ability": "STR",
     "range": 1,
-    "value": 1
+    "value": 1,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "greatclub",
@@ -172,7 +188,9 @@
     "mastery": "push",
     "ability": "STR",
     "range": 1,
-    "value": 1
+    "value": 1,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "javelin",
@@ -192,7 +210,9 @@
     "normal_range_feet": 30,
     "long_range_feet": 120,
     "thrown_range": 6,
-    "value": 1
+    "value": 1,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "light_hammer",
@@ -213,7 +233,9 @@
     "normal_range_feet": 20,
     "long_range_feet": 60,
     "thrown_range": 4,
-    "value": 2
+    "value": 2,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "mace",
@@ -228,7 +250,9 @@
     "mastery": "sap",
     "ability": "STR",
     "range": 1,
-    "value": 5
+    "value": 5,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "sickle",
@@ -245,7 +269,9 @@
     "mastery": "nick",
     "ability": "STR",
     "range": 1,
-    "value": 1
+    "value": 1,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "spear",
@@ -267,7 +293,9 @@
     "normal_range_feet": 20,
     "long_range_feet": 60,
     "thrown_range": 4,
-    "value": 1
+    "value": 1,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "dart",
@@ -288,7 +316,9 @@
     "range": 4,
     "normal_range_feet": 20,
     "long_range_feet": 60,
-    "value": 1
+    "value": 1,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "light_crossbow",
@@ -311,7 +341,9 @@
     "range": 16,
     "normal_range_feet": 80,
     "long_range_feet": 320,
-    "value": 25
+    "value": 25,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "sling",
@@ -331,7 +363,9 @@
     "range": 6,
     "normal_range_feet": 30,
     "long_range_feet": 120,
-    "value": 1
+    "value": 1,
+    "is_metal": false,
+    "material": "leather"
   },
   {
     "id": "battleaxe",
@@ -349,7 +383,9 @@
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
-    "value": 10
+    "value": 10,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "flail",
@@ -364,7 +400,9 @@
     "mastery": "sap",
     "ability": "STR",
     "range": 1,
-    "value": 10
+    "value": 10,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "glaive",
@@ -383,7 +421,9 @@
     "mastery": "graze",
     "ability": "STR",
     "range": 2,
-    "value": 20
+    "value": 20,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "greataxe",
@@ -401,7 +441,9 @@
     "mastery": "cleave",
     "ability": "STR",
     "range": 1,
-    "value": 30
+    "value": 30,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "greatsword",
@@ -419,7 +461,9 @@
     "mastery": "graze",
     "ability": "STR",
     "range": 1,
-    "value": 50
+    "value": 50,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "halberd",
@@ -438,7 +482,9 @@
     "mastery": "cleave",
     "ability": "STR",
     "range": 2,
-    "value": 20
+    "value": 20,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "lance",
@@ -457,7 +503,9 @@
     "mastery": "topple",
     "ability": "STR",
     "range": 2,
-    "value": 10
+    "value": 10,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "maul",
@@ -475,7 +523,9 @@
     "mastery": "topple",
     "ability": "STR",
     "range": 1,
-    "value": 10
+    "value": 10,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "morningstar",
@@ -490,7 +540,9 @@
     "mastery": "sap",
     "ability": "STR",
     "range": 1,
-    "value": 15
+    "value": 15,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "pike",
@@ -509,7 +561,9 @@
     "mastery": "push",
     "ability": "STR",
     "range": 2,
-    "value": 5
+    "value": 5,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "scimitar",
@@ -527,7 +581,9 @@
     "mastery": "nick",
     "ability": "DEX",
     "range": 1,
-    "value": 25
+    "value": 25,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "shortsword",
@@ -545,7 +601,9 @@
     "mastery": "vex",
     "ability": "DEX",
     "range": 1,
-    "value": 10
+    "value": 10,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "trident",
@@ -567,7 +625,9 @@
     "normal_range_feet": 20,
     "long_range_feet": 60,
     "thrown_range": 4,
-    "value": 5
+    "value": 5,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "war_pick",
@@ -585,7 +645,9 @@
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
-    "value": 5
+    "value": 5,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "warhammer",
@@ -603,7 +665,9 @@
     "versatile_damage": "1d10",
     "ability": "STR",
     "range": 1,
-    "value": 15
+    "value": 15,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "whip",
@@ -621,7 +685,9 @@
     "mastery": "slow",
     "ability": "DEX",
     "range": 2,
-    "value": 2
+    "value": 2,
+    "is_metal": false,
+    "material": "leather"
   },
   {
     "id": "blowgun",
@@ -643,7 +709,9 @@
     "range": 5,
     "normal_range_feet": 25,
     "long_range_feet": 100,
-    "value": 10
+    "value": 10,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "hand_crossbow",
@@ -666,7 +734,9 @@
     "range": 6,
     "normal_range_feet": 30,
     "long_range_feet": 120,
-    "value": 75
+    "value": 75,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "heavy_crossbow",
@@ -690,7 +760,9 @@
     "range": 20,
     "normal_range_feet": 100,
     "long_range_feet": 400,
-    "value": 50
+    "value": 50,
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "musket",
@@ -713,7 +785,9 @@
     "range": 8,
     "normal_range_feet": 40,
     "long_range_feet": 120,
-    "value": 500
+    "value": 500,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "pistol",
@@ -735,7 +809,9 @@
     "range": 6,
     "normal_range_feet": 30,
     "long_range_feet": 90,
-    "value": 250
+    "value": 250,
+    "is_metal": true,
+    "material": "metal"
   },
   {
     "id": "druidic_focus_quarterstaff",
@@ -755,7 +831,9 @@
     "ability": "STR",
     "range": 1,
     "value": 5,
-    "spellcasting_focus_kind": "druidic"
+    "spellcasting_focus_kind": "druidic",
+    "is_metal": false,
+    "material": "wood"
   },
   {
     "id": "arcane_focus_quarterstaff",
@@ -775,6 +853,8 @@
     "ability": "STR",
     "range": 1,
     "value": 5,
-    "spellcasting_focus_kind": "arcane"
+    "spellcasting_focus_kind": "arcane",
+    "is_metal": false,
+    "material": "wood"
   }
 ]
