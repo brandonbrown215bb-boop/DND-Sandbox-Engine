@@ -590,6 +590,9 @@ func _validate_semantics(data: Dictionary, content_type: String, source: String)
 		if not aftermath_error.is_empty():
 			_load_errors.append("%s in %s" % [aftermath_error, source])
 			valid = false
+	if content_type == "monster" and data.has("pack_tactics") and not data.pack_tactics is bool:
+		_load_errors.append("Monster pack_tactics must be a boolean in %s" % source)
+		valid = false
 	if content_type == "monster" and data.get("attacks") is Array:
 		var monster_pool_ids := []
 		var monster_feature_ids := []
@@ -652,8 +655,21 @@ func _validate_semantics(data: Dictionary, content_type: String, source: String)
 			if attack is Dictionary and attack.has("resource_pool_id") and (not attack.resource_pool_id is String or str(attack.resource_pool_id) not in monster_pool_ids):
 				_load_errors.append("Monster attack resource does not name a declared pool in %s" % source)
 				valid = false
+			if attack is Dictionary and attack.has("hit_damage"):
+				var packets: Variant = attack.hit_damage
+				var packets_ok: bool = packets is Array and not packets.is_empty()
+				if packets_ok:
+					for packet in packets:
+						if not packet is Dictionary or packet.keys().any(func(k): return k not in ["formula", "type", "label", "requires_advantage"]) or str(packet.get("formula", "")).is_empty() or str(packet.get("type", "")) not in VALID_DAMAGE_TYPES or (packet.has("requires_advantage") and not packet.requires_advantage is bool):
+							packets_ok = false
+				if not packets_ok:
+					_load_errors.append("Attack '%s' has invalid hit_damage in %s" % [attack.get("name", ""), source])
+					valid = false
 			if attack is Dictionary and attack.get("extra_effects") is Array:
 				for effect in attack["extra_effects"]:
+					if effect is Dictionary and str(effect.get("type", "")) in ["knock_prone", "prone"] and str(effect.get("max_size", effect.get("size_limit", "medium"))).to_lower() not in PhysicalFactsRules.VALID_SIZES:
+						_load_errors.append("Attack '%s' has an invalid knock_prone size in %s" % [attack.get("name", ""), source])
+						valid = false
 					if effect is Dictionary and str(effect.get("type", "")) == "grip_on_hit":
 						if not TetherRules.monster_grip_policy_error(effect).is_empty():
 							_load_errors.append("Attack '%s' has an invalid grip_on_hit in %s" % [attack.get("name", ""), source])

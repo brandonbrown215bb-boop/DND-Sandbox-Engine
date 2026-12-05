@@ -272,7 +272,7 @@
     "level": 2,
     "school": "evocation",
     "casting_time": "bonus_action",
-    "range": 13,
+    "range": 12,
     "target": "single",
     "attack_type": "melee_spell",
     "damage": "1d8",

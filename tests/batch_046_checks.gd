@@ -214,7 +214,13 @@ static func _rescue(check: Callable) -> void:
 	var s3 := str(r3.get("tether", {}).get("source_id", ""))
 	var cut := TetherRules.rescue(friend, m, [c3], "strike")
 	check.call(r3.get("tether", {}).get("bound", false) and cut.attempted and int(cut.damage) >= 1 and (int(cut.hp_left) == 5 - int(cut.damage) or not c3.tethers.has(s3)), "046 S-169 a monster ally strikes with its own melee attack at the tether (%s)" % str(cut.get("message", "")))
-	if c3.tethers.has(s3): c3.tethers[s3]["hp"] = 5
+	# The ally's hit may snap the 5-HP tether (SRD Goblin hits for 1d6+2);
+	# re-snare so the destroyed-victim check always has a live relation.
+	if c3.tethers.has(s3):
+		c3.tethers[s3]["hp"] = 5
+	else:
+		r3 = snare(c3, m)
+		s3 = str(r3.get("tether", {}).get("source_id", ""))
 	m["is_alive"] = false
 	var gone := TetherRules.enforce_range([c3], {c3.character_id: Vector2i.ZERO, "b046_gob": Vector2i(1, 0)}, {"b046_gob": m})
 	check.call(gone == [s3] and not c3.tethers.has(s3) and c3.concentrating_on.is_empty(), "046 S-169 a destroyed victim releases only its own relation and its concentration")

@@ -1,9 +1,9 @@
 [
   {"id": "backpack", "name": "Backpack", "description": "A sturdy pack for carrying supplies.", "weight": 5, "type": "tool", "value": 2, "container": {"compartments": [{"id": "main", "max_weight": 30}]}},
   {"id": "bedroll", "name": "Bedroll", "description": "A portable bedroll for sleeping while traveling.", "weight": 7, "type": "tool", "value": 1},
-  {"id": "rations", "name": "Rations (1 day)", "description": "One day's supply of food.", "weight": 2, "type": "consumable", "action_cost": "action", "effects": [{"type": "nourish", "days": 1}], "value": 0.2},
+  {"id": "rations", "name": "Rations (1 day)", "description": "One day's supply of food.", "weight": 2, "type": "consumable", "action_cost": "action", "effects": [{"type": "nourish", "days": 1}], "value": 0.5},
   {"id": "tinderbox", "ground_ignition_tool": true, "name": "Tinderbox", "description": "A small container holding flint, fire steel, and tinder.", "weight": 1, "type": "tool", "value": 0.5},
-  {"id": "waterskin", "name": "Waterskin", "description": "A leather container for water. Water quantity and consumption are not yet tracked.", "weight": 5, "type": "tool", "value": 0.2},
+  {"id": "waterskin", "name": "Waterskin", "description": "A leather container that holds 4 pints of water, half a day's need. Refills in town.", "weight": 5, "type": "tool", "value": 0.2, "measured": {"unit": "pints", "capacity": 4, "retain_empty": true, "substance": "water", "weight_basis": "full", "legacy_quantity_state": "full"}},
   {"id": "bell", "name": "Bell", "description": "A small hand bell.", "type": "tool", "value": 1},
   {"id": "costume", "name": "Costume", "description": "A set of theatrical clothing.", "weight": 4, "type": "tool", "value": 5},
   {"id": "mirror", "name": "Mirror", "description": "A small polished mirror.", "weight": 0.5, "type": "tool", "value": 5},
@@ -250,7 +250,7 @@
     "attack_unit_substitution": {"units": 1},
     "consumable_attack": {"kind": "thrown_save", "range_hexes": 4, "save_ability": "DEX", "dc_ability": "DEX", "apply_condition": "oiled", "fire_coating_damage": 5, "fire_coating_seconds": 60, "consume": true},
     "effects": [],
-    "value": 1
+    "value": 0.1
   },
   {
     "id": "book_of_shadows",

@@ -4788,3 +4788,88 @@ Implemented and verified in the logic suite (`LooseEndsChecks`, 53 assertions, 0
 
 - **SRD 2024 subclasses through level 5:** Added `data/core/subclasses/college_of_lore.json` (Bard L3 Bonus Proficiencies 3-skill choice and Cutting Words Reaction), `data/core/subclasses/circle_of_the_land.json` (Druid L3–5 Arid/Polar/Temperate/Tropical Circle Spells and Land's Aid using `druid_wild_shape_uses`), and L5 `oath_of_devotion_spells_5` (`aid`, `zone_of_truth`) in `data/core/subclasses/oath_of_devotion.json`. All 12 core SRD classes now load subclasses through level 5 with zero validation failures.
 - **Step 27/29 falling follow-ups:** `FallRules` (`src/combat/fall_rules.gd`, zero spell/class-ID branches per ADR-0018) implements multi-creature slow-descent Reaction (`cast_slow_descent_reaction`, up to 5 falling creatures within 60 ft on one Reaction cast with atomic preflight), sustained 60-foot-per-round timed descent (`advance_round`/`advance_seconds`, safe 0-damage landing before expiry, full remaining-height damage + Prone on mid-air expiry), and data-driven fall-damage reduction Reaction (`apply_fall_damage_reduction_reaction`, e.g., Monk Slow Fall `5 × class level` clamped at 0).
+
+
+## CXM-70 Crown monster SRD swap and CXM-71 seat-route checks
+
+Implemented and verified in the logic suite (`Cxm70Checks`, `Cxm71SeatRouteChecks`); awaiting owner playtest.
+
+- **CXM-70 (Crown monsters on SRD 5.2.1):** Eight of the ten entries in `data/core/monsters/core_monsters.json` now carry their SRD stat blocks under the same IDs, so encounter and boss references are unchanged: `goblin` (Goblin Warrior: AC 15, 3d6, +1d4 on Advantage), `skeleton`, `zombie` (Slam 1d8+1), `wolf` (Bite 1d6+2, Prone, Pack Tactics), `bandit`, `giant_spider` (Bite +2d6 poison, no save), `ooze` (Gray Ooze: AC 9, Pseudopod 2d8+1, acid/cold/fire resistance) and `wight` (82 HP, Necrotic Sword/Bow, CON-save Life Drain in Multiattack). Bows use real 80/320 and 150/600 ranges. They needed four new data keys, covered by renamed-copy checks with no monster-ID branch: attack `hit_damage` packets, `knock_prone`, monster `pack_tactics`, and actor-action `on_damage_max_hp_source` (see [attack profiles](../mechanics/attack-profiles.md#stat-block-riders-cxm-70)).
+- **Not swapped:** `goblin_chief` and `lich_king` have no matching SRD block (Goblin Boss differs; the SRD Lich is CR 21). They stay as authored Crown bosses until the open Rally and Lich King decisions are made.
+- **Known limits:** Nimble Escape, Spider Climb/Web Walker, Amorphous, Gray Ooze Corrosive Form on weapons, Sunlight Sensitivity, and the Wight's zombie-raising are still text only. Opportunity Attacks still skip `extra_effects` riders. The rest of the CXM-70 cohort (staged items, spells, creatures beyond the Crown ten) remains unpromoted.
+- **Balance to watch:** the Ashvale Guardian Wight roughly doubled its HP (about 45 to 82), and goblins, skeletons and Gray Ooze hit harder.
+- **CXM-71 (headless half):** `Cxm71SeatRouteChecks` runs 1, 2, 3 and 4 local seats through the route rules. For each count it checks a four-member party (seats plus companions), seat ownership, full-party recruit refusal, four once-only milestones to level 5, one fragment per dungeon (not per seat), victory only with three fragments plus the Lich King, and a wipe only when every member is down. The live normal-play journey for 2–4 seats is still open.
+
+
+## Catalog batches (Steps 40–44)
+
+CXM-70 split into five batches. The loaded catalog was dumped from Godot and compared with the `_staging/preparation/` drafts. Verified in the logic suite (`Cxm70Checks` catalog section); awaiting owner playtest.
+
+- **Spells (Step 40):** 12 spells gained their missing `ritual` flag: Augury, Comprehend Languages, Illusory Script, Leomund's Tiny Hut, Locate Animals or Plants, Meld into Stone, Phantom Steed, Purify Food and Drink, Speak with Animals, Tenser's Floating Disk, Unseen Servant and Water Walk. Magic Weapon is now the 2024 Bonus Action, 1 hour, with no Concentration. Ray of Sickness (30 ft) and Spiritual Weapon (65 ft) now reach 60 ft. Phantasmal Force had no class list or components; it now has both, and Flaming Sphere gained Sorcerer. Ten core spells gained their missing components, duration text or class lists. Cosmetic wording differences in material or duration text (Bless, Light, Sanctuary, Prestidigitation, Thaumaturgy) were left alone.
+- **Equipment and items (Step 41):** 38 items that loaded weightless now carry SRD weight: nine armors (plate, splint, half plate, ring mail and others), every pack, all artisan's tools, Thieves' Tools, Spellbook and Net. An unopened pack counts its full weight; opening it swaps in the contents. Nine prices were fixed: Torch 0.01, Oil 0.1, Rations 0.5, Javelin 0.5, Club and Sling 0.1, Quarterstaff and Greatclub 0.2, and Dart 0.05 GP. The nine drafts that aren't loaded are three equipment-choice menus and six spell-created items, which the spells themselves own.
+- **Creatures (Step 42):** Wild Shape forms already matched their SRD AC, HP, ability scores, speeds and attacks. 120 loaded monster attacks wrote "plus X damage" as an `extra_effects` `bonus_damage` rider that nothing applied. It now goes into the hit through `CombatAction.monster_hit_damage`, which covers monster attacks, Opportunity Attacks and the Pact of the Chain borrowed attack (for example, the Imp's +2d6 poison). `knock_prone` and `prone` riders now honor `size_limit` as well as `max_size`, plus an optional `save`/`dc`. About 100 other rider names in the wider catalog still do nothing. Almost all of them belong to monsters Crown never uses.
+- **Characters (Step 43):** species and backgrounds match their drafts. The 36 drafts without a matching ID are subclasses, invocations, metamagic and ASI, which load under their containers (`berserker` for Path of the Berserker). Master of Myriad Forms (Warlock 5, at-will Alter Self) was added. Gift of the Depths needs a once-per-Long-Rest invocation cast, and Lessons of the First Ones needs an invocation-granted Origin feat. Investment of the Chain Master is the existing Step 21 open item. All three stay unoffered.
+- **World (Step 44):** the drafts wrap the existing Crown map, dungeon, event, milestone and reward content. All 13 world procedure groups map to shipped steps (22–39, CXM-64/66/67), so there was nothing new to load.
+
+## Two-seat route playtest (2026-12-04)
+
+A fresh two-seat campaign (Goliath Fighter, Orc Cleric, standard array) was
+created through the production creation screens. Aldric and Mira were recruited
+in Elderwick through the companion roster, one under each seat. Input
+automation then drove the normal map, event, combat, rest and sheet controls
+with ordinary dice. Logs and screenshots are in the ignored
+`.artifacts/crown-playtest-20261204/`.
+
+**Verified live:**
+
+- Ashvale, its Guardian (the SRD Wight with Life Drain), and Gloom with Chief
+  Skullcrush were all cleared. Skullcrush's actions resolved without save-step
+  errors.
+- The Tower entrance saved with all four milestones and two fragments.
+- A fresh process pressed Continue and restored that checkpoint, including the
+  seats' unspent level-ups.
+- Life Drain's maximum-HP reduction cleared on the next Long Rest.
+- Event dialogs drew above the HUD.
+- No room-capture or `party_positions` errors appeared.
+- A later Tower wipe opened the Defeat screen normally.
+
+- After the survival fixes below, a fresh process pressed Continue at the Tower
+  entrance, took the earned level 5s on the sheet, and cleared the Tower. It
+  then beat the Lich King and claimed the third fragment. The normal
+  **Crown Reclaimed** completion screen opened with all four milestones and
+  three fragments (`run9-tower.log`).
+
+**Found and fixed:**
+
+- Since the Step 31 gating fix, seat characters only *earn* a pending level-up
+  at a milestone; companions still level automatically. A seat level is taken
+  with the sheet's **Advance class level** row. That picker defaulted to the
+  alphabetically first class (Barbarian), and nothing told the player about the
+  level-up. The picker now defaults to the character's own class, and the
+  milestone posts a Chronicle line naming the seat and the control.
+- Every Exhaustion gain now posts a Chronicle line with its cause and penalty.
+- Silent Exhaustion was the main problem. The first run reached the Tower at
+  Exhaustion 3–5 from two sources: nobody ate or drank on their own, and one
+  overworld turn could travel well past 8 hours. Three fixes:
+  - **Travel cap.** Reachable overworld hexes now stop at the 8-hour daily limit,
+    and the log says so. Forced march can't be reached from the map anymore.
+  - **Dawn eating and drinking.** At each dawn, every active party member eats
+    rations and drinks from water containers. A sealed pack is opened only when
+    nothing loose is left. Waiting companions are skipped. Anyone who still goes
+    short gets a Chronicle line.
+  - **Waterskins.** The waterskin is a measured 4-pint water container. Every new
+    character starts with one. Entering a town refills them and counts as a full
+    day's drink, so thirst Exhaustion can heal on the next Long Rest.
+
+**Open:**
+
+- A full waterskin is 4 pints, which is half a day's water. Drinking half the
+  need avoids the Exhaustion level, so trips longer than one day from town
+  still add a thirst level per extra day. This run reached the Tower at
+  Exhaustion 1–2 and won, but players will see it. This is RAW-correct; the
+  cheap softeners are carrying two waterskins or wilderness water sources.
+- In one earlier Tower attempt, a healthy companion (Aldric) took empty turns for
+  about 50 rounds after both seat characters were down, and the Wights also did
+  nothing. Later runs with per-turn diagnostics didn't reproduce it. The log is
+  `run4-continue.log`.
+- The Ashvale Guardian, an SRD Wight (CR 3), can wipe a level-2 party.

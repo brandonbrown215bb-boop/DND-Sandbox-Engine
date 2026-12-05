@@ -5,7 +5,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 50
+    "value": 50,
+    "weight": 8
   },
   {
     "id": "alchemists_supplies",
@@ -40,7 +41,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 5
+    "value": 5,
+    "weight": 1
   },
   {
     "id": "amulet",
@@ -57,7 +59,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 20
+    "value": 20,
+    "weight": 9
   },
   {
     "id": "brewers_supplies",
@@ -91,7 +94,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 10
+    "value": 10,
+    "weight": 5
   },
   {
     "id": "calligraphers_supplies",
@@ -117,7 +121,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 8
+    "value": 8,
+    "weight": 6
   },
   {
     "id": "carpenters_tools",
@@ -156,7 +161,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 15
+    "value": 15,
+    "weight": 6
   },
   {
     "id": "cartographers_tools",
@@ -185,7 +191,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 5
+    "value": 5,
+    "weight": 5
   },
   {
     "id": "cobblers_tools",
@@ -212,7 +219,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 1
+    "value": 1,
+    "weight": 8
   },
   {
     "id": "cooks_utensils",
@@ -335,7 +343,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 30
+    "value": 30,
+    "weight": 5
   },
   {
     "id": "glassblowers_tools",
@@ -380,7 +389,8 @@
     "description": "This kit contains a variety of instruments such as clippers, mortar and pestle, and pouches and vials used by herbalists to create remedies and potions. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to identify or apply herbs. Also, proficiency with this kit is required to create antitoxin and potions of healing.",
     "type": "tool",
     "effects": [],
-    "value": 5
+    "value": 5,
+    "weight": 3
   },
   {
     "id": "herbalism_kit",
@@ -409,7 +419,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 25
+    "value": 25,
+    "weight": 2
   },
   {
     "id": "jewelers_tools",
@@ -438,7 +449,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 5
+    "value": 5,
+    "weight": 5
   },
   {
     "id": "leatherworkers_tools",
@@ -464,7 +476,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 10
+    "value": 10,
+    "weight": 8
   },
   {
     "id": "masons_tools",
@@ -535,7 +548,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 10
+    "value": 10,
+    "weight": 5
   },
   {
     "id": "painters_supplies",
@@ -590,7 +604,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 10
+    "value": 10,
+    "weight": 3
   },
   {
     "id": "potters_tools",
@@ -620,7 +635,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 5
+    "value": 5,
+    "weight": 2
   },
   {
     "id": "reliquary",
@@ -645,7 +661,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 20
+    "value": 20,
+    "weight": 8
   },
   {
     "id": "smiths_tools",
@@ -709,7 +726,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 50
+    "value": 50,
+    "weight": 10
   },
   {
     "id": "tinkers_tools",
@@ -756,7 +774,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 1
+    "value": 1,
+    "weight": 5
   },
   {
     "id": "weavers_tools",
@@ -787,7 +806,8 @@
     "description": "",
     "type": "tool",
     "effects": [],
-    "value": 1
+    "value": 1,
+    "weight": 5
   },
   {
     "id": "woodcarvers_tools",

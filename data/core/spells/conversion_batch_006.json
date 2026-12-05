@@ -202,6 +202,7 @@
     },
     "classes": [
       "druid",
+      "sorcerer",
       "wizard"
     ],
     "rules_status": "2024-gameplay-partial"

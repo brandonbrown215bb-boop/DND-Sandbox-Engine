@@ -40,6 +40,34 @@ and fills an expended pool on success. A pool may instead declare the existing
 Short or Long Rest recovery. Local-room checkpoints retain the exact balances
 for encounter actors and reject malformed or mismatched pool snapshots.
 
+### Stat-block riders (CXM-70)
+
+These keys came in with the SRD swap of the Crown monsters. Any monster can use
+them; nothing checks a monster ID.
+
+- An attack's `hit_damage` is a list of `{formula, type, label?, requires_advantage?}`
+  packets added to the hit ("plus 7 (2d6) Poison damage"). Packets are doubled on a
+  crit and settled with the hit. They also apply to Opportunity Attacks.
+  `requires_advantage: true` only adds the packet when the roll had net Advantage
+  (Goblin Warrior's extra 1d4).
+  Older entries that write an `extra_effects` `{"type": "bonus_damage", "damage",
+  "damage_type"}` rider are read the same way, and so is a Pact of the Chain
+  familiar's borrowed attack.
+- `extra_effects` entry `{"type": "knock_prone", "max_size": "medium"}` knocks a
+  hit target of that size or smaller Prone (Wolf Bite). The older `size_limit` key
+  and type name `prone` mean the same thing. An optional `save`/`dc` lets the
+  target resist it.
+- A monster-level `pack_tactics: true` gives Advantage when another living,
+  non-Incapacitated monster is within 5 feet of the target. This covers both
+  normal attacks and Opportunity Attacks.
+- An actor action's `on_damage_max_hp_source` is a `damage_dealt` reduction rule.
+  The damage the action deals lowers the victim's Hit Point maximum through
+  `MaxHpSourceRules` (Wight Life Drain: CON save, then damage). It uses the same
+  cure (`long_rest_completed`) as the attack-path drains.
+
+Attack `normal_range_feet`/`long_range_feet` work on monster attacks the same way
+they do on weapons: long range gives Disadvantage and sets the AI's reach.
+
 Wild Shape forms in `DruidRules` exclude held swarms, preserve and restore
 climb/swim/fly speeds and form `action_resources`, expose `current_attack_profiles`,
 `current_multiattack`, and `current_actions`, and route form multiattack swings

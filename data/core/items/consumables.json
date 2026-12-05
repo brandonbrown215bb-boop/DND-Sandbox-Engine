@@ -38,7 +38,7 @@
     "action_cost": "bonus_action",
     "effects": [],
     "light_source": {"bright_radius_feet": 20, "dim_radius_feet": 40, "duration_seconds": 3600},
-    "value": 1
+    "value": 0.01
   },
   {
     "id": "rope",
@@ -52,6 +52,7 @@
   },
   {
     "id": "thieves_tools", "tool_use": {"ability": "DEX", "tasks": [{"id": "pick_lock", "name": "Pick a lock", "dc": 15, "skills": ["Sleight of Hand"], "operation": "pick_lock"}, {"id": "disarm_trap", "name": "Disarm a trap", "dc": 15, "skills": ["Sleight of Hand"], "operation": "disarm_trap"}]},
+    "weight": 1,
     "name": "Thieves' Tools",
     "description": "A set of lockpicks and tools for disarming traps.",
     "type": "tool",
@@ -82,6 +83,7 @@
   },
   {
     "id": "spellbook",
+    "weight": 3,
     "name": "Spellbook",
     "description": "A leather-bound tome containing your wizard spells.",
     "type": "tool",

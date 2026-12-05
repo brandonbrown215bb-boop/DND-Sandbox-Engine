@@ -22,6 +22,7 @@ var reachable_hexes: Dictionary = {}
 var current_hovered_path: Array[Vector2i] = []
 var town_events: Array[Dictionary] = []
 var travel_state: Dictionary = TravelRules.create_state()
+var _travel_day_full_reported := false
 
 
 func _ready() -> void:
@@ -121,6 +122,18 @@ func _recalculate_reachable() -> void:
 	
 	# Use HexGrid's reachability wrapper
 	reachable_hexes = hex_grid.get_reachable(pos, remaining_speed)
+	# Ordinary moves stop at the 8-hour travel day, so clicking never starts a Forced March.
+	var hours_left := TravelRules.DAILY_SAFE_TRAVEL_SECONDS - int(travel_state.get("travel_seconds_today", 0))
+	var capped := false
+	for hex in reachable_hexes.keys():
+		if hex != pos and path_travel_seconds(hex_grid.find_path(pos, hex)) > hours_left:
+			reachable_hexes.erase(hex)
+			capped = true
+	if capped and reachable_hexes.keys().all(func(hex): return hex == pos) and not _travel_day_full_reported:
+		_travel_day_full_reported = true
+		hud.add_log("[color=orange]The party has traveled as far as it can today (8 hours). End the turn to make camp.[/color]")
+	elif not capped:
+		_travel_day_full_reported = false
 
 	# Highlight on grid
 	hex_grid.clear_highlights()
@@ -225,6 +238,11 @@ func _resolve_destination_tile(coord: Vector2i) -> void:
 	# Town arrivals roll like other terrain. The Town menu is also available on demand.
 	if tile.terrain == HexTile.TerrainType.TOWN:
 		hud.add_log("[color=green]Entered Town: %s![/color]" % tile.location_name)
+		var refilled := 0
+		for member in _get_party_characters():
+			refilled += SurvivalRules.refill_water(member)
+		if refilled > 0:
+			hud.add_log("The party refills %d waterskin%s at the well." % [refilled, "" if refilled == 1 else "s"])
 
 	# 3. Trigger random event based on terrain table
 	var event := EventSystem.trigger_event_for_tile(tile)
@@ -589,6 +607,20 @@ func set_marching_order(order: Dictionary) -> Dictionary:
 
 func perform_travel_activity(actor: Character, activity: String, options: Dictionary = {}) -> Dictionary:
 	return TravelRules.settle_activity(travel_state, actor, activity, options)
+
+
+## Estimated travel seconds for a map path at the current pace (same stage timing as the move itself).
+func path_travel_seconds(path: Array) -> int:
+	var miles_per_hex := float(GameManager.active_campaign.get("map", {}).get("miles_per_hex", TravelRules.DEFAULT_STAGE_MILES))
+	var pace := str(travel_state.get("pace", "normal"))
+	var party := _get_party_characters()
+	var total := 0
+	for i in range(1, path.size()):
+		var tile := hex_grid.get_tile(path[i]) if hex_grid != null else null
+		var terrain_name := tile.get_terrain_name() if tile != null else "plains"
+		var on_road := tile != null and (tile.terrain == HexTile.TerrainType.ROAD or bool(tile.custom_properties.get("road", false)))
+		total += TravelRules.stage_elapsed_seconds(miles_per_hex, pace, terrain_name, on_road, party)
+	return total
 
 
 func _advance_hex_travel_time(path: Array[Vector2i]) -> Dictionary:

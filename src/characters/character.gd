@@ -1145,6 +1145,8 @@ func gain_exhaustion(source: String) -> void:
 		return
 	exhaustion_level += 1
 	conditions["exhaustion"] = exhaustion_level
+	var cause: String = {"malnutrition": "going without enough food", "dehydration": "not drinking enough water today", "forced_march": "a forced march past 8 hours of travel", "suffocation": "suffocating"}.get(source, source.replace("_", " "))
+	ActivityHistory.publish({"category": "world", "kind": "narrative", "title": "Exhaustion", "summary": "%s gains Exhaustion level %d from %s (-%d to every d20 test)." % [character_name, exhaustion_level, cause, exhaustion_level * 2], "visibility": "public", "payload": {}})
 	if source in ["malnutrition", "dehydration"] and source not in exhaustion_recovery_blockers:
 		exhaustion_recovery_blockers.append(source)
 	if exhaustion_level >= 6:

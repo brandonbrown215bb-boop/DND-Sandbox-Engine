@@ -702,6 +702,20 @@
       ]
     },
     {
+      "id": "master_of_myriad_forms",
+      "name": "Master of Myriad Forms",
+      "minimum_level": 5,
+      "effects": [
+        {
+          "type": "spell_free_cast",
+          "spells": [
+            "alter_self"
+          ],
+          "at_will": true
+        }
+      ]
+    },
+    {
       "id": "misty_visions",
       "name": "Misty Visions",
       "minimum_level": 1,

@@ -2216,6 +2216,8 @@ func _execute_monster_actor_action(monster: Dictionary, target_name: String, act
 					TetherRules.bind_equipment(recipient, copy, DataLoader.get_item(item_id).binding)
 			if recipient != null and amount > 0:
 				damaged_by_target[recipient] = int(damaged_by_target.get(recipient, 0)) + amount
+	for drain_message in SharedActorAction.apply_damage_drain(action, monster, damaged_by_target, monster_actor):
+		hud.add_log("[color=orange]%s[/color]" % drain_message)
 	for recipient in targets:
 		if not (recipient is Character) or recipient == monster_actor: continue
 		var resolved := int(damaged_by_target.get(recipient, 0))
@@ -2377,13 +2379,15 @@ func _execute_monster_attack(monster: Dictionary, target_player_name: String, at
 	has_disadvantage = CombatAction.attack_disadvantage_against(monster, target_char) or not monster.get("fighter_sap_sources", []).is_empty()
 	monster.erase("fighter_sap_sources")
 	has_advantage = FighterRules.take_creature_vex(str(monster.get("id", "")), target_char) or has_advantage
+	has_advantage = CombatAction.monster_pack_tactics(monster, target_pos, monster_entities) or has_advantage
 	var result := CombatAction.resolve_weapon_attack(
 		monster_attacker,
 		target_char,
 		attack_data,
 		has_advantage,
 		has_disadvantage,
-		reaction_decisions
+		reaction_decisions,
+		CombatAction.monster_hit_damage(attack_data)
 	)
 	last_monster_weapon_attack_result = result.duplicate(true)
 	if result.has("attack_roll"):
@@ -7437,7 +7441,7 @@ func _chain_attack_clicked(coord: Vector2i) -> void:
 	var attack_profile := FamiliarChainRules.profile(str(familiar.get("familiar_form_id", "")))
 	_consume_strike_units(1)
 	familiar["reaction_available"] = false
-	var result: Dictionary = await _settle_attack_profile_hit_choice(CombatAction.resolve_weapon_attack(familiar_character, target, attack_profile, false, false, {}))
+	var result: Dictionary = await _settle_attack_profile_hit_choice(CombatAction.resolve_weapon_attack(familiar_character, target, attack_profile, false, false, {}, CombatAction.monster_hit_damage(DataLoader.get_monster(str(familiar.get("familiar_form_id", ""))).get("attacks", [{}])[0])))
 	hud.add_log(str(result.get("message", "%s attacks." % familiar_character.character_name)))
 	if int(target.get("current_hp", 0)) <= 0:
 		target["is_alive"] = false
@@ -9473,7 +9477,7 @@ func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: 
 					monster_attacker = _make_temp_monster_character(m)
 					m["reaction_available"] = false
 					hud.add_log("[color=red]%s makes an Opportunity Attack against %s![/color]" % [m["name"], entity.character_name])
-					var result := CombatAction.resolve_weapon_attack(monster_attacker, entity, attack_data, false, false, CombatPerception.weapon_decisions(hex_grid, m, entity, reaction_decisions, m["hex_position"], from_hex))
+					var result := CombatAction.resolve_weapon_attack(monster_attacker, entity, attack_data, CombatAction.monster_pack_tactics(m, from_hex, monster_entities), false, CombatPerception.weapon_decisions(hex_grid, m, entity, reaction_decisions, m["hex_position"], from_hex), CombatAction.monster_hit_damage(attack_data))
 					if result.has("attack_roll"):
 						SpellEffects.consume_spell(m, "invisibility")
 					_sync_consumed_monster_attack_conditions(m, monster_attacker)

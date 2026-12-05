@@ -5105,11 +5105,11 @@
     "description": "You touch a nonmagical weapon. Until the spell ends, the weapon becomes magical and has a bonus to attack and damage rolls. The bonus is +1 with a level-2 or level-3 spell slot, +2 with a level-4 or level-5 slot, or +3 with a level-6 or higher slot.",
     "level": 2,
     "school": "transmutation",
-    "casting_time": "action",
+    "casting_time": "bonus_action",
     "range": 1,
-    "duration": "Concentration, up to 1 hour",
+    "duration": "1 hour",
     "duration_seconds": 3600,
-    "concentration": true,
+    "concentration": false,
     "components": [
       "V",
       "S"

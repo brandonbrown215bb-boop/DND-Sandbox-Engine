@@ -24,7 +24,12 @@
     "rules_status": "2024-gameplay-partial",
     "execution": "shared",
     "targets_objects": true,
-    "ignites_objects": true
+    "ignites_objects": true,
+    "duration": "Instantaneous",
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ]
   },
   {
     "id": "ray_of_frost",
@@ -75,7 +80,13 @@
     "duration_seconds": 3600,
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "range_kind": "touch"
+    "range_kind": "touch",
+    "classes": [
+      "bard",
+      "cleric",
+      "sorcerer",
+      "wizard"
+    ]
   },
   {
     "id": "magic_missile",
@@ -119,6 +130,11 @@
         "value": 5,
         "duration": 1
       }
+    ],
+    "duration": "1 round",
+    "classes": [
+      "sorcerer",
+      "wizard"
     ]
   },
   {
@@ -181,7 +197,16 @@
       }
     ],
     "execution": "shared",
-    "ignites_objects": true
+    "ignites_objects": true,
+    "components": [
+      "V",
+      "S"
+    ],
+    "duration": "Instantaneous",
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ]
   },
   {
     "id": "sleep",
@@ -272,6 +297,15 @@
         "distance": 6,
         "requires_sight": true
       }
+    ],
+    "components": [
+      "V"
+    ],
+    "duration": "Instantaneous",
+    "classes": [
+      "sorcerer",
+      "warlock",
+      "wizard"
     ]
   },
   {
@@ -326,7 +360,12 @@
       }
     ],
     "execution": "shared",
-    "ignites_objects": true
+    "ignites_objects": true,
+    "duration": "Instantaneous",
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ]
   },
   {
     "id": "counterspell",
@@ -352,7 +391,13 @@
       "S"
     ],
     "rules_source": "SRD 5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "duration": "Instantaneous",
+    "classes": [
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ]
   },
   {
     "id": "bless",
@@ -519,7 +564,13 @@
     "duration": "1 minute",
     "duration_seconds": 60,
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "classes": [
+      "bard",
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ]
   },
   {
     "id": "true_strike",

@@ -30,6 +30,7 @@
     },
     "description": "Replace one Attack with a throw at a visible creature within 15 feet. On a failed Dexterity save, the Net restrains a Large or smaller target. A DC 10 Athletics check or destroying the Net frees it.",
     "type": "tool",
-    "value": 1
+    "value": 1,
+    "weight": 3
   }
 ]

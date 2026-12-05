@@ -357,7 +357,8 @@
     "material_component_item_id": "divinatory_tokens_25gp",
     "material_component_cost": 25,
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "aura_of_vitality",
@@ -1021,7 +1022,8 @@
         "condition": "comprehending"
       }
     ],
-    "execution": "shared"
+    "execution": "shared",
+    "ritual": true
   },
   {
     "id": "conjure_animals",
@@ -2824,7 +2826,8 @@
     "material_component_cost": 10,
     "material_component_consumed": true,
     "duration": "10 days",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "inflict_wounds",
@@ -2973,7 +2976,8 @@
     ],
     "material": "a crystal bead",
     "duration": "8 hours",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "lesser_restoration",
@@ -3138,7 +3142,8 @@
     ],
     "material": "fur from a bloodhound",
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "locate_object",
@@ -3450,7 +3455,8 @@
       "S"
     ],
     "duration": "8 hours",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "melfs_acid_arrow",
@@ -3731,7 +3737,8 @@
         "condition": "veiled"
       }
     ],
-    "execution": "shared"
+    "execution": "shared",
+    "duration": "Concentration, up to 1 hour"
   },
   {
     "id": "phantasmal_force",
@@ -3746,9 +3753,19 @@
     "damage": "2d8",
     "damage_type": "psychic",
     "save": "INT",
-    "classes": [],
+    "classes": [
+      "bard",
+      "sorcerer",
+      "wizard"
+    ],
     "duration": "Concentration, up to 1 minute",
-    "concentration": true
+    "concentration": true,
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
+    "material": "a bit of fleece"
   },
   {
     "id": "phantom_steed",
@@ -3768,7 +3785,8 @@
       "S"
     ],
     "duration": "1 hour",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "plant_growth",
@@ -4070,7 +4088,8 @@
       "disease"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "ritual": true
   },
   {
     "id": "ray_of_enfeeblement",
@@ -4808,7 +4827,8 @@
       "S"
     ],
     "duration": "10 minutes",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "speak_with_dead",
@@ -5069,7 +5089,8 @@
     ],
     "material": "a drop of mercury",
     "duration": "1 hour",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "thaumaturgy",
@@ -5226,7 +5247,8 @@
     ],
     "material": "a bit of string and of wood",
     "duration": "1 hour",
-    "concentration": false
+    "concentration": false,
+    "ritual": true
   },
   {
     "id": "vampiric_touch",
@@ -5371,7 +5393,8 @@
       }
     ],
     "concentration": false,
-    "base_targets": 10
+    "base_targets": 10,
+    "duration": "24 hours"
   },
   {
     "id": "water_walk",
@@ -5409,7 +5432,8 @@
           }
         ]
       }
-    ]
+    ],
+    "ritual": true
   },
   {
     "id": "web",

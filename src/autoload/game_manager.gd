@@ -192,6 +192,11 @@ func start_new_game(campaign_id: String, player_count: int) -> void:
 ## Called when all players have created their characters.
 func on_character_creation_complete() -> void:
 	PartyManager.initialize_campaign_companions(active_campaign.get("companions", {}))
+	# Daily water is tracked, so everyone sets out with at least one Waterskin
+	# (some 2024 kits, such as the Priest's Pack, carry none).
+	for character in PartyManager.characters.values():
+		if character is Character and not SurvivalRules.carries_water_container(character):
+			character.inventory.add_item("waterskin")
 	change_state(GameState.OVERWORLD)
 
 
@@ -491,10 +496,19 @@ func _advance_campaign_time_span(elapsed_seconds: int) -> Array[Dictionary]:
 			recovery_receipts.append_array(ResourcePoolRules.advance_campaign_recovery(character, prior_seconds, campaign_elapsed_seconds))
 	var current_day := floori(float(campaign_elapsed_seconds) / 86400.0)
 	for day in range(prior_day, current_day):
-		for character in PartyManager.characters.values():
+		var waiting_companions: Array[String] = []
+		for companion_id in PartyManager.get_companion_ids():
+			if companion_id not in PartyManager.get_recruited_companions():
+				waiting_companions.append(str(PartyManager.companion_roster[companion_id].get("character_id", companion_id)))
+		for character_key in PartyManager.characters.keys():
+			var character: Character = PartyManager.characters[character_key]
 			character.inventory.recover_daily_charges()
 			OwnedFeatureSources.recover_dawn(character) # Batch 050: SRD 5.2.1 p.206 item recharge at dawn.
-			SurvivalRules.settle_day(character, (day + 1) * 86400)
+			# Companions still waiting in town aren't on the road and need no supplies.
+			if str(character_key) not in waiting_companions:
+				for note in SurvivalRules.eat_and_drink_from_supplies(character):
+					ActivityHistory.publish({"category": "world", "kind": "narrative", "title": "Supplies", "summary": note, "visibility": "public", "payload": {}})
+				SurvivalRules.settle_day(character, (day + 1) * 86400)
 		OwnedFeatureSources.recover_dawn_rooms(saved_local_room_states()) # Brandon: dawn items recharge lying in rooms too.
 	var breathing_room: Dictionary = {}
 	if current_state == GameState.DUNGEON:
@@ -614,6 +628,7 @@ func _apply_milestone_effect(effect: Dictionary) -> void:
 				elif character in seat_characters and character.has_method("grant_pending_level_up"):
 					character.grant_pending_level_up(1)
 					print("[GameManager] %s earned a level-up!" % character.character_name)
+					ActivityHistory.publish({"category": "world", "kind": "narrative", "title": "Milestone", "summary": "%s earned a level-up. Open the character sheet and press Advance class level to take it." % character.character_name, "visibility": "public", "payload": {}})
 				else:
 					character.level_up()
 					print("[GameManager] %s leveled up!" % character.character_name)

@@ -1,6 +1,7 @@
 [
   {
     "id": "explorers_pack",
+    "weight": 55,
     "name": "Explorer's Pack",
     "type": "tool",
     "description": "A backpack, bedroll, two Oil flasks, ten days of Rations, Rope, Tinderbox, ten Torches, and a Waterskin.",
@@ -20,6 +21,7 @@
   },
   {
     "id": "entertainers_pack",
+    "weight": 58.5,
     "name": "Entertainer's Pack",
     "type": "tool",
     "description": "A backpack, bedroll, bell, bullseye lantern, three costumes, mirror, eight Oil flasks, nine days of Rations, tinderbox, and waterskin. Carried as one bundle.",
@@ -41,6 +43,7 @@
   },
   {
     "id": "priests_pack",
+    "weight": 29,
     "name": "Priest's Pack",
     "type": "tool",
     "description": "Backpack, blanket, Holy Water, lamp, seven days of Rations, robe, and tinderbox. Carried as one bundle.",
@@ -69,6 +72,7 @@
   },
   {
     "id": "dungeoneers_pack",
+    "weight": 55,
     "name": "Dungeoneer's Pack",
     "type": "tool",
     "description": "A Backpack, Caltrops, Crowbar, two Oil flasks, ten days of Rations, Rope, Tinderbox, ten Torches, and a Waterskin. Carried as one bundle.",
@@ -79,6 +83,7 @@
   },
   {
     "id": "burglars_pack",
+    "weight": 42,
     "name": "Burglar's Pack",
     "type": "tool",
     "description": "A Backpack, Ball Bearings, Bell, ten Candles, Crowbar, Hooded Lantern, seven Oil flasks, five days of Rations, Rope, Tinderbox, and a Waterskin. Carried as one bundle.",
@@ -89,6 +94,7 @@
   },
   {
     "id": "scholars_pack",
+    "weight": 22,
     "name": "Scholar's Pack",
     "type": "tool",
     "description": "A Backpack, Book (lore), Ink, Ink Pen, Lamp, ten Oil flasks, ten sheets of Parchment, and a Tinderbox. Carried as one bundle.",

@@ -364,4 +364,5 @@ static func _check_ui_panels_no_leaks(_assert: Callable) -> void:
 	var picker := panel.find_child("MulticlassClassPicker", true, false)
 	var adv_btn := panel.find_child("MulticlassAdvanceButton", true, false)
 	_assert.call(picker != null and adv_btn != null, "Step31 UI: ClassTraining builds MulticlassClassPicker and MulticlassAdvanceButton when pending_level_ups > 0")
+	_assert.call(picker != null and str(picker.get_item_metadata(picker.selected)) == hero.class_id, "Step31 UI: earned level-up picker defaults to the character's own class, not the alphabetically first class")
 	panel.free()

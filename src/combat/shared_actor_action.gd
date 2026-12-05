@@ -8,7 +8,8 @@ extends RefCounted
 const ACTION_FIELDS := [
 	"id", "name", "range_feet", "reach_feet", "save_dc", "to_hit", "attack_type",
 	"steps", "resource_pool_id", "recharge_min", "recharge_die",
-	"target", "shape", "radius", "size", "grip", "binding_item"
+	"target", "shape", "radius", "size", "grip", "binding_item",
+	"on_damage_max_hp_source"
 ]
 const STEP_FIELDS := [
 	"id", "type", "target", "attack_type", "to_hit", "reach_feet", "range_feet",
@@ -48,6 +49,14 @@ static func action_error(action: Variant) -> String:
 	if action.has("binding_item") and (not action.binding_item is String or DataLoader.get_item(str(action.binding_item)).get("binding", {}).get("application") != "created"):
 		return "actor action requires a created binding item"
 	if action.has("resource_pool_id") and (not action.resource_pool_id is String or str(action.resource_pool_id).is_empty()): return "actor action resource_pool_id must name a pool"
+	# A save-delivered drain (Wight Life Drain): the damage this action deals
+	# lowers the recipient's Hit Point maximum through the shared max-HP source.
+	if action.has("on_damage_max_hp_source"):
+		var drain_rule: Variant = action.on_damage_max_hp_source
+		if not drain_rule is Dictionary or str(drain_rule.get("kind", "")) != "reduction" or str(drain_rule.get("amount", "")) != "damage_dealt":
+			return "actor action on_damage_max_hp_source must be a damage_dealt reduction"
+		var drain_error := MaxHpSourceRules.validate_rule(drain_rule)
+		if not drain_error.is_empty(): return "actor action on_damage_max_hp_source: %s" % drain_error
 	var action_target := str(action.get("target", "target"))
 	if action_target not in ["target", "area", "self"]: return "actor action target must be target, area, or self"
 	if action_target == "area":
@@ -130,6 +139,21 @@ static func multiattack_error(multiattack: Variant, actions: Variant) -> String:
 	if total_count < 2 or total_count > 20:
 		return "multiattack total action count must be between 2 and 20"
 	return ""
+
+## Applies an action's on_damage_max_hp_source to every Character it damaged.
+## damaged_by_target maps recipient -> damage actually taken.
+static func apply_damage_drain(action: Dictionary, monster: Dictionary, damaged_by_target: Dictionary, skip: Variant = null) -> Array[String]:
+	var messages: Array[String] = []
+	if not action.get("on_damage_max_hp_source") is Dictionary: return messages
+	var rule: Dictionary = action.on_damage_max_hp_source
+	var source_id := "%s:%s" % [str(monster.get("id", monster.get("name", "monster"))), str(rule.get("id", ""))]
+	for recipient in damaged_by_target:
+		if not recipient is Character or is_same(recipient, skip) or int(damaged_by_target[recipient]) <= 0: continue
+		var drained := MaxHpSourceRules.apply(recipient, rule, source_id, int(damaged_by_target[recipient]))
+		if bool(drained.get("applied", false)):
+			messages.append("%s's Hit Point maximum is now %d." % [recipient.character_name, recipient.max_hp])
+	return messages
+
 
 static func expand_multiattack(multiattack: Variant) -> Array[String]:
 	var expanded: Array[String] = []

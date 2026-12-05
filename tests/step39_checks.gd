@@ -272,6 +272,7 @@ static func _cxm17_vampiric_touch_heal(check: Callable) -> void:
 	# Initial cast of Vampiric Touch: hits for 3d6 necrotic, heals floor(dealt / 2).
 	var victim := _monster("s39_c17_victim", 200)
 	wizard.current_hp = 10
+	FighterChecks._seed_die(20, 15) # the attack roll can otherwise miss and flake this check
 	CombatAction.resolve_spell(wizard, victim, vt.duplicate(true), false, {}, [], 3, 5)
 	var dealt := 200 - int(victim["current_hp"])
 	check.call(dealt >= 3 and dealt <= 18 and wizard.current_hp == 10 + dealt / 2, P + "CXM-17 Vampiric Touch deals 3d6 necrotic and heals floor(dealt/2) (dealt=%d hp=%d)" % [dealt, wizard.current_hp])

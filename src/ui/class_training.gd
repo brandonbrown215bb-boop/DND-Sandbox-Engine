@@ -1485,6 +1485,8 @@ func _build_multiclass_panel(c: Character, refresh: Callable) -> void:
 		var tag := "" if cid in eligible else " (prereq unmet)"
 		picker.add_item("%s%s" % [cname, tag])
 		picker.set_item_metadata(picker.item_count - 1, cid)
+		if cid == c.class_id:
+			picker.select(picker.item_count - 1)  # Default to the current class, not alphabetical first.
 	row.add_child(picker)
 	var status := Label.new()
 	status.name = "MulticlassStatus"

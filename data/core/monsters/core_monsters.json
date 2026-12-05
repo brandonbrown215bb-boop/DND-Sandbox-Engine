@@ -1,16 +1,16 @@
 [
   {
     "id": "goblin",
-    "name": "Goblin",
+    "name": "Goblin Warrior",
     "description": "A small, sneaky creature that attacks in groups.",
     "size": "small",
     "challenge_rating": 0.25,
-    "hit_points": "2d6",
-    "armor_class": 13,
+    "hit_points": "3d6",
+    "armor_class": 15,
     "speed": 6,
     "ability_scores": {
       "STR": 8,
-      "DEX": 14,
+      "DEX": 15,
       "CON": 10,
       "INT": 10,
       "WIS": 8,
@@ -18,18 +18,38 @@
     },
     "attacks": [
       {
+        "id": "scimitar",
         "name": "Scimitar",
         "ability": "DEX",
-        "damage": "1d6",
+        "damage": "1d6 + 2",
         "damage_type": "slashing",
-        "range": 1
+        "range": 1,
+        "hit_damage": [
+          {
+            "formula": "1d4",
+            "type": "slashing",
+            "label": "Advantage",
+            "requires_advantage": true
+          }
+        ]
       },
       {
+        "id": "shortbow",
         "name": "Shortbow",
         "ability": "DEX",
-        "damage": "1d6",
+        "damage": "1d6 + 2",
         "damage_type": "piercing",
-        "range": 6
+        "range": 16,
+        "normal_range_feet": 80,
+        "long_range_feet": 320,
+        "hit_damage": [
+          {
+            "formula": "1d4",
+            "type": "piercing",
+            "label": "Advantage",
+            "requires_advantage": true
+          }
+        ]
       }
     ],
     "ai_behavior": "aggressive",
@@ -37,7 +57,7 @@
       {
         "id": "nimble_escape",
         "name": "Nimble Escape",
-        "description": "Can Disengage or Hide as a bonus action."
+        "description": "Bonus Action: takes the Disengage or Hide action."
       }
     ],
     "loot_table": [
@@ -51,7 +71,15 @@
       }
     ],
     "xp": 50,
-    "creature_type": "humanoid"
+    "creature_type": "fey",
+    "skills": {
+      "Stealth": 6
+    },
+    "senses": {
+      "darkvision": 60
+    },
+    "proficiency_bonus": 2,
+    "source": "SRD 5.2.1"
   },
   {
     "id": "goblin_chief",
@@ -158,11 +186,11 @@
     "size": "medium",
     "challenge_rating": 0.25,
     "hit_points": "2d8 + 4",
-    "armor_class": 13,
+    "armor_class": 14,
     "speed": 6,
     "ability_scores": {
       "STR": 10,
-      "DEX": 14,
+      "DEX": 16,
       "CON": 15,
       "INT": 6,
       "WIS": 8,
@@ -180,18 +208,22 @@
     ],
     "attacks": [
       {
+        "id": "shortsword",
         "name": "Shortsword",
         "ability": "DEX",
-        "damage": "1d6",
+        "damage": "1d6 + 3",
         "damage_type": "piercing",
         "range": 1
       },
       {
+        "id": "shortbow",
         "name": "Shortbow",
         "ability": "DEX",
-        "damage": "1d6",
+        "damage": "1d6 + 3",
         "damage_type": "piercing",
-        "range": 6
+        "range": 16,
+        "normal_range_feet": 80,
+        "long_range_feet": 320
       }
     ],
     "ai_behavior": "aggressive",
@@ -202,7 +234,12 @@
       }
     ],
     "xp": 50,
-    "creature_type": "undead"
+    "creature_type": "undead",
+    "senses": {
+      "darkvision": 60
+    },
+    "proficiency_bonus": 2,
+    "source": "SRD 5.2.1"
   },
   {
     "id": "zombie",
@@ -210,7 +247,7 @@
     "description": "A shambling corpse driven by necrotic energy.",
     "size": "medium",
     "challenge_rating": 0.25,
-    "hit_points": "3d8 + 9",
+    "hit_points": "2d8 + 6",
     "armor_class": 8,
     "speed": 4,
     "ability_scores": {
@@ -233,9 +270,10 @@
     },
     "attacks": [
       {
+        "id": "slam",
         "name": "Slam",
         "ability": "STR",
-        "damage": "1d6 + 1",
+        "damage": "1d8 + 1",
         "damage_type": "bludgeoning",
         "range": 1
       }
@@ -276,7 +314,12 @@
     ],
     "loot_table": [],
     "xp": 50,
-    "creature_type": "undead"
+    "creature_type": "undead",
+    "senses": {
+      "darkvision": 60
+    },
+    "proficiency_bonus": 2,
+    "source": "SRD 5.2.1"
   },
   {
     "id": "wolf",
@@ -285,10 +328,10 @@
     "size": "medium",
     "challenge_rating": 0.25,
     "hit_points": "2d8 + 2",
-    "armor_class": 13,
+    "armor_class": 12,
     "speed": 8,
     "ability_scores": {
-      "STR": 12,
+      "STR": 14,
       "DEX": 15,
       "CON": 12,
       "INT": 3,
@@ -297,11 +340,18 @@
     },
     "attacks": [
       {
+        "id": "bite",
         "name": "Bite",
         "ability": "STR",
-        "damage": "2d4 + 1",
+        "damage": "1d6 + 2",
         "damage_type": "piercing",
-        "range": 1
+        "range": 1,
+        "extra_effects": [
+          {
+            "type": "knock_prone",
+            "max_size": "medium"
+          }
+        ]
       }
     ],
     "ai_behavior": "aggressive",
@@ -309,11 +359,22 @@
       {
         "id": "pack_tactics",
         "name": "Pack Tactics",
-        "description": "Has advantage on attack rolls against a creature if at least one ally is within 1 hex of the target."
+        "description": "Advantage on attack rolls against a creature if an ally that isn't Incapacitated is within 5 feet of it."
       }
     ],
     "loot_table": [],
-    "xp": 50
+    "xp": 50,
+    "creature_type": "beast",
+    "skills": {
+      "Perception": 5,
+      "Stealth": 4
+    },
+    "senses": {
+      "darkvision": 60
+    },
+    "proficiency_bonus": 2,
+    "pack_tactics": true,
+    "source": "SRD 5.2.1"
   },
   {
     "id": "bandit",
@@ -334,18 +395,22 @@
     },
     "attacks": [
       {
+        "id": "scimitar",
         "name": "Scimitar",
         "ability": "DEX",
-        "damage": "1d6",
+        "damage": "1d6 + 1",
         "damage_type": "slashing",
         "range": 1
       },
       {
+        "id": "light_crossbow",
         "name": "Light Crossbow",
         "ability": "DEX",
-        "damage": "1d8",
+        "damage": "1d8 + 1",
         "damage_type": "piercing",
-        "range": 6
+        "range": 16,
+        "normal_range_feet": 80,
+        "long_range_feet": 320
       }
     ],
     "ai_behavior": "defensive",
@@ -355,7 +420,10 @@
         "chance": 0.4
       }
     ],
-    "xp": 25
+    "xp": 25,
+    "creature_type": "humanoid",
+    "proficiency_bonus": 2,
+    "source": "SRD 5.2.1"
   },
   {
     "id": "giant_spider",
@@ -410,17 +478,17 @@
     },
     "attacks": [
       {
+        "id": "bite",
         "name": "Bite",
         "ability": "DEX",
-        "damage": "1d8 + 2",
+        "damage": "1d8 + 3",
         "damage_type": "piercing",
         "range": 1,
-        "extra_effects": [
+        "hit_damage": [
           {
-            "type": "poison_save",
-            "dc": 11,
-            "damage": "2d8",
-            "damage_type": "poison"
+            "formula": "2d6",
+            "type": "poison",
+            "label": "Poison"
           }
         ]
       }
@@ -430,12 +498,12 @@
       {
         "id": "spider_climb",
         "name": "Spider Climb",
-        "description": "Can climb difficult surfaces without needing to make an ability check."
+        "description": "Can climb difficult surfaces, including ceilings, without an ability check."
       },
       {
-        "id": "web_sense",
-        "name": "Web Sense",
-        "description": "Knows the location of any creature in contact with the same web."
+        "id": "web_walker",
+        "name": "Web Walker",
+        "description": "Ignores movement restrictions caused by webs and knows the location of any other creature in contact with the same web."
       }
     ],
     "loot_table": [
@@ -449,7 +517,17 @@
       }
     ],
     "xp": 200,
-    "creature_type": "beast"
+    "creature_type": "beast",
+    "climb_speed_feet": 30,
+    "skills": {
+      "Perception": 4,
+      "Stealth": 7
+    },
+    "senses": {
+      "darkvision": 60
+    },
+    "proficiency_bonus": 2,
+    "source": "SRD 5.2.1"
   },
   {
     "id": "ooze",
@@ -458,7 +536,7 @@
     "size": "medium",
     "challenge_rating": 0.5,
     "hit_points": "3d8 + 9",
-    "armor_class": 8,
+    "armor_class": 9,
     "speed": 2,
     "ability_scores": {
       "STR": 12,
@@ -468,22 +546,22 @@
       "WIS": 6,
       "CHA": 2
     },
-    "damage_immunities": [
-      "fire",
-      "acid"
-    ],
     "condition_immunities": [
       "blinded",
       "charmed",
       "deafened",
+      "exhaustion",
       "frightened",
-      "prone"
+      "grappled",
+      "prone",
+      "restrained"
     ],
     "attacks": [
       {
+        "id": "pseudopod",
         "name": "Pseudopod",
         "ability": "STR",
-        "damage": "1d6 + 1",
+        "damage": "2d8 + 1",
         "damage_type": "acid",
         "range": 1,
         "extra_effects": [
@@ -496,7 +574,33 @@
     "ai_behavior": "aggressive",
     "loot_table": [],
     "xp": 100,
-    "creature_type": "ooze"
+    "creature_type": "ooze",
+    "climb_speed_feet": 10,
+    "damage_resistances": [
+      "acid",
+      "cold",
+      "fire"
+    ],
+    "skills": {
+      "Stealth": 2
+    },
+    "senses": {
+      "blindsight": 60
+    },
+    "proficiency_bonus": 2,
+    "special_abilities": [
+      {
+        "id": "amorphous",
+        "name": "Amorphous",
+        "description": "Can move through a space as narrow as 1 inch."
+      },
+      {
+        "id": "corrosive_form",
+        "name": "Corrosive Form",
+        "description": "Nonmagical ammunition that hits is destroyed; nonmagical weapons that deal damage take a cumulative -1 attack penalty (destroyed at -5)."
+      }
+    ],
+    "source": "SRD 5.2.1"
   },
   {
     "id": "wight",
@@ -504,7 +608,7 @@
     "description": "An undead warrior possessed by a malevolent spirit.",
     "size": "medium",
     "challenge_rating": 3,
-    "hit_points": "6d8 + 18",
+    "hit_points": "11d8 + 33",
     "armor_class": 14,
     "speed": 6,
     "ability_scores": {
@@ -524,99 +628,100 @@
     ],
     "attacks": [
       {
-        "id": "life_drain",
-        "name": "Life Drain",
+        "id": "necrotic_sword",
+        "name": "Necrotic Sword",
         "ability": "STR",
-        "damage": "1d6 + 2",
-        "damage_type": "necrotic",
+        "damage": "1d8 + 2",
+        "damage_type": "slashing",
         "range": 1,
-        "extra_effects": [
+        "hit_damage": [
           {
-            "type": "reduce_max_hp",
-            "value": "damage_dealt"
+            "formula": "1d8",
+            "type": "necrotic",
+            "label": "Necrotic"
           }
         ]
       },
       {
-        "id": "longsword",
-        "name": "Longsword",
-        "ability": "STR",
-        "damage": "1d8 + 2",
-        "damage_type": "slashing",
-        "range": 1
-      },
-      {
-        "id": "longbow",
-        "name": "Longbow",
+        "id": "necrotic_bow",
+        "name": "Necrotic Bow",
         "ability": "DEX",
         "damage": "1d8 + 2",
         "damage_type": "piercing",
-        "range": 8
+        "range": 30,
+        "normal_range_feet": 150,
+        "long_range_feet": 600,
+        "hit_damage": [
+          {
+            "formula": "1d8",
+            "type": "necrotic",
+            "label": "Necrotic"
+          }
+        ]
       }
     ],
     "actions": [
       {
-        "id": "life_drain_strike",
+        "id": "life_drain",
         "name": "Life Drain",
         "reach_feet": 5,
-        "to_hit": 4,
-        "attack_type": "melee_weapon",
         "save_dc": 13,
         "steps": [
-          {
-            "id": "drain_attack",
-            "type": "attack",
-            "attack_type": "melee_weapon",
-            "to_hit": 4,
-            "damage": "1d6+2",
-            "damage_type": "necrotic"
-          },
           {
             "id": "drain_save",
             "type": "save",
             "save": "CON",
-            "save_dc": 13,
-            "gate": "hit",
-            "gate_step": "drain_attack"
+            "save_dc": 13
           },
           {
-            "id": "drain_rider",
-            "type": "effect",
+            "id": "drain_damage",
+            "type": "damage",
+            "damage": "1d8+2",
+            "damage_type": "necrotic",
             "gate": "failed_save",
-            "gate_step": "drain_save",
-            "effects": [
-              {
-                "type": "grant_condition",
-                "condition": "poisoned"
-              }
-            ]
+            "gate_step": "drain_save"
           }
-        ]
+        ],
+        "on_damage_max_hp_source": {
+          "id": "wight_life_drain",
+          "kind": "reduction",
+          "amount": "damage_dealt",
+          "accumulate": true,
+          "combine": "sum",
+          "cure_on": [
+            "long_rest_completed"
+          ]
+        }
       }
     ],
     "multiattack": {
       "members": [
         [
-          "longsword",
-          "longbow"
+          "life_drain",
+          "necrotic_sword",
+          "necrotic_bow"
         ],
         [
-          "longsword",
-          "longbow"
+          "life_drain",
+          "necrotic_sword",
+          "necrotic_bow"
         ]
-      ]
+      ],
+      "limits": {
+        "life_drain": 1
+      }
     },
     "ai_behavior": "aggressive",
     "special_abilities": [
       {
         "id": "multiattack",
         "name": "Multiattack",
-        "description": "Makes two longsword attacks or two longbow attacks."
+        "description": "Two attacks with Necrotic Sword or Necrotic Bow in any combination; one can be replaced by Life Drain."
       },
       {
         "id": "sunlight_sensitivity",
         "name": "Sunlight Sensitivity",
-        "description": "Disadvantage on attack rolls in sunlight."
+        "description": "While in sunlight, Disadvantage on ability checks and attack rolls."
       }
     ],
     "loot_table": [
@@ -630,7 +735,19 @@
       }
     ],
     "xp": 700,
-    "creature_type": "undead"
+    "creature_type": "undead",
+    "damage_resistances": [
+      "necrotic"
+    ],
+    "skills": {
+      "Perception": 3,
+      "Stealth": 4
+    },
+    "senses": {
+      "darkvision": 60
+    },
+    "proficiency_bonus": 2,
+    "source": "SRD 5.2.1"
   },
   {
     "id": "lich_king",

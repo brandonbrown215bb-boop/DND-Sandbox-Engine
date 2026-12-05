@@ -2752,6 +2752,8 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 		packet_inputs.append(additional_damage)
 	for packet in additional_damage.get("packets", []):
 		if packet is Dictionary and not str(packet.get("formula", "")).is_empty():
+			# Stat-block "plus 1d4 if the attack roll had Advantage" packets.
+			if bool(packet.get("requires_advantage", false)) and not bool(attack_result.get("advantage", false)): continue
 			packet_inputs.append(packet)
 	if not next_hit_grant.is_empty():
 		packet_inputs.append({"fixed_amount": int(next_hit_grant.get("amount", 2)), "type": str(next_hit_grant.get("damage_type", "fire")), "label": "Next melee hit"})
@@ -3184,6 +3186,35 @@ static func _attack_activity_roll(attack_result: Dictionary, target_ac: int, is_
 ## Resolve production monster attack riders after the base attack hits.
 ## Monster data stays declarative; this boundary owns saves, conditions, and
 ## persistent target damage so AI and player-triggered fixtures share behavior.
+## Stat-block "plus X damage" on a hit: attack.hit_damage is a list of
+## {formula, type, label?, requires_advantage?} packets settled with the hit.
+static func monster_hit_damage(attack: Dictionary) -> Dictionary:
+	var packets: Array = []
+	for packet in attack.get("hit_damage", []):
+		if packet is Dictionary and not str(packet.get("formula", "")).is_empty():
+			var entry: Dictionary = packet.duplicate(true)
+			if not entry.has("label"): entry["label"] = "%s damage" % str(entry.get("type", "extra")).capitalize()
+			packets.append(entry)
+	# Older catalog entries write the same thing as an extra_effects
+	# {"type": "bonus_damage", "damage", "damage_type"} rider.
+	for effect in attack.get("extra_effects", []):
+		if effect is Dictionary and str(effect.get("type", "")) == "bonus_damage" and not str(effect.get("damage", "")).is_empty():
+			var damage_type := str(effect.get("damage_type", "none"))
+			packets.append({"formula": str(effect.damage), "type": damage_type, "label": "%s damage" % damage_type.capitalize()})
+	return {"packets": packets} if not packets.is_empty() else {}
+
+
+## Pack Tactics as data: a monster with "pack_tactics": true has Advantage when
+## another living, non-Incapacitated monster is within 5 feet of the target.
+static func monster_pack_tactics(monster: Dictionary, target_pos: Vector2i, monsters: Array) -> bool:
+	if not bool(monster.get("pack_tactics", false)): return false
+	for ally in monsters:
+		if not ally is Dictionary or is_same(ally, monster) or not bool(ally.get("is_alive", false)) or is_incapacitated(ally): continue
+		if ally.get("hex_position") is Vector2i and HexUtils.get_distance(ally.hex_position, target_pos) <= 1:
+			return true
+	return false
+
+
 static func resolve_monster_attack_effects(monster: Dictionary, target: Character, attack_data: Dictionary, attack_result: Dictionary, reaction_decisions: Dictionary = {}, source_character: Character = null) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	if monster.is_empty() or target == null or not attack_result.get("hit", false):
@@ -3220,6 +3251,21 @@ static func resolve_monster_attack_effects(monster: Dictionary, target: Characte
 					continue
 				target.add_modifier("stat", "AC", -1, int(effect.get("duration", 10)))
 				results.append({"type": effect_type, "success": true, "message": "%s's armor corrodes (-1 AC)." % target.character_name})
+			"knock_prone", "prone":
+				# Wolf Bite: a hit knocks a target of max_size (or size_limit) or
+				# smaller Prone. An optional save/dc lets the target resist.
+				var max_size := str(effect.get("max_size", effect.get("size_limit", "medium"))).to_lower()
+				var sizes := PhysicalFactsRules.VALID_SIZES.map(func(s): return str(s).to_lower())
+				if target.current_hp <= 0 or sizes.find(PhysicalFactsRules.get_size(target).to_lower()) > sizes.find(max_size) or target.has_condition("prone"):
+					continue
+				if effect.has("dc"):
+					var prone_dc := int(effect.dc)
+					var prone_save := target.saving_throw_to_dc(str(effect.get("save", "STR")), prone_dc, false, false, reaction_decisions)
+					if prone_save >= prone_dc:
+						results.append({"type": effect_type, "success": true, "message": "%s keeps their footing (%d vs DC %d)." % [target.character_name, prone_save, prone_dc]})
+						continue
+				target.add_condition("prone", 99)
+				results.append({"type": effect_type, "success": true, "message": "%s is knocked Prone." % target.character_name})
 			"max_hp_source":
 				var source_rule: Dictionary = effect.get("rule", {})
 				var amount := int(attack_result.get("damage", 0)) if str(source_rule.get("amount", "")) == "damage_dealt" else -1

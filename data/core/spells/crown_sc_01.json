@@ -6,7 +6,7 @@
     "level": 1,
     "school": "necromancy",
     "casting_time": "action",
-    "range": 6,
+    "range": 12,
     "target": "single",
     "attack_type": "ranged_spell",
     "damage": "2d8",
