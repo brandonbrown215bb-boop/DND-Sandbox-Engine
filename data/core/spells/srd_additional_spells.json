@@ -4079,6 +4079,12 @@
     "material_component_item_id": "mushroom_powder_25gp",
     "material_component_cost": 25,
     "material_component_consumed": true,
+    "grants_senses": [
+      {
+        "type": "truesight",
+        "range_feet": 120
+      }
+    ],
     "effects": [
       {
         "type": "grant_condition",
@@ -5405,6 +5411,12 @@
     "duration": "8 hours",
     "duration_seconds": 28800,
     "concentration": false,
+    "grants_senses": [
+      {
+        "type": "darkvision",
+        "range_feet": 150
+      }
+    ],
     "effects": [
       {
         "type": "grant_condition",

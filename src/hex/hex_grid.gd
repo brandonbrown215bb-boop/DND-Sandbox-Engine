@@ -77,6 +77,11 @@ var _hover_badge_hex: Vector2i = Vector2i(99999, 99999)
 var _hover_badge_text: String = ""
 var _hover_badge_accent: Color = Color(0.95, 0.85, 0.55)
 
+## Overworld table map: terrain is drawn by the ink map underneath, so the grid
+## only draws highlights, path previews and the entities not shown as 3D minis.
+var paper_mode := false
+var paper_hidden_entity_ids: Array[String] = []
+
 
 func _ready() -> void:
 	# Ensure we receive input events
@@ -193,21 +198,50 @@ func _unhandled_input(event: InputEvent) -> void:
 	if shell != null and not shell.allows_world_point(get_viewport().get_mouse_position()):
 		return
 	if event is InputEventMouseMotion:
-		var local_pos := get_local_mouse_position()
-		var hex_coord := HexUtils.pixel_to_hex(local_pos)
-		if hex_coord != _hovered_hex:
-			_hovered_hex = hex_coord
-			hex_hovered.emit(hex_coord)
-			mark_highlights_dirty()
-			queue_redraw()
-
+		handle_pointer(get_local_mouse_position(), false)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			var local_pos := get_local_mouse_position()
-			var hex_coord := HexUtils.pixel_to_hex(local_pos)
-			if hex_coord in tiles:
-				hex_clicked.emit(hex_coord)
+			handle_pointer(get_local_mouse_position(), true)
+
+
+## Hover (click = false) or left-click (click = true) at a grid-local position.
+## Used by mouse input here and by views that project the grid elsewhere.
+func handle_pointer(local_pos: Vector2, click: bool) -> void:
+	if not is_processing_input() or ModalSurface.blocks_world():
+		return
+	var hex_coord := HexUtils.pixel_to_hex(local_pos)
+	if click:
+		if hex_coord in tiles:
+			hex_clicked.emit(hex_coord)
+		return
+	if hex_coord != _hovered_hex:
+		_hovered_hex = hex_coord
+		hex_hovered.emit(hex_coord)
+		mark_highlights_dirty()
+		queue_redraw()
+
+
+## Switch to the table map: drop the atlas/multimesh terrain and draw only overlays.
+func enable_paper_mode(hidden_entity_ids: Array[String]) -> void:
+	paper_mode = true
+	paper_hidden_entity_ids = hidden_entity_ids
+	if _multimesh_renderer != null and is_instance_valid(_multimesh_renderer):
+		_multimesh_renderer.queue_free()
+	_multimesh_renderer = null
+	queue_redraw()
+
+
+## Board-pixel position of an entity, including in-progress move animation.
+func entity_pixel(entity_key: String) -> Variant:
+	return _find_entity_pixel(entity_key)
+
+
+func _paper_highlight(points: PackedVector2Array, color: Color) -> void:
+	draw_colored_polygon(points, Color(color.r, color.g, color.b, 0.09))
+	var ink := Color(color.r * 0.45, color.g * 0.45, color.b * 0.45, 0.7)
+	for i in 6:
+		draw_line(points[i], points[(i + 1) % 6], ink, 0.6, true)
 
 
 func _draw() -> void:
@@ -221,7 +255,7 @@ func _draw() -> void:
 		var tile: HexTile = tiles[coord]
 		var center := HexUtils.hex_to_pixel(coord)
 		var surface := str(tile.custom_properties.get("surface", "ground"))
-		if not use_multimesh:
+		if not use_multimesh and not paper_mode:
 			var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
 			if not HexArt.draw_tile(self, center, HexUtils.HEX_SIZE - 1.0, tile, points):
 				_draw_hex_filled(center, HexUtils.HEX_SIZE - 1.0, tile.get_color(), tile.is_revealed)
@@ -278,10 +312,15 @@ func _draw() -> void:
 			var center := HexUtils.hex_to_pixel(coord)
 			var color: Color = _highlighted_hexes[coord]
 			var points := _get_hex_points(center, HexUtils.HEX_SIZE - 1.0)
-			HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, color, outline_width + 1.0, points)
+			if paper_mode:
+				# Blank paper must stay blank: no highlight hints at unexplored hexes.
+				if coord in tiles and tiles[coord].is_revealed:
+					_paper_highlight(points, color)
+			else:
+				HexArt.draw_highlight(self, center, HexUtils.HEX_SIZE - 1.0, color, outline_width + 1.0, points)
 
 		# Draw hover outline
-		if _hovered_hex in tiles:
+		if _hovered_hex in tiles and (not paper_mode or tiles[_hovered_hex].is_revealed):
 			var center := HexUtils.hex_to_pixel(_hovered_hex)
 			_draw_hex_outline(center, HexUtils.HEX_SIZE - 1.0, hover_color, outline_width)
 
@@ -352,6 +391,8 @@ func _draw() -> void:
 	
 	for entity in entities:
 		if entity.has("world_object"):
+			continue
+		if paper_mode and str(entity.get("id", "")) in paper_hidden_entity_ids:
 			continue
 		var coord: Vector2i = entity.get("hex_position", Vector2i.ZERO)
 		if coord in tiles:

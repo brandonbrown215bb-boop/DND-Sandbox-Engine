@@ -539,6 +539,16 @@ static func _has_end_rule_for_event(record: Dictionary, event_type: String) -> b
 		if rule is Dictionary and str(rule.get("event", "")) == event_type: return true
 	return false
 
+## Longest range of a sense granted by the target's active spells, read from each
+## spell definition's `grants_senses` ({type, range_feet}). 0 when none.
+static func granted_sense_range(target, sense: String) -> int:
+	var feet := 0
+	for record in records(target).values():
+		for granted in DataLoader.get_spell(str(record.get("spell_id", ""))).get("grants_senses", []):
+			if granted is Dictionary and str(granted.get("type", "")) == sense:
+				feet = maxi(feet, int(granted.get("range_feet", 0)))
+	return feet
+
 static func has_spell(target, spell_id: String) -> bool:
 	for record in records(target).values():
 		if str(record.get("spell_id", "")) == spell_id:

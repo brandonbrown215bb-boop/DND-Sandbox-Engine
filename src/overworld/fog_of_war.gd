@@ -7,6 +7,26 @@ extends RefCounted
 const DEFAULT_VISION_RADIUS := 2
 
 
+## Overland sight radius in hexes for one party member: base 2, light sources,
+## spell-granted darkvision (range from the spell's grants_senses data), native
+## darkvision and Fairy Luck.
+static func vision_radius_for(char_data: Character) -> int:
+	var vision_radius := DEFAULT_VISION_RADIUS
+	if char_data == null:
+		return vision_radius
+	var spell_darkvision_feet := SpellEffects.granted_sense_range(char_data, "darkvision")
+	if spell_darkvision_feet > 0:
+		vision_radius = maxi(vision_radius, int(spell_darkvision_feet / 5.0))
+	if char_data.inventory != null:
+		for light_record in char_data.inventory.owned_instances():
+			vision_radius = maxi(vision_radius, LightSourceRules.dim_radius_hexes(light_record, char_data))
+	if (char_data.darkvision or char_data.darkvision_feet > 0) and spell_darkvision_feet == 0:
+		vision_radius += 1
+	if char_data.has_condition("fairy_luck"):
+		vision_radius += 1
+	return vision_radius
+
+
 ## Recalculate visibility for the entire grid based on player positions.
 ## Updates `is_visible` and `is_revealed` properties on HexGrid tiles.
 static func update_visibility(hex_grid: HexGrid) -> void:
@@ -22,18 +42,7 @@ static func update_visibility(hex_grid: HexGrid) -> void:
 		var player_data := PlayerManager.get_player(i)
 		var char_data: Character = player_data.get("character")
 		
-		# Darkvision extends exploration sight to the spell's 150-foot range.
-		var vision_radius := DEFAULT_VISION_RADIUS
-		if char_data != null:
-			if SpellEffects.has_spell(char_data, "darkvision"):
-				vision_radius = 30
-			if char_data.inventory != null:
-				for light_record in char_data.inventory.owned_instances():
-					vision_radius = maxi(vision_radius, LightSourceRules.dim_radius_hexes(light_record, char_data))
-			if (char_data.darkvision or char_data.darkvision_feet > 0) and not SpellEffects.has_spell(char_data, "darkvision"):
-				vision_radius += 1
-			if char_data.has_condition("fairy_luck"):
-				vision_radius += 1
+		var vision_radius := vision_radius_for(char_data)
 
 		# Reveal all hexes in vision range
 		var visible_hexes := HexUtils.get_hexes_in_range(pos, vision_radius)

@@ -509,6 +509,19 @@ static func run(check: Callable) -> void:
 	var darkvision_cast := SpellEffects.begin_cast(first, darkvision_spell)
 	SpellEffects.grant(ally, darkvision_cast, "darkvision")
 	check.call(SpellEffects.has_spell(ally, "darkvision") and CombatAction.has_condition(ally, "darkvision"), "A selected creature receives a source-owned Darkvision effect")
+	check.call(CombatPerception._darkvision_range_feet(ally) >= 150 and SpellEffects.granted_sense_range(ally, "darkvision") == 150, "Darkvision's 150-foot range comes from the spell's grants_senses data")
+	# ADR-0018: a renamed copy grants the same sense with no ID branch.
+	var renamed_darkvision: Dictionary = darkvision_spell.duplicate(true)
+	renamed_darkvision["id"] = "fixture_renamed_night_eyes"
+	renamed_darkvision["name"] = "Night Eyes"
+	DataLoader.spells[renamed_darkvision.id] = renamed_darkvision
+	var renamed_holder := Character.new()
+	SpellEffects.grant(renamed_holder, SpellEffects.begin_cast(first, renamed_darkvision), "darkvision")
+	check.call(SpellEffects.granted_sense_range(renamed_holder, "darkvision") == 150 and CombatPerception._darkvision_range_feet(renamed_holder) >= 150, "A renamed Darkvision copy grants the same 150-foot darkvision")
+	DataLoader.spells.erase(renamed_darkvision.id)
+	var true_seeing_holder := Character.new()
+	SpellEffects.grant(true_seeing_holder, SpellEffects.begin_cast(first, DataLoader.get_spell("true_seeing")), "truesight")
+	check.call(CombatPerception._has_truesight(true_seeing_holder, 120) and not CombatPerception._has_truesight(true_seeing_holder, 125), "True Seeing's 120-foot truesight comes from the spell's grants_senses data")
 	SpellEffects.advance_time([ally], 28794)
 	check.call(SpellEffects.has_spell(ally, "darkvision"), "Darkvision remains active until its eight-hour duration elapses")
 	SpellEffects.advance_time([ally], 6)

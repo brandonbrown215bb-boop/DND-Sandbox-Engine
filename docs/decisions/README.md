@@ -53,6 +53,8 @@ Read [current architecture](../architecture/README.md) for existing owners,
 
 | [0034 - Source-owned zero-HP attempts](0034-source-owned-zero-hp-attempts.md) | Accepted bounded direction and implementation (VS-111/112); exact source history and completed-rest resets |
 
+| [0035 - Code-generated tabletop art](0035-code-generated-tabletop-art.md) | Accepted direction; one style guide, data-driven looks with no ID branches, art hides unknown info; overworld table map behind a setting |
+
 New ADRs must state the decision, reason, compatibility constraints, acceptance
 boundary and affected earlier decisions. Keep implementation diaries and latest
 assertion counts out of ADRs. Superseded means a decision no longer governs its

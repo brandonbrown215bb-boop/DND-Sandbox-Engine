@@ -196,6 +196,7 @@ func _ready() -> void:
 	if _logic_groups.is_empty() or "all" in _logic_groups or "check_context" in _logic_groups:
 		await CheckContextChecks.run(_assert)
 	_run_group("world", _test_fog_of_war)
+	_run_group("world", _test_table_map)
 	_run_group("world", _test_hexutils)
 	_run_group("world", func(): HexMultiMeshChecks.run(_assert))
 	_run_group("world", _test_dungeon_lifecycle)
@@ -3901,6 +3902,56 @@ func _test_event_system() -> void:
 	var tid := EventSystem.get_table_for_terrain("dungeon")
 	# not asserting specific value (campaign-dependent) but that it returns a string
 	_assert(typeof(tid) == TYPE_STRING, "get_table_for_terrain returns a string")
+
+func _test_table_map() -> void:
+	print("
+[Group] TableMap")
+	# Paper mapping: every campaign hex maps onto the paper inside the margins and back to itself.
+	var campaign: Dictionary = DataLoader.get_campaign("the_lost_crown")
+	if campaign.is_empty():
+		campaign = JSON.parse_string(FileAccess.get_file_as_string("res://data/core/campaigns/the_lost_crown.json"))
+	var coords: Array = []
+	for t in campaign.get("map", {}).get("tiles", []):
+		coords.append(Vector2i(int(t.q), int(t.r)))
+	var paper := TableMapView.PAPER_SIZE
+	var fit := TableMapView.fit_map(coords, paper)
+	var round_trip_ok := coords.size() > 0
+	var inside_ok := true
+	for coord in coords:
+		var at := TableMapView.world_to_paper(HexUtils.hex_to_pixel(coord), fit)
+		round_trip_ok = round_trip_ok and HexUtils.pixel_to_hex(TableMapView.paper_to_world(at, fit)) == coord
+		inside_ok = inside_ok and at.x > paper.x * TableMapView.MARGIN_LEFT and at.x < paper.x * (1.0 - TableMapView.MARGIN_RIGHT) and at.y > paper.y * TableMapView.MARGIN_TOP and at.y < paper.y * (1.0 - TableMapView.MARGIN_BOTTOM)
+	_assert(round_trip_ok, "Table map: every Lost Crown hex maps to the paper and back to the same hex")
+	_assert(inside_ok, "Table map: hexes stay clear of the title and compass margins")
+	# Ink state: what the party knows, never more.
+	var tile := HexTile.new()
+	_assert(TableMapView.ink_state(tile, false, false) == 0 and TableMapView.ink_state(tile, true, false) == 1, "Table map: unknown hexes are blank; rumoured ones are pencil")
+	tile.is_revealed = true
+	_assert(TableMapView.ink_state(tile, true, false) == 1 and TableMapView.ink_state(tile, true, true) == 2 and TableMapView.ink_state(tile, false, false) == 2, "Table map: a rumour stays pencil until seen, then inks as explored")
+	tile.is_visible = true
+	_assert(TableMapView.ink_state(tile, true, false) == 3, "Table map: hexes in sight are fully inked")
+	var runs := TableMapView.trail_runs([Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(5, 0), Vector2i(5, 1)])
+	_assert(runs.size() == 2 and runs[0].size() == 3 and runs[1].size() == 2, "Table map: the travel trail breaks where visits aren't adjacent")
+	# Grid pointer entry point used by the table: clicks emit, modal-off input doesn't.
+	var grid: HexGrid = _build_grid(1)
+	var clicked: Array = []
+	grid.hex_clicked.connect(func(c): clicked.append(c))
+	grid.set_process_input(true)  # normally set in _ready once the grid is in the tree
+	grid.handle_pointer(HexUtils.hex_to_pixel(Vector2i(1, 0)), true)
+	grid.set_process_input(false)
+	grid.handle_pointer(HexUtils.hex_to_pixel(Vector2i(0, 1)), true)
+	_assert(clicked == [Vector2i(1, 0)], "Table map: projected clicks reach the grid and respect disabled input")
+	grid.free()
+	# Overland sight from spell Darkvision is data-driven (renamed copy included).
+	var scout: Character = _fresh_char("Scout", "human", "ranger", {"STR":12,"DEX":16,"CON":14,"INT":10,"WIS":14,"CHA":10})
+	var base_radius := FogOfWar.vision_radius_for(scout)
+	var renamed: Dictionary = DataLoader.get_spell("darkvision").duplicate(true)
+	renamed["id"] = "fixture_owl_sight"
+	DataLoader.spells[renamed.id] = renamed
+	SpellEffects.grant(scout, SpellEffects.begin_cast(scout, renamed), "darkvision")
+	_assert(base_radius == FogOfWar.DEFAULT_VISION_RADIUS and FogOfWar.vision_radius_for(scout) == 30, "Overland sight: a renamed Darkvision copy extends vision to 150 ft (30 hexes)")
+	DataLoader.spells.erase(renamed.id)
+
 
 func _test_fog_of_war() -> void:
 	print("\n[Group] FogOfWar")

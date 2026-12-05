@@ -276,7 +276,7 @@
         "q": 3,
         "r": -1,
         "terrain": "dungeon_entrance",
-        "name": "Ruins of Ashvale",
+        "glyph": "ruin", "name": "Ruins of Ashvale",
         "dungeon_id": "ruins_of_ashvale"
       },
       {
@@ -344,7 +344,7 @@
         "q": -3,
         "r": 2,
         "terrain": "dungeon_entrance",
-        "name": "Caverns of Gloom",
+        "glyph": "cave", "name": "Caverns of Gloom",
         "dungeon_id": "caverns_of_gloom"
       },
       {
@@ -386,7 +386,7 @@
         "q": 3,
         "r": -3,
         "terrain": "dungeon_entrance",
-        "name": "Tower of the Lich",
+        "glyph": "tower", "name": "Tower of the Lich",
         "dungeon_id": "tower_of_the_lich"
       },
       {

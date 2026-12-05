@@ -44,6 +44,11 @@ func _ready() -> void:
 
 	# Generate map from campaign
 	overworld_map.generate_map()
+	if Settings.table_map and not HexMultiMeshRenderer.is_headless():
+		var table_view := TableMapView.new()
+		table_view.name = "TableMapView"
+		add_child(table_view)
+		table_view.setup.call_deferred(self)
 	
 	# Start Player turns
 	if not OverworldMap.preserves_player_positions():
@@ -224,16 +229,7 @@ func _party_vision_radius() -> int:
 		var char_data: Character = PlayerManager.get_player(i).get("character")
 		if char_data == null:
 			continue
-		var vision_radius := FogOfWar.DEFAULT_VISION_RADIUS
-		if SpellEffects.has_spell(char_data, "darkvision"):
-			vision_radius = 30
-		if char_data.inventory != null:
-			for light_record in char_data.inventory.owned_instances():
-				vision_radius = maxi(vision_radius, LightSourceRules.dim_radius_hexes(light_record, char_data))
-		if (char_data.darkvision or char_data.darkvision_feet > 0) and not SpellEffects.has_spell(char_data, "darkvision"):
-			vision_radius += 1
-		if char_data.has_condition("fairy_luck"):
-			vision_radius += 1
+		var vision_radius := FogOfWar.vision_radius_for(char_data)
 		best = maxi(best, vision_radius)
 	return best
 

@@ -262,8 +262,6 @@ static func _darkvision_range_feet(entity) -> int:
 	if entity == null:
 		return 0
 	var declared := _sense_range(entity, "darkvision")
-	if SpellEffects.has_spell(entity, "darkvision"):
-		return maxi(150, declared)
 	if entity is Character:
 		if DruidRules.is_shaped(entity): return declared
 		var creature_range := int(entity.feature_uses.get("creature_darkvision_range_feet", 0))
@@ -290,7 +288,7 @@ static func _darkvision_range_feet(entity) -> int:
 				return maxi(DARKVISION_FALLBACK_FEET, declared)
 		return declared
 	var senses: Dictionary = entity.get("senses", {})	
-	return maxi(0, maxi(int(entity.get("darkvision_range_feet", 0)), int(senses.get("darkvision", 0))))
+	return maxi(declared, maxi(int(entity.get("darkvision_range_feet", 0)), int(senses.get("darkvision", 0))))
 
 
 static func _has_truesight(entity, distance_feet: int) -> bool:
@@ -316,7 +314,7 @@ static func sense_effect_error(effect: Dictionary) -> String:
 
 static func _sense_range(entity, sense: String) -> int:
 	if entity == null: return 0
-	var feet := 120 if sense == "truesight" and SpellEffects.has_spell(entity, "true_seeing") else 0
+	var feet := SpellEffects.granted_sense_range(entity, sense)
 	if entity is Character:
 		feet = maxi(feet, int(DruidRules.current_form(entity).get("senses", {}).get(sense, 0)))
 		feet = maxi(feet, int(entity.feature_uses.get("creature_" + sense + "_range_feet", 0)))

@@ -153,6 +153,16 @@ at most 200 campaign records with stable sequence IDs. Widgets reveal recorded
 results without rerolling. Invalid optional activity history can be omitted
 diagnostically without rejecting an otherwise valid campaign.
 
+Overworld table map (`Settings.table_map`, off by default; applies on the next
+overworld load): `src/overworld/table_map/table_map_view.gd` moves the live
+`HexGrid` into an offscreen viewport in paper mode, so rules, highlights, paths
+and animation are unchanged. That layer draws over an ink-and-watercolour map,
+and the result is shown on a 3D table with the party banner and rumour pins as
+code-built minis. Table clicks project to the paper and enter
+`HexGrid.handle_pointer`. Paper hexes show only explored, in-sight or rumoured
+tiles, and highlights stay off unexplored ones. Tiles may name an optional
+`glyph` (`cave`, `tower`, `ruin`). Art rules: [style guide](../art/style.md), [ADR-0035](../decisions/0035-code-generated-tabletop-art.md).
+
 ## Map integration
 
 Future wall import should retain world-coordinate segments aligned with one map

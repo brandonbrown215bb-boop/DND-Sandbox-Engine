@@ -87,6 +87,11 @@ Character creature/monster sense fields and monster `senses` remain supported.
 Removing a selected feature removes its sense immediately; no stored sight
 bonus survives the owning feature.
 
+Spells grant senses the same way through a `grants_senses` list on the spell
+definition (Darkvision: darkvision 150 ft; True Seeing: truesight 120 ft). The
+range applies while the spell's source-owned effect is active, in combat
+perception and overworld fog alike; a renamed copy grants the same sense.
+
 ```json
 {"type": "darkvision", "range_feet": 120, "magical": true}
 ```

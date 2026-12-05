@@ -25,6 +25,8 @@ var high_contrast: bool = false
 var show_damage_numbers: bool = true
 var tooltip_delay: float = 0.5
 var animation_pace: String = "tabletop"
+## Overworld drawn as an ink map on a 3D table (art preview). Applies on next overworld load.
+var table_map: bool = false
 
 var _overlay: CanvasLayer = null
 
@@ -48,6 +50,7 @@ func save_settings() -> void:
 		"show_damage_numbers": show_damage_numbers,
 		"tooltip_delay": tooltip_delay,
 		"animation_pace": animation_pace,
+		"table_map": table_map,
 	}
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file == null:
@@ -82,6 +85,7 @@ func load_settings() -> void:
 	tooltip_delay = float(data.get("tooltip_delay", 0.5))
 	var loaded_pace := str(data.get("animation_pace", "tabletop"))
 	animation_pace = loaded_pace if loaded_pace in ANIMATION_PACES else "tabletop"
+	table_map = bool(data.get("table_map", false))
 	_apply_to_audio()
 
 
