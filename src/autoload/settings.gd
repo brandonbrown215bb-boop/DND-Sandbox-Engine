@@ -12,6 +12,8 @@ signal settings_opened
 signal settings_closed
 
 const SETTINGS_PATH := "user://settings.cfg"
+const ANIMATION_PACES := ["tabletop", "snappy", "instant"]
+const ANIMATION_PACE_LABELS := ["Tabletop", "Snappy", "Instant"]
 
 # Persisted settings (typical video-game options).
 var master_volume: float = 1.0
@@ -22,6 +24,7 @@ var reduce_ui_motion: bool = false
 var high_contrast: bool = false
 var show_damage_numbers: bool = true
 var tooltip_delay: float = 0.5
+var animation_pace: String = "tabletop"
 
 var _overlay: CanvasLayer = null
 
@@ -33,6 +36,8 @@ func _ready() -> void:
 ## ---- Persisted settings ----
 
 func save_settings() -> void:
+	if animation_pace not in ANIMATION_PACES:
+		animation_pace = "tabletop"
 	var data := {
 		"master_volume": master_volume,
 		"sfx_volume": sfx_volume,
@@ -42,6 +47,7 @@ func save_settings() -> void:
 		"high_contrast": high_contrast,
 		"show_damage_numbers": show_damage_numbers,
 		"tooltip_delay": tooltip_delay,
+		"animation_pace": animation_pace,
 	}
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file == null:
@@ -74,6 +80,8 @@ func load_settings() -> void:
 	high_contrast = bool(data.get("high_contrast", false))
 	show_damage_numbers = bool(data.get("show_damage_numbers", true))
 	tooltip_delay = float(data.get("tooltip_delay", 0.5))
+	var loaded_pace := str(data.get("animation_pace", "tabletop"))
+	animation_pace = loaded_pace if loaded_pace in ANIMATION_PACES else "tabletop"
 	_apply_to_audio()
 
 
@@ -125,8 +133,42 @@ func open_settings(_caller: Node = null) -> void:
 		return
 	_overlay = overlay_scene.instantiate()
 	get_tree().root.add_child(_overlay)
+	_mount_pacing_selector(_overlay)
 	get_tree().paused = true
 	settings_opened.emit()
+
+
+func _mount_pacing_selector(overlay: CanvasLayer) -> void:
+	if overlay == null or not is_instance_valid(overlay):
+		return
+	var anchor := overlay.find_child("DamageNumbers", true, false)
+	if anchor == null or anchor.get_parent() == null:
+		return
+	var parent := anchor.get_parent()
+	if parent.has_node("TabletopPacingRow"):
+		return
+	var row := HBoxContainer.new()
+	row.name = "TabletopPacingRow"
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var lbl := Label.new()
+	lbl.text = "Tabletop Pacing"
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lbl)
+	var opt := OptionButton.new()
+	opt.name = "TabletopPacingSelect"
+	opt.custom_minimum_size = Vector2(150, 0)
+	for label_text in ANIMATION_PACE_LABELS:
+		opt.add_item(label_text)
+	var current_idx := ANIMATION_PACES.find(animation_pace)
+	opt.selected = current_idx if current_idx >= 0 else 0
+	opt.item_selected.connect(func(idx: int) -> void:
+		if idx >= 0 and idx < ANIMATION_PACES.size():
+			animation_pace = ANIMATION_PACES[idx]
+			save_settings()
+	)
+	row.add_child(opt)
+	parent.add_child(row)
+	parent.move_child(row, anchor.get_index() + 1)
 
 
 ## Close the overlay and resume the tree.

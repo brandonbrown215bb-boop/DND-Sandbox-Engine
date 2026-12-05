@@ -60,6 +60,23 @@ var _cached_shell_parent: Node
 var _shell_looked_up := false
 var _multimesh_renderer: HexMultiMeshRenderer
 
+## Purely visual presentation overlays (never mutate rule-state `entities`).
+var _visual_positions: Dictionary = {}  # entity_key -> Vector2
+var _visual_offsets: Dictionary = {}    # entity_key -> Vector2
+var _visual_scales: Dictionary = {}     # entity_key -> Vector2
+var _flash_states: Dictionary = {}      # entity_key -> {color, time, duration}
+var _dust_rings: Array[Dictionary] = [] # [{pos, time, duration}]
+var _trailing_hp: Dictionary = {}       # entity_key -> float
+var _active_spotlight_key: String = ""
+var _anim_time: float = 0.0
+var _active_animations: int = 0
+
+## Tactile path preview and hover badge overlays.
+var path_preview: Array = []
+var _hover_badge_hex: Vector2i = Vector2i(99999, 99999)
+var _hover_badge_text: String = ""
+var _hover_badge_accent: Color = Color(0.95, 0.85, 0.55)
+
 
 func _ready() -> void:
 	# Ensure we receive input events
@@ -69,6 +86,65 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_multimesh_renderer = null
+
+
+func _process(delta: float) -> void:
+	var needs_redraw := _active_animations > 0
+	var instant := TabletopPacing.is_instant()
+
+	if not _flash_states.is_empty():
+		var expired_flashes: Array[String] = []
+		for key in _flash_states:
+			var state: Dictionary = _flash_states[key]
+			state["time"] = float(state.get("time", 0.0)) + delta
+			if float(state["time"]) >= float(state.get("duration", 0.22)):
+				expired_flashes.append(str(key))
+		for key in expired_flashes:
+			_flash_states.erase(key)
+		needs_redraw = true
+
+	if not _dust_rings.is_empty():
+		var kept_rings: Array[Dictionary] = []
+		for ring in _dust_rings:
+			ring["time"] = float(ring.get("time", 0.0)) + delta
+			if float(ring["time"]) < float(ring.get("duration", 0.24)):
+				kept_rings.append(ring)
+		_dust_rings = kept_rings
+		needs_redraw = true
+
+	if not _active_spotlight_key.is_empty() and not instant:
+		_anim_time += delta
+		needs_redraw = true
+
+	if not entities.is_empty():
+		var pace := maxf(TabletopPacing.pace_scale(), 0.1)
+		for entity in entities:
+			if entity.has("world_object"):
+				continue
+			var hp := _entity_hp(entity)
+			if hp.y <= 0 or hp.x < 0:
+				continue
+			var key := _entity_visual_key(entity)
+			if key.is_empty():
+				continue
+			var hp_f := float(hp.x)
+			if instant or not _trailing_hp.has(key):
+				_trailing_hp[key] = hp_f
+				continue
+			var trail_f := float(_trailing_hp[key])
+			if hp_f >= trail_f:
+				if trail_f != hp_f:
+					_trailing_hp[key] = hp_f
+					needs_redraw = true
+			else:
+				var rate := maxf((trail_f - hp_f) / (0.40 * pace) * 2.2, float(hp.y) * 0.35 / pace)
+				var next_trail := move_toward(trail_f, hp_f, rate * delta)
+				if next_trail != trail_f:
+					_trailing_hp[key] = next_trail
+					needs_redraw = true
+
+	if needs_redraw:
+		queue_redraw()
 
 
 func _ensure_multimesh_renderer() -> void:
@@ -209,6 +285,18 @@ func _draw() -> void:
 			var center := HexUtils.hex_to_pixel(_hovered_hex)
 			_draw_hex_outline(center, HexUtils.HEX_SIZE - 1.0, hover_color, outline_width)
 
+	# Draw dashed / stepping-stone move path preview beneath tokens
+	_draw_path_preview_overlay()
+
+	# Draw expanding landing dust rings beneath tokens
+	for ring in _dust_rings:
+		var dur := maxf(float(ring.get("duration", 0.24)), 0.01)
+		var t := clampf(float(ring.get("time", 0.0)) / dur, 0.0, 1.0)
+		var r_pos: Vector2 = ring.get("pos", Vector2.ZERO)
+		var radius := lerpf(6.0, 18.0, t)
+		var alpha := (1.0 - t) * 0.42
+		draw_arc(r_pos, radius, 0.0, TAU, 20, Color(0.88, 0.82, 0.68, alpha), 1.6)
+
 	# Draw entities
 	# Objects always precede tokens, regardless of insertion order. Keep their
 	# outer edge visible when an actor occupies the same space.
@@ -278,39 +366,92 @@ func _draw() -> void:
 				coords_index[coord] = idx + 1
 				var angle := (2.0 * PI / count) * idx
 				center += Vector2(cos(angle), sin(angle)) * 12.0
-			
-			if not HexArt.draw_token(self, center, 13.0, entity):
+
+			var pos_key := _lookup_visual_key_in(_visual_positions, entity)
+			var has_pos_override := not pos_key.is_empty()
+			if has_pos_override:
+				center = _visual_positions[pos_key]
+
+			var offset_key := _lookup_visual_key_in(_visual_offsets, entity)
+			if not offset_key.is_empty():
+				center += _visual_offsets[offset_key]
+
+			var flash_key := _lookup_visual_key_in(_flash_states, entity)
+			var flash_state: Dictionary = _flash_states[flash_key] if not flash_key.is_empty() else {}
+			var flash_progress := 0.0
+			var flash_strength := 0.0
+			if not flash_state.is_empty():
+				var f_dur := maxf(float(flash_state.get("duration", 0.22)), 0.01)
+				flash_progress = clampf(float(flash_state.get("time", 0.0)) / f_dur, 0.0, 1.0)
+				flash_strength = 1.0 - flash_progress
+				center.x += sin(flash_progress * PI * 6.0) * 3.5 * flash_strength
+
+			# Tactile hover lift when hovering over a stationary token
+			var is_hovered_token := (coord == _hovered_hex and not has_pos_override)
+			if is_hovered_token:
+				draw_circle(center + Vector2(0.0, 3.0), 12.0, Color(0.0, 0.0, 0.0, 0.26))
+				center.y -= 3.0
+
+			# Active-turn spotlight ring beneath token
+			if not _active_spotlight_key.is_empty() and _entity_matches_key(entity, _active_spotlight_key):
+				var is_player_spot: bool = bool(entity.get("is_player", false))
+				var pulse := 0.5 + 0.5 * sin(_anim_time * 3.8)
+				var spot_color := Color(0.96, 0.78, 0.34) if is_player_spot else Color(0.92, 0.26, 0.24)
+				draw_circle(center, 18.0 + pulse * 3.0, Color(spot_color.r, spot_color.g, spot_color.b, 0.16 + 0.10 * pulse))
+				draw_arc(center, 16.0 + pulse * 2.0, 0.0, TAU, 32, Color(spot_color.r, spot_color.g, spot_color.b, 0.72 + 0.22 * pulse), 2.2)
+				draw_arc(center, 14.0, 0.0, TAU, 28, Color(1.0, 0.94, 0.74, 0.35 + 0.15 * pulse), 1.0)
+
+			var scale_key := _lookup_visual_key_in(_visual_scales, entity)
+			var use_scale := not scale_key.is_empty()
+			var token_center := center
+			if use_scale:
+				draw_set_transform(center, 0.0, _visual_scales[scale_key])
+				token_center = Vector2.ZERO
+
+			if not HexArt.draw_token(self, token_center, 13.0, entity):
 				var color: Color = entity.get("color", Color.WHITE)
-				draw_circle(center, 12.0, color)
-				draw_circle(center, 12.0, Color.BLACK, false, 2.0)
+				draw_circle(token_center, 12.0, color)
+				draw_circle(token_center, 12.0, Color.BLACK, false, 2.0)
 
 				var is_player: bool = entity.get("is_player", false)
 				if not is_player:
-					draw_circle(center, 5.0, Color.DARK_RED)
+					draw_circle(token_center, 5.0, Color.DARK_RED)
 				else:
-					draw_circle(center, 5.0, Color.WHITE)
+					draw_circle(token_center, 5.0, Color.WHITE)
 				if bool(entity.get("is_steed", false)):
-					draw_string(ThemeDB.fallback_font, center + Vector2(-3.5, 3.5), "S", HORIZONTAL_ALIGNMENT_LEFT, 8.0, 9, Color.BLACK)
+					draw_string(ThemeDB.fallback_font, token_center + Vector2(-3.5, 3.5), "S", HORIZONTAL_ALIGNMENT_LEFT, 8.0, 9, Color.BLACK)
 
-			# --- HP bar above the token ---
-			var hp_cur: int = -1
-			var hp_max: int = -1
-			if entity.has("character"):
-				var ch: Character = entity["character"]
-				hp_cur = ch.current_hp
-				hp_max = ch.max_hp
-			elif entity.has("monster"):
-				var md: Dictionary = entity["monster"]
-				hp_cur = int(md.get("current_hp", -1))
-				hp_max = int(md.get("max_hp", -1))
+			if use_scale:
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+			# Hit-flash overlay + expanding impact ring
+			if not flash_state.is_empty() and flash_strength > 0.0:
+				var fc: Color = flash_state.get("color", Color(1.0, 0.35, 0.30))
+				draw_circle(center, 13.5, Color(fc.r, fc.g, fc.b, 0.65 * flash_strength))
+				draw_arc(center, 14.5 + flash_progress * 4.5, 0.0, TAU, 24, Color(fc.r, fc.g, fc.b, 0.55 * flash_strength), 1.8)
+
+			# --- HP bar above the token (with trailing damage ghost bar) ---
+			var hp := _entity_hp(entity)
+			var hp_cur: int = hp.x
+			var hp_max: int = hp.y
 			if hp_max > 0 and hp_cur >= 0:
 				var bar_w: float = 26.0
 				var bar_h: float = 4.0
 				var bar_y: float = center.y - 22.0
 				var bar_x: float = center.x - bar_w / 2.0
-				var frac: float = clamp(float(hp_cur) / float(hp_max), 0.0, 1.0)
+				var frac: float = clampf(float(hp_cur) / float(hp_max), 0.0, 1.0)
+				var hp_key := _entity_visual_key(entity)
+				var trail_val := float(hp_cur)
+				if not hp_key.is_empty():
+					if not _trailing_hp.has(hp_key) or float(hp_cur) > float(_trailing_hp[hp_key]) or TabletopPacing.is_instant():
+						_trailing_hp[hp_key] = float(hp_cur)
+					trail_val = float(_trailing_hp[hp_key])
+				var trail_frac: float = clampf(trail_val / float(hp_max), 0.0, 1.0)
 				# Background
 				draw_rect(Rect2(bar_x, bar_y, bar_w, bar_h), Color(0.1, 0.1, 0.12, 0.85))
+				# Trailing damage ghost bar (warm white/amber behind main fill)
+				if trail_frac > frac:
+					draw_rect(Rect2(bar_x, bar_y, bar_w * trail_frac, bar_h), Color(1.0, 0.88, 0.62, 0.92))
 				# Fill (green -> yellow -> red by fraction)
 				var hp_color: Color
 				if frac > 0.5:
@@ -377,6 +518,10 @@ func _draw() -> void:
 				draw_rect(Rect2(tpos.x - tsize.x / 2.0 - 3.0, tpos.y - 2.0, tsize.x + 6.0, fs + 4.0), Color(1.0, 0.5, 0.3, 0.9), false, 1.0)
 				draw_string(fnt, tpos, intent_text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs, Color(1.0, 0.8, 0.6))
 
+	# Tactical hover badge pill drawn above all tokens
+	if not _hover_badge_text.is_empty() and _hover_badge_hex in tiles:
+		_draw_hover_badge()
+
 
 ## Generate the pointy-top hex polygon vertices.
 func _get_hex_points(center: Vector2, size: float) -> PackedVector2Array:
@@ -410,6 +555,16 @@ func _draw_hex_outline(center: Vector2, size: float, color: Color, width: float)
 ## Load the grid from an array of tile data dictionaries (from campaign JSON).
 func load_from_data(tile_data_array: Array) -> void:
 	tiles.clear()
+	_visual_positions.clear()
+	_visual_offsets.clear()
+	_visual_scales.clear()
+	_flash_states.clear()
+	_dust_rings.clear()
+	_trailing_hp.clear()
+	_active_spotlight_key = ""
+	path_preview.clear()
+	_hover_badge_text = ""
+	_hover_badge_hex = Vector2i(99999, 99999)
 	for data in tile_data_array:
 		var tile := HexTile.from_dict(data)
 		tiles[tile.coord] = tile
@@ -461,6 +616,328 @@ func add_entity(entity: Dictionary) -> void:
 
 func map_to_local(coord: Vector2i) -> Vector2:
 	return HexUtils.hex_to_pixel(coord)
+
+
+func hex_to_pixel(coord: Vector2i) -> Vector2:
+	return HexUtils.hex_to_pixel(coord)
+
+
+# --- Tabletop Locomotion, Impact & Tactical Overlays (purely visual) ---
+
+func _entity_visual_key(entity: Dictionary) -> String:
+	var direct_id := str(entity.get("id", ""))
+	if not direct_id.is_empty():
+		return direct_id
+	var direct_name := str(entity.get("name", ""))
+	if not direct_name.is_empty():
+		return direct_name
+	if entity.has("character") and entity["character"] is Character:
+		var ch: Character = entity["character"]
+		if not ch.character_id.is_empty():
+			return ch.character_id
+		if not ch.character_name.is_empty():
+			return ch.character_name
+	if entity.has("monster") and entity["monster"] is Dictionary:
+		var md: Dictionary = entity["monster"]
+		var mid := str(md.get("instance_id", md.get("id", "")))
+		if not mid.is_empty():
+			return mid
+		var mname := str(md.get("name", ""))
+		if not mname.is_empty():
+			return mname
+	if entity.has("player_index"):
+		return "player_%d" % int(entity["player_index"])
+	if bool(entity.get("is_player", false)):
+		return "party"
+	return ""
+
+
+func _entity_matches_key(entity: Dictionary, key: String) -> bool:
+	if key.is_empty():
+		return false
+	if str(entity.get("id", "")) == key or str(entity.get("name", "")) == key:
+		return true
+	if entity.has("character") and entity["character"] is Character:
+		var ch: Character = entity["character"]
+		if ch.character_id == key or ch.character_name == key:
+			return true
+	if entity.has("monster") and entity["monster"] is Dictionary:
+		var md: Dictionary = entity["monster"]
+		if str(md.get("instance_id", "")) == key or str(md.get("id", "")) == key or str(md.get("name", "")) == key:
+			return true
+	if entity.has("player_index"):
+		var pidx: int = int(entity["player_index"])
+		if key == ("player_%d" % pidx) or (pidx == 0 and key == "party"):
+			return true
+		var p_dict := PlayerManager.get_player(pidx)
+		var p_char = p_dict.get("character")
+		if p_char is Character and (p_char.character_id == key or p_char.character_name == key):
+			return true
+	if key == "party" and bool(entity.get("is_player", false)):
+		return true
+	return false
+
+
+func _lookup_visual_key_in(dict: Dictionary, entity: Dictionary) -> String:
+	if dict.is_empty():
+		return ""
+	var primary := _entity_visual_key(entity)
+	if not primary.is_empty() and dict.has(primary):
+		return primary
+	for k in dict.keys():
+		if _entity_matches_key(entity, str(k)):
+			return str(k)
+	return ""
+
+
+func _entity_hp(entity: Dictionary) -> Vector2i:
+	if entity.has("character") and entity["character"] is Character:
+		var ch: Character = entity["character"]
+		return Vector2i(ch.current_hp, ch.max_hp)
+	if entity.has("monster") and entity["monster"] is Dictionary:
+		var md: Dictionary = entity["monster"]
+		return Vector2i(int(md.get("current_hp", -1)), int(md.get("max_hp", -1)))
+	return Vector2i(-1, -1)
+
+
+func _find_entity_pixel(entity_key: String) -> Variant:
+	if _visual_positions.has(entity_key):
+		return _visual_positions[entity_key]
+	for entity in entities:
+		if entity.has("world_object"):
+			continue
+		if _entity_matches_key(entity, entity_key):
+			return HexUtils.hex_to_pixel(entity.get("hex_position", Vector2i.ZERO))
+	return null
+
+
+func animate_token_path(entity_key: String, path: Array, step_seconds: float = 0.12, camera: Node = null, on_step: Callable = Callable()) -> void:
+	if TabletopPacing.is_instant() or path.size() < 2 or not is_inside_tree():
+		for hex in path.slice(1):
+			if on_step.is_valid():
+				on_step.call(hex)
+		_visual_positions.erase(entity_key)
+		_visual_scales.erase(entity_key)
+		queue_redraw()
+		return
+
+	var pace := TabletopPacing.pace_scale()
+	var step_dur := clampf(step_seconds - path.size() * 0.007, 0.065, step_seconds) * pace
+	if step_dur <= 0.001:
+		for hex in path.slice(1):
+			if on_step.is_valid():
+				on_step.call(hex)
+		_visual_positions.erase(entity_key)
+		_visual_scales.erase(entity_key)
+		queue_redraw()
+		return
+
+	_active_animations += 1
+	for i in range(path.size() - 1):
+		if not is_inside_tree():
+			break
+		var from_hex: Vector2i = path[i]
+		var to_hex: Vector2i = path[i + 1]
+		var from_pixel := HexUtils.hex_to_pixel(from_hex)
+		var to_pixel := HexUtils.hex_to_pixel(to_hex)
+
+		if camera != null and is_instance_valid(camera) and camera.has_method("pan_to"):
+			camera.pan_to(to_pixel, step_dur * 1.4)
+
+		var elapsed := 0.0
+		while elapsed < step_dur:
+			if not is_inside_tree():
+				break
+			var tree := get_tree()
+			if tree == null:
+				break
+			var t := clampf(elapsed / step_dur, 0.0, 1.0)
+			var eased_t := t * t * (3.0 - 2.0 * t)
+			var pos := from_pixel.lerp(to_pixel, eased_t)
+			var hop_y := -sin(t * PI) * 10.0
+			_visual_positions[entity_key] = pos + Vector2(0.0, hop_y)
+			if t > 0.82:
+				var sq := sin(((t - 0.82) / 0.18) * PI)
+				_visual_scales[entity_key] = Vector2(1.0 + 0.14 * sq, 1.0 - 0.14 * sq)
+			else:
+				var st := sin(t * PI) * 0.06
+				_visual_scales[entity_key] = Vector2(1.0 - st, 1.0 + st)
+			queue_redraw()
+			await tree.process_frame
+			elapsed += get_process_delta_time()
+
+		_visual_positions[entity_key] = to_pixel
+		_visual_scales.erase(entity_key)
+		_dust_rings.append({
+			"pos": to_pixel,
+			"time": 0.0,
+			"duration": 0.24 * maxf(pace, 0.25),
+		})
+		if on_step.is_valid():
+			on_step.call(to_hex)
+		queue_redraw()
+
+	_visual_positions.erase(entity_key)
+	_visual_scales.erase(entity_key)
+	_active_animations = maxi(0, _active_animations - 1)
+	queue_redraw()
+
+
+func animate_lunge(entity_key: String, target_hex: Vector2i, duration: float = 0.18) -> void:
+	if TabletopPacing.is_instant() or entity_key.is_empty() or not is_inside_tree():
+		return
+	var origin_var: Variant = _find_entity_pixel(entity_key)
+	if origin_var == null:
+		return
+	var origin_pixel: Vector2 = origin_var
+	var target_pixel := HexUtils.hex_to_pixel(target_hex)
+	var dir := target_pixel - origin_pixel
+	if dir.length_squared() < 0.001:
+		dir = Vector2.RIGHT
+	else:
+		dir = dir.normalized()
+
+	var total_dur := duration * TabletopPacing.pace_scale()
+	if total_dur <= 0.001:
+		return
+
+	_active_animations += 1
+	var elapsed := 0.0
+	while elapsed < total_dur:
+		if not is_inside_tree():
+			break
+		var tree := get_tree()
+		if tree == null:
+			break
+		var t := clampf(elapsed / total_dur, 0.0, 1.0)
+		var offset := Vector2.ZERO
+		if t < 0.25:
+			var u := t / 0.25
+			var ease_u := u * u * (3.0 - 2.0 * u)
+			offset = -dir * (5.0 * ease_u)
+		elif t < 0.60:
+			var u := (t - 0.25) / 0.35
+			var ease_u := 1.0 - pow(1.0 - u, 3.0)
+			offset = (-dir * 5.0).lerp(dir * 16.0, ease_u)
+		else:
+			var u := (t - 0.60) / 0.40
+			var ease_u := 1.0 - pow(1.0 - u, 2.0)
+			offset = (dir * 16.0).lerp(Vector2.ZERO, ease_u)
+		_visual_offsets[entity_key] = offset
+		queue_redraw()
+		await tree.process_frame
+		elapsed += get_process_delta_time()
+
+	_visual_offsets.erase(entity_key)
+	_active_animations = maxi(0, _active_animations - 1)
+	queue_redraw()
+
+
+func flash_token(entity_key: String, color: Color = Color(1.0, 0.35, 0.30), duration: float = 0.22) -> void:
+	if TabletopPacing.is_instant() or entity_key.is_empty():
+		return
+	var dur := maxf(duration * TabletopPacing.pace_scale(), 0.04)
+	_flash_states[entity_key] = {
+		"color": color,
+		"time": 0.0,
+		"duration": dur,
+	}
+	queue_redraw()
+
+
+func set_active_spotlight(entity_key: String) -> void:
+	if _active_spotlight_key == entity_key:
+		return
+	_active_spotlight_key = entity_key
+	queue_redraw()
+
+
+func set_hover_badge(hex: Vector2i, text: String, accent: Color = Color(0.95, 0.85, 0.55)) -> void:
+	if _hover_badge_hex == hex and _hover_badge_text == text and _hover_badge_accent == accent:
+		return
+	_hover_badge_hex = hex
+	_hover_badge_text = text
+	_hover_badge_accent = accent
+	queue_redraw()
+
+
+func clear_hover_badge() -> void:
+	if _hover_badge_text.is_empty():
+		return
+	_hover_badge_text = ""
+	_hover_badge_hex = Vector2i(99999, 99999)
+	queue_redraw()
+
+
+func set_path_preview(path: Array) -> void:
+	path_preview = path.duplicate()
+	queue_redraw()
+
+
+func clear_path_preview() -> void:
+	if path_preview.is_empty():
+		return
+	path_preview.clear()
+	queue_redraw()
+
+
+func _draw_path_preview_overlay() -> void:
+	var active_path: Array = []
+	if not path_preview.is_empty():
+		active_path = path_preview
+	else:
+		var path_hl_color: Color = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.PATH]
+		for coord in _highlighted_hexes:
+			if _highlighted_hexes[coord] == path_hl_color:
+				active_path.append(coord)
+	if active_path.is_empty():
+		return
+
+	var brass := Color(0.94, 0.80, 0.42, 0.90)
+	var brass_dark := Color(0.14, 0.11, 0.07, 0.85)
+	for i in range(active_path.size()):
+		var cur_coord: Vector2i = active_path[i]
+		var cur_pos := HexUtils.hex_to_pixel(cur_coord)
+		if i + 1 < active_path.size():
+			var next_pos := HexUtils.hex_to_pixel(active_path[i + 1])
+			var seg := next_pos - cur_pos
+			var seg_len := seg.length()
+			if seg_len > 1.0:
+				var dir := seg / seg_len
+				var perp := Vector2(-dir.y, dir.x)
+				# Stepping-stone dots along segment
+				for step_frac in [0.22, 0.50, 0.78]:
+					var dot_pos := cur_pos.lerp(next_pos, step_frac)
+					draw_circle(dot_pos, 3.2, brass_dark)
+					draw_circle(dot_pos, 2.2, brass)
+				# Small directional chevron at midpoint
+				var mid := cur_pos.lerp(next_pos, 0.50)
+				var tip := mid + dir * 4.5
+				var left := mid - dir * 2.5 + perp * 3.5
+				var right := mid - dir * 2.5 - perp * 3.5
+				draw_line(left, tip, brass, 1.8)
+				draw_line(right, tip, brass, 1.8)
+		else:
+			# Destination target ring
+			draw_arc(cur_pos, 7.5, 0.0, TAU, 20, brass_dark, 3.0)
+			draw_arc(cur_pos, 7.5, 0.0, TAU, 20, brass, 1.8)
+
+
+func _draw_hover_badge() -> void:
+	var fnt := ThemeDB.fallback_font
+	var fs := 11
+	var text_size := fnt.get_string_size(_hover_badge_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var pad_x := 7.0
+	var pad_y := 4.0
+	var pill_w := text_size.x + pad_x * 2.0
+	var pill_h := float(fs) + pad_y * 2.0
+	var anchor := HexUtils.hex_to_pixel(_hover_badge_hex) + Vector2(0.0, -34.0)
+	var box_pos := Vector2(anchor.x - pill_w * 0.5, anchor.y - pill_h)
+	var box_rect := Rect2(box_pos, Vector2(pill_w, pill_h))
+	draw_rect(box_rect, Color(0.06, 0.06, 0.09, 0.92))
+	draw_rect(box_rect, _hover_badge_accent, false, 1.2)
+	var text_pos := Vector2(box_pos.x + pad_x, box_pos.y + pad_y + float(fs) - 2.0)
+	draw_string(fnt, text_pos, _hover_badge_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.97, 0.94, 0.86))
 
 
 ## Set the highlight for specific hexes (e.g., movement range).

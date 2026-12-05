@@ -10,6 +10,7 @@ const CombatActivityRecordModel = preload("res://src/activity/combat_activity_re
 @onready var cam: Camera2D = $Camera2D
 @onready var fx_layer: Node2D = $FxLayer
 var spell_presentation: SpellPresentationRunner = null
+var _cam_pan_tween: Tween = null
 
 
 # Initiative queue
@@ -280,6 +281,8 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 			var emanation_radius := int(emanation_zone.get("radius_hexes", woodland_zone.get("radius_hexes", guardians_zone.get("radius_hexes", life_zone.get("radius_hexes", 0)))))
 			var emanation_color := Color(0.6, 0.83, 0.96) if not emanation_zone.is_empty() else Color(0.58, 0.9, 0.72) if not woodland_zone.is_empty() else Color(0.86, 0.78, 0.48) if not guardians_zone.is_empty() else Color(0.68, 0.9, 0.84)
 			hex_grid.add_entity({
+				"id": _entity_visual_key(character),
+				"name": character.character_name,
 				"hex_position": p.get("hex_position", Vector2i.ZERO),
 				"color": p.get("color", Color.WHITE),
 				"is_player": true,
@@ -307,6 +310,8 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 			if perception_viewer != null and viewer_position is Vector2i and not CombatPerception.can_locate_target(perception_viewer, m, viewer_position, m["hex_position"], hex_grid):
 				if not CombatAction.has_condition(perception_viewer, "ethereal") or not CombatPerception.can_perceive_target(perception_viewer, m, viewer_position, m["hex_position"], hex_grid): continue
 			hex_grid.add_entity({
+				"id": _entity_visual_key(m),
+				"name": str(m.get("name", "")),
 				"hex_position": m.get("hex_position", Vector2i.ZERO),
 				"color": m.get("color", Color.RED),
 				"is_player": false,
@@ -675,6 +680,37 @@ func _play_spell_presentation(caster_hex: Vector2i, target_hexes: Array, definit
 	if spell_presentation == null or definition.is_empty():
 		return
 	spell_presentation.play_cast(caster_hex, target_hexes, definition, events)
+	if TabletopPacing.is_instant() or events.is_empty():
+		return
+	var max_dmg := 0
+	for ev in events:
+		if not (ev is Dictionary):
+			continue
+		var ev_coord: Vector2i = ev.get("target_coord", target_hexes[0] if not target_hexes.is_empty() else caster_hex)
+		var outcome := str(ev.get("outcome", ""))
+		var amount := int(ev.get("amount", 0))
+		var dtype := str(ev.get("damage_type", "")).to_upper()
+		var is_crit := bool(ev.get("crit", false))
+		if outcome == "heal" and amount > 0:
+			_pop_callout(ev_coord, "+%d HP" % amount, Color(0.35, 0.95, 0.55), 1.1)
+		elif outcome == "miss":
+			_pop_callout(ev_coord, "MISS", Color(0.75, 0.78, 0.82), 0.95)
+		elif outcome == "successful_save":
+			if amount > 0:
+				_flash_entity_token(_entity_key_at_hex(ev_coord), Color(0.95, 0.75, 0.35), 0.20)
+				_pop_callout(ev_coord, "SAVED -%d" % amount, Color(0.95, 0.82, 0.45), 1.0)
+				max_dmg = maxi(max_dmg, amount)
+			else:
+				_pop_callout(ev_coord, "SAVED!", Color(0.70, 0.88, 1.0), 0.95)
+		elif amount > 0:
+			var label := ("CRIT! -%d" % amount) if is_crit else (("-%d %s" % [amount, dtype]) if not dtype.is_empty() else ("-%d" % amount))
+			_flash_entity_token(_entity_key_at_hex(ev_coord), Color(1.0, 0.38, 0.30), 0.22)
+			_pop_callout(ev_coord, label, Color(1.0, 0.86, 0.25) if is_crit else Color(0.95, 0.58, 0.98), 1.25 if is_crit else 1.05)
+			max_dmg = maxi(max_dmg, amount)
+	if max_dmg >= 12:
+		_impact_camera_shake(6.0, 0.18)
+	elif max_dmg > 0:
+		_impact_camera_shake(3.5, 0.14)
 
 func _play_cast_presentation(cast: SpellCastContext) -> void:
 	if spell_presentation == null or cast == null or cast.interrupted or cast.spell.is_empty():
@@ -761,6 +797,109 @@ func _flash_hex(coord: Vector2i, color: Color) -> void:
 
 func _player_highlights_current() -> bool:
 	return active_character != null and not _battle_ending and bool(active_combatant.get("is_player", false)) and active_combatant.get("entity") == active_character and current_player_idx >= 0 and current_player_idx < player_entities.size()
+
+
+## --- Tabletop choreography helpers (zero-frame no-ops when TabletopPacing.is_instant()) ---
+func _entity_visual_key(entity) -> String:
+	if entity is Character:
+		var cid := str(entity.character_id)
+		return cid if not cid.is_empty() else str(entity.character_name)
+	if entity is Dictionary:
+		if entity.get("character") is Character:
+			return _entity_visual_key(entity["character"])
+		if entity.get("monster") is Dictionary:
+			return _entity_visual_key(entity["monster"])
+		var eid := str(entity.get("id", ""))
+		if not eid.is_empty():
+			return eid
+		return str(entity.get("name", ""))
+	return ""
+
+
+func _entity_key_at_hex(coord: Vector2i) -> String:
+	for p in player_entities:
+		var ch: Character = p.get("character")
+		if ch != null and ch.is_alive and p.get("hex_position", Vector2i(-999, -999)) == coord:
+			return _entity_visual_key(ch)
+	for m in monster_entities:
+		if m.get("is_alive", false) and m.get("hex_position", Vector2i(-999, -999)) == coord:
+			return _entity_visual_key(m)
+	return ""
+
+
+func _hex_world_pos(coord: Vector2i) -> Vector2:
+	if hex_grid != null and hex_grid.has_method("hex_to_pixel"):
+		return hex_grid.hex_to_pixel(coord)
+	return HexUtils.hex_to_pixel(coord)
+
+
+func _callout_parent() -> Node:
+	return fx_layer if fx_layer != null else hex_grid
+
+
+func _pan_camera_to_hex(coord: Vector2i, duration: float = 0.26) -> void:
+	if TabletopPacing.is_instant() or cam == null:
+		return
+	var target_pos := _hex_world_pos(coord)
+	if cam.has_method("pan_to"):
+		cam.pan_to(target_pos, duration)
+		return
+	if _cam_pan_tween != null and _cam_pan_tween.is_running():
+		_cam_pan_tween.kill()
+	var dur := duration * TabletopPacing.pace_scale()
+	if dur <= 0.0:
+		cam.position = target_pos
+		return
+	_cam_pan_tween = create_tween()
+	_cam_pan_tween.tween_property(cam, "position", target_pos, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _impact_camera_shake(intensity: float = 4.0, duration: float = 0.18) -> void:
+	if TabletopPacing.is_instant() or not Settings.screen_shake or cam == null:
+		return
+	if cam.has_method("shake"):
+		cam.shake(intensity, duration)
+	else:
+		_shake_camera(intensity)
+
+
+func _pop_callout(coord: Vector2i, text: String, color: Color, scale_mult: float = 1.0) -> void:
+	if TabletopPacing.is_instant() or not Settings.show_damage_numbers:
+		return
+	var parent := _callout_parent()
+	if parent == null:
+		return
+	TabletopPacing.spawn_floating_callout(parent, _hex_world_pos(coord) - Vector2(0, 18), text, color, scale_mult)
+
+
+func _show_telegraph(coord: Vector2i, label: String, accent: Color = Color(0.95, 0.42, 0.36)) -> void:
+	if TabletopPacing.is_instant():
+		return
+	var parent := _callout_parent()
+	if parent == null:
+		return
+	TabletopPacing.show_telegraph_callout(parent, _hex_world_pos(coord) - Vector2(0, 28), label, accent)
+
+
+func _flash_entity_token(entity_key: String, color: Color = Color(1.0, 0.35, 0.30), duration: float = 0.22) -> void:
+	if TabletopPacing.is_instant() or hex_grid == null or entity_key.is_empty():
+		return
+	hex_grid.flash_token(entity_key, color, duration)
+
+
+func _is_melee_weapon(weapon: Dictionary, dist: int) -> bool:
+	if dist > 2:
+		return false
+	if "ranged" in weapon.get("properties", []):
+		return false
+	return str(weapon.get("attack_type", "")).to_lower() != "ranged"
+
+
+func _player_hex_for_character(character: Character) -> Vector2i:
+	for p in player_entities:
+		if p.get("character") == character:
+			return p.get("hex_position", Vector2i.ZERO)
+	return Vector2i.ZERO
 
 
 ## Build a human-readable intent string for a monster's planned action.
@@ -1120,6 +1259,7 @@ func _start_combat_turn() -> void:
 	# Clear targeting highlights
 	pending_action_type = ""
 	hex_grid.clear_highlights()
+	hex_grid.clear_hover_badge()
 	_clear_path_preview()
 	_invalidate_reachable_cache()
 
@@ -1297,6 +1437,11 @@ func _start_combat_turn() -> void:
 		hud.update_hud(active_character, tracker)
 		hud.set_controls_disabled(false)
 		hud.add_log("[color=yellow]=== Turn: %s (Player) ===[/color]" % active_character.character_name)
+		if hex_grid != null:
+			hex_grid.set_active_spotlight(_entity_visual_key(active_character))
+		if current_player_idx >= 0 and current_player_idx < player_entities.size():
+			_pan_camera_to_hex(player_entities[current_player_idx].get("hex_position", Vector2i.ZERO))
+		TabletopPacing.show_turn_banner(self, "%s's Turn" % active_character.character_name, "Round %d" % tracker.current_round, Color(0.92, 0.76, 0.38))
 		# First-turn contextual hint (P1 readability), shown once per battle.
 		if not _hint_shown:
 			_hint_shown = true
@@ -1360,9 +1505,16 @@ func _start_combat_turn() -> void:
 		# Re-draw so the badge appears immediately.
 		hex_grid.queue_redraw()
 		_update_grid_entities()
+		if hex_grid != null:
+			hex_grid.set_active_spotlight(_entity_visual_key(monster))
+		_pan_camera_to_hex(monster_coord)
+		TabletopPacing.show_turn_banner(self, "%s's Turn" % str(active_combatant.get("name", monster.get("name", "Enemy"))), "Round %d" % tracker.current_round, Color(0.88, 0.34, 0.30))
 
 		var preview_turn := CombatAction.active_turn_serial
-		await get_tree().create_timer(1.0).timeout
+		if TabletopPacing.is_instant():
+			await get_tree().create_timer(1.0).timeout
+		else:
+			await TabletopPacing.beat(get_tree(), 0.25)
 		if _monster_ai_current(preview_turn, monster):
 			_run_monster_ai()
 
@@ -1786,6 +1938,10 @@ func _run_monster_ai() -> void:
 				var path := [monster_coord, dest]
 				await _check_opportunity_attacks_for_path(null, monster, path, true)
 				if monster["is_alive"]:
+					if not TabletopPacing.is_instant():
+						await TabletopPacing.beat(get_tree(), 0.26)
+						if not _monster_turn_owned(monster_turn, monster) or not bool(monster.get("is_alive", false)):
+							return
 					# Attack
 					var target_name: String = command.target_id()
 					var attack_idx: int = command.attack_idx()
@@ -2187,6 +2343,17 @@ func _execute_monster_actor_action(monster: Dictionary, target_name: String, act
 		if targets.is_empty() and target != null: targets.append(target)
 	elif target != null:
 		targets = [target]
+	if not TabletopPacing.is_instant():
+		var action_origin: Vector2i = monster.get("hex_position", Vector2i.ZERO)
+		var action_label := "%s — %s" % [str(monster.get("name", "Enemy")), str(action.get("name", "Action"))]
+		_show_telegraph(action_origin, action_label, Color(0.95, 0.52, 0.32))
+		await TabletopPacing.beat(get_tree(), 0.22)
+		if action_target != "self" and hex_grid != null:
+			var lunge_target: Vector2i = AICommand._target_position(target_name, player_entities)
+			if lunge_target != action_origin:
+				await hex_grid.animate_lunge(_entity_visual_key(monster), lunge_target, 0.18)
+		if not is_inside_tree() or _battle_ending or not _monster_ai_current(turn, monster):
+			return
 	var result := SharedActorAction.execute(monster_actor, targets, action, decisions, monster)
 	if not result.get("success", false):
 		hud.add_log(str(result.get("message", "The action failed.")))
@@ -2218,6 +2385,32 @@ func _execute_monster_actor_action(monster: Dictionary, target_name: String, act
 				damaged_by_target[recipient] = int(damaged_by_target.get(recipient, 0)) + amount
 	for drain_message in SharedActorAction.apply_damage_drain(action, monster, damaged_by_target, monster_actor):
 		hud.add_log("[color=orange]%s[/color]" % drain_message)
+	if not TabletopPacing.is_instant():
+		await TabletopPacing.beat(get_tree(), 0.28)
+		var max_action_dmg := 0
+		var saved_targets := {}
+		for step in result.get("step_results", []):
+			if step.get("type") == "save":
+				for outcome in step.get("target_outcomes", []):
+					if bool(outcome.get("result", {}).get("saved", false)):
+						saved_targets[outcome.get("target")] = true
+		for recipient in targets:
+			if recipient == monster_actor:
+				continue
+			var r_pos: Vector2i = _player_hex_for_character(recipient) if recipient is Character else monster.get("hex_position", Vector2i.ZERO)
+			var r_dmg := int(damaged_by_target.get(recipient, 0))
+			if r_dmg > 0:
+				max_action_dmg = maxi(max_action_dmg, r_dmg)
+				_flash_entity_token(_entity_visual_key(recipient), Color(1.0, 0.35, 0.30), 0.24)
+				_pop_callout(r_pos, "-%d" % r_dmg, Color(1.0, 0.42, 0.32), 1.15 if r_dmg >= 12 else 1.0)
+			elif saved_targets.has(recipient):
+				_pop_callout(r_pos, "SAVED!", Color(0.70, 0.88, 1.0), 0.95)
+		if max_action_dmg >= 12:
+			_impact_camera_shake(6.0, 0.20)
+			await TabletopPacing.hit_stop(get_tree(), 0.05)
+		elif max_action_dmg > 0:
+			_impact_camera_shake(3.5, 0.14)
+		_update_grid_entities()
 	for recipient in targets:
 		if not (recipient is Character) or recipient == monster_actor: continue
 		var resolved := int(damaged_by_target.get(recipient, 0))
@@ -2253,6 +2446,9 @@ func _execute_monster_action_sequence(monster: Dictionary, target_name: String, 
 	for member_index in members.size():
 		var member: Variant = members[member_index]
 		if not _monster_ai_current(turn, monster) or CombatAction.is_incapacitated(monster): break
+		if member_index > 0 and not TabletopPacing.is_instant():
+			await TabletopPacing.beat(get_tree(), 0.26)
+			if not _monster_ai_current(turn, monster) or CombatAction.is_incapacitated(monster): break
 		var index := -1
 		var kind := ""
 		var choice: Array = [member] if member is String else member.duplicate()
@@ -2380,6 +2576,14 @@ func _execute_monster_attack(monster: Dictionary, target_player_name: String, at
 	monster.erase("fighter_sap_sources")
 	has_advantage = FighterRules.take_creature_vex(str(monster.get("id", "")), target_char) or has_advantage
 	has_advantage = CombatAction.monster_pack_tactics(monster, target_pos, monster_entities) or has_advantage
+	if not TabletopPacing.is_instant():
+		var atk_label := "%s — %s" % [str(monster.get("name", "Enemy")), str(attack_data.get("name", "Attack"))]
+		_show_telegraph(monster_origin, atk_label, Color(0.95, 0.42, 0.36))
+		await TabletopPacing.beat(get_tree(), 0.22)
+		if hex_grid != null:
+			await hex_grid.animate_lunge(_entity_visual_key(monster), target_pos, 0.18)
+		if not is_inside_tree() or _battle_ending or attack_turn != CombatAction.active_turn_serial:
+			return
 	var result := CombatAction.resolve_weapon_attack(
 		monster_attacker,
 		target_char,
@@ -2438,15 +2642,33 @@ func _execute_monster_attack(monster: Dictionary, target_player_name: String, at
 
 	# --- Feedback / juice ---
 	var m_dmg: int = int(result.get("damage", 0))
-	if result.get("hit", false) and m_dmg > 0:
-		var m_crit: bool = result.get("crit", false)
-		var m_color := Color.GOLD if m_crit else Color(1.0, 0.3, 0.3)
-		var m_txt := ("CRIT %d!" % m_dmg) if m_crit else ("-%d" % m_dmg)
-		_spawn_floating_text(target_pos, m_txt, m_color)
-		_shake_camera(9.0 if m_crit else 5.0)
-		_flash_hex(target_pos, Color(1.0, 0.3, 0.3, 0.6))
+	if TabletopPacing.is_instant():
+		if result.get("hit", false) and m_dmg > 0:
+			var m_crit: bool = result.get("crit", false)
+			var m_color := Color.GOLD if m_crit else Color(1.0, 0.3, 0.3)
+			var m_txt := ("CRIT %d!" % m_dmg) if m_crit else ("-%d" % m_dmg)
+			_spawn_floating_text(target_pos, m_txt, m_color)
+			_shake_camera(9.0 if m_crit else 5.0)
+			_flash_hex(target_pos, Color(1.0, 0.3, 0.3, 0.6))
+		else:
+			_spawn_floating_text(target_pos, "Miss", Color(0.7, 0.7, 0.7, 0.9))
 	else:
-		_spawn_floating_text(target_pos, "Miss", Color(0.7, 0.7, 0.7, 0.9))
+		await TabletopPacing.beat(get_tree(), 0.28)
+		if result.get("hit", false) and m_dmg > 0:
+			var m_crit: bool = result.get("crit", false)
+			var m_dtype := str(result.get("damage_type", attack_data.get("damage_type", ""))).to_upper()
+			var m_color := Color(1.0, 0.86, 0.25) if m_crit else Color(1.0, 0.36, 0.32)
+			var m_txt := ("CRIT! -%d" % m_dmg) if m_crit else (("-%d %s" % [m_dmg, m_dtype]) if not m_dtype.is_empty() else ("-%d" % m_dmg))
+			_flash_entity_token(_entity_visual_key(target_char), Color(1.0, 0.30, 0.26), 0.24)
+			_pop_callout(target_pos, m_txt, m_color, 1.3 if m_crit else 1.1)
+			if m_crit or m_dmg >= 12:
+				_impact_camera_shake(8.5 if m_crit else 5.5, 0.22)
+				await TabletopPacing.hit_stop(get_tree(), 0.06 if m_crit else 0.04)
+			else:
+				_impact_camera_shake(3.5, 0.14)
+			_update_grid_entities()
+		else:
+			_pop_callout(target_pos, "MISS", Color(0.75, 0.78, 0.82), 0.95)
 	# ---
 
 	# Check if target died
@@ -2623,6 +2845,10 @@ func _execute_monster_spell(monster: Dictionary, target_player_name: String, spe
 	host.counterspell_decisions = spell_reaction_decisions
 	# Use the same captured source and replacement-concentration preparation as HUD casts.
 	await SpellCastReactions._prepare_spell_cast_effects(host)
+	if not TabletopPacing.is_instant():
+		var m_spell_label := "%s — %s" % [str(monster.get("name", "Enemy")), str(spell_data.get("name", "Spell"))]
+		_show_telegraph(monster.get("hex_position", Vector2i.ZERO), m_spell_label, Color(0.78, 0.45, 0.98))
+		await TabletopPacing.beat(get_tree(), 0.22)
 	var result := CombatAction.resolve_spell(caster, target_char, host.spell, false, spell_reaction_decisions, spell_reaction_observers, host.slot_level_used, spell_target_distance, host)
 	result = await SpellCastResults._settle_empowered_spell(host, target_char, result, spell_reaction_decisions)
 	if result.get("success", false):
@@ -2643,11 +2869,29 @@ func _execute_monster_spell(monster: Dictionary, target_player_name: String, spe
 	var resolved_damage := int(result.get("resolved", damage))
 	if result.get("success", false) and (damage > 0 or resolved_damage > 0):
 		if damage > 0:
-			_spawn_floating_text(target_pos, "-%d" % damage, Color(0.8, 0.3, 1.0))
-			_flash_hex(target_pos, Color(0.7, 0.2, 1.0, 0.6))
+			if TabletopPacing.is_instant():
+				_spawn_floating_text(target_pos, "-%d" % damage, Color(0.8, 0.3, 1.0))
+				_flash_hex(target_pos, Color(0.7, 0.2, 1.0, 0.6))
+			else:
+				await TabletopPacing.beat(get_tree(), 0.24)
+				var s_dtype := str(result.get("damage_type", spell_data.get("damage_type", ""))).to_upper()
+				var s_txt := ("-%d %s" % [damage, s_dtype]) if not s_dtype.is_empty() else ("-%d" % damage)
+				_flash_entity_token(_entity_visual_key(target_char), Color(0.82, 0.35, 1.0), 0.24)
+				_pop_callout(target_pos, s_txt, Color(0.88, 0.48, 1.0), 1.15 if damage >= 12 else 1.05)
+				if damage >= 12:
+					_impact_camera_shake(5.5, 0.20)
+					await TabletopPacing.hit_stop(get_tree(), 0.05)
+				else:
+					_impact_camera_shake(3.5, 0.14)
+				_update_grid_entities()
 		if resolved_damage > 0:
 			await _check_concentration_save(target_char, resolved_damage)
 		await _offer_damage_reaction(target_char, monster, resolved_damage)
+	elif not TabletopPacing.is_instant() and result.get("success", false):
+		if bool(result.get("saved", false)):
+			_pop_callout(target_pos, "SAVED!", Color(0.70, 0.88, 1.0), 0.95)
+		elif result.has("hit") and not bool(result.get("hit", true)):
+			_pop_callout(target_pos, "MISS", Color(0.75, 0.78, 0.82), 0.95)
 	if not target_char.is_alive:
 		hud.add_log("[color=red]%s was knocked out by %s's spell![/color]" % [target_char.character_name, monster.get("name", "Monster")])
 	SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
@@ -5962,6 +6206,8 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		# Resolve weapon attack
 		var conjure_minor_elementals_packet := await _conjure_minor_elementals_damage_choice(active_character, clicked_monster)
 		var attack_additional_damage := {"packets": [conjure_minor_elementals_packet]} if not conjure_minor_elementals_packet.is_empty() else {}
+		if not TabletopPacing.is_instant() and _is_melee_weapon(weapon, dist) and hex_grid != null:
+			await hex_grid.animate_lunge(_entity_visual_key(active_character), coord, 0.18)
 		var result := await _resolve_player_weapon_attack(active_character, clicked_monster, weapon, has_advantage, has_disadvantage, attack_reaction_decisions, attack_additional_damage)
 		rogue_steady_aim_armed = false
 		if not bool(result.get("weapon_attack_bonus_settled", false)) and not result.get("hit", false) and active_character.has_feature("rogue_stroke_of_luck") and int(active_character.feature_uses.get("rogue_stroke_of_luck", 0)) > 0:
@@ -5989,15 +6235,32 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 
 		# --- Feedback / juice ---
 		var dmg_dealt: int = int(result.get("damage", 0))
-		if result.get("hit", false) and dmg_dealt > 0:
-			var crit: bool = result.get("crit", false)
-			var dmg_color := Color.GOLD if crit else Color(1.0, 0.4, 0.3)
-			var txt := ("CRIT %d!" % dmg_dealt) if crit else ("-%d" % dmg_dealt)
-			_spawn_floating_text(coord, txt, dmg_color)
-			_shake_camera(9.0 if crit else 5.0)
-			_flash_hex(coord, Color(1.0, 0.3, 0.3, 0.6))
+		if TabletopPacing.is_instant():
+			if result.get("hit", false) and dmg_dealt > 0:
+				var crit: bool = result.get("crit", false)
+				var dmg_color := Color.GOLD if crit else Color(1.0, 0.4, 0.3)
+				var txt := ("CRIT %d!" % dmg_dealt) if crit else ("-%d" % dmg_dealt)
+				_spawn_floating_text(coord, txt, dmg_color)
+				_shake_camera(9.0 if crit else 5.0)
+				_flash_hex(coord, Color(1.0, 0.3, 0.3, 0.6))
+			else:
+				_spawn_floating_text(coord, "Miss", Color(0.7, 0.7, 0.7, 0.9))
 		else:
-			_spawn_floating_text(coord, "Miss", Color(0.7, 0.7, 0.7, 0.9))
+			if result.get("hit", false) and dmg_dealt > 0:
+				var crit: bool = result.get("crit", false)
+				var p_dtype := str(result.get("damage_type", weapon.get("damage_type", ""))).to_upper()
+				var dmg_color := Color(1.0, 0.86, 0.25) if crit else Color(1.0, 0.46, 0.32)
+				var txt := ("CRIT! -%d" % dmg_dealt) if crit else (("-%d %s" % [dmg_dealt, p_dtype]) if not p_dtype.is_empty() else ("-%d" % dmg_dealt))
+				_flash_entity_token(_entity_visual_key(clicked_monster), Color(1.0, 0.35, 0.30), 0.22)
+				_pop_callout(coord, txt, dmg_color, 1.3 if crit else 1.05)
+				if crit or dmg_dealt >= 12:
+					_impact_camera_shake(8.5 if crit else 5.0, 0.20)
+					await TabletopPacing.hit_stop(get_tree(), 0.05 if crit else 0.04)
+				else:
+					_impact_camera_shake(3.5, 0.14)
+				_update_grid_entities()
+			else:
+				_pop_callout(coord, "MISS", Color(0.75, 0.78, 0.82), 0.95)
 		# ---
 
 		# Check if dead
@@ -6041,6 +6304,10 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 				extra_decisions["barbarian_brutal_strike_effects"] = extra_brutal
 			var extra_packet := await _conjure_minor_elementals_damage_choice(active_character, clicked_monster)
 			var extra_additional_damage := {"packets": [extra_packet]} if not extra_packet.is_empty() else {}
+			if not TabletopPacing.is_instant():
+				await TabletopPacing.beat(get_tree(), 0.20)
+				if _is_melee_weapon(weapon, int(weapon.get("attack_distance", 1))) and hex_grid != null:
+					await hex_grid.animate_lunge(_entity_visual_key(active_character), clicked_monster.get("hex_position", coord), 0.18)
 			var extra_result := await _resolve_player_weapon_attack(active_character, clicked_monster, weapon, has_advantage, has_disadvantage, extra_decisions, extra_additional_damage)
 			_remember_attack_action_choice(weapon, str(extra_decisions.get(AttackProfileRules.DECISION_KEY, extra_result.get("attack_profile_damage_type", ""))))
 			await _offer_divine_smite(clicked_monster, weapon, extra_result)
@@ -6053,6 +6320,23 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			await _offer_unarmed_hit_grip(active_character, clicked_monster, weapon, extra_result)
 			await _offer_damage_reaction(clicked_monster, active_character, int(extra_result.get("resolved", extra_result.get("damage", 0))))
 			hud.add_log("[color=cyan]Extra Attack %d: %s[/color]" % [extra_index + 1, extra_result.get("message", "Miss!")], false)
+			if not TabletopPacing.is_instant():
+				var extra_dmg := int(extra_result.get("damage", 0))
+				var extra_pos: Vector2i = clicked_monster.get("hex_position", coord)
+				if extra_result.get("hit", false) and extra_dmg > 0:
+					var extra_crit := bool(extra_result.get("crit", false))
+					var extra_dtype := str(extra_result.get("damage_type", weapon.get("damage_type", ""))).to_upper()
+					var extra_txt := ("CRIT! -%d" % extra_dmg) if extra_crit else (("-%d %s" % [extra_dmg, extra_dtype]) if not extra_dtype.is_empty() else ("-%d" % extra_dmg))
+					_flash_entity_token(_entity_visual_key(clicked_monster), Color(1.0, 0.35, 0.30), 0.22)
+					_pop_callout(extra_pos, extra_txt, Color(1.0, 0.86, 0.25) if extra_crit else Color(1.0, 0.46, 0.32), 1.3 if extra_crit else 1.05)
+					if extra_crit or extra_dmg >= 12:
+						_impact_camera_shake(8.5 if extra_crit else 5.0, 0.20)
+						await TabletopPacing.hit_stop(get_tree(), 0.05 if extra_crit else 0.04)
+					else:
+						_impact_camera_shake(3.5, 0.14)
+					_update_grid_entities()
+				else:
+					_pop_callout(extra_pos, "MISS", Color(0.75, 0.78, 0.82), 0.95)
 			if int(clicked_monster.get("current_hp", 0)) <= 0:
 				clicked_monster["is_alive"] = false
 				hud.add_log("[color=green]%s was defeated![/color]" % clicked_monster["name"])
@@ -6102,6 +6386,9 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		var result := CombatAction.resolve_lay_on_hands(active_character, lay_target, requested, conditions_to_remove)
 		hud.add_log(result.get("message", "Lay on Hands failed."))
 		if result.get("success", false):
+			var healed_amt := int(result.get("healed", 0))
+			if healed_amt > 0:
+				_pop_callout(coord, "+%d HP" % healed_amt, Color(0.35, 0.95, 0.55), 1.1)
 			_spend_action_cost("bonus_action")
 			pending_action_type = ""
 			pending_feature_data = {}
@@ -6670,7 +6957,53 @@ func _area_selection_for_spell(spell_data: Dictionary) -> Dictionary:
 	return SpellCastTargeting._area_selection_for_spell(_spell_cast_context(), spell_data)
 
 
+func _update_hover_tactical_badge(coord: Vector2i) -> void:
+	if hex_grid == null:
+		return
+	if TabletopPacing.is_instant() or active_character == null or not bool(active_combatant.get("is_player", false)) or current_player_idx < 0 or current_player_idx >= player_entities.size() or _battle_ending:
+		hex_grid.clear_hover_badge()
+		return
+	var hovered_monster: Dictionary = {}
+	for m in monster_entities:
+		if m.get("is_alive", false) and m.get("hex_position", Vector2i(-999, -999)) == coord:
+			hovered_monster = m
+			break
+	if hovered_monster.is_empty():
+		hex_grid.clear_hover_badge()
+		return
+	var player_pos: Vector2i = player_entities[current_player_idx].get("hex_position", Vector2i.ZERO)
+	var dist := HexUtils.get_distance(player_pos, coord)
+	var parts: Array[String] = ["AC %d" % int(hovered_monster.get("armor_class", 10))]
+	var warn := false
+	var cover_deg := CoverRules.degree(player_pos, coord, hex_grid)
+	if cover_deg == 1:
+		parts.append("Half Cover")
+	elif cover_deg == 2:
+		parts.append("3/4 Cover")
+		warn = true
+	elif cover_deg >= 3:
+		parts.append("Total Cover")
+		warn = true
+	if pending_action_type == "spell" and not pending_spell_data.is_empty():
+		var spell_range := _spell_target_range(pending_spell_data)
+		if not Targeting.is_in_range(_pending_spell_origin(), coord, spell_range):
+			parts.append("Out of Range")
+			warn = true
+	else:
+		var weapon := DataLoader.get_item(active_character.inventory.get_weapon())
+		var max_range := CombatAction.weapon_range_hexes(weapon) if not weapon.is_empty() else 1
+		if dist > max_range:
+			parts.append("Out of Range")
+			warn = true
+		elif CombatAction.attack_disadvantage_against(active_character, hovered_monster):
+			parts.append("Disadv")
+			warn = true
+	var accent := Color(0.95, 0.55, 0.45) if warn else Color(0.95, 0.85, 0.55)
+	hex_grid.set_hover_badge(coord, " · ".join(parts), accent)
+
+
 func _on_hex_hovered(coord: Vector2i) -> void:
+	_update_hover_tactical_badge(coord)
 	# --- Move-path preview (P1 readability) ---
 	# When no offensive action is pending, show the route to the hovered
 	# reachable hex so the player commits with eyes open (no blind teleport).
@@ -9496,6 +9829,15 @@ func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: 
 			entity_dict["hex_position"] = from_hex
 			return zone_entry_results
 		if actual_hex == to_hex: _apply_grip_drag(drag, from_hex)
+		if not TabletopPacing.is_instant() and actual_hex != from_hex and hex_grid != null:
+			var move_key := _entity_visual_key(entity_dict if is_entity_monster else entity)
+			var anim_path: Array = [from_hex, actual_hex]
+			if is_entity_monster and HexUtils.get_distance(from_hex, actual_hex) > 1:
+				var expanded := _enemy_path(from_hex, actual_hex, entity_dict)
+				if expanded.size() >= 2:
+					anim_path = expanded
+			_update_grid_entities()
+			await hex_grid.animate_token_path(move_key, anim_path, 0.11, cam)
 		_publish_source_range_events()
 		var fall_origin: Vector2i = path[0] if jumping else from_hex
 		if not airborne and actual_hex != from_hex and await _apply_room_fall_damage(entity, fall_origin, actual_hex, mode):

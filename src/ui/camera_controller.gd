@@ -14,6 +14,14 @@ var target_position: Vector2
 var _cached_shell: VttShell
 var _cached_shell_parent: Node
 var _shell_looked_up := false
+var _pan_active := false
+var _pan_start := Vector2.ZERO
+var _pan_target := Vector2.ZERO
+var _pan_elapsed := 0.0
+var _pan_duration := 0.0
+var _shake_time_left := 0.0
+var _shake_duration := 0.0
+var _shake_intensity := 0.0
 
 func _ready() -> void:
 	target_position = position
@@ -32,6 +40,16 @@ func _get_vtt_shell() -> VttShell:
 	return _cached_shell
 
 func _process(delta: float) -> void:
+	if _shake_time_left > 0.0:
+		_shake_time_left = maxf(_shake_time_left - delta, 0.0)
+		if _shake_time_left <= 0.0 or _shake_duration <= 0.0:
+			_shake_intensity = 0.0
+			_shake_duration = 0.0
+			offset = Vector2.ZERO
+		else:
+			var decay := _shake_time_left / _shake_duration
+			var amp := _shake_intensity * decay
+			offset = Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
 	if _is_dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_is_dragging = false
 	if ModalSurface.blocks_world():
@@ -52,10 +70,23 @@ func _process(delta: float) -> void:
 		input_dir.x += 1
 	
 	if input_dir != Vector2.ZERO:
+		if _pan_active:
+			_pan_active = false
+			target_position = position
 		target_position += input_dir.normalized() * pan_speed * delta / zoom.x
 	
-	# Smooth follow target position
-	position = position.lerp(target_position, 0.15)
+	if _pan_active:
+		_pan_elapsed += delta
+		var t := clampf(_pan_elapsed / _pan_duration, 0.0, 1.0)
+		var eased := 1.0 - pow(1.0 - t, 3.0)
+		position = _pan_start.lerp(_pan_target, eased)
+		if t >= 1.0:
+			_pan_active = false
+			position = _pan_target
+			target_position = _pan_target
+	else:
+		# Smooth follow target position
+		position = position.lerp(target_position, 0.15)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if ModalSurface.blocks_world():
@@ -68,6 +99,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_MIDDLE or mb.button_index == MOUSE_BUTTON_RIGHT:
 			if mb.pressed:
+				if _pan_active:
+					_pan_active = false
+					target_position = position
 				_drag_start_pos = get_local_mouse_position()
 				_is_dragging = true
 			else:
@@ -82,9 +116,42 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	elif event is InputEventMouseMotion and _is_dragging:
 		var motion := event as InputEventMouseMotion
+		if _pan_active:
+			_pan_active = false
+			target_position = position
 		# Offset target position by drag delta
 		target_position -= motion.relative / zoom.x
 
 func center_on(pos: Vector2) -> void:
+	_pan_active = false
 	target_position = pos
 	position = pos
+
+func pan_to(target_pos: Vector2, duration: float = 0.28) -> void:
+	target_position = target_pos
+	if TabletopPacing.is_instant() or duration <= 0.0:
+		_pan_active = false
+		position = target_pos
+		return
+	var scaled_dur := duration * TabletopPacing.pace_scale()
+	if scaled_dur <= 0.0:
+		_pan_active = false
+		position = target_pos
+		return
+	_pan_active = true
+	_pan_start = position
+	_pan_target = target_pos
+	_pan_elapsed = 0.0
+	_pan_duration = scaled_dur
+
+func shake(intensity: float = 4.0, duration: float = 0.18) -> void:
+	if TabletopPacing.is_instant() or intensity <= 0.0 or duration <= 0.0:
+		return
+	if Settings != null and not Settings.screen_shake:
+		return
+	var scaled_dur := duration * TabletopPacing.pace_scale()
+	if scaled_dur <= 0.0:
+		return
+	_shake_intensity = maxf(_shake_intensity, intensity)
+	_shake_duration = maxf(_shake_duration, scaled_dur)
+	_shake_time_left = maxf(_shake_time_left, scaled_dur)

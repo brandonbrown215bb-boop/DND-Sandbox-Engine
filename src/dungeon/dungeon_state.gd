@@ -5,6 +5,7 @@ extends Node2D
 
 @onready var hex_grid: HexGrid = $HexGrid
 @onready var hud: DungeonHUD = $DungeonHUD
+@onready var camera: Camera2D = get_node_or_null("Camera2D")
 @onready var event_dialog_scene := preload("res://scenes/ui/event_dialog.tscn")
 
 var dungeon_id: String = ""
@@ -18,6 +19,11 @@ var local_rooms: Dictionary = {}
 var local_room_id: String = ""
 var local_view: LocalRoomView
 var exit_button: Button
+var _is_animating_move: bool = false
+
+
+func _exit_tree() -> void:
+	_is_animating_move = false
 
 
 func _ready() -> void:
@@ -35,7 +41,7 @@ func _ready() -> void:
 	exit_button = Button.new()
 	exit_button.text = "Leave dungeon"
 	exit_button.pressed.connect(func():
-		if party_position == Vector2i.ZERO and local_view == null:
+		if not _is_animating_move and party_position == Vector2i.ZERO and local_view == null:
 			_save_dungeon_state_to_manager()
 			GameManager.exit_dungeon())
 	hud.btn_rest.get_parent().add_child(exit_button)
@@ -174,8 +180,23 @@ func _build_tactical_rooms_grid() -> void:
 		hex_grid.add_tile(tile)
 
 
+func _update_party_token() -> void:
+	if hex_grid == null or local_view != null:
+		return
+	hex_grid.clear_entities()
+	var p_data := PlayerManager.get_active_player()
+	hex_grid.add_entity({
+		"id": "party",
+		"hex_position": party_position,
+		"color": p_data.get("color", Color(0.35, 0.72, 0.98)),
+		"is_player": true,
+		"player_index": PlayerManager.active_player_index,
+	})
+
+
 func _highlight_accessible_rooms() -> void:
 	hex_grid.clear_highlights()
+	_update_party_token()
 	
 	# Can move to any adjacent room that is already generated
 	var neighbors := HexUtils.get_neighbors(party_position)
@@ -197,6 +218,8 @@ func _highlight_accessible_rooms() -> void:
 
 
 func _on_room_clicked(coord: Vector2i) -> void:
+	if _is_animating_move:
+		return
 	if local_view != null:
 		local_view.click(coord)
 		return
@@ -228,9 +251,14 @@ func _on_room_clicked(coord: Vector2i) -> void:
 		var transfer := ContainmentRules.transfer_party(source, destination, PartyManager.get_active_characters())
 		if not transfer.success: hud.add_log(transfer.message); return
 		local_rooms[target_id] = destination
+	var from_coord := party_position
+	var room: Room = rooms[coord]
+	if not TabletopPacing.is_instant():
+		_animate_and_enter_room(from_coord, coord, room)
+		return
+
 	# Move party position
 	party_position = coord
-	var room: Room = rooms[coord]
 	room.is_visited = true
 
 	hud.add_log("Moved to room %s (%s)" % [coord, room.type])
@@ -240,6 +268,48 @@ func _on_room_clicked(coord: Vector2i) -> void:
 
 	GameManager.advance_campaign_time(60)
 	# Resolve Room encounter
+	_resolve_room_encounter(room)
+
+
+func _animate_and_enter_room(from_coord: Vector2i, coord: Vector2i, room: Room) -> void:
+	_is_animating_move = true
+	hex_grid.clear_highlights()
+	await hex_grid.animate_token_path("party", [from_coord, coord], 0.12, camera)
+	if not is_inside_tree():
+		_is_animating_move = false
+		return
+
+	party_position = coord
+	room.is_visited = true
+	hud.add_log("Moved to room %s (%s)" % [coord, room.type])
+	_highlight_accessible_rooms()
+	GameManager.advance_campaign_time(60)
+
+	var dest_pos := hex_grid.map_to_local(coord)
+	var needs_beat := false
+	if room.positioned_trap or dungeon_data.get("tactical_rooms", {}).has(str(room.id)):
+		TabletopPacing.spawn_floating_callout(hex_grid, dest_pos, "Entering Room", Color(0.95, 0.85, 0.55))
+		needs_beat = true
+	elif not room.is_cleared:
+		match room.type:
+			Room.RoomType.COMBAT:
+				TabletopPacing.spawn_floating_callout(hex_grid, dest_pos, "Encounter!", Color(1.0, 0.45, 0.35))
+				needs_beat = true
+			Room.RoomType.BOSS:
+				TabletopPacing.spawn_floating_callout(hex_grid, dest_pos, "Boss Chamber!", Color(0.90, 0.55, 1.0))
+				needs_beat = true
+			Room.RoomType.TRAP:
+				TabletopPacing.spawn_floating_callout(hex_grid, dest_pos, "Event!", Color(1.0, 0.78, 0.32))
+				needs_beat = true
+			Room.RoomType.LOOT:
+				TabletopPacing.spawn_floating_callout(hex_grid, dest_pos, "Treasure!", Color(0.95, 0.85, 0.40))
+				needs_beat = true
+
+	if needs_beat:
+		await TabletopPacing.beat(get_tree(), 0.20)
+	_is_animating_move = false
+	if not is_inside_tree():
+		return
 	_resolve_room_encounter(room)
 
 
@@ -450,6 +520,8 @@ func _log(text: String) -> void:
 ## --- System-row handlers (mirror OverworldState) ---
 
 func _on_rest_pressed() -> void:
+	if _is_animating_move:
+		return
 	if local_view != null:
 		hud.add_log("Return to the entrance before resting.")
 		return
@@ -465,7 +537,7 @@ func _on_rest_pressed() -> void:
 
 
 func _execute_rest_command(command: PlayerCommand) -> void:
-	if command == null or not command.is_valid():
+	if command == null or not command.is_valid() or _is_animating_move:
 		return
 	if local_view != null:
 		hud.add_log("Return to the entrance before resting.")
@@ -487,6 +559,9 @@ func _execute_rest_command(command: PlayerCommand) -> void:
 			return
 		hud.add_log("[color=cyan]The party takes a Short Rest (1 hour). Short-rest features recovered.[/color]")
 		hud.update_hud()
+		TabletopPacing.play_rest_vignette(self, "Short Rest")
+		if hex_grid != null:
+			TabletopPacing.spawn_floating_callout(hex_grid, hex_grid.map_to_local(party_position), "+HP / Short Rest", Color(0.55, 0.90, 1.0))
 		return
 	var long_res := RestRules.complete_long_rest(
 		PartyManager.get_active_characters(),
@@ -497,6 +572,9 @@ func _execute_rest_command(command: PlayerCommand) -> void:
 		return
 	hud.add_log("[color=green]The party makes camp and rests. HP, spell slots, and feature uses restored.[/color]")
 	hud.update_hud()
+	TabletopPacing.play_rest_vignette(self, "Long Rest")
+	if hex_grid != null:
+		TabletopPacing.spawn_floating_callout(hex_grid, hex_grid.map_to_local(party_position), "+HP / Restored", Color(0.55, 0.95, 0.65))
 
 func _on_save_pressed() -> void:
 	if not GameManager.game_in_progress:

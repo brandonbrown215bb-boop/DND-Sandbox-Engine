@@ -248,6 +248,7 @@ func _ready() -> void:
 	_run_group("combat", func(): Cxm70Checks.run(_assert))
 	_run_group("ui", func(): UiDataDrivenChecks.run(_assert))
 	_run_group("ui", func(): PlaytestRegressionChecks.run(_assert))
+	_run_group("ui", func(): TabletopPacingChecks.run(_assert))
 	_run_group("world", func(): RouteDefeatEventChecks.run(_assert))
 	_run_group("world", func(): Cxm71SeatRouteChecks.run(_assert))
 	_run_group("classes", func(): Step30Checks.run(_assert))

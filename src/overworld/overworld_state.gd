@@ -16,6 +16,7 @@ var remaining_speed: float = 0.0
 var has_moved_this_turn: bool = false
 var has_resolved_tile: bool = false
 var companion_roster_open: bool = false
+var _is_animating_move: bool = false
 
 # Pathfinding visual highlights
 var reachable_hexes: Dictionary = {}
@@ -73,12 +74,17 @@ func _ready() -> void:
 		GameManager.is_loading_save = false
 
 
+func _exit_tree() -> void:
+	_is_animating_move = false
+
+
 func _update_grid_entities() -> void:
 	hex_grid.clear_entities()
 	var player_count := PlayerManager.get_player_count()
 	for i in player_count:
 		var p_data := PlayerManager.get_player(i)
 		hex_grid.add_entity({
+			"id": "party",
 			"hex_position": p_data.get("hex_position", Vector2i.ZERO),
 			"color": p_data.get("color", Color.WHITE),
 			"is_player": true,
@@ -148,7 +154,7 @@ func _recalculate_reachable() -> void:
 
 
 func _on_hex_clicked(coord: Vector2i) -> void:
-	if companion_roster_open:
+	if companion_roster_open or _is_animating_move:
 		return
 	var command := PlayerCommand.move(coord)
 	if command == null:
@@ -157,7 +163,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 
 
 func _execute_move_command(command: PlayerCommand) -> void:
-	if companion_roster_open:
+	if companion_roster_open or _is_animating_move:
 		return
 	var coord := command.target_hex()
 	if coord not in reachable_hexes or coord == PartyManager.get_exploration_position():
@@ -172,6 +178,15 @@ func _execute_move_command(command: PlayerCommand) -> void:
 	remaining_speed -= cost
 	has_moved_this_turn = true
 
+	if not TabletopPacing.is_instant() and path.size() >= 2:
+		_animate_and_finish_move(coord, path, cost)
+		return
+
+	_commit_move_state(coord, path, cost)
+	_resolve_destination_tile(coord)
+
+
+func _commit_move_state(coord: Vector2i, path: Array[Vector2i], cost: float) -> void:
 	# Update player position
 	PartyManager.move_exploration_party(coord)
 	_update_grid_entities()
@@ -201,12 +216,89 @@ func _execute_move_command(command: PlayerCommand) -> void:
 	# Update HUD
 	hud.update_hud()
 
-	# Resolve destination tile
-	_resolve_destination_tile(coord)
+
+func _party_vision_radius() -> int:
+	var best := FogOfWar.DEFAULT_VISION_RADIUS
+	var player_count := PlayerManager.get_player_count()
+	for i in player_count:
+		var char_data: Character = PlayerManager.get_player(i).get("character")
+		if char_data == null:
+			continue
+		var vision_radius := FogOfWar.DEFAULT_VISION_RADIUS
+		if SpellEffects.has_spell(char_data, "darkvision"):
+			vision_radius = 30
+		if char_data.inventory != null:
+			for light_record in char_data.inventory.owned_instances():
+				vision_radius = maxi(vision_radius, LightSourceRules.dim_radius_hexes(light_record, char_data))
+		if (char_data.darkvision or char_data.darkvision_feet > 0) and not SpellEffects.has_spell(char_data, "darkvision"):
+			vision_radius += 1
+		if char_data.has_condition("fairy_luck"):
+			vision_radius += 1
+		best = maxi(best, vision_radius)
+	return best
+
+
+func _animate_and_finish_move(coord: Vector2i, path: Array[Vector2i], cost: float) -> void:
+	_is_animating_move = true
+	current_hovered_path.clear()
+	hex_grid.clear_highlights()
+
+	var vision_radius := _party_vision_radius()
+	var on_step := func(step_hex: Vector2i) -> void:
+		if is_instance_valid(hex_grid):
+			hex_grid.reveal_radius(step_hex, vision_radius)
+
+	await hex_grid.animate_token_path("party", path, 0.13, camera, on_step)
+	if not is_inside_tree():
+		_is_animating_move = false
+		return
+
+	_commit_move_state(coord, path, cost)
+
+	var tile := hex_grid.get_tile(coord)
+	if tile == null:
+		_is_animating_move = false
+		return
+
+	var dest_pos := hex_grid.map_to_local(coord)
+	if tile.terrain == HexTile.TerrainType.DUNGEON_ENTRANCE:
+		var dungeon_label := tile.location_name if not tile.location_name.is_empty() else "Dungeon"
+		TabletopPacing.spawn_floating_callout(hex_grid, dest_pos, dungeon_label, Color(0.85, 0.65, 1.0))
+		await TabletopPacing.beat(get_tree(), 0.22)
+		_is_animating_move = false
+		if not is_inside_tree():
+			return
+		_resolve_destination_tile(coord)
+		return
+
+	if tile.terrain == HexTile.TerrainType.TOWN:
+		var town_label := tile.location_name if not tile.location_name.is_empty() else "Town"
+		TabletopPacing.spawn_floating_callout(hex_grid, dest_pos, town_label, Color(0.95, 0.85, 0.45))
+		await TabletopPacing.beat(get_tree(), 0.22)
+		_is_animating_move = false
+		if not is_inside_tree():
+			return
+		_resolve_destination_tile(coord)
+		return
+
+	var event := EventSystem.trigger_event_for_tile(tile)
+	if not event.is_empty():
+		var event_label := tile.location_name if not tile.location_name.is_empty() else "Encounter!"
+		TabletopPacing.spawn_floating_callout(hex_grid, dest_pos, event_label, Color(1.0, 0.78, 0.32))
+		await TabletopPacing.beat(get_tree(), 0.22)
+		_is_animating_move = false
+		if not is_inside_tree():
+			return
+		_trigger_event_ui(event)
+		return
+
+	_is_animating_move = false
+	has_resolved_tile = true
+	_recalculate_reachable()
 
 
 func _on_hex_hovered(coord: Vector2i) -> void:
-	if companion_roster_open:
+	if companion_roster_open or _is_animating_move:
 		return
 	# Clear previous path drawing
 	current_hovered_path.clear()
@@ -405,7 +497,7 @@ func _update_town_services() -> void:
 
 
 func _on_town_service_pressed(index: int) -> void:
-	if companion_roster_open or is_instance_valid(GameManager.active_event_dialog):
+	if companion_roster_open or _is_animating_move or is_instance_valid(GameManager.active_event_dialog):
 		return
 	var tile := hex_grid.get_tile(PartyManager.get_exploration_position())
 	if tile == null or tile.terrain != HexTile.TerrainType.TOWN:
@@ -433,7 +525,7 @@ func _trigger_shop_ui(town_name: String, offer: Dictionary = {}) -> void:
 
 
 func _on_end_turn_pressed() -> void:
-	if companion_roster_open:
+	if companion_roster_open or _is_animating_move:
 		return
 	var command := PlayerCommand.simple("end_turn")
 	if command == null:
@@ -442,7 +534,7 @@ func _on_end_turn_pressed() -> void:
 
 
 func _execute_end_turn_command(_command: PlayerCommand) -> void:
-	if companion_roster_open:
+	if companion_roster_open or _is_animating_move:
 		return
 	# Clear active player path/reach highlights
 	hex_grid.clear_highlights()
@@ -470,7 +562,7 @@ func report_animal_messenger_notifications(notifications: Array[Dictionary]) -> 
 ## A Stealth check (best stealthy party member) vs a DC scaled by party size
 ## determines if the night passes safely. Failing means a surprise encounter.
 func _on_rest_pressed() -> void:
-	if companion_roster_open or RestRules.is_rest_window_open():
+	if companion_roster_open or _is_animating_move or RestRules.is_rest_window_open():
 		return
 	RestRules.open_rest_choice_dialog(hud, func(chosen_rest_type: String) -> void:
 		if chosen_rest_type.is_empty():
@@ -482,7 +574,7 @@ func _on_rest_pressed() -> void:
 
 
 func _execute_rest_command(command: PlayerCommand) -> void:
-	if command == null or not command.is_valid() or companion_roster_open:
+	if command == null or not command.is_valid() or companion_roster_open or _is_animating_move:
 		return
 	if command.rest_type() == "short_rest":
 		var party := _get_party_characters()
@@ -504,6 +596,9 @@ func _execute_rest_command(command: PlayerCommand) -> void:
 		hud.add_log("[color=cyan]The party takes a Short Rest (1 hour). Short-rest features recovered.[/color]")
 		hud.update_hud()
 		_recalculate_reachable()
+		TabletopPacing.play_rest_vignette(self, "Rested")
+		if hex_grid != null:
+			TabletopPacing.spawn_floating_callout(hex_grid, hex_grid.map_to_local(PartyManager.get_exploration_position()), "+HP / Restored", Color(0.55, 0.95, 0.65))
 		return
 	var long_res := RestRules.complete_long_rest(
 		_get_party_characters(),
@@ -517,6 +612,9 @@ func _execute_rest_command(command: PlayerCommand) -> void:
 	hud.add_log("[color=green]The party makes camp and rests. HP, spell slots, and feature uses restored.[/color]")
 	hud.update_hud()
 	_recalculate_reachable()
+	TabletopPacing.play_rest_vignette(self, "Rested")
+	if hex_grid != null:
+		TabletopPacing.spawn_floating_callout(hex_grid, hex_grid.map_to_local(PartyManager.get_exploration_position()), "+HP / Restored", Color(0.55, 0.95, 0.65))
 
 	# Ambush check: the most stealthy party member tries to keep the camp quiet.
 	var dc := _compute_ambush_dc()
