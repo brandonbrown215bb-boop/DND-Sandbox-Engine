@@ -3181,10 +3181,37 @@
       "warlock",
       "wizard"
     ],
-    "hp_threshold": 150,
-    "above_threshold_effect": "speed_zero_until_caster_next_turn",
-    "repeat_save_ability": "CON",
-    "half_on_save": false
+    "execution": "shared",
+    "duration_seconds": -1,
+    "repeat_save": "CON",
+    "steps": [
+      {
+        "id": "word",
+        "type": "effect",
+        "effects": [
+          {
+            "type": "grant_condition",
+            "condition": "stunned",
+            "when": {
+              "fact": "target.current_hp",
+              "lte": 150
+            }
+          },
+          {
+            "type": "grant_condition",
+            "condition": "speed_zero",
+            "when": {
+              "fact": "target.current_hp",
+              "gt": 150
+            },
+            "expiry": {
+              "boundary": "caster_turn_start",
+              "turns": 1
+            }
+          }
+        ]
+      }
+    ]
   },
   {
     "id": "prismatic_spray",

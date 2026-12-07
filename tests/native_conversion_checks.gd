@@ -13,7 +13,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"detect_evil_and_good", "detect_poison_and_disease", "protection_from_poison", "resistance",
 	"charm_monster", "animal_friendship",
 	"blight", "mass_cure_wounds", "protection_from_energy", "protection_from_evil_and_good",
-	"beacon_of_hope", "enhance_ability"]
+	"beacon_of_hope", "enhance_ability",
+	"misty_step", "aid", "power_word_stun"]
 
 
 static func run(check: Callable) -> void:

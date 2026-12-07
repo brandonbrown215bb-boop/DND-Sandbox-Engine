@@ -62,7 +62,8 @@ static func saved_state_error(dto: Dictionary) -> String:
 		if record.has("end_aftermath") and (record["end_aftermath"] != DataLoader.get_spell(spell_id).get("end_aftermath", null) or not SourceEndAftermathRules.validate(record["end_aftermath"]).is_empty()):
 			return "invalid saved spell end aftermath"
 		var remaining: Variant = record.get("remaining_seconds", null)
-		var indefinite_power_word_stun := str(record.get("spell_id", "")) == "power_word_stun" and (remaining is int or remaining is float) and float(remaining) == -1.0
+		# Legacy native Power Word Stun records, or a spell that lasts until its repeat save.
+		var indefinite_power_word_stun := (str(record.get("spell_id", "")) == "power_word_stun" or int(DataLoader.get_spell(spell_id).get("duration_seconds", 0)) == -1) and (remaining is int or remaining is float) and float(remaining) == -1.0
 		# until_dispelled only appears with the paid slot whose tier lasts until dispelled.
 		if record.has("until_dispelled") and (not record["until_dispelled"] is bool or not bool(record["until_dispelled"]) or not (remaining is int or remaining is float) or float(remaining) != -1.0):
 			return "invalid saved until-dispelled duration"

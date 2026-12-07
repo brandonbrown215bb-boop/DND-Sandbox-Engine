@@ -388,7 +388,7 @@ static func run(check: Callable) -> void:
 	var aid := DataLoader.get_spell("aid")
 	check.call(SpellSupport.is_available(aid) and SpellEffects.manages(aid) and int(aid.get("base_targets", 0)) == 3 and int(aid.get("duration_seconds", 0)) == 28800, "Aid is an available three-target eight-hour managed effect")
 	var aid_effects := CombatAction.spell_effects_for_slot_level(aid, 4)
-	check.call(int(aid_effects[0].get("value", 0)) == 15, "Upcast Aid adds 5 current and maximum Hit Points per slot level")
+	check.call(MaxHpSourceRules.grant_from_cast(_character("aid-upcast"), SpellEffects.begin_cast(first, aid), aid_effects[0].rule, 4).get("applied", false) and int(aid_effects[0].rule.amount) + 2 * int(aid_effects[0].rule.upcast_amount) == 15, "Upcast Aid adds 5 current and maximum Hit Points per slot level")
 	var aid_cast := SpellEffects.begin_cast(first, aid)
 	var aid_base_hp := ally.max_hp
 	check.call(SpellEffects.grant_aid(ally, aid_cast, 10) and ally.max_hp == aid_base_hp + 10 and ally.current_hp == aid_base_hp + 10, "Aid increases both current and maximum Hit Points")

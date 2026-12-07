@@ -68,14 +68,19 @@
     "base_targets": 3,
     "effects": [
       {
-        "type": "aid_hp_bonus",
-        "value": 5
+        "type": "max_hp_source",
+        "rule": {
+          "id": "aid",
+          "kind": "increase",
+          "amount": 5,
+          "raise_current": true,
+          "combine": "highest",
+          "upcast_amount": 5,
+          "base_slot_level": 2
+        }
       }
     ],
-    "upcast": {
-      "hit_points_per_level": 5,
-      "starting_level": 2
-    }
+    "execution": "shared"
   },
   {
     "id": "alarm",

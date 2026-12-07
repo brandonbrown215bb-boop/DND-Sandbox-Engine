@@ -804,7 +804,7 @@ func _test_data_loader() -> void:
 	var finger_of_death: Dictionary = DataLoader.get_spell("finger_of_death")
 	_assert(finger_of_death.get("rules_source", "") == "SRD5.2.1" and finger_of_death.get("zombie_on_humanoid_kill", false) and not SpellSupport.is_available(finger_of_death), "Finger of Death records its Humanoid-to-Zombie effect and stays gated until created-creature behavior exists")
 	var power_word_stun: Dictionary = DataLoader.get_spell("power_word_stun")
-	_assert(power_word_stun.get("rules_source", "") == "SRD5.2.1" and power_word_stun.get("hp_threshold", 0) == 150 and power_word_stun.get("repeat_save_ability", "") == "CON" and power_word_stun.get("requires_target_sight", false) and SpellSupport.is_available(power_word_stun), "Power Word Stun records its sight, HP threshold and repeat save and is available")
+	_assert(power_word_stun.get("rules_source", "") == "SRD5.2.1" and power_word_stun.get("steps", [{}])[0].get("effects", [{}])[0].get("when", {}).get("lte", 0) == 150 and power_word_stun.get("repeat_save", "") == "CON" and power_word_stun.get("requires_target_sight", false) and SpellSupport.is_available(power_word_stun), "Power Word Stun records its sight, HP threshold and repeat save and is available")
 	var circle_of_death: Dictionary = DataLoader.get_spell("circle_of_death")
 	_assert(circle_of_death.get("area_radius", 0) == 12 and circle_of_death.get("material_component_cost", 0) == 500 and circle_of_death.get("material_component_item_id", "") == "black_pearl_powder_500gp" and not circle_of_death.get("material_component_consumed", false) and SpellSupport.is_available(circle_of_death), "Circle of Death requires its 500 GP black-pearl component without consuming it")
 	var thunderwave_spell: Dictionary = DataLoader.get_spell("thunderwave")
@@ -1952,7 +1952,7 @@ func _test_spellcasting() -> void:
 	stunned_target["current_hp"] = 150
 	stunned_target["saving_throw_bonuses"] = {"CON": 1000}
 	var stun_result := CombatAction.resolve_spell(stun_caster, stunned_target, power_word_stun, false, {}, [], 8, 60)
-	_assert(stun_result.get("success", false) and not stun_result.has("saved") and CombatAction.has_condition(stunned_target, "stunned") and FighterRules.monster_speed(stunned_target) > 0, "Power Word Stun applies Stunned at 150 HP without an initial save while preserving Speed under SRD 5.2.1")
+	_assert(stun_result.get("success", false) and not bool(stun_result.get("saved", false)) and CombatAction.has_condition(stunned_target, "stunned") and FighterRules.monster_speed(stunned_target) > 0, "Power Word Stun applies Stunned at 150 HP without an initial save while preserving Speed under SRD 5.2.1")
 	var stun_source := str(stun_result.get("effect_cast", {}).get("source_id", ""))
 	SpellEffects.tick_boundary([stunned_target], SpellEffects.caster_id(stun_caster), "end")
 	CombatAction.tick_condition_sources(stunned_target)

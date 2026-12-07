@@ -18,7 +18,7 @@ static func condition_expiry_error(expiry) -> String:
 	if not _integer(expiry["turns"], 1, 10): return "Condition expiry turns must be an integer from 1 to 10."
 	return ""
 
-const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "reaction_move", "end_spells", "ordinary_action", "stabilize", "corpse_action", "grant_ward", "full_heal"]
+const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "reaction_move", "end_spells", "ordinary_action", "stabilize", "corpse_action", "grant_ward", "full_heal", "teleport"]
 const STEP_FIELDS := ["id", "type", "gate", "gate_step", "target", "shape", "radius", "size", "attack_type", "damage", "damage_type", "damage_components", "component_id", "scaling", "upcast", "save", "half_on_save", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "effects", "incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"]
 const STEP_TYPES := ["attack", "save", "damage", "effect"]
 const STEP_GATES := ["always", "hit", "miss", "failed_save", "successful_save"]
@@ -255,6 +255,11 @@ static func _validate_single_effect(effect: Variant) -> String:
 		allowed.append("ward")
 		if str(effect.get("ward", "")) not in ["death_ward", "sanctuary", "heroism", "magic_weapon"]:
 			return "grant_ward must be death_ward, sanctuary, heroism or magic_weapon."
+	elif kind == "teleport":
+		# Self teleport (Misty Step): resolved by SpellCastMovement before effects apply.
+		allowed.append_array(["distance", "requires_sight"])
+		var teleport_error := TravelPlacementRules.spell_error({"effects": [effect]})
+		if not teleport_error.is_empty(): return teleport_error
 	elif kind == "full_heal":
 		allowed.append_array(["remove_conditions", "allow_stand_reaction"])
 		if effect.has("remove_conditions"):
@@ -652,8 +657,9 @@ static func content_error(spell: Dictionary) -> String:
 	if spell.has("utility_effect"):
 		var util_err := utility_effect_error(spell["utility_effect"])
 		if not util_err.is_empty(): return util_err
-	if spell.has("duration_seconds") and not _integer(spell["duration_seconds"], 1, 8640000):
-		return "Shared duration_seconds must be 1-8640000."
+	# -1: lasts until its repeat save ends it (Power Word Stun).
+	if spell.has("duration_seconds") and not _integer(spell["duration_seconds"], 1, 8640000) and not (spell.has("repeat_save") and _integer(spell["duration_seconds"], -1, -1)):
+		return "Shared duration_seconds must be 1-8640000, or -1 with a repeat save."
 	var retarget_rule_error := retarget_error(spell)
 	if not retarget_rule_error.is_empty(): return retarget_rule_error
 	var granted_rule_error := SpellGrantedActions.rule_error(spell)
@@ -778,6 +784,11 @@ static func content_error(spell: Dictionary) -> String:
 		return "Shared area geometry requires one area/cone selector."
 	if spell.get("target", "single") in ["area", "cone"] and not has_effect(spell, "area_selection"):
 		return "Shared area spells require an area_selection effect."
+	# Ordered steps can grant the timed condition too (Power Word Stun's HP branch).
+	for step in spell.get("steps", []):
+		if step is Dictionary and step.get("effects", []) is Array:
+			for step_effect in step.get("effects", []):
+				if step_effect is Dictionary and str(step_effect.get("type", "")) in ["grant_condition", "grant_source_benefits", "max_hp_source", "grant_ward"]: timed = true
 	if timed and not spell.has("duration_seconds"): return "Condition grants require duration_seconds."
 	# A granted_action or timed utility_effect spell may concentrate to maintain its ongoing utility.
 	var timed_utility := spell.has("utility_effect") and spell.has("duration_seconds")
