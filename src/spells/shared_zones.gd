@@ -11,9 +11,9 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels", "movement_cost_multiplier", "outlasts_spell", "caster_bonus_disengage", "attack_rider",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels", "movement_cost_multiplier", "outlasts_spell", "caster_bonus_disengage", "attack_rider", "caster_near",
 ]
-const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side", "heal", "at_zero_hp"]
+const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side", "heal", "at_zero_hp", "affects", "heal_adds_ability_mod"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
 const OBSCUREMENT_KINDS := ["fog", "magical_darkness"]
 const ROOM_HAZARD_KEYS := ["on", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_duration", "condition_uses_source", "trigger_limit", "once_per_turn"]
@@ -180,9 +180,11 @@ static func zone_error(spell: Dictionary) -> String:
 		if trigger.has("condition") and (_conditions(trigger).is_empty() or _conditions(trigger).any(func(c): return c not in SharedSpell.CONDITIONS) or not trigger.has("save") or str(trigger.get("condition_lasts", "")) not in LASTS): return "zone trigger condition (one or a list) needs a save and condition_lasts while_inside, turn_end or persistent."
 		if trigger.has("push") and (not trigger.has("save") or not SharedSpell._integer(trigger.push, 1, 24)): return "zone trigger push needs a save and 1..24 hexes."
 		if trigger.has("near") and not SharedSpell._integer(trigger.near, 1, 12): return "zone trigger near must be 1..12 hexes."
-		if trigger.has("upcast") and (not trigger.has("damage") or not trigger.upcast is Dictionary or not SharedSpell._dice_formula(str(trigger.upcast.get("damage_per_level", "")))): return "zone trigger upcast needs damage and a damage_per_level die."
+		if trigger.has("upcast") and (not (trigger.has("damage") or trigger.has("heal")) or not trigger.upcast is Dictionary or not SharedSpell._dice_formula(str(trigger.upcast.get("damage_per_level", "")))): return "zone trigger upcast needs damage and a damage_per_level die."
 		if trigger.has("locks_shape_shift") and (not trigger.locks_shape_shift is bool or not trigger.has("save")): return "zone trigger locks_shape_shift is a boolean that needs a save."
-		if trigger.has("heal") and (not SharedSpell._integer(trigger.heal, 1, 100) or trigger.has("save") or trigger.has("damage")): return "zone trigger heal is 1..100 Hit Points, with no save or damage."
+		if trigger.has("heal") and (not (SharedSpell._integer(trigger.heal, 1, 100) or (trigger.heal is String and SharedSpell._dice_formula(trigger.heal))) or trigger.has("save") or trigger.has("damage")): return "zone trigger heal is 1..100 Hit Points or a dice formula, with no save or damage."
+		if trigger.has("heal_adds_ability_mod") and (not trigger.heal_adds_ability_mod is bool or not trigger.has("heal")): return "zone trigger heal_adds_ability_mod is a boolean that needs heal."
+		if trigger.has("affects") and str(trigger.affects) not in ["allies", "enemies"]: return "zone trigger affects must be allies or enemies."
 		if trigger.has("at_zero_hp") and (not trigger.at_zero_hp is bool or not trigger.has("heal")): return "zone trigger at_zero_hp is a boolean that needs heal."
 		if not (trigger.has("damage") or trigger.has("condition") or trigger.has("push") or trigger.has("heal")): return "zone triggers need damage, a condition, a push or heal."
 	if z.has("side_hazard"):
@@ -191,6 +193,10 @@ static func zone_error(spell: Dictionary) -> String:
 		if not side is Dictionary or side.keys().any(func(k): return str(k) not in ["distance", "faces"]) or not SharedSpell._integer(side.get("distance"), 1, 6) or str(side.get("faces", "")) not in ["away_from_caster", "toward_caster"]: return "zone side_hazard needs a distance of 1..6 and faces away_from_caster or toward_caster."
 	for trigger in z.get("triggers", []):
 		if trigger.has("side") and (not trigger.side is bool or not z.has("side_hazard") or trigger.has("near")): return "zone trigger side needs a side_hazard (and no near)."
+	if z.has("caster_near"):
+		# The caster holds a condition while it is within `within` hexes of the zone's center.
+		var cn: Variant = z.caster_near
+		if not cn is Dictionary or cn.keys().any(func(k): return str(k) not in ["within", "condition"]) or not SharedSpell._integer(cn.get("within"), 0, 6) or str(cn.get("condition", "")) not in SharedSpell.CONDITIONS: return "zone caster_near needs within 0..6 hexes and a supported condition."
 	if z.has("attack_rider"):
 		# The caster's hits on creatures inside deal extra damage of a type chosen from damage_type_choices.
 		var ar: Variant = z.attack_rider
@@ -211,7 +217,7 @@ static func zone_error(spell: Dictionary) -> String:
 	if z.has("move"):
 		var m: Variant = z.move
 		if not m is Dictionary or m.keys().any(func(k): return str(k) not in ["action_cost", "distance", "ram", "same_turn", "redirect"]): return "zone move accepts only action_cost, distance, ram, same_turn and redirect."
-		if str(m.get("action_cost", "")) not in ["bonus_action", "magic_action", "action"]: return "zone move action_cost must be bonus_action, magic_action or action."
+		if str(m.get("action_cost", "")) not in ["bonus_action", "magic_action", "action", "after_caster_moves"]: return "zone move action_cost must be bonus_action, magic_action, action or after_caster_moves."
 		if not bool(m.get("redirect", false)) and not SharedSpell._integer(m.get("distance"), 1, 24): return "zone move needs a distance of 1..24 hexes unless it redirects."
 	return ""
 
@@ -518,6 +524,7 @@ static func on_removed(zones: CombatSpellZones, zone: Dictionary) -> void:
 		if str(trigger.get("condition_lasts", "")) != "persistent":
 			conditions.append_array(_conditions(trigger))
 		if bool(trigger.get("locks_shape_shift", false)): conditions.append("shape_shift_locked")
+	if z.get("caster_near") is Dictionary: conditions.append(str(z.caster_near.condition))
 	for target in zones._spell_effect_targets():
 		if not conditions.is_empty():
 			CombatAction.remove_condition_source(target, str(zone.source_id), conditions)
@@ -537,6 +544,14 @@ static func refresh_inside(zones: CombatSpellZones) -> void:
 		for trigger in z.get("triggers", []):
 			if str(trigger.get("condition_lasts", "")) == "while_inside": lasting.append_array(_conditions(trigger))
 			if bool(trigger.get("locks_shape_shift", false)): lasting.append("shape_shift_locked")
+		if z.get("caster_near") is Dictionary:
+			var near_caster := zones._spell_zone_caster(zone)
+			if near_caster != null:
+				var near_condition := str(z.caster_near.condition)
+				if HexUtils.get_distance(zones._spell_zone_target_hex(near_caster), zone.center) <= int(z.caster_near.within):
+					CombatAction.apply_condition(near_caster, near_condition, -1, str(zone.source_id))
+				else:
+					CombatAction.remove_condition_source(near_caster, str(zone.source_id), [near_condition])
 		for target in zones._spell_effect_targets():
 			var inside: bool = zones._spell_zone_target_hex(target) in zone.coords
 			var exempt := _unaffected(zones, zone, z, target)
@@ -554,9 +569,13 @@ static func follow_caster(zones: CombatSpellZones, target, from_hex: Vector2i, t
 	var results: Array[Dictionary] = []
 	if zones == null or from_hex == to_hex or not target is Character: return results
 	for zone in zones.active_spell_zones.values().duplicate():
-		if not bool(zone.get("shared_zone", false)) or not bool(zone.get("aura_follow_caster", false)): continue
+		if not bool(zone.get("shared_zone", false)): continue
 		var caster := zones._spell_zone_caster(zone)
 		if caster != target: continue
+		zone["caster_moved_turn"] = CombatAction.active_turn_serial
+		if not bool(zone.get("aura_follow_caster", false)):
+			refresh_inside(zones)
+			continue
 		if zones._repel_forced_through(zone, caster, from_hex, to_hex):
 			# Moving would shove a held-back creature through the edge: the spell ends.
 			zones.hud.add_log("[color=yellow]%s collapses as %s pushes it into a creature.[/color]" % [str(DataLoader.get_spell(str(zone.spell_id)).get("name", "The zone")), caster.character_name])
@@ -613,6 +632,7 @@ static func _trigger_zone(zones: CombatSpellZones, zone: Dictionary, target, coo
 	for index in z.get("triggers", []).size():
 		var t: Dictionary = z.triggers[index]
 		if event not in t.on: continue
+		if t.has("affects") and (str(t.affects) == "allies") != _is_ally_of_caster(zones, zone, target): continue
 		var reach_ok: bool = coord in zone.get("dangerous_coords", []) if bool(t.get("side", false)) else HexUtils.get_distance(coord, zone.center) <= int(t.near) if t.has("near") else coord in zone.coords
 		if not reach_ok: continue
 		if event != "move":
@@ -669,12 +689,16 @@ static func _resolve(zones: CombatSpellZones, zone: Dictionary, spell: Dictionar
 		var current: int = target.current_hp if target is Character else int(target.get("current_hp", 0))
 		var living: bool = (target.is_alive or target.death_save_failures < 3) if target is Character else bool(target.get("is_alive", true))
 		if not living or (bool(t.get("at_zero_hp", false)) and current > 0): return {}
+		var amount := int(t.heal) if not t.heal is String else int(Dice.parse_dice_details(SpellDamageRolls.spell_damage_formula(caster, {"damage": t.heal, "level": spell.get("level", 1), "upcast": t.get("upcast", {})}, int(zone.slot_level)), {}, caster).get("final_total", 0))
+		if bool(t.get("heal_adds_ability_mod", false)):
+			amount += caster.ability_scores.get_ability_modifier(str(zone.get("spellcasting_ability", caster.get_spellcasting_ability())))
+		amount = maxi(0, amount)
 		var restored: int = 0
 		if target is Character:
-			restored = target.heal(int(t.heal))
-		else:
+			restored = target.heal(amount)
+		elif not CombatAction.is_healing_suppressed(target):
 			var before := int(target.get("current_hp", 0))
-			target["current_hp"] = mini(int(target.get("max_hp", before)), before + int(t.heal))
+			target["current_hp"] = mini(int(target.get("max_hp", before)), before + amount)
 			restored = int(target.current_hp) - before
 		if restored > 0:
 			zones.hud.add_log("[color=green]%s restores %d Hit Point%s to %s.[/color]" % [spell_name, restored, "" if restored == 1 else "s", target_name])
@@ -814,6 +838,10 @@ static func movable_for(zones: CombatSpellZones, caster: Character) -> Dictionar
 	if not bool(zone.get("shared_zone", false)): return {}
 	var m: Dictionary = rule(DataLoader.get_spell(spell_id)).get("move", {})
 	if m.is_empty(): return {}
+	if str(m.get("action_cost", "")) == "after_caster_moves":
+		# Free, once per turn, after the caster has moved this turn.
+		var serial := CombatAction.active_turn_serial
+		return zone if int(zone.get("caster_moved_turn", -1)) == serial and int(zone.get("caster_move_used_turn", -1)) != serial else {}
 	if not bool(m.get("same_turn", false)) and int(zone.get("moved_turn", -1)) == CombatAction.active_turn_serial: return {}
 	return zone
 
@@ -828,6 +856,7 @@ static func concentration_is_shared(caster: Character) -> bool:
 
 static func move_cost(zone: Dictionary) -> String:
 	var cost := str(rule(DataLoader.get_spell(str(zone.spell_id))).get("move", {}).get("action_cost", "bonus_action"))
+	if cost == "after_caster_moves": return "free"
 	return "magic_action" if cost == "magic_action" else cost
 
 
@@ -872,6 +901,7 @@ static func move(zones: CombatSpellZones, zone: Dictionary, destination: Vector2
 				var occupant = zones._spell_target_at_hex(coord)
 				if occupant != null: await _trigger_zone(zones, zone, occupant, coord, "enter")
 	zone["moved_turn"] = CombatAction.active_turn_serial
+	if str(m.get("action_cost", "")) == "after_caster_moves": zone["caster_move_used_turn"] = CombatAction.active_turn_serial
 	_apply_area_flags(zones, zone)
 	if bool(rule(spell).get("disperses_gas", false)): _disperse_gas(zones, zone)
 	refresh_inside(zones)

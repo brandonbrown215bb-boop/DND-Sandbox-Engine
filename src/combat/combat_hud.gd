@@ -923,13 +923,13 @@ func build_feature_list() -> void:
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, daggers_move_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "On a later turn, teleport the 5-foot Cube up to 30 feet.")
 		features_registered.append({"id": "cloud_of_daggers_move", "name": "Move Cloud of Daggers", "type": "active", "action_cost": "magic_action"})
-	if str(active_character.concentrating_on.get("spell_id", "")) == "conjure_animals":
+	if str(active_character.concentrating_on.get("spell_id", "")) == "conjure_animals" and not SharedZones.concentration_is_shared(active_character):
 		var animals_disabled := not bool(active_character.feature_uses.get("conjure_animals_moved_this_turn", false)) or bool(active_character.feature_uses.get("conjure_animals_pack_moved_this_turn", false))
 		feature_list.add_item("Move Conjure Animals Pack (Free)" + (" [Move first]" if not bool(active_character.feature_uses.get("conjure_animals_moved_this_turn", false)) else " [Used]" if animals_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, animals_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "After you move on your turn, move the spectral pack up to 30 feet to an unoccupied space.")
 		features_registered.append({"id": "conjure_animals_move", "name": "Move Conjure Animals Pack", "type": "active"})
-	if str(active_character.concentrating_on.get("spell_id", "")) == "conjure_celestial":
+	if str(active_character.concentrating_on.get("spell_id", "")) == "conjure_celestial" and not SharedZones.concentration_is_shared(active_character):
 		var celestial_disabled := not bool(active_character.feature_uses.get("conjure_celestial_moved_this_turn", false)) or bool(active_character.feature_uses.get("conjure_celestial_pillar_moved_this_turn", false))
 		feature_list.add_item("Move Conjure Celestial Pillar (Free)" + (" [Move first]" if not bool(active_character.feature_uses.get("conjure_celestial_moved_this_turn", false)) else " [Used]" if celestial_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, celestial_disabled)

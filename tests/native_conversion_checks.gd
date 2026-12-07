@@ -30,7 +30,9 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"plant_growth",
 	"resilient_sphere",
 	"conjure_woodland_beings",
-	"conjure_minor_elementals"]
+	"conjure_minor_elementals",
+	"conjure_animals",
+	"conjure_celestial"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -68,6 +70,8 @@ static func run(check: Callable) -> void:
 	_sphere_copy(check)
 	await _woodland_copy(check)
 	await _elementals_copy(check)
+	await _pack_copy(check)
+	await _pillar_copy(check)
 
 
 ## A renamed Wall of Fire burns the side away from its caster, spares the
@@ -257,6 +261,79 @@ static func _elementals_copy(check: Callable) -> void:
 	var none: Dictionary = await SpellZoneConjurations._attack_rider_damage_choice(zones, caster, far)
 	check.call(str(packet.get("type", "")) == "cold" and str(packet.get("formula", "")).contains("2d8") and str(packet.get("formula", "")).contains("1d8") and none.is_empty(), P + "renamed Conjure Minor Elementals adds upcast chosen-type dice only inside its aura")
 	check.call(is_equal_approx(SharedZones.enemy_extra_movement_cost(zones, Vector2i(1, 0), "mote_near"), 1.0) and is_zero_approx(SharedZones.enemy_extra_movement_cost(zones, Vector2i(1, 0), "mote_caster")), P + "renamed Conjure Minor Elementals is Difficult Terrain for enemies only")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+static func _placed_cast(spell: Dictionary, caster: Character, players: Array[Dictionary], zones: CombatSpellZones, center: Vector2i, slot: int) -> String:
+	caster.concentrating_on = {"spell_id": spell.id}
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = spell.duplicate(true)
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = center
+	cast.slot_level_used = slot
+	var source: String = await SharedZones.create(cast)
+	caster.concentrating_on["%s_source_id" % spell.id] = source
+	return source
+
+
+## A renamed Conjure Animals mauls enemies near the pack but not allies, braces
+## its caster's Strength saves nearby, and moves free once after the caster moves.
+static func _pack_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("conjure_animals").duplicate(true)
+	spell["id"] = "renamed_pack"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Pack Caster", "human", "druid", AbilityScores.new())
+	caster.character_id = "pack_caster"
+	var friend := Character.new()
+	friend.initialize("Pack Friend", "human", "fighter", AbilityScores.new())
+	friend.character_id = "pack_friend"
+	var foe := {"id": "pack_foe", "name": "Boar", "hex_position": Vector2i(3, 1), "current_hp": 80, "max_hp": 80, "is_alive": true, "saving_throw_bonuses": {"DEX": -100}, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(1, 0)}, {"character": friend, "hex_position": Vector2i(3, -1)}]
+	var monsters: Array[Dictionary] = [foe]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	var source := await _placed_cast(spell, caster, players, zones, Vector2i(2, 0), 3)
+	var friend_hp := friend.current_hp
+	await SharedZones.trigger(zones, friend, Vector2i(3, -1), "end_turn")
+	await SharedZones.trigger(zones, foe, Vector2i(3, 1), "end_turn")
+	check.call(not source.is_empty() and int(foe.current_hp) < 80 and friend.current_hp == friend_hp, P + "renamed Conjure Animals hurts an enemy near the pack, not an ally")
+	check.call(CombatAction.has_condition(caster, "pack_braced") and CombatAction.save_has_advantage(caster, "STR"), P + "renamed Conjure Animals gives its nearby caster Advantage on Strength saves")
+	CombatAction.active_turn_serial += 1
+	var before_move := SharedZones.movable_for(zones, caster).is_empty()
+	players[0]["hex_position"] = Vector2i(0, 0)
+	await SharedZones.follow_caster(zones, caster, Vector2i(1, 0), Vector2i(0, 0))
+	var movable := SharedZones.movable_for(zones, caster)
+	var moved := "" if movable.is_empty() else await SharedZones.move(zones, movable, Vector2i(-3, 0), Vector2i(0, 0))
+	check.call(before_move and SharedZones.move_cost(zones.active_spell_zones.get(source, {})) == "free" and not moved.is_empty() and SharedZones.movable_for(zones, caster).is_empty(), P + "renamed Conjure Animals moves free once, only after its caster moves")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Conjure Celestial heals allies and sears enemies when it appears.
+static func _pillar_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("conjure_celestial").duplicate(true)
+	spell["id"] = "renamed_pillar"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Pillar Caster", "human", "cleric", AbilityScores.new())
+	caster.character_id = "pillar_caster"
+	var friend := Character.new()
+	friend.initialize("Pillar Friend", "human", "fighter", AbilityScores.new())
+	friend.character_id = "pillar_friend"
+	friend.current_hp = 1
+	var foe := {"id": "pillar_foe", "name": "Ghoul", "hex_position": Vector2i(1, 0), "current_hp": 90, "max_hp": 90, "is_alive": true, "saving_throw_bonuses": {"DEX": -100}, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-6, 0)}, {"character": friend, "hex_position": Vector2i(-1, 0)}]
+	var monsters: Array[Dictionary] = [foe]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	var source := await _placed_cast(spell, caster, players, zones, Vector2i(0, 0), 7)
+	check.call(not source.is_empty() and friend.current_hp > 1 and int(foe.current_hp) < 90, P + "renamed Conjure Celestial heals an ally and sears an enemy when it appears")
 	SharedZonesUnificationChecks.teardown(zones, grid)
 	DataLoader.spells.erase(spell.id)
 

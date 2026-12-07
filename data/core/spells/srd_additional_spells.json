@@ -1036,18 +1036,9 @@
     "attack_type": "none",
     "area_radius": 2,
     "area_height_feet": 40,
-    "area_bright_light": true,
     "classes": [
       "cleric"
     ],
-    "damage": "6d12",
-    "damage_type": "radiant",
-    "save": "DEX",
-    "half_on_save": true,
-    "upcast": {
-      "starting_level": 7,
-      "damage_per_level": "1d12"
-    },
     "effects": [
       {
         "type": "area_selection",
@@ -1057,7 +1048,50 @@
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "allows_downed_target": true
+    "allows_downed_target": true,
+    "execution": "shared",
+    "zone": {
+      "light": {
+        "bright_feet": 10,
+        "dim_feet": 10
+      },
+      "move": {
+        "action_cost": "after_caster_moves",
+        "distance": 6
+      },
+      "triggers": [
+        {
+          "on": [
+            "appear",
+            "enter",
+            "end_turn"
+          ],
+          "affects": "allies",
+          "heal": "4d12",
+          "heal_adds_ability_mod": true,
+          "upcast": {
+            "starting_level": 7,
+            "damage_per_level": "1d12"
+          }
+        },
+        {
+          "on": [
+            "appear",
+            "enter",
+            "end_turn"
+          ],
+          "affects": "enemies",
+          "save": "DEX",
+          "damage": "6d12",
+          "damage_type": "radiant",
+          "half_on_save": true,
+          "upcast": {
+            "starting_level": 7,
+            "damage_per_level": "1d12"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "conjure_elemental",
@@ -5242,9 +5276,6 @@
     ],
     "target": "area",
     "attack_type": "none",
-    "damage": "3d10",
-    "damage_type": "slashing",
-    "save": "DEX",
     "area_radius": 2,
     "classes": [
       "druid",
@@ -5257,14 +5288,37 @@
         "radius": 2
       }
     ],
-    "upcast": {
-      "starting_level": 3,
-      "damage_per_level": "1d10"
-    },
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "cast_targets_clear_on_cast": true,
-    "requires_unoccupied_space": "standard"
+    "requires_unoccupied_space": "standard",
+    "execution": "shared",
+    "zone": {
+      "move": {
+        "action_cost": "after_caster_moves",
+        "distance": 6
+      },
+      "caster_near": {
+        "within": 1,
+        "condition": "pack_braced"
+      },
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "end_turn"
+          ],
+          "affects": "enemies",
+          "save": "DEX",
+          "damage": "3d10",
+          "damage_type": "slashing",
+          "upcast": {
+            "starting_level": 3,
+            "damage_per_level": "1d10"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "spirit_guardians",

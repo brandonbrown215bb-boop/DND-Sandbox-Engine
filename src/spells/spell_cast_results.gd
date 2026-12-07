@@ -119,7 +119,7 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	cast.interrupted = false
 	cast.damage_dealt = 0
 	var area_spell_id := str(cast.spell.get("id", ""))
-	if area_spell_id in ["entangle", "sleet_storm", "cloudkill", "conjure_animals", "conjure_celestial", "conjure_elemental", "conjure_fey"]:
+	if area_spell_id in ["entangle", "sleet_storm", "cloudkill", "conjure_elemental", "conjure_fey"]:
 		cast.areas._spell_zone_serial += 1
 		cast.area_source_id = "%s:%s:%d" % [area_spell_id, cast.caster.character_id, cast.areas._spell_zone_serial]
 	# Each creature in an area is affected once, even if forced movement during this cast
@@ -155,22 +155,6 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 		if str(cast.spell.get("id", "")) == "entangle" and p_target == cast.caster:
 			continue
 
-		if str(cast.spell.get("id", "")) == "conjure_celestial" and (p_target != null or not m_target.is_empty()):
-			var celestial_target = p_target if p_target != null else m_target
-			var celestial_target_id := cast.areas._spell_zone_target_id(celestial_target)
-			var celestial_target_name := p_target.character_name if p_target != null else str(m_target.get("name", "The creature"))
-			var light_choice := str(cast.spell.get("_test_conjure_celestial_light", ""))
-			if light_choice.is_empty():
-				light_choice = await cast.hud.request_conjure_celestial_light(celestial_target_name)
-			if light_choice not in ["healing", "searing"]:
-				light_choice = "searing"
-			if light_choice == "healing":
-				SpellZoneConjurations._apply_conjure_celestial_healing(cast.areas, celestial_target, cast.caster, cast.slot_level_used)
-				cast.successful = true
-				cast.initial_targets[celestial_target_id] = cast.areas._current_spell_trigger_turn()
-				continue
-		elif str(cast.spell.get("id", "")) == "conjure_animals":
-			continue
 		if chain_target_id.is_empty():
 			if p_target != null and resolved_area_creatures.any(func(x): return is_same(x, p_target)): p_target = null
 			if not m_target.is_empty() and resolved_area_creatures.any(func(x): return is_same(x, m_target)): m_target = {}
@@ -395,8 +379,6 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 		cast.interrupted = true
 		return
 	cast.successful = true
-	if str(cast.spell.get("id", "")) == "conjure_celestial":
-		cast.initial_targets[cast.areas._spell_zone_target_id(p_target)] = cast.areas._current_spell_trigger_turn()
 	
 	# The caster never lists itself (its own record covers it); a self-reference leaks the Character.
 	if cast.spell.get("concentration", false) and p_target != cast.caster:
@@ -493,8 +475,6 @@ static func _resolve_monster_target(cast: SpellCastContext, m_target: Dictionary
 		cast.interrupted = true
 		return
 	cast.successful = true
-	if str(cast.spell.get("id", "")) == "conjure_celestial":
-		cast.initial_targets[cast.areas._spell_zone_target_id(m_target)] = cast.areas._current_spell_trigger_turn()
 	if AnimalMessengerRules.is_messenger(cast.spell) and not bool(res.get("saved", true)):
 		var messenger_order: Dictionary = cast.spell.get("_animal_messenger_order", {})
 		var messenger_result := GameManager.register_animal_messenger(

@@ -192,6 +192,8 @@ const MARKER_RULES := {
 	# Aura of Life-style: resist_<type> grants Resistance to that damage type;
 	# max_hp_protected stops Hit Point maximum reductions.
 	"life_warded": {"resist_necrotic": true, "max_hp_protected": true},
+	# Conjure Animals-style: Advantage on Strength saves near a summoned pack.
+	"pack_braced": {"save_advantage_str": true},
 }
 
 ## Numeric marker consequences: AC, a save bonus per ability and a Speed multiplier.

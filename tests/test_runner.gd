@@ -3192,11 +3192,11 @@ func _test_conjure_animals_spell() -> void:
 	var area_effect: Dictionary = animals.get("effects", [])[0] if not animals.get("effects", []).is_empty() else {}
 	var area_selection := EventResolver.resolve_area_selection(area_effect)
 	var caster: Character = _fresh_char("Conjure Animals Druid", "human", "druid", {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 16, "CHA": 10})
-	_assert(SpellSupport.is_available(animals) and animals.get("rules_source", "") == "SRD5.2.1" and int(animals.get("range", 0)) == 12 and animals.get("save", "") == "DEX" and animals.get("damage_type", "") == "slashing" and bool(animals.get("concentration", false)), "Conjure Animals is an available SRD concentration spell with a 60-foot range and Dexterity Slashing save")
+	_assert(SpellSupport.is_available(animals) and animals.get("rules_source", "") == "SRD5.2.1" and int(animals.get("range", 0)) == 12 and SharedZones.rule(animals).triggers[0].save == "DEX" and SharedZones.rule(animals).triggers[0].damage_type == "slashing" and bool(animals.get("concentration", false)), "Conjure Animals is an available SRD concentration spell with a 60-foot range and Dexterity Slashing save")
 	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 2, "Conjure Animals records a 10-foot pack trigger area on the hex map")
-	_assert(int(animals.get("duration_seconds", 0)) == 600 and CombatAction.spell_damage_formula(caster, animals, 5) == "3d10 + 2d10" and not bool(animals.get("half_on_save", false)), "Conjure Animals lasts 10 minutes, upcasts by 1d10, and successful saves take no damage")
-	caster.feature_uses["conjure_animals_strength_advantage"] = true
-	_assert(caster._has_saving_throw_advantage("STR") and not caster._has_saving_throw_advantage("DEX"), "The caster gains Strength-save Advantage only while near the pack")
+	_assert(int(animals.get("duration_seconds", 0)) == 600 and SharedZones._primary_damage_formula(caster, animals, 5) == "3d10 + 2d10" and not bool(SharedZones.rule(animals).triggers[0].get("half_on_save", false)), "Conjure Animals lasts 10 minutes, upcasts by 1d10, and successful saves take no damage")
+	CombatAction.apply_condition(caster, str(SharedZones.rule(animals).caster_near.condition), -1, "pack:test")
+	_assert(CombatAction.save_has_advantage(caster, "STR") and not CombatAction.save_has_advantage(caster, "DEX") and int(SharedZones.rule(animals).caster_near.within) == 1, "The caster gains Strength-save Advantage only while near the pack")
 	print("CONJURE_ANIMALS_AREA_CHECKS_COMPLETE")
 
 
@@ -3205,9 +3205,9 @@ func _test_conjure_celestial_spell() -> void:
 	var area_effect: Dictionary = celestial.get("effects", [])[0] if not celestial.get("effects", []).is_empty() else {}
 	var area_selection := EventResolver.resolve_area_selection(area_effect)
 	var caster: Character = _fresh_char("Conjure Celestial Cleric", "human", "cleric", {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 16, "CHA": 10})
-	_assert(SpellSupport.is_available(celestial) and celestial.get("rules_source", "") == "SRD5.2.1" and int(celestial.get("range", 0)) == 18 and celestial.get("save", "") == "DEX" and celestial.get("damage_type", "") == "radiant" and bool(celestial.get("concentration", false)), "Conjure Celestial is an available SRD concentration spell with a 90-foot range and Dexterity Radiant save")
-	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 2 and int(celestial.get("area_height_feet", 0)) == 40 and bool(celestial.get("area_bright_light", false)), "Conjure Celestial records a 10-foot-radius, 40-foot-high Bright Light cylinder approximation")
-	_assert(int(celestial.get("duration_seconds", 0)) == 600 and CombatAction.spell_damage_formula(caster, celestial, 9) == "6d12 + 2d12", "Conjure Celestial lasts 10 minutes and upcasts Searing Light by 1d12 per slot above 7")
+	_assert(SpellSupport.is_available(celestial) and celestial.get("rules_source", "") == "SRD5.2.1" and int(celestial.get("range", 0)) == 18 and SharedZones.rule(celestial).triggers[1].save == "DEX" and SharedZones.rule(celestial).triggers[1].damage_type == "radiant" and bool(celestial.get("concentration", false)), "Conjure Celestial is an available SRD concentration spell with a 90-foot range and Dexterity Radiant save")
+	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 2 and int(celestial.get("area_height_feet", 0)) == 40 and int(SharedZones.rule(celestial).light.bright_feet) == 10, "Conjure Celestial records a 10-foot-radius, 40-foot-high Bright Light cylinder approximation")
+	_assert(int(celestial.get("duration_seconds", 0)) == 600 and SharedZones._primary_damage_formula(caster, celestial, 9) == "6d12 + 2d12", "Conjure Celestial lasts 10 minutes and upcasts Searing Light by 1d12 per slot above 7")
 	_assert(str(celestial.get("description", "")).contains("4d12 plus your spellcasting ability modifier"), "Healing Light restores 4d12 plus the caster's spellcasting modifier")
 	print("CONJURE_CELESTIAL_AREA_CHECKS_COMPLETE")
 

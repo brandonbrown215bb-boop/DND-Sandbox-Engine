@@ -12,7 +12,7 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 			var dispelled := SpellZoneTerrain.dispel_darkness_in_area(cast.areas, cast.targets)
 			if dispelled > 0:
 				cast.hud.add_log("%s dispels %d magical Darkness area%s." % [str(cast.spell.get("name", "The spell")), dispelled, "" if dispelled == 1 else "s"])
-	if str(cast.spell.get("id", "")) in ["grease", "spike_growth", "moonbeam", "sleet_storm", "cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "conjure_animals", "conjure_celestial", "beacon_of_hope"] and cast.targets.is_empty():
+	if str(cast.spell.get("id", "")) in ["grease", "spike_growth", "moonbeam", "sleet_storm", "cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "beacon_of_hope"] and cast.targets.is_empty():
 		# A zone remains a valid cast even when no creature starts in it.
 		cast.successful = true
 	if str(cast.spell.get("id", "")) == "entangle":
@@ -48,12 +48,6 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 		cast.successful = true
 	if not handled_by_shared_zone and spell_id == "darkness" and cast.successful:
 		SpellZoneTerrain._create_darkness_zone(cast.areas, cast.caster, cast.target_coord, bool(cast.spell.get("_metamagic_extended", false)))
-	if str(cast.spell.get("id", "")) == "conjure_animals" and not cast.interrupted:
-		cast.successful = true
-		SpellZoneConjurations._create_conjure_animals_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.slot_level_used)
-	if str(cast.spell.get("id", "")) == "conjure_celestial" and not cast.interrupted:
-		cast.successful = true
-		SpellZoneConjurations._create_conjure_celestial_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.slot_level_used, cast.initial_targets)
 	if str(cast.spell.get("id", "")) == "conjure_elemental" and not cast.interrupted:
 		cast.successful = true
 		SpellZoneConjurations._create_conjure_elemental_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.slot_level_used, str(cast.spell.get("_conjure_elemental_choice", "air")), str(cast.spell.get("damage_type", "lightning")))
@@ -78,7 +72,7 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 		if id in prior_zones: continue
 		var zone: Dictionary = cast.areas.active_spell_zones[id]
 		if zone.has("save_dc"): zone["save_dc"] = SpellPermissionRules.save_dc(cast.caster, cast.spell)
-		if zone.get("spell_id", "") in ["conjure_fey", "conjure_celestial"]:
+		if zone.get("spell_id", "") == "conjure_fey" or bool(zone.get("shared_zone", false)):
 			zone["spellcasting_ability"] = SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability())
 
 
