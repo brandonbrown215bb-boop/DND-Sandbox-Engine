@@ -8,6 +8,8 @@
 ##   repair_corrosion  {slot: "body"}         party member in range; clears worn-armor corrosion
 ##   create_objects    {objects: [...]}       loose objects on free cells in range
 ##   question_remains  {}                     recorded remains in range (see KnowledgeRules)
+##   sense_traps       {}                     self; reports whether armed traps lie within range
+##                                            and sight, and the kind of harm, never where
 ## Room effects are unavailable in combat unless also_in_combat is true
 ## (end_curses only: SpellEffectApplication ends curses on combat targets).
 class_name LocalRoomSpellEffects
@@ -24,6 +26,7 @@ const TARGETS := {
 	"enter_solid": "solid_host",
 	"create_objects": "self",
 	"question_remains": "remains",
+	"sense_traps": "self",
 }
 const OBJECT_KEYS := ["id_prefix", "name", "food_or_drink", "food_servings", "spoils_after_seconds", "water_gallons", "capacity_gallons"]
 
@@ -38,6 +41,8 @@ static func content_error(spell: Dictionary) -> String:
 	match str(effect.type):
 		"message_exchange":
 			if not _int_in(effect.get("max_words"), 1, 1000): return "message_exchange needs max_words (1-1000)."
+		"sense_traps":
+			if effect.keys().any(func(k): return k != "type") or not _int_in(spell.get("range"), 1, 200): return "sense_traps takes no options and needs a spell range."
 		"repair_corrosion":
 			if str(effect.get("slot", "")) != "body": return "repair_corrosion supports slot \"body\" (worn armor) only."
 		"remote_sensor":
@@ -195,7 +200,7 @@ static func cast(state: Dictionary, caster: Character, spell_id: String, target,
 		"remains":
 			return LocalRoomDead.cast(state, caster, spell, str(target))
 		"self":
-			result = _create_objects(state, caster, spell, effect)
+			result = _sense_traps(state, caster, spell) if str(effect.type) == "sense_traps" else _create_objects(state, caster, spell, effect)
 		_:
 			var reach := _reach_error(state, caster, target, spell, party)
 			if not reach.is_empty(): return LocalRoomRules.failure(reach)
@@ -313,6 +318,27 @@ static func _create_objects(state: Dictionary, caster: Character, spell: Diction
 			if o.has("spoils_after_seconds"): made["food_spoils_at_seconds"] = now + int(o.spoils_after_seconds)
 			state["objects"].append(made)
 		return {}}
+
+
+## Armed traps within range and line of sight: presence and kind of harm only.
+## Nothing is marked or revealed on the map.
+static func _sense_traps(state: Dictionary, caster: Character, spell: Dictionary) -> Dictionary:
+	var origin_value: Variant = state.get("party_positions", {}).get(caster.character_id, null)
+	if not origin_value is Array: return LocalRoomRules.failure("The caster must be in the local room.")
+	var origin := LocalRoomRules.coord(origin_value)
+	var reach := CombatAction.spell_range_in_hexes(spell, caster.level)
+	var natures: Array[String] = []
+	for object in state.get("objects", []):
+		if object.get("kind") != "trap" or object.get("trap_state", "armed") != "armed" or bool(object.get("removed", false)) or int(object.get("hp", 1)) <= 0: continue
+		if not PositionedTrapRules.object_error(object).is_empty(): continue
+		var spot := LocalRoomRules.coord(object.position)
+		if HexUtils.get_distance(origin, spot) > reach: continue
+		if not HexUtils.has_line_of_sight(origin, spot, func(cell): return cell != spot and LocalRoomRules.blocks_sight(state, cell)): continue
+		var nature := "%s harm" % str(object.trap.damage_type)
+		if nature not in natures: natures.append(nature)
+	var spell_name := str(spell.get("name", ""))
+	var message := "%s casts %s: no trap in sight." % [caster.character_name, spell_name] if natures.is_empty() else "%s casts %s and senses a trap nearby (%s), but not where." % [caster.character_name, spell_name, ", ".join(natures)]
+	return {"success": true, "message": message, "traps_sensed": natures.size(), "natures": natures}
 
 
 static func _int_in(value: Variant, low: int, high: int) -> bool:

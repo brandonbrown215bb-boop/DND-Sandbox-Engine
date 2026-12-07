@@ -4918,6 +4918,11 @@ Wind Wall and Zone of Truth.
   the spellbook) raises it for free and the ambush roll is skipped. Ritual only,
   so camping never spends a slot unasked. Limits: no dome in dungeon rooms or
   combat. `CampShelterChecks`.
+- **Find Traps** is a `sense_traps` room effect cast from the room menu: it
+  reports armed traps within range and sight and the kind of harm (from the
+  trap's damage type), never their position, and changes no trap. Fired traps
+  and traps behind sight-blocking walls or closed doors don't register. Limits:
+  room only, not combat. `FindTrapsChecks`.
 - Still open: Magic Circle needs a zone that survives from a room into combat
   (stage-1 zones end with the encounter). Suggestion, Zone of Truth and the
   Speak with Animals/Plants spells need authored NPC tasks, questions or facts

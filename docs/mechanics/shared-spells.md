@@ -332,6 +332,7 @@ checks pass; cantrips spend nothing. The room clock advances by the spell's
 | `repair_corrosion` | party member within `range` with corroded worn armor | `slot`: `"body"` only |
 | `create_objects` | self; objects go on the nearest free cells in `range` | `objects`: each needs `id_prefix` and `name`, optional `food_or_drink`, `food_servings`, `water_gallons`, `capacity_gallons`, `spoils_after_seconds` |
 | `question_remains` | recorded remains within `range` | none; answers come from the remains' `knowledge` (see KnowledgeRules) |
+| `sense_traps` | self | none; reports armed, sighted traps within `range` and their damage type, never their position |
 
 ```json
 "room_effect": {"type": "message_exchange", "max_words": 25}

@@ -2052,7 +2052,8 @@
       "S"
     ],
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "room_effect": {"type": "sense_traps"}
   },
   {
     "id": "fire_bolt",
