@@ -84,6 +84,15 @@ var help_button: Button
 var study_topics: OptionButton
 var study_button: Button
 var knowledge: RichTextLabel
+# UI direction step 4: the old rows sit in a clipped holder; RoomVerbs shows them
+# as lists, with a dock row on the card and a pack strip.
+var room_map_button: Button
+var unequip_button: Button
+var object_verbs_start := 1 << 30
+var room_dock: Control
+var pack_strip: Control
+var _dock_margin: Node
+var _room_stack: Control
 
 func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: DungeonHUD, save_callback: Callable) -> void:
 	state = room
@@ -101,19 +110,43 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	flush = save_callback
 	var margin := hud.find_child("DockBox", true, false).get_child(0)
 	var system_row := margin.get_child(0)
+	_dock_margin = margin
+	_room_stack = VBoxContainer.new()
+	_room_stack.name = "RoomStack"
+	margin.add_child(_room_stack)
+	room_dock = RoomVerbs.RoomDock.new(self)
+	_room_stack.add_child(room_dock)
+	# The old controls keep running every rule call (and the checks drive them),
+	# but nothing draws, clicks or tabs into them: a zero-size clipped holder.
+	# Hidden parents would stop their popups from opening, so this isn't hide().
+	var holder := Control.new()
+	holder.name = "RoomControlsHolder"
+	holder.clip_contents = true
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	holder.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	_room_stack.add_child(holder)
 	panel_scroll = ScrollContainer.new()
 	panel_scroll.name = "LocalRoomScroll"
 	panel_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	panel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	panel_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	margin.add_child(panel_scroll)
+	holder.add_child(panel_scroll)
+	panel_scroll.size = Vector2(640, 300)
 	panel = VBoxContainer.new()
 	panel.name = "LocalRoomActions"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel_scroll.add_child(panel)
 	system_row.reparent(panel)
 	_shell_root = hud.get_node_or_null("Root") as Control
+	if _shell_root is VttShell:
+		pack_strip = RoomVerbs.PackStrip.new(self)
+		_shell_root.add_child(pack_strip)
+		_shell_root.pack = pack_strip
+		_shell_root.pick_actor = func(member: Character): RoomVerbs.pick_actor(self, member)
+		_shell_root.help_text = "Click a space to move; click an object, an ally or yourself for what you can do. F: yourself Â· I: pack."
+		room_dock.pack = pack_strip
 	if _shell_root != null and not _shell_root.resized.is_connected(_update_panel_height):
 		_shell_root.resized.connect(_update_panel_height)
 	_update_panel_height()
@@ -141,6 +174,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 		refresh())
 	movement_modes = OptionButton.new()
 	movement_modes.custom_minimum_size.x = 100
+	movement_modes.set_meta("verb_label", "Move by")
 	party_row.add_child(movement_modes)
 	slow_crossing = CheckButton.new()
 	slow_crossing.text = "Slow crossing"
@@ -151,6 +185,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	search_button.name = "RoomSearch"
 	search_sense = OptionButton.new()
 	search_sense.name = "RoomSearchSense"
+	search_sense.set_meta("verb_label", "Search by")
 	search_sense.add_item("Look"); search_sense.set_item_metadata(0, "sight")
 	search_sense.add_item("Listen"); search_sense.set_item_metadata(1, "hearing")
 	search_sense.add_item("Medicine"); search_sense.set_item_metadata(2, "medicine")
@@ -161,15 +196,18 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	panel.add_child(help_row)
 	help_choices = OptionButton.new()
 	help_choices.name = "RoomHelpProficiency"
+	help_choices.set_meta("verb_label", "Help with")
 	help_row.add_child(help_choices)
 	help_recipients = OptionButton.new()
 	help_recipients.name = "RoomHelpRecipient"
+	help_recipients.set_meta("verb_label", "Help whom")
 	for member in characters:
 		help_recipients.add_item(member.character_name)
 		help_recipients.set_item_metadata(help_recipients.item_count - 1, member)
 	help_row.add_child(help_recipients)
 	help_modes = OptionButton.new()
 	help_modes.name = "RoomHelpMode"
+	help_modes.set_meta("verb_label", "Help how")
 	help_modes.add_item("Physical")
 	help_modes.set_item_metadata(0, "physical")
 	help_modes.add_item("Verbal")
@@ -188,7 +226,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 		_result(CheckHelpRules.grant_room(state, actor(), help_recipients.get_item_metadata(help_recipients.selected), choice.kind, choice.name, characters, grid, str(help_modes.get_item_metadata(help_modes.selected)) == "verbal")))
 	help_button.name = "RoomHelp"
 	movement_modes.item_selected.connect(func(_index): refresh())
-	_add_button(party_row, "Room map", func():
+	room_map_button = _add_button(party_row, "Room map", func():
 		if not ContainmentRules.relation(state, "character", actor().character_id).is_empty(): hud.add_log("An internal occupant cannot use the room exit.")
 		else: leave_requested.emit())
 	encounter_button = _add_button(party_row, "Face the guardian", func():
@@ -204,6 +242,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	panel.add_child(study_row)
 	study_topics = OptionButton.new()
 	study_topics.name = "RoomStudyTopics"
+	study_topics.set_meta("verb_label", "Study")
 	study_topics.custom_minimum_size.x = 160
 	study_topics.fit_to_longest_item = false
 	study_topics.clip_text = true
@@ -261,10 +300,11 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	slots.clip_text = true
 	slots.custom_minimum_size.x = 100
 	for slot in Inventory.Slot.keys(): slots.add_item(slot.capitalize())
+	slots.set_meta("verb_label", "Slot")
 	item_row.add_child(slots)
 	_add_button(item_row, "Equip", func():
 		_result(actor().inventory.equipment_control_equip(slots.selected, _selected(items))))
-	_add_button(item_row, "Unequip", func():
+	unequip_button = _add_button(item_row, "Unequip", func():
 		_result(actor().inventory.equipment_control_unequip(slots.selected)))
 	use_item_button = _add_button(item_row, "Use", func():
 		var instance := _selected(items)
@@ -282,6 +322,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	recipients.clip_text = true
 	recipients.custom_minimum_size.x = 100
 	for character in characters: recipients.add_item(character.character_name)
+	recipients.set_meta("verb_label", "Give to")
 	item_row.add_child(recipients)
 	_add_button(item_row, "Give", func():
 		_result(LocalRoomRules.transfer(state, actor(), characters[recipients.selected], _selected(items))))
@@ -350,9 +391,12 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 	detach_button = _add_button(item_action_row, "Detach", func():
 		var host := _selected(items)
 		choose_exact("Detach which part?", AttachmentRules.part_options(actor().inventory, host), func(o): return AttachmentRules.detach_part(actor().inventory, o), func(): return AttachmentRules.detach_last(actor().inventory, host)))
+	for child in item_action_row.get_children():
+		if child is Button and child.text in ["Recover hazard", "Ignite oil", "Join work", "Wait 8 hours", "Escape tether"]:
+			child.set_meta(RoomVerbs.SELF_META, true)
 	for character: Character in characters: character._apply_condition_consequences()
 	refresh()
-	hud.add_log("%s — select a character, then click a space to move or an object to interact. Each hex is five feet." % state.get("name", "Room"))
+	hud.add_log("%s — click a space to move; click an object, an ally or yourself for what you can do. Each hex is five feet." % state.get("name", "Room"))
 
 func actor() -> Character:
 	return characters[actors.selected]
@@ -387,6 +431,7 @@ func choose_exact(title: String, options: Array, apply: Callable, none: Callable
 	menu.popup_hide.connect(func():
 		if exact_choice_menu == menu: exact_choice_menu = null
 		menu.queue_free())
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(480, 180))
 
 func _tether_action(mode: String) -> void:
@@ -425,6 +470,7 @@ func _tether_action(mode: String) -> void:
 			_tether_selected(rescuer, victim, mode, str(bindings[index].relation), str(bindings[index].get("route", "")))
 		menu.queue_free())
 	menu.popup_hide.connect(func(): menu.queue_free())
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(480, 180))
 
 func _tether_selected(rescuer: Character, victim: Character, mode: String, relation: String, route: String = "") -> void:
@@ -620,7 +666,18 @@ func click(position: Vector2i) -> void:
 	var object := LocalRoomRules.object_at(state, position)
 	if not object.is_empty():
 		for index in objects.item_count:
-			if _object_id(index) == str(object["id"]): objects.select(index); refresh(); return
+			if _object_id(index) == str(object["id"]):
+				objects.select(index)
+				refresh()
+				if RoomVerbs.may_open(self): RoomVerbs.open_object(self, RoomVerbs.anchor(self))
+				return
+	if RoomVerbs.may_open(self):
+		for member: Character in characters:
+			var spot: Variant = state.get("party_positions", {}).get(member.character_id)
+			if spot == null or LocalRoomRules.coord(spot) != position or not ContainmentRules.relation(state, "character", member.character_id).is_empty(): continue
+			if member == actor(): RoomVerbs.open_self(self, RoomVerbs.anchor(self))
+			else: RoomVerbs.open_ally(self, member, RoomVerbs.anchor(self))
+			return
 	var mode := str(movement_modes.get_item_metadata(movement_modes.selected)) if movement_modes != null and movement_modes.item_count > 0 else "walk"
 	_result(LocalRoomRules.move(state, actor(), position, grid, mode, characters, slow_crossing.button_pressed))
 
@@ -765,6 +822,7 @@ func refresh() -> void:
 	for child in action_row.get_children():
 		action_row.remove_child(child)
 		child.queue_free()
+	object_verbs_start = 1 << 30
 	# Shared spells revalidate containment crossings; encounter transfer still needs S-172.
 	var melded: bool = state.get("solid_occupants", {}).has(actor().character_id)
 	var occupied: bool = not state.get("containment_occupants", []).is_empty() or melded
@@ -984,6 +1042,7 @@ func refresh() -> void:
 		if SpellEffects.has_spell(actor(), "freedom_of_movement") and not CombatAction.nonmagical_restraint_sources(actor()).is_empty():
 			_add_button(action_row, "Escape restraint (5 ft)", func(): _result(LocalRoomRules.escape_nonmagical_restraint(actor())))
 	var object := LocalRoomRules.get_object(state, _selected(objects))
+	object_verbs_start = action_row.get_child_count()
 	if not object.is_empty():
 		for spell in LocalRoomSpellEffects.known(actor(), "solid_host"):
 			if SolidRoomPassage.entry_error(state, actor(), object, spell, grid).is_empty():
@@ -1110,6 +1169,7 @@ func refresh() -> void:
 	encounter_button.disabled = ContainmentRules.active(state) or bool(state.get("encounter_cleared", false)) and not CreatedCreatureRules.hostile_in_room(state)
 	hud.btn_rest.disabled = true
 	hud.update_hud()
+	if _shell_root is VttShell: _shell_root.active_character = actor()
 	grid.queue_redraw()
 
 func _add_member_checks(row: Control, label: String, caster: Character, include_caster := false) -> Dictionary:
@@ -1301,6 +1361,7 @@ func _room_whole_damage_choice(request: Dictionary) -> String:
 	var decision := {"done": false, "index": -1}
 	menu.id_pressed.connect(func(index): decision.index = index; decision.done = true)
 	menu.popup_hide.connect(func(): decision.done = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(480, 180))
 	while not decision.done and is_instance_valid(menu) and is_instance_valid(panel) and panel.is_inside_tree():
 		await panel.get_tree().process_frame
@@ -1401,7 +1462,7 @@ func _add_identify_picker(spell: Dictionary) -> void:
 		targets.set_item_metadata(targets.item_count - 1, member)
 	for record in caster.inventory.owned_instances():
 		var item := DataLoader.get_item(str(record.definition_id))
-		targets.add_item("%s · %s" % [str(item.get("name", record.definition_id)), str(record.instance_id)])
+		targets.add_item(str(item.get("name", record.definition_id)))
 		targets.set_item_metadata(targets.item_count - 1, str(record.instance_id))
 	if not SpellPermissionRules.payment_choices(caster, str(spell.id)).is_empty():
 		_add_button(row, "Start %s" % spell.name, func():
@@ -1462,7 +1523,9 @@ func _choose_timed_payment(caster: Character, spell: Dictionary, apply: Callable
 	for payment in SpellPermissionRules.payment_choices(caster, str(spell.id)):
 		var kind := str(payment.get("_spell_payment_kind", ""))
 		var label := "%s level %d slot" % [str(payment.get("_spell_slot_pool_id", "")).capitalize(), int(payment.get("_selected_spell_slot_level", 0))] if kind == "slot" else kind.replace("_", " ").capitalize()
-		options.append({"label": label + " · " + str(payment._source_permission_id), "payment": payment})
+		var source: Array = payment.get("_source_permissions", [])
+		var source_label := str(source[0].get("label", "")) if not source.is_empty() and source[0] is Dictionary else ""
+		options.append({"label": label + (" · " + source_label if not source_label.is_empty() else ""), "payment": payment})
 	choose_exact("Cast %s using" % spell.name, options, func(option): return apply.call(option.payment),
 		func(): return LocalRoomRules.failure("No casting payment is available."))
 
@@ -1502,14 +1565,14 @@ func _refresh_shared_spells() -> void:
 			for character: Character in characters:
 				if character.is_dead() or (spell.get("target", "single") == "self" and character != actor()): continue
 				if not ContainmentRules.target_error(actor(), character, spell, state, characters).is_empty(): continue
-				targets.add_item(character.character_name + " · " + character.character_id)
+				targets.add_item(character.character_name)
 				targets.set_item_metadata(targets.item_count - 1, "party:" + character.character_id)
 				target_bodies["party:" + character.character_id] = character
 		if LocalRoomSharedSpells.object_spell(spell):
 			for object in state["objects"]:
 				if not LocalRoomSearchRules.known(object, actor()): continue
 				if not CombatObjectRules.can_take_spell_damage(object, true) or not ContainmentRules.target_error(actor(), object, spell, state, characters).is_empty(): continue
-				targets.add_item(str(object["name"]) + " · " + str(object.id))
+				targets.add_item(str(object["name"]))
 				targets.set_item_metadata(targets.item_count - 1, "object:" + str(object["id"]))
 				target_bodies["object:" + str(object["id"])] = object
 	spells.item_selected.connect(func(_index): refresh_targets.call())
@@ -1652,13 +1715,22 @@ func stop() -> void:
 	item_lifecycle_serial += 1
 	if is_instance_valid(_shell_root) and _shell_root.resized.is_connected(_update_panel_height):
 		_shell_root.resized.disconnect(_update_panel_height)
+	if is_instance_valid(_shell_root) and _shell_root is VttShell:
+		_shell_root.pack = null
+		_shell_root.pick_actor = Callable()
+		_shell_root.help_text = ""
+	if is_instance_valid(pack_strip):
+		pack_strip.get_parent().remove_child(pack_strip)
+		pack_strip.queue_free()
+	pack_strip = null
+	VerbList.close_live()
 	_shell_root = null
 	if is_instance_valid(hud) and hud.child_entered_tree.is_connected(_on_hud_child_entered_tree):
 		hud.child_entered_tree.disconnect(_on_hud_child_entered_tree)
 	hud.btn_rest.disabled = false
 	hud.btn_sheet.disabled = false
 	if is_instance_valid(panel_scroll) and is_instance_valid(panel):
-		panel.get_child(0).reparent(panel_scroll.get_parent())
+		panel.get_child(0).reparent(_dock_margin if is_instance_valid(_dock_margin) else panel_scroll.get_parent())
 		panel_scroll.get_parent().remove_child(panel_scroll)
 		panel_scroll.queue_free()
 	elif is_instance_valid(panel):
@@ -1666,13 +1738,18 @@ func stop() -> void:
 		panel.get_parent().remove_child(panel)
 		panel.queue_free()
 	panel_scroll = null
+	if is_instance_valid(_room_stack):
+		_room_stack.get_parent().remove_child(_room_stack)
+		_room_stack.queue_free()
+	_room_stack = null
+	room_dock = null
 
 
 func _update_panel_height() -> void:
 	if panel_scroll == null or not is_instance_valid(panel_scroll):
 		return
 	var available_height := _shell_root.size.y if is_instance_valid(_shell_root) and _shell_root.size.y > 0.0 else 720.0
-	panel_scroll.custom_minimum_size.y = clampf(floorf(available_height * 0.36), 180.0, 320.0)
+	panel_scroll.custom_minimum_size.y = clampf(floorf(available_height * 0.27), 160.0, 300.0)
 
 
 func _on_hud_child_entered_tree(node: Node) -> void:

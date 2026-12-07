@@ -7,6 +7,7 @@
   "ability_bonuses": {},
   "speed": 6,
   "size": "medium",
+  "look": {"ears": "round", "beard": true, "stature": 0.8, "build": 0.5, "jaw": 1.15, "nose": 1.25, "skin": ["skin_rose", "skin_tan", "skin_fair", "skin_umber"], "hair": ["hair_auburn", "hair_brown", "hair_black", "hair_grey"], "hair_style": ["crop", "tail", "bald", "long"]},
   "size_options": ["medium"],
   "max_hp_per_level": 1,
   "languages": [

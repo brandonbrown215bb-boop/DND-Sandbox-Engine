@@ -4,6 +4,7 @@
   "description": "Versatile and resourceful, humans gain Heroic Inspiration after a Long Rest, an extra skill, and an extra Origin feat.",
   "rules_edition": "2024",
   "creature_type": "humanoid",
+  "look": {"ears": "round", "beard": "sometimes"},
   "ability_bonuses": {
     "STR": 1,
     "DEX": 1,

@@ -83,7 +83,15 @@
     "has_metal_gear": true,
     "metal_gear": [
       "scimitar"
-    ]
+    ],
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "sword",
+        "bow"
+      ]
+    }
   },
   {
     "id": "goblin_chief",
@@ -186,7 +194,16 @@
     "metal_gear": [
       "morningstar",
       "chain_mail"
-    ]
+    ],
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "plate",
+        "club",
+        "crown"
+      ]
+    }
   },
   {
     "id": "skeleton",
@@ -252,7 +269,14 @@
     "has_metal_gear": true,
     "metal_gear": [
       "shortsword"
-    ]
+    ],
+    "look": {
+      "body": "biped",
+      "hide": "bone",
+      "kit": [
+        "sword"
+      ]
+    }
   },
   {
     "id": "zombie",
@@ -333,7 +357,14 @@
     },
     "proficiency_bonus": 2,
     "source": "SRD 5.2.1",
-    "has_metal_gear": false
+    "has_metal_gear": false,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "wolf",
@@ -389,7 +420,12 @@
     "proficiency_bonus": 2,
     "pack_tactics": true,
     "source": "SRD 5.2.1",
-    "has_metal_gear": false
+    "has_metal_gear": false,
+    "look": {
+      "body": "quadruped",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "bandit",
@@ -442,7 +478,16 @@
     "has_metal_gear": true,
     "metal_gear": [
       "scimitar"
-    ]
+    ],
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "bow",
+        "hood"
+      ]
+    }
   },
   {
     "id": "giant_spider",
@@ -547,7 +592,12 @@
     },
     "proficiency_bonus": 2,
     "source": "SRD 5.2.1",
-    "has_metal_gear": false
+    "has_metal_gear": false,
+    "look": {
+      "body": "arachnid",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "ooze",
@@ -621,7 +671,12 @@
       }
     ],
     "source": "SRD 5.2.1",
-    "has_metal_gear": false
+    "has_metal_gear": false,
+    "look": {
+      "body": "cube",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "wight",
@@ -772,7 +827,16 @@
     "has_metal_gear": true,
     "metal_gear": [
       "longsword"
-    ]
+    ],
+    "look": {
+      "body": "biped",
+      "hide": "bone",
+      "kit": [
+        "plate",
+        "sword",
+        "bow"
+      ]
+    }
   },
   {
     "id": "lich_king",
@@ -904,6 +968,16 @@
     "xp": 3900,
     "is_boss": true,
     "creature_type": "undead",
-    "has_metal_gear": false
+    "has_metal_gear": false,
+    "look": {
+      "body": "biped",
+      "hide": "bone",
+      "kit": [
+        "robe",
+        "crown",
+        "staff",
+        "hood"
+      ]
+    }
   }
 ]

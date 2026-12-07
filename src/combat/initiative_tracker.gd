@@ -100,7 +100,25 @@ func exchange_candidates(token: int) -> Array[Dictionary]:
 	var owner: Dictionary = _exchange_window.owner
 	if not combatants.any(func(entry): return is_same(entry, owner)) or owner.entity != _exchange_window.owner_entity or CombatAction.is_incapacitated(owner.entity): return out
 	for entry in combatants:
-		if entry != owner and entry.get("is_player", false) and entry.get("exchange_eligible", true) and entry.entity is Character and not entry.get("scheduling_only", false) and not CombatAction.is_incapacitated(entry.entity): out.append(entry)
+		if _exchange_partner(owner, entry): out.append(entry)
+	return out
+
+func _exchange_partner(owner: Dictionary, entry: Dictionary) -> bool:
+	return entry != owner and entry.get("is_player", false) and entry.get("exchange_eligible", true) and entry.entity is Character and not entry.get("scheduling_only", false) and not CombatAction.is_incapacitated(entry.entity)
+
+## Who could still offer a swap, and with whom (owner id -> partner ids), without
+## opening a window. The initiative wire uses it to know which medallions drag.
+func exchange_options() -> Dictionary:
+	var out := {}
+	if not _entry_open or not _exchange_window.is_empty(): return out
+	for owner in combatants:
+		var owner_id := str(owner.id)
+		if _exchange_offered.has(owner_id) or not owner.get("is_player", false) or not owner.get("exchange_eligible", true): continue
+		if not owner.entity is Character or not FeatRules.initiative_benefit(owner.entity, "willing_exchange") or CombatAction.is_incapacitated(owner.entity): continue
+		var partners: Array[String] = []
+		for entry in combatants:
+			if _exchange_partner(owner, entry): partners.append(str(entry.id))
+		if not partners.is_empty(): out[owner_id] = partners
 	return out
 
 func bind_exchange_target(token: int, target: Dictionary) -> bool:

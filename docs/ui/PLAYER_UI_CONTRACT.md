@@ -60,47 +60,57 @@ GM-only information, private rolls, or third-party theme packaging.
 The reference geometry is a layout contract, not an instruction to use fixed
 pixel positioning. Godot `Container` nodes own resizing.
 
-| Region | Reference size | Behavior |
-| --- | ---: | --- |
-| Context bar | 48 px high | Always visible; scene, objective, round/turn, and global menu |
-| Party rail | 72 px wide | Always visible; may expand to 224 px over the board |
-| Activity rail | 320 px wide | Open by default; collapses to a 48 px edge tab |
-| Action dock | 72 px high | Contextual actions for the selected/current character |
-| Board | Remaining area | Never scrolls because a rail overflows |
+Since [UI direction](../planning/ui-direction.md) steps 2-3 (2026-12-05) the
+board fills the whole screen, and the UI lies on it as pieces
+(`VttShell._place_pieces`):
 
-At 1280 x 720 with both rails open, the board retains at least 888 x 600 px.
-At wider resolutions, additional space goes to the board before either rail.
-The activity rail may grow to 380 px above 1600 px viewport width. Chrome does
-not scale indefinitely. Merely upscaling the 1280 x 720 canvas at a larger
-window size does not satisfy this rule; the board must gain usable logical
-space.
+| Piece | Where | Behavior |
+| --- | --- | --- |
+| Initiative wire | top centre | `InitiativeWire`. Combat: a medallion per combatant in initiative order, the actor hung lower, larger and named; round on a tag at the left end. Out of combat: the quest note, a paper slip with the place as heading and the objective on one line (full text on hover) |
+| Menu | top right | Save, sheet, settings, companions, how to play; M |
+| Party medallions | left edge column, out of combat | `PartyMedallion`: portrait in a ring that is the HP track, condition dots, wax seal for a pending level-up; shrinks to 46 px when the card leaves too little room. In combat they hang on the wire instead |
+| Character card | bottom left, ≥40% wide | `CharacterCard`: actor (or the clicked character, look only), AC, HP with temp hatched, movement pips in combat, slot pips, class resources, concentration; out of combat, travel facts (hours of travel left, Hit Dice, food, water, lit light); carries the scene's dock |
+| Result ribbon | bottom right | `ResultRibbon`: latest non-system activity record; Journal tab beside it |
+| Dice | above the ribbon | `DiceTray3D` on the open table; fades after the roll |
+| Journal | over the right side | The old Chronicle (`ActivityRailWidget`), closed by default, toggled with J or the tab |
+| Board | everything else | Never scrolls; frames itself in `VttShell.framing_rect()` |
 
-The player may collapse the activity rail. Its open/collapsed state and scroll
-position persist for the current play session. The party rail expands as an
-overlay so inspecting a character does not permanently shrink the board.
+The 3D battle board and the 2D dungeon camera frame the room inside
+`frame_margins()` (the space the pieces leave open), and `allows_world_point`
+ignores pointer input over a piece. Keys: J journal, C sheet of whoever is on the
+card, M menu, Esc returns a look-only card to the actor. In combat Tab opens the
+next locatable enemy's list (nearest first) and Shift+Tab steps the card through
+the party.
+
+The old context bar stays as a hidden node so scene code that writes its labels
+keeps working; the shell reads the objective label for the quest note, and the
+heading from the scene's `place_name()` (hex location or terrain; dungeon · room).
+
+**Initiative exchange (step 3):** no popup. Before round 1, when someone can swap
+(`InitiativeTracker.exchange_options()`), the wire shows everyone's roll in the
+order round 1 will run, rings the owners who can swap, and adds a Start seal.
+Drag an owner onto an ally, or click/Enter the owner for a numbered list of
+allies. The ally still agrees through the ordinary reaction prompt. Start ends
+the swaps; nobody able to swap means no step at all.
 
 ```text
-+-------------------------- context / objective / turn ------------------------+
-| Party |                                                            |Activity|
-| rail  |                         BOARD                              | rail   |
-| 72 px |                    world or tactical                       | 320 px |
-|       |                                                            |        |
-|       |                                                            |        |
-|       |                                                            |        |
-|       |                                                            |        |
-|       +---------------- action dock / current actor ----------------+        |
-+--------------------------------------------------------------------+--------+
+| (o)           [R2]--(o)-(o)-(O)-(x)-(x)--  or  [quest note]          [Menu] |
+| (o)               out of combat only: medallions left      [journal on J] |
+| (o)                         BOARD                                           |
+| (o)                    world or tactical                                    |
+| (o)                                                                         |
+| +----------- character card ------------+            [dice]                 |
+| | portrait  name  AC  HP / kit          |  +------- result ribbon ---+---+  |
+| | dock: coins · End Turn                |  | latest result           | J |  |
++-+---------------------------------------+--+-------------------------+---+--+
 ```
 
-### 3.2 Context bar
+### 3.2 Top of the table
 
-The left side identifies the current place or encounter. The center holds the
-current objective or encounter state. The right side holds round/turn context
-and one global menu button.
-
-The context bar must not become a second action bar. Save, settings, character
-sheet, return-to-menu, and quit live behind the global menu unless a scene
-requires one of them as its primary task.
+The wire or quest note says where you are and what's next (or whose turn, in
+combat); the Menu button is the only control beside it. Neither becomes an
+action bar: save, settings, character sheet, return-to-menu and quit live behind
+Menu unless a scene requires one of them as its primary task.
 
 ### 3.3 Party rail
 
@@ -133,6 +143,36 @@ equally dominant confirm buttons.
 Combat may add a compact initiative strip directly above the dock. Overworld
 and dungeon views may replace that strip with travel, formation, or room
 context. They do not rearrange the shell edges.
+
+**Combat (2026-12-05, [UI direction](../planning/ui-direction.md) step 1):** the
+combat dock no longer shows the button grid. It shows a coin tray (Action ·
+Q, Bonus · E, Reaction · R, Yourself · F) and End Turn. Every combat verb opens
+in one numbered `VerbList` (`src/ui/widgets/verb_list.gd`): click an enemy, an
+ally or yourself on the board, or press a coin. Rows come from `CombatVerbs`
+(`src/combat/combat_verbs.gd`), which reads the HUD's existing spell, feature and
+ordinary-action projections. Target-first rows start the normal action and then
+pass the click on that creature to `CombatState._on_hex_clicked`, so every rule
+path is unchanged. An enemy's list offers only spells whose data has an attack
+roll, a save or damage (`CombatVerbs.is_hostile`); an ally's list offers the
+rest. Rows that would read identically (the same spell granted by two sources and
+paid the same way) are merged. Hovering a row previews it on the board: attack reach and the
+AC/cover badge, or a spell's range and sphere. The old grid buttons stay as
+hidden nodes that still drive the same signals. Choice popups (attack kind, slot)
+are still `PopupMenu`s; the initiative exchange moved onto the wire (§3.1).
+
+**Rooms (2026-12-05, step 4):** the room view's old rows (`LocalRoomView`) still
+run every rule call and the checks still drive them, but they sit in a zero-size
+clipped holder: not drawn, not clickable, not tabbable, yet not hidden, because a
+hidden parent stops their choice popups from opening. The card shows a short
+dock row (Yourself · F, Pack · I, Room map, the encounter, End Turn), and
+`RoomVerbs` (`src/dungeon/room_verbs.gd`) reads the live controls into numbered
+lists: your own (F or your mini), an ally's mini (Act as, spells aimed at them,
+Rescue/Cut tether), an object, or a pack item (I opens the strip of chips above
+the card). Clicking a medallion in a room picks who acts. A Button becomes a
+row; a disabled one isn't listed; an OptionButton becomes "Name: choice ▸" that
+opens its options and returns; a toggle flips; a LineEdit asks for text; Labels
+become the subtitle. A row added to the room view appears in its list without
+changing `RoomVerbs`.
 
 ## 4. Activity rail
 
@@ -365,17 +405,42 @@ choice shows its gameplay consequence before confirmation. Generated names are
 editable and never replace intentional naming. Summary and backtracking are
 available before committing the character.
 
+Creation is a paper spread on the walnut table (`PaperTheme`). Step tabs tick
+the steps that are done and raise the open one; a picker whose first entry is
+"Choose …" gets that phrase as a caption above it. Review has one scroll, no
+Name row (the name field is beside it) and gear without inline descriptions.
+
 ### Camp roster
 
 Camp roster remains a focused modal task. Character identity and status lead;
 seat, companion, leadership, and formation controls are grouped by decision
 rather than repeated as a dense row of equal-weight buttons.
 
+Companions are cards side by side. Seats are numbered buttons ("Played by seat
+1 2"); with one seat nothing is shown. Recruit is the brass button, "Not now"
+sits beside it. The seat dropdowns stay hidden as the selection.
+
 ### Character sheet, settings, shop, and event dialogs
 
 These use the shared modal surface when invoked during play. Opening them
 blocks underlying map and action-dock input. Close behavior, title placement,
 spacing, and focus treatment are consistent.
+
+Every modal is a paper sheet on the dimmed table: `ModalSurface` gives its
+content `PaperTheme` (paper, ink, one serif; brass only on the primary button;
+focus is an ink underline) and turns light colour overrides into ink
+(`PaperTheme.ink`). Choice popups get the same theme. No gold frames.
+
+- **Character sheet:** three pages on paper tabs at the right, Stats / Gear /
+  Growth, keys 1–3. Stats leads with vitals and six ability cells (score,
+  modifier, save). Re-choice controls, training and the standing choices
+  (revival, willing target) live on Growth. Sections stay direct children of
+  the sheet's content, tagged with a `sheet_page` meta.
+- **Shop:** one button per shopper, stock / details / the shopper's pack in
+  three columns; a buy you can't afford says how much gold is missing. The shop
+  sits on the overworld HUD layer so the camera can't move it.
+- **Rest:** "Make camp" with Short and Long as two buttons, no rules paragraph.
+  Hit Dice are one die button per remaining die.
 
 Settings expose only working settings. `High Contrast` is either wired to a
 complete profile and verified or absent from the player-facing surface.

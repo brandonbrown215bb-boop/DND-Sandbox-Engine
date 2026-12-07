@@ -7,6 +7,11 @@ signal action_selected(action_type: String, extra_data: Dictionary)
 signal cancel_pressed
 signal movement_mode_selected(mode: String)
 signal flight_altitude_delta(delta_feet: int)
+## A coin (or its key) asked for a verb list: kind is action / bonus /
+## reaction / self, anchor is where the list should open (Root-local).
+signal verbs_requested(kind: String, anchor: Vector2)
+## Tab / Shift+Tab in combat: step through targets (or the party with Shift).
+signal cycle_requested(step: int, party: bool)
 
 func _resolve_node(primary: String, fallback: String = "", fallback2: String = "") -> Node:
 	for p in [primary, fallback, fallback2]:
@@ -68,6 +73,11 @@ var flight_down_button: Button
 var shield_equipment_button: Button
 var ordinary_actions_button: Button
 var _active_reroll_keep_menu: PopupMenu
+## The coin tray replaces the old button grid when the VTT shell is present.
+var coin_tray: HBoxContainer
+var coin_buttons := {}
+const COIN_KEYS := {KEY_Q: "action", KEY_E: "bonus", KEY_R: "reaction", KEY_F: "self"}
+const COINS := [["action", "Action", "Q"], ["bonus", "Bonus", "E"], ["reaction", "Reaction", "R"], ["self", "Yourself", "F"]]
 
 
 static func decision_prompt_labels(owner_label: String, reaction_id: String, ok_title: String = "", window_title: String = "") -> Dictionary:
@@ -130,6 +140,17 @@ func _request_check_help(owner: Character, turn: int, cost: String = "action") -
 	action_selected.emit("ordinary_action", payload)
 
 
+## One ordinary action at one cost, from the Actions menu or the verb list.
+func run_ordinary_action(entry: Dictionary, owner: Character, turn: int) -> void:
+	if owner != active_character or turn != CombatAction.active_turn_serial: return
+	if entry.action == "help_check":
+		_request_check_help(owner, turn, entry.cost)
+	else:
+		var payload := {"action":entry.action}
+		if entry.cost != "action": payload["cost"] = entry.cost
+		action_selected.emit("ordinary_action", payload)
+
+
 func _show_ordinary_actions() -> void:
 	if active_character == null: return
 	var owner := active_character
@@ -145,18 +166,10 @@ func _show_ordinary_actions() -> void:
 			if action == "help_check" and CheckHelpRules.options(owner).is_empty(): menu.set_item_disabled(menu.item_count - 1, true)
 			if action == "search": menu.set_item_tooltip(menu.item_count - 1, "Choose Perception to find hidden creatures or Insight to read an authored intent/emotion clue.")
 			entries.append({"action":action, "cost":cost})
-	menu.id_pressed.connect(func(index: int):
-		if owner != active_character or turn != CombatAction.active_turn_serial: return
-		var entry: Dictionary = entries[index]
-		if entry.action == "help_check":
-			_request_check_help(owner, turn, entry.cost)
-		else:
-			var payload := {"action":entry.action}
-			if entry.cost != "action": payload["cost"] = entry.cost
-			action_selected.emit("ordinary_action", payload)
-	)
+	menu.id_pressed.connect(func(index: int): run_ordinary_action(entries[index], owner, turn))
 	menu.popup_hide.connect(menu.queue_free)
 	add_child(menu)
+	ModalSurface.show_title(menu)
 	menu.popup_centered()
 
 
@@ -226,9 +239,85 @@ func _ready() -> void:
 	# Dice roll display: docked in the right activity rail, hide it on demand.
 	dice_display = find_child("DiceRollDisplay", true, false)
 
+	_build_coin_tray()
+
 	# Start in SELECT mode with the banner set.
 	set_mode(Mode.SELECT)
 	clear_logs()
+
+
+## Replaces the dock's button grid with Action / Bonus / Reaction / Yourself
+## coins and End Turn. The old buttons stay as hidden nodes: tests and the
+## Actions menu still drive the same signals through them.
+func _build_coin_tray() -> void:
+	if not (get_node_or_null("Root") is VttShell) or action_panel == null:
+		return
+	coin_tray = HBoxContainer.new()
+	coin_tray.name = "CoinTray"
+	coin_tray.add_theme_constant_override("separation", 8)
+	action_panel.get_parent().add_child(coin_tray)
+	for spec in COINS:
+		var coin := Button.new()
+		coin.name = "Coin_" + str(spec[0])
+		coin.custom_minimum_size = Vector2(132, 44)
+		coin.focus_mode = Control.FOCUS_ALL
+		coin.pressed.connect(_request_verbs.bind(str(spec[0])))
+		coin_tray.add_child(coin)
+		coin_buttons[spec[0]] = coin
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_tray.add_child(spacer)
+	btn_end_turn.reparent(coin_tray)
+	btn_end_turn.custom_minimum_size = Vector2(140, 44)
+	action_panel.visible = false
+	_refresh_coins()
+
+
+func _refresh_coins() -> void:
+	if coin_tray == null:
+		return
+	var actor := active_character
+	var states := {
+		"action": actor != null and (turn_budget == null or turn_budget.can_spend("action")),
+		"bonus": actor != null and (turn_budget == null or turn_budget.bonus_action_available),
+		"reaction": actor != null and actor.reaction_available,
+		"self": actor != null,
+	}
+	for spec in COINS:
+		var coin: Button = coin_buttons[spec[0]]
+		var coin_ready: bool = states[spec[0]]
+		var text := "%s  ·  %s" % [spec[1], spec[2]]
+		if spec[0] != "self" and actor != null and not coin_ready:
+			text = "%s spent" % spec[1]
+		if coin.text != text:
+			coin.text = text
+		coin.disabled = actor == null or CombatAction.is_incapacitated(actor)
+		# Brass while ready, dull once spent (docs/planning/ui-direction.md).
+		CharacterCard.style_button(coin, "brass" if coin_ready else "dull")
+
+
+func _process(_delta: float) -> void:
+	_refresh_coins()
+
+
+func _request_verbs(kind: String) -> void:
+	if active_character == null or coin_tray == null:
+		return
+	var root := get_node("Root") as Control
+	var coin: Button = coin_buttons.get(kind)
+	var rect := coin.get_global_rect()
+	verbs_requested.emit(kind, Vector2(rect.get_center().x, rect.position.y) - root.global_position)
+
+
+## Root-local mouse position, for lists opened by clicking the board.
+func verb_anchor() -> Vector2:
+	var root := get_node_or_null("Root") as Control
+	return root.get_local_mouse_position() if root != null else Vector2.ZERO
+
+
+func verb_host() -> Control:
+	return get_node_or_null("Root") as Control
 
 
 func _connect_cancel_filter(node: Node) -> void:
@@ -262,15 +351,31 @@ static func _is_cancel_event(event: InputEvent) -> bool:
 ## Esc / escape-hatch handling: back out of any sub-menu to SELECT, AND cancel
 ## any in-progress combat targeting (attack/spell) via cancel_pressed.
 func _input(event: InputEvent) -> void:
+	# Tab / Shift+Tab cycle targets / party, also while a board list is open.
+	if coin_tray != null and active_character != null and event is InputEventKey and event.pressed and event.keycode == KEY_TAB and not event.ctrl_pressed and not event.alt_pressed and not ModalSurface.blocks_world() and (VerbList.live == null or not VerbList.live.above):
+		var typing := get_viewport().gui_get_focus_owner()
+		if not (typing is LineEdit or typing is TextEdit):
+			cycle_requested.emit(-1 if event.shift_pressed else 1, event.shift_pressed)
+			get_viewport().set_input_as_handled()
+			return
+	if VerbList.live != null:
+		return
 	if _is_cancel_event(event) and not ModalSurface.blocks_world():
 		_cancel_selection()
+		get_viewport().set_input_as_handled()
+		return
+	if coin_tray != null and event is InputEventKey and event.pressed and not event.echo and COIN_KEYS.has(event.keycode) and not ModalSurface.blocks_world():
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus is LineEdit or focus is TextEdit or event.ctrl_pressed or event.alt_pressed:
+			return
+		_request_verbs(str(COIN_KEYS[event.keycode]))
 		get_viewport().set_input_as_handled()
 
 
 func _cancel_selection() -> void:
 	cancel_pressed.emit()
 	set_mode(Mode.SELECT)
-	show_hint("Click a highlighted hex to move, or choose Attack or Spell. End Turn when finished.")
+	show_hint("Click a highlighted hex to move. Click an enemy, an ally or yourself to see what you can do; Q, E and R list your Action, Bonus and Reaction options.")
 
 
 ## The cost is selected now; nothing is spent until the caller accepts it.
@@ -412,7 +517,7 @@ func hide_dice() -> void:
 ## always sees one coherent state. The banner echoes it.
 func set_mode(m: Mode) -> void:
 	current_mode = m
-	action_panel.visible = (m == Mode.SELECT) or get_node_or_null("Root") is VttShell
+	action_panel.visible = coin_tray == null and ((m == Mode.SELECT) or get_node_or_null("Root") is VttShell)
 	spell_menu.visible = (m == Mode.SPELL)
 	feature_menu.visible = (m == Mode.FEATURE)
 	match m:
@@ -432,7 +537,9 @@ func set_mode(m: Mode) -> void:
 
 ## Draw/update the HUD.
 func update_hud(active_char: Character, tracker: InitiativeTracker) -> void:
-	if active_character != active_char: _mode_popup_serial += 1
+	if active_character != active_char:
+		_mode_popup_serial += 1
+		VerbList.close_live()
 	active_character = active_char
 	if ordinary_actions_button != null:
 		ordinary_actions_button.disabled = active_char == null or CombatAction.is_incapacitated(active_char) or (turn_budget != null and not turn_budget.can_spend("action"))
@@ -452,7 +559,7 @@ func update_hud(active_char: Character, tracker: InitiativeTracker) -> void:
 		$Root.refresh_party()
 	set_mode(Mode.SELECT)
 	_clear_spell_selection()
-	show_hint("Click a highlighted hex to move, or choose Attack or Spell. End Turn when finished." if active_char != null else "Enemy turn — waiting for the next player.")
+	show_hint("Click a highlighted hex to move. Click an enemy, an ally or yourself to see what you can do; Q, E and R list your Action, Bonus and Reaction options." if active_char != null else "Enemy turn — waiting for the next player.")
 	_update_initiative_list(tracker)
 	if active_char == null:
 		mode_banner.text = "Created creatures" if tracker.get_active().get("scheduling_only", false) else "Enemy turn · " + str(tracker.get_active().get("name", "Resolving"))
@@ -600,13 +707,19 @@ func _clear_spell_selection() -> void:
 
 func _show_spell_selection() -> void:
 	if active_character == null: return
-	
+
 	set_mode(Mode.SPELL)
-	_clear_spell_selection()
 	var setup := ClassTraining.setup_hint(active_character)
 	if not setup.is_empty():
 		show_hint(setup + " Open the character sheet outside combat to set this up.")
+	build_spell_list()
 
+
+## Fills spell_list / spells_registered without changing mode, so the verb
+## list (CombatVerbs) reads the same rows the old spell panel showed.
+func build_spell_list() -> void:
+	_clear_spell_selection()
+	if active_character == null: return
 	# The visible list is a projection of each spell's actual owning source.
 	var list_spells: Array = SpellPermissionRules.spell_ids(active_character)
 
@@ -713,8 +826,14 @@ func _on_spell_selected(index: int) -> void:
 
 func _show_feature_selection() -> void:
 	if active_character == null: return
-	
 	set_mode(Mode.FEATURE)
+	build_feature_list()
+
+
+## Fills feature_list / features_registered without changing mode (see
+## build_spell_list).
+func build_feature_list() -> void:
+	if active_character == null: return
 	feature_list.clear()
 	features_registered.clear()
 	var held_item_id := active_character.inventory.equipped_instance_id(Inventory.Slot.HANDS)
@@ -1030,7 +1149,7 @@ func _show_feature_selection() -> void:
 		var current_uses: int = active_character.feature_uses.get(resource_id, 0)
 		var max_uses: int = active_character.get_feature_max_uses(resource_id)
 		var uses_per: String = f.get("uses_per", "combat")
-		var display_name := "%s (%d/%d uses per %s)" % [f.get("name", f_id), current_uses, max_uses, uses_per]
+		var display_name := "%s (%d/%d uses per %s)" % [f.get("name", f_id), current_uses, max_uses, uses_per.replace("_", " ")]
 		if resource_id != f_id:
 			display_name = "%s (%d/%d %s)" % [f.get("name", f_id), current_uses, max_uses, "Channel Divinity" if resource_id in ["cleric_channel_divinity", "paladin_channel_divinity"] else "shared uses"]
 		if f_id == "fighter_second_wind":
@@ -1168,10 +1287,15 @@ func _hide_feature_selection() -> void:
 func _on_feature_selected(index: int) -> void:
 	if index < 0 or index >= features_registered.size(): return
 	if feature_list.is_item_disabled(index): return
+	var picked := features_registered[index]
+	_hide_feature_selection()
+	await run_feature(picked)
+
+
+## Runs one feature row: the old feature panel and the verb list both land here.
+func run_feature(feature: Dictionary) -> void:
 	var feature_owner := active_character
 	var feature_turn := CombatAction.active_turn_serial
-	var feature := features_registered[index]
-	_hide_feature_selection()
 	if feature.has("wild_resurgence_mode"):
 		action_selected.emit("use_feature", {"feature": feature, "wild_resurgence_mode": feature.wild_resurgence_mode})
 		return
@@ -1414,7 +1538,7 @@ func request_slot_source(rows: Array[Dictionary]) -> Dictionary:
 	return {} if selected.is_empty() else rows[int(selected)]
 
 
-func request_spell_slot(character: Character, minimum_level: int = 1, pool_id: String = "ordinary") -> int:
+func request_spell_slot(character: Character, minimum_level: int = 1, pool_id: String = "ordinary", prompt: String = "Which spell slot?") -> int:
 	var slot_levels: Array[int] = []
 	for row in SpellSlotRules.pool_rows(character):
 		if str(row.pool_id) == pool_id and int(row.level) >= minimum_level and int(row.remaining) > 0:
@@ -1425,6 +1549,7 @@ func request_spell_slot(character: Character, minimum_level: int = 1, pool_id: S
 	if GameManager.test_mode:
 		return slot_levels[0]
 	var menu := PopupMenu.new()
+	menu.title = prompt
 	for level in slot_levels:
 		menu.add_item("Level %d (%d remaining)" % [level, SpellSlotRules.remaining(character, pool_id, level)], level)
 	add_child(menu)
@@ -1434,6 +1559,7 @@ func request_spell_slot(character: Character, minimum_level: int = 1, pool_id: S
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(300, 160))
 	var timeout := get_tree().create_timer(15.0)
 	while not decision["done"] and timeout.time_left > 0.0:
@@ -1479,6 +1605,7 @@ func request_sorcerer_font_slot_level(character: Character, create_slot: bool) -
 	if GameManager.test_mode:
 		return slot_levels[0]
 	var menu := PopupMenu.new()
+	menu.title = "Create which spell slot?" if create_slot else "Convert which spell slot?"
 	for level in slot_levels:
 		if create_slot:
 			menu.add_item("Create level %d slot (%d Sorcery Points)" % [level, int(SorcererRules.SLOT_POINT_COSTS[level])], level)
@@ -1491,6 +1618,7 @@ func request_sorcerer_font_slot_level(character: Character, create_slot: bool) -
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(360, 200))
 	var timeout := get_tree().create_timer(15.0)
 	while not decision["done"] and timeout.time_left > 0.0:
@@ -1515,6 +1643,7 @@ func request_wild_companion_choice(character: Character) -> Dictionary:
 			form_decision["done"] = true
 		)
 		form_menu.popup_hide.connect(func(): form_decision["done"] = true)
+		ModalSurface.show_title(form_menu)
 		form_menu.popup_centered(Vector2i(280, 180))
 		while not form_decision["done"]:
 			await get_tree().process_frame
@@ -1543,6 +1672,7 @@ func request_wild_companion_choice(character: Character) -> Dictionary:
 			cost_decision["done"] = true
 		)
 		cost_menu.popup_hide.connect(func(): cost_decision["done"] = true)
+		ModalSurface.show_title(cost_menu)
 		cost_menu.popup_centered(Vector2i(280, 120))
 		while not cost_decision["done"]:
 			await get_tree().process_frame
@@ -1575,6 +1705,7 @@ func request_find_steed_choice(spell_data: Dictionary) -> Dictionary:
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(300, 300))
 	while not decision["done"]:
 		await get_tree().process_frame
@@ -1619,6 +1750,7 @@ func request_damage_type_choice(options: Array, label: String) -> String:
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(260, 140))
 	while not decision["done"]:
 		await get_tree().process_frame
@@ -1646,6 +1778,7 @@ func request_nature_magician_choice(character: Character) -> int:
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(350, 180))
 	while not decision["done"]:
 		await get_tree().process_frame
@@ -1680,6 +1813,7 @@ func request_wild_shape_form(character: Character) -> String:
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(340, 220))
 	var timeout := get_tree().create_timer(15.0)
 	while not decision["done"] and timeout.time_left > 0.0:
@@ -1701,6 +1835,7 @@ func request_deflect_target(candidates: Array[Dictionary]) -> int:
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(360, 180))
 	var timeout := get_tree().create_timer(8.0)
 	while not decision["done"] and timeout.time_left > 0.0:
@@ -2016,6 +2151,7 @@ func _request_popup_choice(prompt: String, options: Array[String], labels: Dicti
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(360, 180))
 	var timeout := get_tree().create_timer(30.0)
 	while not decision["done"] and timeout.time_left > 0.0:
@@ -2107,6 +2243,7 @@ func request_reroll_keep_choice(owner_label: String, domain: String, original_to
 	var decision := {"selected": -1, "done": false}
 	menu.id_pressed.connect(func(id: int): decision["selected"] = id; decision["done"] = true)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(420, 140))
 	var timeout_at := Time.get_ticks_msec() + 30000
 	while not decision["done"] and Time.get_ticks_msec() < timeout_at and is_inside_tree():
@@ -2443,6 +2580,7 @@ func request_monk_bonus_action(feature_id: String) -> String:
 	menu.add_item("Disengage + Dodge (1 Focus)" if defense else "Dash + Disengage (1 Focus)", 2)
 	menu.set_item_disabled(1, active_character == null or active_character.get_focus_points() < 1)
 	add_child(menu)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(320, 120))
 	var decision := {"selected": "", "done": false}
 	menu.id_pressed.connect(func(id: int):
@@ -2548,6 +2686,7 @@ func _request_spell_catalog_choice(options: Array[Dictionary], prompt: String) -
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(460, 520))
 	var timeout := get_tree().create_timer(30.0)
 	while not decision["done"] and timeout.time_left > 0.0:
@@ -2574,6 +2713,7 @@ func request_movement_bonus_action(include_hide: bool) -> String:
 	if include_hide:
 		menu.add_item("Hide", 3)
 	add_child(menu)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(260, 150))
 	var decision := {"done": false, "selected": ""}
 	menu.id_pressed.connect(func(id: int):

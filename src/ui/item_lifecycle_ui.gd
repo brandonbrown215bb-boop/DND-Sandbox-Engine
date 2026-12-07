@@ -120,6 +120,7 @@ static func _choose(parent: Node, title: String, options: Array[String], labels:
 			answer.done = true)
 	menu.popup_hide.connect(func(): answer.done = true)
 	parent.add_child(menu)
+	ModalSurface.show_title(menu)
 	menu.popup_centered()
 	while not answer.done and is_instance_valid(parent) and parent.is_inside_tree() and is_instance_valid(menu): await parent.get_tree().process_frame
 	if is_instance_valid(menu): menu.queue_free()

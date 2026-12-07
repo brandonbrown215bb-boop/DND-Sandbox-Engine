@@ -119,7 +119,7 @@ static func _choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 		else:
 			cast.spell["_produce_flame_create"] = true
 	if bool(cast.spell.get("_force_spell_slot", false)) or str(cast.spell.get("id", "")) in ["command", "animal_messenger"]:
-		var requested_slot_level := await cast.hud.request_spell_slot(cast.caster, spell_lvl, selected_pool)
+		var requested_slot_level := await cast.hud.request_spell_slot(cast.caster, spell_lvl, selected_pool, "Cast %s with which slot?" % str(cast.spell.get("name", "this spell")))
 		if requested_slot_level <= 0:
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 			cast.highlight_reachable.call()
@@ -132,7 +132,7 @@ static func _choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 				has_higher_target_slot = true
 				break
 		if has_higher_target_slot:
-			var requested_target_slot := await cast.hud.request_spell_slot(cast.caster, spell_lvl, selected_pool)
+			var requested_target_slot := await cast.hud.request_spell_slot(cast.caster, spell_lvl, selected_pool, "Cast %s with which slot?" % str(cast.spell.get("name", "this spell")))
 			if requested_target_slot <= 0:
 				cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 				cast.clear_pending(SpellCastContext.CLEAR_SPELL)

@@ -125,7 +125,24 @@ func _start_player_turn() -> void:
 
 	# Refresh HUD
 	hud.update_hud()
-	hud.add_log("[color=yellow]=== Round %d: %s's Turn ===[/color]" % [PlayerManager.current_round, char_data.character_name])
+	hud.add_log("[color=yellow]Round %d · %s's turn[/color]" % [PlayerManager.current_round, char_data.character_name])
+
+
+## The quest note's heading: the town or place the party stands in, else the terrain.
+func place_name() -> String:
+	var tile := hex_grid.get_tile(PartyManager.get_exploration_position())
+	if tile == null:
+		return ""
+	return tile.location_name if not tile.location_name.is_empty() else tile.get_terrain_name().capitalize()
+
+
+## Party travel facts for the card out of combat.
+func travel_facts() -> String:
+	var left := TravelRules.DAILY_SAFE_TRAVEL_SECONDS - int(travel_state.get("travel_seconds_today", 0))
+	if left <= 0:
+		return "No safe travel left today"
+	var hours := snappedf(left / 3600.0, 0.5)
+	return "%s h travel left" % (str(int(hours)) if is_equal_approx(hours, floorf(hours)) else str(hours))
 
 
 func _recalculate_reachable() -> void:
@@ -191,7 +208,7 @@ func _execute_move_command(command: PlayerCommand) -> void:
 	_resolve_destination_tile(coord)
 
 
-func _commit_move_state(coord: Vector2i, path: Array[Vector2i], cost: float) -> void:
+func _commit_move_state(coord: Vector2i, path: Array[Vector2i], _cost: float) -> void:
 	# Update player position
 	PartyManager.move_exploration_party(coord)
 	_update_grid_entities()
@@ -204,19 +221,16 @@ func _commit_move_state(coord: Vector2i, path: Array[Vector2i], cost: float) -> 
 	FogOfWar.update_visibility(hex_grid)
 
 	var elapsed_sec := int(travel_receipt.get("elapsed_seconds", 0))
-	if elapsed_sec > 0:
-		hud.add_log("%s moved to hex %s (Spent %.1f movement points, %d min travel)" % [
-			PlayerManager.get_active_player()["character"].character_name,
-			coord,
-			cost,
-			roundi(float(elapsed_sec) / 60.0)
-		])
-	else:
-		hud.add_log("%s moved to hex %s (Spent %.1f movement points)" % [
-			PlayerManager.get_active_player()["character"].character_name,
-			coord,
-			cost
-		])
+	var place := "the %s" % HexTile.TerrainType.keys()[visited_tile.terrain].to_lower().replace("_", " ") if visited_tile != null else "a new hex"
+	if visited_tile != null and not visited_tile.location_name.is_empty():
+		place = visited_tile.location_name
+	var minutes := roundi(float(elapsed_sec) / 60.0)
+	var duration := ""
+	if minutes >= 60:
+		duration = " (%d hour%s)" % [roundi(minutes / 60.0), "" if roundi(minutes / 60.0) == 1 else "s"]
+	elif minutes > 0:
+		duration = " (%d minutes)" % minutes
+	hud.add_log("%s travels to %s%s." % [PlayerManager.get_active_player()["character"].character_name, place, duration])
 
 	# Update HUD
 	hud.update_hud()
@@ -506,7 +520,8 @@ func _on_town_service_pressed(index: int) -> void:
 
 func _trigger_shop_ui(town_name: String, offer: Dictionary = {}) -> void:
 	var shop: ShopUI = shop_scene.instantiate()
-	add_child(shop)
+	shop.host = self
+	hud.add_child(shop)
 	shop.setup_shop(town_name, offer)
 	
 	# Block grid clicks until shop is closed
@@ -772,7 +787,7 @@ func _execute_save_command(_command: PlayerCommand) -> void:
 		return
 	var ok := SaveManager.save_game("quicksave")
 	if ok:
-		hud.add_log("[color=green]Game saved to 'quicksave'.[/color]")
+		hud.add_log("[color=green]Game saved.[/color]")
 	else:
 		hud.add_log("[color=red]Save failed (see logs).[/color]")
 

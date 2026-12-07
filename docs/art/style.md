@@ -35,6 +35,18 @@ Terrain washes (the same green on the map forest and the forest tiles in combat)
 |---|---|---|---|---|---|---|---|
 | 0.86, 0.86, 0.60 | 0.52, 0.68, 0.44 | 0.70, 0.62, 0.55 | 0.55, 0.72, 0.82 | 0.92, 0.76, 0.56 | 0.62, 0.50, 0.50 | 0.58, 0.66, 0.52 | 0.98, 0.84, 0.56 |
 
+Hero minis (party pieces) add skin, scale, hair and cloth pigments. A species' inline `look` in its race file lists which ones it uses; the ability-score seed picks one, so a renamed species copy looks identical.
+
+| Group | Pigments |
+|---|---|
+| skin | skin_fair, skin_rose, skin_tan, skin_umber, skin_deep, orc_grey, orc_green, tiefling_red, tiefling_violet, stone_grey |
+| scale | scale_brass, scale_copper, red_scale, scale_blue, scale_green, scale_silver |
+| hair | hair_black, hair_brown, hair_auburn, hair_blond, hair_grey, hair_white |
+| face | eye (whites), horn |
+| cloth | cloth, robe, cloth_madder, cloth_ochre, cloth_moss, cloth_slate |
+
+Values live in `StatSculpt.PIGMENTS`. Face details carry no ink outline, so a face reads as paint, not linework.
+
 Damage-type glows (fire, cold, necrotic…) are light, not paint. They're the only saturated colours allowed, and they only appear where the rules say something emits light.
 
 ## Line

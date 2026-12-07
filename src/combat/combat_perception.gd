@@ -17,6 +17,31 @@ static func configure_ambient_light(grid: HexGrid, illumination: String) -> void
 	grid.queue_redraw()
 
 
+static func emits_light_hexes(data: Variant) -> Dictionary:
+	if not (data is Dictionary) or not (data as Dictionary).has("emits_light"):
+		return {}
+	var raw: Variant = (data as Dictionary)["emits_light"]
+	if raw is bool:
+		return {"bright": 2, "dim": 4, "color": Color(1.0, 0.72, 0.42)} if raw else {}
+	if raw is int or raw is float:
+		var b := maxi(0, int(raw))
+		return {"bright": b, "dim": b * 2, "color": Color(1.0, 0.72, 0.42)} if b > 0 else {}
+	if raw is Dictionary:
+		var d: Dictionary = raw
+		var bright := maxi(0, int(d.get("bright", d.get("bright_hexes", 0))))
+		var dim := maxi(bright, int(d.get("dim", d.get("dim_hexes", 0))))
+		if bright <= 0 and dim <= 0:
+			return {}
+		var col := Color(1.0, 0.72, 0.42)
+		var c_raw: Variant = d.get("color", null)
+		if c_raw is Color:
+			col = c_raw
+		elif c_raw is Array and (c_raw as Array).size() >= 3:
+			col = Color(float(c_raw[0]), float(c_raw[1]), float(c_raw[2]))
+		return {"bright": bright, "dim": dim, "color": col}
+	return {}
+
+
 static func illumination_level_at(grid: HexGrid, position: Vector2i) -> String:
 	var ambient := "bright"
 	if grid != null and grid.has_tile(position):
@@ -27,10 +52,23 @@ static func illumination_level_at(grid: HexGrid, position: Vector2i) -> String:
 	for source in grid.entities if grid != null else []:
 		var bright_radius := int(source.get("bright_light_radius_hexes", 0))
 		var dim_radius := maxi(int(source.get("dim_light_radius_hexes", 0)), condition_dim_light_radius_hexes(source))
+		var direct_emits := emits_light_hexes(source)
+		if not direct_emits.is_empty():
+			bright_radius = maxi(bright_radius, int(direct_emits["bright"]))
+			dim_radius = maxi(dim_radius, int(direct_emits["dim"]))
+		if source.get("monster") is Dictionary:
+			var mon_emits := emits_light_hexes(source["monster"])
+			if not mon_emits.is_empty():
+				bright_radius = maxi(bright_radius, int(mon_emits["bright"]))
+				dim_radius = maxi(dim_radius, int(mon_emits["dim"]))
 		if source.get("world_object") is Dictionary:
 			var marked := ObjectMarkRules.light_hexes(source["world_object"])
 			bright_radius = maxi(bright_radius, int(marked.get("bright", 0)))
 			dim_radius = maxi(dim_radius, int(marked.get("dim", 0)))
+			var obj_emits := emits_light_hexes(source["world_object"])
+			if not obj_emits.is_empty():
+				bright_radius = maxi(bright_radius, int(obj_emits["bright"]))
+				dim_radius = maxi(dim_radius, int(obj_emits["dim"]))
 		if bright_radius <= 0 and dim_radius <= 0:
 			continue
 		var source_pos: Vector2i = source.get("hex_position", Vector2i.ZERO)

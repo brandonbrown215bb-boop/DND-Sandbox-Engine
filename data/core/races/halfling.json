@@ -7,6 +7,7 @@
   "ability_bonuses": {},
   "speed": 6,
   "size": "small",
+  "look": {"ears": "pointed", "beard": false, "jaw": 0.9, "hair": ["hair_brown", "hair_auburn", "hair_blond", "hair_black"], "hair_style": ["crop", "long", "tail"]},
   "size_options": ["small"],
   "languages": [
     "Common"

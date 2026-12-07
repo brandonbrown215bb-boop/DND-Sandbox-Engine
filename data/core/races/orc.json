@@ -7,6 +7,7 @@
   "ability_bonuses": {},
   "speed": 6,
   "size": "medium",
+  "look": {"ears": "pointed", "tusks": true, "beard": false, "build": 0.35, "stature": 1.04, "jaw": 1.3, "skin": ["orc_grey", "orc_green"], "hair": ["hair_black", "hair_brown", "hair_grey"], "hair_style": ["tail", "bald", "crop", "long"]},
   "size_options": ["medium"],
   "languages": [
     "Common"

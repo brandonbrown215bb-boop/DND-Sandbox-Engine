@@ -9,6 +9,7 @@
   },
   "speed": 6,
   "size": "medium",
+  "look": {"ears": "pointed", "beard": false, "build": -0.1, "jaw": 0.92},
   "languages": [
     "Common"
   ],

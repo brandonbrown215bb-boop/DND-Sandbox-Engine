@@ -7,6 +7,7 @@
   "ability_bonuses": {},
   "speed": 6,
   "size": "medium",
+  "look": {"ears": "pointed", "horns": "ram", "tail": "thin", "beard": "sometimes", "skin": ["tiefling_red", "tiefling_violet", "skin_tan", "skin_fair"], "hair": ["hair_black", "hair_auburn", "hair_white"]},
   "size_options": ["medium", "small"],
   "languages": [
     "Common"

@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3 uid="uid://e456789f3b4c5"]
+[gd_scene load_steps=9 format=3 uid="uid://e456789f3b4c5"]
 
 [ext_resource type="Script" path="res://src/combat/combat_state.gd" id="1_combat"]
 [ext_resource type="Script" path="res://src/hex/hex_grid.gd" id="2_grid"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://src/ui/widgets/activity_rail.gd" id="7_activity_rail"]
 
 [ext_resource type="Script" path="res://src/ui/vtt_shell.gd" id="99_shell"]
+[ext_resource type="Script" path="res://src/art/combat_board_3d.gd" id="100_board3d"]
 
 [node name="Combat" type="Node2D"]
 script = ExtResource("1_combat")
@@ -20,6 +21,29 @@ position = Vector2(640, 360)
 
 [node name="HexGrid" type="Node2D" parent="."]
 script = ExtResource("2_grid")
+
+[node name="Board3DLayer" type="CanvasLayer" parent="."]
+layer = 0
+visible = false
+
+[node name="Board3DViewportContainer" type="SubViewportContainer" parent="Board3DLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+stretch = true
+
+[node name="Board3DViewport" type="SubViewport" parent="Board3DLayer/Board3DViewportContainer"]
+own_world_3d = true
+handle_input_locally = false
+msaa_3d = 1
+size = Vector2i(1280, 720)
+render_target_update_mode = 0
+
+[node name="CombatBoard3D" type="Node3D" parent="Board3DLayer/Board3DViewportContainer/Board3DViewport"]
+script = ExtResource("100_board3d")
 
 [node name="CombatHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_combat_hud")

@@ -290,6 +290,19 @@ func is_party_wiped() -> bool:
 
 
 ## Advance to the next player's turn. Returns true if a new round started.
+## Who next_turn() would pass to, without passing: {"index", "new_round"}.
+## The map's End button reads it ("Pass to Thorin" / "End the day").
+func peek_next_turn() -> Dictionary:
+	if players.is_empty() or _count_connected_alive_players() == 0:
+		return {"index": active_player_index, "new_round": false}
+	var index := active_player_index
+	for _attempt in MAX_PLAYERS:
+		index = (index + 1) % players.size()
+		if is_player_connected(index) and is_player_alive(players[index]):
+			break
+	return {"index": index, "new_round": index == first_player_index}
+
+
 func next_turn() -> bool:
 	var alive_count := _count_connected_alive_players()
 	if alive_count == 0:

@@ -168,6 +168,9 @@ These block only the content they touch. The full list is in
 - Backgrounds, skills and subclasses for Aldric, Mira and Rowan.
 - Rolled vs. fixed HP on level-up.
 - Travel terrain mapping (plains/town/dungeon) and foraging results.
+- UI restructure: pick a direction and order from the
+  [UI waste audit](docs/planning/ui-waste-audit.md) (the HUD no longer matches
+  the ADR-0035 table style and has grown too many buttons).
 
 ## Not in Crown (parked)
 

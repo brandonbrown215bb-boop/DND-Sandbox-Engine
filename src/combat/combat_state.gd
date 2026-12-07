@@ -153,6 +153,8 @@ func _ready() -> void:
 	hud.cancel_pressed.connect(_cancel_pending_action)
 	hud.movement_mode_selected.connect(_on_movement_mode_selected)
 	hud.flight_altitude_delta.connect(_on_flight_altitude_delta)
+	hud.verbs_requested.connect(func(kind: String, anchor: Vector2): CombatVerbs.open_for_coin(self, kind, anchor))
+	hud.cycle_requested.connect(func(step: int, party: bool): CombatVerbs.cycle(self, step, party))
 	hud.settings_pressed.connect(func(): Settings.open_settings(self))
 	hud.sheet_pressed.connect(_on_sheet_pressed)
 	PlayerManager.device_binding_changed.connect(_on_device_binding_changed)
@@ -224,6 +226,35 @@ func _ready() -> void:
 	# Build initiative tracker
 	_roll_initiative_and_start()
 	_update_grid_entities()
+	_configure_board_view()
+
+
+func _configure_board_view() -> void:
+	var board_layer := get_node_or_null("Board3DLayer") as CanvasLayer
+	var board_viewport := get_node_or_null("Board3DLayer/Board3DViewportContainer/Board3DViewport") as SubViewport
+	var board_3d := get_node_or_null("Board3DLayer/Board3DViewportContainer/Board3DViewport/CombatBoard3D") as CombatBoard3D
+	if board_layer == null or board_viewport == null or board_3d == null:
+		return
+	var enable_3d := Settings != null and bool(Settings.use_3d_board)
+	if enable_3d:
+		hex_grid.visible = false
+		hex_grid.set_process_input(false)
+		hex_grid.set_process_unhandled_input(false)
+		board_layer.visible = true
+		board_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		board_3d.set_process(true)
+		board_3d.set_process_unhandled_input(true)
+		var shell := hud.get_node_or_null("Root") as VttShell if hud != null else null
+		board_3d.bind(hex_grid, shell, DataLoader.get_item, DataLoader.get_race)
+		if not board_3d.hex_clicked.is_connected(_on_hex_clicked):
+			board_3d.hex_clicked.connect(_on_hex_clicked)
+		if not board_3d.hex_hovered.is_connected(_on_hex_hovered):
+			board_3d.hex_hovered.connect(_on_hex_hovered)
+	else:
+		board_layer.visible = false
+		board_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		board_3d.set_process(false)
+		board_3d.set_process_unhandled_input(false)
 
 
 func _on_sheet_pressed() -> void:
@@ -418,6 +449,10 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 
 
 	LocalRoomCombat.add_objects(hex_grid)
+	var active_board_layer := get_node_or_null("Board3DLayer") as CanvasLayer
+	var active_board_3d := get_node_or_null("Board3DLayer/Board3DViewportContainer/Board3DViewport/CombatBoard3D") as CombatBoard3D
+	if active_board_layer != null and active_board_layer.visible and active_board_3d != null:
+		active_board_3d.sync_from_grid(false)
 	for dropped_object in dropped_combat_items:
 		if bool(dropped_object.get("removed", false)) or int(dropped_object.get("hp", 1)) <= 0:
 			continue
@@ -1063,6 +1098,8 @@ func _setup_combat_monsters() -> void:
 		if base_monster.has("spell_save_dc"): monster_inst["spell_save_dc"] = int(base_monster.spell_save_dc)
 		if base_monster.has("spell_attack_bonus"): monster_inst["spell_attack_bonus"] = int(base_monster.spell_attack_bonus)
 		if base_monster.has("multiattack"): monster_inst["multiattack"] = base_monster.multiattack.duplicate(true)
+		if base_monster.has("look") and base_monster["look"] is Dictionary: monster_inst["look"] = base_monster["look"].duplicate(true)
+		if base_monster.has("emits_light"): monster_inst["emits_light"] = base_monster["emits_light"].duplicate(true) if base_monster["emits_light"] is Dictionary else base_monster["emits_light"]
 		if base_monster.has("actions"): monster_inst["actions"] = base_monster.actions.duplicate(true)
 		if base_monster.has("action_resources"):
 			monster_inst["action_resources"] = base_monster.action_resources.duplicate(true)
@@ -1195,6 +1232,10 @@ func _roll_initiative_and_start() -> void:
 ## Initial rolls are all available before anyone acts; no later arrival opens
 ## an old exchange. Each owner chooses, then the selected ally consents.
 func _offer_initiative_exchanges() -> void:
+	var shell := hud.get_node_or_null("Root") as VttShell
+	if shell != null and shell.wire != null and not GameManager.test_mode:
+		await _offer_initiative_exchanges_on_wire(shell.wire)
+		return
 	var owners := tracker.combatants.duplicate()
 	for owner in owners:
 		if not owner.get("is_player", false) or not owner.get("exchange_eligible", true): continue
@@ -1214,6 +1255,30 @@ func _offer_initiative_exchanges() -> void:
 		var target: Dictionary = {}
 		for candidate in candidates:
 			if str(candidate.id) == selected: target = candidate
+		var willing := false
+		if not target.is_empty() and tracker.bind_exchange_target(token, target):
+			willing = await hud.request_reaction(str(target.name), "initiative_exchange", "%s wants to exchange initiative with you." % owner.name, "Do you agree?", "Agree", "Initiative exchange — %s" % target.name)
+		if not is_inside_tree(): return
+		if tracker.settle_exchange(token, target, willing):
+			hud.add_log("%s and %s exchange initiative." % [owner.name, target.name])
+
+
+## UI direction step 3: no popup. Owners who can swap are dragged onto an ally
+## along the initiative wire (or picked from a list); Start ends the swaps.
+## The ally still agrees through the ordinary reaction prompt.
+func _offer_initiative_exchanges_on_wire(wire: InitiativeWire) -> void:
+	while true:
+		var options := tracker.exchange_options()
+		if options.is_empty(): return
+		var choice: Dictionary = await wire.request_exchange(tracker, options)
+		if not is_inside_tree(): return
+		if choice.is_empty(): return
+		var token := tracker.begin_exchange(str(choice.get("owner", "")))
+		if token < 0: continue
+		var owner := tracker._exchange_entry(str(choice.owner))
+		var target: Dictionary = {}
+		for candidate in tracker.exchange_candidates(token):
+			if str(candidate.id) == str(choice.get("target", "")): target = candidate
 		var willing := false
 		if not target.is_empty() and tracker.bind_exchange_target(token, target):
 			willing = await hud.request_reaction(str(target.name), "initiative_exchange", "%s wants to exchange initiative with you." % owner.name, "Do you agree?", "Agree", "Initiative exchange — %s" % target.name)
@@ -1436,7 +1501,7 @@ func _start_combat_turn() -> void:
 		
 		hud.update_hud(active_character, tracker)
 		hud.set_controls_disabled(false)
-		hud.add_log("[color=yellow]=== Turn: %s (Player) ===[/color]" % active_character.character_name)
+		hud.add_log("[color=yellow]%s's turn[/color]" % active_character.character_name)
 		if hex_grid != null:
 			hex_grid.set_active_spotlight(_entity_visual_key(active_character))
 		if current_player_idx >= 0 and current_player_idx < player_entities.size():
@@ -1445,7 +1510,7 @@ func _start_combat_turn() -> void:
 		# First-turn contextual hint (P1 readability), shown once per battle.
 		if not _hint_shown:
 			_hint_shown = true
-			hud.show_hint("Your turn. Click a highlighted hex to move (path previews on hover). Click Attack to strike in range — red hexes show your reach. Enemies show their intent above their token.")
+			hud.show_hint("Your turn. Click a highlighted hex to move (path previews on hover). Click an enemy, an ally or yourself to see what you can do; Q, E and R list your Action, Bonus and Reaction options.")
 		_highlight_reachable()
 
 	else:
@@ -1492,7 +1557,7 @@ func _start_combat_turn() -> void:
 		hud.update_hud(null, tracker)
 		hud.set_movement_modes(null, "")
 		hud.set_controls_disabled(true)
-		hud.add_log("[color=red]=== Turn: %s (Monster) ===[/color]" % active_combatant["name"])
+		hud.add_log("[color=red]%s's turn[/color]" % active_combatant["name"])
 
 		# --- Enemy intent preview (P1 readability) ---
 		# Compute the monster's planned action from current state and surface it
@@ -5444,7 +5509,61 @@ func _highlight_class_feature_targets(feature: Dictionary) -> void:
 	hex_grid.set_highlights(highlights)
 
 
+## --- Verb list hooks (CombatVerbs builds the rows) ---
+
+## Target-first: start the ordinary Attack flow, then hand it the click on
+## the creature the list was opened on.
+func verb_attack(coord: Vector2i) -> void:
+	var actor := active_character
+	await _on_hud_action("attack", {})
+	if pending_action_type == "attack" and active_character == actor:
+		await _on_hex_clicked(coord)
+
+
+func verb_cast_spell(spell: Dictionary, target: Variant) -> void:
+	var actor := active_character
+	await _on_hud_action("cast_spell", {"spell": spell})
+	if target is Vector2i and pending_action_type == "spell" and active_character == actor:
+		await _on_hex_clicked(target)
+
+
+func verb_preview_attack(coord: Vector2i) -> void:
+	if not pending_action_type.is_empty() or hex_grid == null or current_player_idx < 0:
+		return
+	_highlight_attack_targets()
+	_update_hover_tactical_badge(coord)
+
+
+## Shows the spell's range from the caster and, for a sphere, the area it
+## would cover around the clicked creature.
+func verb_preview_spell(spell: Dictionary, target: Variant) -> void:
+	if not pending_action_type.is_empty() or hex_grid == null or current_player_idx < 0:
+		return
+	var origin: Vector2i = player_entities[current_player_idx]["hex_position"]
+	var highlights := {}
+	for hex in HexUtils.get_hexes_in_range(origin, maxi(0, _spell_target_range(spell))):
+		if hex_grid.has_tile(hex):
+			highlights[hex] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.SPELL]
+	if target is Vector2i and str(spell.get("target", "")) == "area":
+		var area := _area_selection_for_spell(spell)
+		if area.get("success", false) and str(area.get("shape", "sphere")) == "sphere":
+			for hex in Targeting.get_sphere_targets(target, int(area.get("radius", 2)), hex_grid):
+				highlights[hex] = HexHighlight.HIGHLIGHT_COLORS[HexHighlight.HighlightType.ATTACK]
+	hex_grid.set_highlights(highlights)
+	if target is Vector2i:
+		_update_hover_tactical_badge(target)
+
+
+func verb_clear_preview() -> void:
+	if not pending_action_type.is_empty() or hex_grid == null:
+		return
+	hex_grid.clear_hover_badge()
+	_highlight_reachable()
+
+
 func _on_hex_clicked(coord: Vector2i) -> void:
+	# A click on the board while a verb list is open only closes the list.
+	if VerbList.close_live(): return
 	if ready_actions.choose_hex(coord): return
 	if ready_actions.delivering: return
 	if _monster_concentration_flushing or not _monster_concentration_damage.is_empty(): return
@@ -5525,6 +5644,8 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 	if pending_action_type.is_empty() and await _try_rescue_tether(active_character, coord, player_pos):
 		return
 	if pending_action_type.is_empty() and await _try_shake_sleeping_creature(coord, player_pos):
+		return
+	if pending_action_type.is_empty() and child_actions.frame.is_empty() and CombatVerbs.open_for_hex(self, coord):
 		return
 	if pending_action_type == "ordinary_insight_search":
 		await _insight_search_clicked(coord)

@@ -8,7 +8,7 @@ signal lifecycle_changed(message: String)
 
 @onready var capacity_label: Label = $Margin/VBox/Header/CapacityLabel
 @onready var close_button: Button = $Margin/VBox/Header/CloseButton
-@onready var companion_list: VBoxContainer = $Margin/VBox/Scroll/CompanionList
+@onready var companion_list: Container = $Margin/VBox/Scroll/CompanionList
 @onready var feedback_label: Label = $Margin/VBox/FeedbackLabel
 
 ## Stable test/accessibility surface: companion ID -> controls currently shown.
@@ -16,6 +16,13 @@ var companion_controls: Dictionary = {}
 
 
 func _ready() -> void:
+	# UI direction step 5: cards side by side, seats as numbered buttons.
+	custom_minimum_size = Vector2(980, 330)
+	$Margin/VBox/InstructionLabel.hide()
+	companion_list.add_theme_constant_override("h_separation", 6)
+	companion_list.add_theme_constant_override("v_separation", 6)
+	$Margin/VBox/Header/TitleLabel.text = "Camp roster"
+	close_button.text = "Close · Esc"
 	close_button.pressed.connect(func(): close_requested.emit())
 	if not PartyManager.party_changed.is_connected(_on_party_changed):
 		PartyManager.party_changed.connect(_on_party_changed)
@@ -29,7 +36,7 @@ func refresh() -> void:
 		child.queue_free()
 	companion_controls.clear()
 	var party_count := PartyManager.get_active_characters().size()
-	capacity_label.text = "%d / %d active  •  %d open" % [
+	capacity_label.text = "%d of %d in the party · %d open" % [
 		party_count,
 		PartyManager.MAX_PARTY_SIZE,
 		PartyManager.get_empty_slot_count(),
@@ -44,6 +51,7 @@ func refresh() -> void:
 	for companion_id in companion_ids:
 		_build_companion_card(companion_id)
 	UiThemeProfile.current().style(self)
+	PaperTheme.ink(self)
 
 
 func _build_companion_card(companion_id: String) -> void:
@@ -54,6 +62,8 @@ func _build_companion_card(companion_id: String) -> void:
 	var controls: Dictionary = {}
 	var card := PanelContainer.new()
 	card.name = "Companion_%s" % companion_id
+	card.theme_type_variation = "CardPanel"
+	card.custom_minimum_size.x = 262
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 10)
 	margin.add_theme_constant_override("margin_top", 8)
@@ -70,13 +80,11 @@ func _build_companion_card(companion_id: String) -> void:
 	var name_label := Label.new()
 	name_label.text = character.character_name
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.add_theme_font_size_override("font_size", 18)
-	name_label.add_theme_color_override("font_color", UiThemeProfile.current().color("accent/primary"))
+	name_label.theme_type_variation = "HeadingLabel"
 	heading.add_child(name_label)
 	var state_label := Label.new()
 	state_label.text = _state_label(state)
-	state_label.add_theme_font_size_override("font_size", 14)
-	state_label.add_theme_color_override("font_color", _state_color(state))
+	state_label.theme_type_variation = "MutedLabel"
 	heading.add_child(state_label)
 
 	var detail := Label.new()
@@ -84,9 +92,9 @@ func _build_companion_card(companion_id: String) -> void:
 		DataLoader.get_race(character.race_id).get("name", character.race_id),
 		DataLoader.get_character_class(character.class_id).get("name", character.class_id),
 	]
-	detail.add_theme_font_size_override("font_size", 14)
-	detail.add_theme_color_override("font_color", UiThemeProfile.current().color("text/muted"))
+	detail.theme_type_variation = "MutedLabel"
 	vbox.add_child(detail)
+	vbox.add_child(HSeparator.new())
 
 	match state:
 		"recruited":
@@ -107,16 +115,12 @@ func _build_companion_card(companion_id: String) -> void:
 func _build_recruited_actions(vbox: VBoxContainer, companion_id: String, controls: Dictionary) -> void:
 	var slot_id := PartyManager.get_companion_slot_id(companion_id)
 	var owner := PlayerManager.get_player_for_party_slot(slot_id)
+	var owner_selector := _build_seat_selector(owner)
+	owner_selector.item_selected.connect(_on_owner_selected.bind(companion_id, slot_id, owner_selector))
+	vbox.add_child(_seat_row("Played by seat", owner_selector, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	vbox.add_child(row)
-	var owner_label := Label.new()
-	owner_label.text = "Controlled by"
-	row.add_child(owner_label)
-	var owner_selector := _build_seat_selector(owner)
-	owner_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	owner_selector.item_selected.connect(_on_owner_selected.bind(companion_id, slot_id, owner_selector))
-	row.add_child(owner_selector)
 	var dismiss_button := Button.new()
 	dismiss_button.text = "Dismiss"
 	dismiss_button.pressed.connect(_on_dismiss_pressed.bind(companion_id))
@@ -129,16 +133,13 @@ func _build_available_actions(vbox: VBoxContainer, companion_id: String, control
 	var seat_selector := _build_seat_selector(PlayerManager.active_player_index)
 	controls["seat_selector"] = seat_selector
 	if PartyManager.get_empty_slot_count() > 0:
+		vbox.add_child(_seat_row("Played by seat", seat_selector, false))
 		var recruit_row := HBoxContainer.new()
 		recruit_row.add_theme_constant_override("separation", 8)
 		vbox.add_child(recruit_row)
-		var join_label := Label.new()
-		join_label.text = "Join under"
-		recruit_row.add_child(join_label)
-		seat_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		recruit_row.add_child(seat_selector)
 		var recruit_button := Button.new()
 		recruit_button.text = "Recruit"
+		recruit_button.theme_type_variation = "PrimaryButton"
 		recruit_button.pressed.connect(_on_recruit_pressed.bind(companion_id, seat_selector))
 		recruit_row.add_child(recruit_button)
 		controls["recruit_button"] = recruit_button
@@ -156,8 +157,8 @@ func _build_available_actions(vbox: VBoxContainer, companion_id: String, control
 			replace_selector.set_item_metadata(item_index, outgoing_id)
 		replace_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		replace_row.add_child(replace_selector)
-		seat_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		replace_row.add_child(seat_selector)
+		vbox.add_child(_seat_row("Played by seat", seat_selector, false))
+		vbox.move_child(replace_row, vbox.get_child_count() - 1)
 		var replace_button := Button.new()
 		replace_button.text = "Replace"
 		replace_button.disabled = replace_selector.item_count == 0
@@ -170,7 +171,11 @@ func _build_available_actions(vbox: VBoxContainer, companion_id: String, control
 	decline_button.text = "Not now"
 	decline_button.tooltip_text = "Move this companion out of the active invitation list."
 	decline_button.pressed.connect(_on_decline_pressed.bind(companion_id))
-	vbox.add_child(decline_button)
+	var last_row := vbox.get_child(vbox.get_child_count() - 1)
+	if last_row is HBoxContainer:
+		last_row.add_child(decline_button)
+	else:
+		vbox.add_child(decline_button)
 	controls["decline_button"] = decline_button
 
 
@@ -180,6 +185,43 @@ func _build_return_action(vbox: VBoxContainer, companion_id: String, state: Stri
 	return_button.pressed.connect(_on_reconsider_pressed.bind(companion_id))
 	vbox.add_child(return_button)
 	controls["reconsider_button"] = return_button
+
+
+## The seat dropdown stays as the selection; players press a seat number.
+## One seat: no choice to make, so nothing is shown.
+func _seat_row(caption: String, selector: OptionButton, applies_now: bool) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "SeatRow"
+	row.add_theme_constant_override("separation", 6)
+	selector.hide()
+	row.add_child(selector)
+	if selector.item_count <= 1:
+		row.hide()
+		return row
+	var label := Label.new()
+	label.text = caption
+	row.add_child(label)
+	var buttons: Array[Button] = []
+	for index in selector.item_count:
+		var seat := Button.new()
+		seat.name = "Seat%d" % (index + 1)
+		seat.text = str(index + 1)
+		seat.toggle_mode = true
+		seat.custom_minimum_size = Vector2(40, 40)
+		seat.tooltip_text = "Seat %d" % (index + 1)
+		seat.set_pressed_no_signal(selector.selected == index)
+		row.add_child(seat)
+		buttons.append(seat)
+	for index in buttons.size():
+		buttons[index].pressed.connect(func():
+			for other in buttons.size():
+				buttons[other].set_pressed_no_signal(other == index)
+			if selector.selected == index:
+				return
+			selector.select(index)
+			if applies_now:
+				selector.item_selected.emit(index))
+	return row
 
 
 func _build_seat_selector(selected_seat: int) -> OptionButton:
@@ -255,10 +297,7 @@ func _emit_change(message: String) -> void:
 
 func _set_feedback(message: String, success: bool) -> void:
 	feedback_label.text = message
-	feedback_label.add_theme_color_override(
-		"font_color",
-		UiThemeProfile.current().color("state/success") if success else UiThemeProfile.current().color("state/danger")
-	)
+	feedback_label.add_theme_color_override("font_color", PaperTheme.GREEN_INK if success else PaperTheme.RED_INK)
 
 
 func _companion_name(companion_id: String) -> String:
@@ -268,10 +307,10 @@ func _companion_name(companion_id: String) -> String:
 
 func _state_label(state: String) -> String:
 	match state:
-		"recruited": return "IN PARTY"
-		"available": return "AVAILABLE"
-		"declined": return "AT CAMP"
-		"dismissed": return "DISMISSED"
+		"recruited": return "in the party"
+		"available": return "available"
+		"declined": return "waiting at camp"
+		"dismissed": return "dismissed"
 	return state.to_upper()
 
 

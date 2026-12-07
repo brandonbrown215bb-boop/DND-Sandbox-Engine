@@ -45,6 +45,11 @@ func _ready() -> void:
 func update_hud() -> void:
 	if get_node_or_null("Root") is VttShell:
 		$Root.active_character = PlayerManager.get_active_player().get("character")
+		var world := get_parent()
+		if world != null and world.has_method("place_name"):
+			$Root.place_source = world.place_name
+		if world != null and world.has_method("travel_facts"):
+			$Root.travel_source = world.travel_facts
 		$Root.refresh_party()
 	_update_party_sidebar()
 	_update_objective()

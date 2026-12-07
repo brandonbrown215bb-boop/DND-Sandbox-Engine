@@ -58,6 +58,7 @@ static func open(view: LocalRoomView) -> PopupMenu:
 		menu.queue_free())
 	menu.popup_hide.connect(func(): if is_instance_valid(menu): menu.queue_free())
 	view.panel.add_child(menu)
+	ModalSurface.show_title(menu)
 	menu.popup_centered()
 	return menu
 

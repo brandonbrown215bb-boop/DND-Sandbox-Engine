@@ -55,7 +55,14 @@
         "chance": 0.25
       }
     ],
-    "xp": 25
+    "xp": 25,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "sword"
+      ]
+    }
   },
   {
     "id": "hobgoblin_warrior",
@@ -115,7 +122,17 @@
         "chance": 0.1
       }
     ],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "plate",
+        "helm",
+        "sword",
+        "shield"
+      ]
+    }
   },
   {
     "id": "bugbear_warrior",
@@ -183,7 +200,15 @@
         "chance": 0.15
       }
     ],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "club",
+        "bare"
+      ]
+    }
   },
   {
     "id": "gnoll_warrior",
@@ -232,7 +257,15 @@
         "chance": 0.3
       }
     ],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "bow",
+        "bare"
+      ]
+    }
   },
   {
     "id": "ogre",
@@ -285,7 +318,15 @@
         "chance": 0.5
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "club",
+        "bare"
+      ]
+    }
   },
   {
     "id": "owlbear",
@@ -327,7 +368,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "quadruped",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "gelatinous_cube",
@@ -396,7 +442,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "cube",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "stirge",
@@ -440,7 +491,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 25
+    "xp": 25,
+    "look": {
+      "body": "arachnid",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "cultist",
@@ -482,7 +538,16 @@
         "chance": 0.35
       }
     ],
-    "xp": 25
+    "xp": 25,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "hood",
+        "sword"
+      ]
+    }
   },
   {
     "id": "guard",
@@ -524,7 +589,17 @@
         "chance": 0.25
       }
     ],
-    "xp": 25
+    "xp": 25,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "plate",
+        "helm",
+        "shield",
+        "staff"
+      ]
+    }
   },
   {
     "id": "ghoul",
@@ -591,7 +666,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "shadow",
@@ -670,7 +752,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "iron",
+      "kit": [
+        "hood"
+      ]
+    }
   },
   {
     "id": "orc",
@@ -730,7 +819,15 @@
         "chance": 0.1
       }
     ],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "sword",
+        "bare"
+      ]
+    }
   },
   {
     "id": "brown_bear",
@@ -784,7 +881,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "quadruped",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "dire_wolf",
@@ -833,7 +935,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "quadruped",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "specter",
@@ -911,7 +1018,15 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "robe",
+        "hood"
+      ]
+    }
   },
   {
     "id": "mummy",
@@ -993,7 +1108,14 @@
         "chance": 0.4
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "bone",
+      "kit": [
+        "robe"
+      ]
+    }
   },
   {
     "id": "vampire_spawn",
@@ -1087,7 +1209,15 @@
         "chance": 0.2
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "hood"
+      ]
+    }
   },
   {
     "id": "werewolf",
@@ -1164,7 +1294,15 @@
         "chance": 0.2
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "bow",
+        "bare"
+      ]
+    }
   },
   {
     "id": "harpy",
@@ -1221,7 +1359,14 @@
         "chance": 0.3
       }
     ],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "mimic",
@@ -1308,7 +1453,12 @@
         "chance": 0.15
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "cube",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "animated_armor",
@@ -1358,7 +1508,15 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "construct",
+      "hide": "iron",
+      "kit": [
+        "plate",
+        "helm"
+      ]
+    }
   },
   {
     "id": "flying_sword",
@@ -1413,7 +1571,14 @@
         "chance": 0.5
       }
     ],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "construct",
+      "hide": "pewter",
+      "kit": [
+        "sword"
+      ]
+    }
   },
   {
     "id": "hell_hound",
@@ -1481,7 +1646,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "quadruped",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "basilisk",
@@ -1545,7 +1715,12 @@
         "chance": 0.25
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "quadruped",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "ghost",
@@ -1652,7 +1827,15 @@
       }
     ],
     "loot_table": [],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "robe",
+        "hood"
+      ]
+    }
   },
   {
     "id": "wraith",
@@ -1733,7 +1916,15 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "iron",
+      "kit": [
+        "robe",
+        "hood"
+      ]
+    }
   },
   {
     "id": "minotaur",
@@ -1798,7 +1989,15 @@
         "chance": 0.35
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "sword",
+        "bare"
+      ]
+    }
   },
   {
     "id": "young_black_dragon",
@@ -1885,7 +2084,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 2900
+    "xp": 2900,
+    "look": {
+      "body": "dragon",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "chimera",
@@ -1968,7 +2172,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "hydra",
@@ -2028,7 +2237,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "quadruped",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "nightmare",
@@ -2090,7 +2304,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "quadruped",
+      "hide": "flame",
+      "kit": []
+    }
   },
   {
     "id": "troll",
@@ -2192,7 +2411,14 @@
         "chance": 0.35
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "ettin",
@@ -2264,7 +2490,15 @@
         "chance": 0.3
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "club",
+        "bare"
+      ]
+    }
   },
   {
     "id": "hill_giant",
@@ -2329,7 +2563,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "club",
+        "bare"
+      ]
+    }
   },
   {
     "id": "ankheg",
@@ -2396,7 +2638,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "arachnid",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "air_elemental",
@@ -2481,7 +2728,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "robe"
+      ]
+    }
   },
   {
     "id": "earth_elemental",
@@ -2554,7 +2808,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "construct",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "fire_elemental",
@@ -2630,7 +2889,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "flame",
+      "hide": "flame",
+      "kit": []
+    }
   },
   {
     "id": "water_elemental",
@@ -2722,7 +2986,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "cube",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "phase_spider",
@@ -2790,7 +3059,12 @@
         "chance": 0.25
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "arachnid",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "bulette",
@@ -2853,7 +3127,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "quadruped",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "medusa",
@@ -2940,7 +3219,15 @@
         "chance": 0.25
       }
     ],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "robe",
+        "bow"
+      ]
+    }
   },
   {
     "id": "young_red_dragon",
@@ -3084,7 +3371,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 5900
+    "xp": 5900,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "invisible_stalker",
@@ -3171,7 +3463,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "hood"
+      ]
+    }
   },
   {
     "id": "rakshasa",
@@ -3268,7 +3567,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 10000
+    "xp": 10000,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "robe",
+        "crown"
+      ]
+    }
   },
   {
     "id": "young_blue_dragon",
@@ -3350,7 +3657,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 5000
+    "xp": 5000,
+    "look": {
+      "body": "dragon",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "young_green_dragon",
@@ -3439,7 +3751,12 @@
         "chance": 0.35
       }
     ],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "dragon",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "young_white_dragon",
@@ -3521,7 +3838,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "dragon",
+      "hide": "bone",
+      "kit": []
+    }
   },
   {
     "id": "frost_giant",
@@ -3601,7 +3923,15 @@
         "chance": 0.3
       }
     ],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "sword",
+        "bow"
+      ]
+    }
   },
   {
     "id": "fire_giant",
@@ -3682,7 +4012,16 @@
         "chance": 0.25
       }
     ],
-    "xp": 5000
+    "xp": 5000,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "plate",
+        "helm",
+        "sword"
+      ]
+    }
   },
   {
     "id": "manticore",
@@ -3736,7 +4075,12 @@
         "chance": 0.3
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "wyvern",
@@ -3805,7 +4149,12 @@
         "chance": 0.2
       }
     ],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "dragon",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "flesh_golem",
@@ -3881,7 +4230,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "construct",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "stone_golem",
@@ -3959,7 +4313,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 5900
+    "xp": 5900,
+    "look": {
+      "body": "construct",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "salamander",
@@ -4056,7 +4415,15 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "staff",
+        "bare"
+      ]
+    }
   },
   {
     "id": "vampire",
@@ -4175,7 +4542,15 @@
         "chance": 0.5
       }
     ],
-    "xp": 10000
+    "xp": 10000,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "crown"
+      ]
+    }
   },
   {
     "id": "treant",
@@ -4236,7 +4611,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 5000
+    "xp": 5000,
+    "look": {
+      "body": "construct",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "pegasus",
@@ -4280,7 +4660,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "dragon",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "hippogriff",
@@ -4327,7 +4712,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "dragon",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "cloud_giant",
@@ -4408,7 +4798,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 5000
+    "xp": 5000,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "robe",
+        "club"
+      ]
+    }
   },
   {
     "id": "stone_giant",
@@ -4467,7 +4865,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 2900
+    "xp": 2900,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "club",
+        "bare"
+      ]
+    }
   },
   {
     "id": "storm_giant",
@@ -4576,7 +4982,16 @@
         "chance": 0.4
       }
     ],
-    "xp": 10000
+    "xp": 10000,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "plate",
+        "sword",
+        "crown"
+      ]
+    }
   },
   {
     "id": "clay_golem",
@@ -4662,7 +5077,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 5000
+    "xp": 5000,
+    "look": {
+      "body": "construct",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "iron_golem",
@@ -4752,7 +5172,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 15000
+    "xp": 15000,
+    "look": {
+      "body": "construct",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "mummy_lord",
@@ -4870,7 +5295,16 @@
         "chance": 0.6
       }
     ],
-    "xp": 13000
+    "xp": 13000,
+    "look": {
+      "body": "biped",
+      "hide": "bone",
+      "kit": [
+        "robe",
+        "crown",
+        "staff"
+      ]
+    }
   },
   {
     "id": "efreeti",
@@ -4953,7 +5387,16 @@
         "chance": 0.5
       }
     ],
-    "xp": 7200
+    "xp": 7200,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "sword",
+        "crown",
+        "bare"
+      ]
+    }
   },
   {
     "id": "djinni",
@@ -5058,7 +5501,15 @@
         "chance": 0.5
       }
     ],
-    "xp": 7200
+    "xp": 7200,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "sword",
+        "robe"
+      ]
+    }
   },
   {
     "id": "unicorn",
@@ -5131,7 +5582,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "quadruped",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "dryad",
@@ -5195,7 +5651,15 @@
         "chance": 0.2
       }
     ],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "robe",
+        "staff"
+      ]
+    }
   },
   {
     "id": "griffon",
@@ -5245,7 +5709,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "remorhaz",
@@ -5321,7 +5790,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 7200
+    "xp": 7200,
+    "look": {
+      "body": "quadruped",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "purple_worm",
@@ -5402,7 +5876,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 13000
+    "xp": 13000,
+    "look": {
+      "body": "quadruped",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "centaur_trooper",
@@ -5472,7 +5951,12 @@
         "chance": 0.3
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "quadruped",
+      "hide": "human",
+      "kit": []
+    }
   },
   {
     "id": "roper",
@@ -5553,7 +6037,12 @@
         "chance": 0.15
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "arachnid",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "young_copper_dragon",
@@ -5638,7 +6127,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 2900
+    "xp": 2900,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "young_bronze_dragon",
@@ -5729,7 +6223,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "dragon",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "young_brass_dragon",
@@ -5814,7 +6313,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "young_silver_dragon",
@@ -5902,7 +6406,12 @@
         "chance": 0.3
       }
     ],
-    "xp": 5000
+    "xp": 5000,
+    "look": {
+      "body": "dragon",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "young_gold_dragon",
@@ -5995,7 +6504,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 5900
+    "xp": 5900,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "adult_black_dragon",
@@ -6093,7 +6607,12 @@
         "chance": 0.6
       }
     ],
-    "xp": 11500
+    "xp": 11500,
+    "look": {
+      "body": "dragon",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "adult_red_dragon",
@@ -6189,7 +6708,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 18000
+    "xp": 18000,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "adult_blue_dragon",
@@ -6282,7 +6806,12 @@
         "chance": 0.6
       }
     ],
-    "xp": 15000
+    "xp": 15000,
+    "look": {
+      "body": "dragon",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "berserker",
@@ -6324,7 +6853,15 @@
         "chance": 0.35
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "bare"
+      ]
+    }
   },
   {
     "id": "scout",
@@ -6373,7 +6910,16 @@
         "chance": 0.3
       }
     ],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "bow",
+        "hood"
+      ]
+    }
   },
   {
     "id": "knight",
@@ -6443,7 +6989,17 @@
         "chance": 0.4
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "plate",
+        "helm",
+        "sword",
+        "shield"
+      ]
+    }
   },
   {
     "id": "mage",
@@ -6511,11 +7067,32 @@
         "chance": 0.3
       }
     ],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "hat",
+        "staff"
+      ]
+    }
   },
   {
     "id": "imp",
-    "movement_forms": {"rat": {"walk": 20}, "raven": {"walk": 20, "fly": 60}, "spider": {"walk": 20, "climb": 20}},
+    "movement_forms": {
+      "rat": {
+        "walk": 20
+      },
+      "raven": {
+        "walk": 20,
+        "fly": 60
+      },
+      "spider": {
+        "walk": 20,
+        "climb": 20
+      }
+    },
     "fly_speed_feet": 40,
     "name": "Imp",
     "description": "A tiny devil familiar that stings with poison and turns invisible.",
@@ -6582,7 +7159,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "cockatrice",
@@ -6629,7 +7213,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "quadruped",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "rust_monster",
@@ -6690,7 +7279,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "arachnid",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "adult_green_dragon",
@@ -6790,7 +7384,12 @@
         "chance": 0.6
       }
     ],
-    "xp": 13000
+    "xp": 13000,
+    "look": {
+      "body": "dragon",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "adult_white_dragon",
@@ -6882,7 +7481,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 10000
+    "xp": 10000,
+    "look": {
+      "body": "dragon",
+      "hide": "bone",
+      "kit": []
+    }
   },
   {
     "id": "adult_brass_dragon",
@@ -6985,7 +7589,12 @@
         "chance": 0.6
       }
     ],
-    "xp": 10000
+    "xp": 10000,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "adult_copper_dragon",
@@ -7092,7 +7701,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 11500
+    "xp": 11500,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "adult_bronze_dragon",
@@ -7205,7 +7819,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 13000
+    "xp": 13000,
+    "look": {
+      "body": "dragon",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "priest",
@@ -7275,7 +7894,15 @@
         "chance": 0.35
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "club"
+      ]
+    }
   },
   {
     "id": "assassin",
@@ -7363,7 +7990,16 @@
         "chance": 0.25
       }
     ],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "bow",
+        "hood"
+      ]
+    }
   },
   {
     "id": "gladiator",
@@ -7431,7 +8067,17 @@
         "chance": 0.4
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "helm",
+        "shield",
+        "staff",
+        "bare"
+      ]
+    }
   },
   {
     "id": "bearded_devil",
@@ -7505,7 +8151,15 @@
       }
     ],
     "loot_table": [],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "staff",
+        "bare"
+      ]
+    }
   },
   {
     "id": "barbed_devil",
@@ -7594,7 +8248,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "ochre_jelly",
@@ -7652,7 +8313,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "cube",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "black_pudding",
@@ -7719,7 +8385,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "cube",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "ghast",
@@ -7789,7 +8460,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "will_o_wisp",
@@ -7864,7 +8542,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "flame",
+      "hide": "flame",
+      "kit": []
+    }
   },
   {
     "id": "darkmantle",
@@ -7913,7 +8596,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "arachnid",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "adult_gold_dragon",
@@ -8024,7 +8712,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 18000
+    "xp": 18000,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "adult_silver_dragon",
@@ -8130,7 +8823,12 @@
         "chance": 0.6
       }
     ],
-    "xp": 15000
+    "xp": 15000,
+    "look": {
+      "body": "dragon",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "bandit_captain",
@@ -8183,7 +8881,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "hat"
+      ]
+    }
   },
   {
     "id": "cultist_fanatic",
@@ -8241,7 +8947,16 @@
         "chance": 0.15
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "hood",
+        "sword"
+      ]
+    }
   },
   {
     "id": "bone_devil",
@@ -8321,7 +9036,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 5000
+    "xp": 5000,
+    "look": {
+      "body": "biped",
+      "hide": "bone",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "chain_devil",
@@ -8404,11 +9126,32 @@
       }
     ],
     "loot_table": [],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "biped",
+      "hide": "iron",
+      "kit": [
+        "plate",
+        "helm"
+      ]
+    }
   },
   {
     "id": "quasit",
-    "movement_forms": {"bat": {"walk": 10, "fly": 40}, "centipede": {"walk": 40, "climb": 40}, "toad": {"walk": 40, "swim": 40}},
+    "movement_forms": {
+      "bat": {
+        "walk": 10,
+        "fly": 40
+      },
+      "centipede": {
+        "walk": 40,
+        "climb": 40
+      },
+      "toad": {
+        "walk": 40,
+        "swim": 40
+      }
+    },
     "name": "Quasit",
     "description": "A tiny demon familiar that frightens foes and turns invisible.",
     "size": "tiny",
@@ -8483,7 +9226,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "wererat",
@@ -8556,7 +9306,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "hood",
+        "bow"
+      ]
+    }
   },
   {
     "id": "wereboar",
@@ -8643,7 +9401,15 @@
         "chance": 0.15
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "club",
+        "bare"
+      ]
+    }
   },
   {
     "id": "guard_captain",
@@ -8703,7 +9469,17 @@
         "chance": 0.35
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "plate",
+        "helm",
+        "sword",
+        "shield"
+      ]
+    }
   },
   {
     "id": "succubus",
@@ -8789,7 +9565,14 @@
         "chance": 0.35
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "robe"
+      ]
+    }
   },
   {
     "id": "ettercap",
@@ -8880,7 +9663,14 @@
         "chance": 0.2
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "chitin",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "gargoyle",
@@ -8935,7 +9725,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "construct",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "hobgoblin_captain",
@@ -9007,7 +9802,17 @@
         "chance": 0.35
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "plate",
+        "helm",
+        "sword",
+        "bow"
+      ]
+    }
   },
   {
     "id": "bugbear_stalker",
@@ -9077,7 +9882,15 @@
         "chance": 0.15
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "club",
+        "hood"
+      ]
+    }
   },
   {
     "id": "werebear",
@@ -9156,7 +9969,15 @@
         "chance": 0.2
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "sword",
+        "bare"
+      ]
+    }
   },
   {
     "id": "weretiger",
@@ -9229,7 +10050,15 @@
         "chance": 0.35
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "bow",
+        "bare"
+      ]
+    }
   },
   {
     "id": "tough",
@@ -9278,7 +10107,15 @@
         "chance": 0.35
       }
     ],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "club",
+        "bow"
+      ]
+    }
   },
   {
     "id": "pirate",
@@ -9342,7 +10179,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "hat"
+      ]
+    }
   },
   {
     "id": "hezrou",
@@ -9417,7 +10262,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "vrock",
@@ -9516,7 +10368,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "biped",
+      "hide": "chitin",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "sea_hag",
@@ -9584,7 +10443,15 @@
         "chance": 0.3
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "robe",
+        "hood"
+      ]
+    }
   },
   {
     "id": "green_hag",
@@ -9652,7 +10519,15 @@
         "chance": 0.15
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "robe",
+        "hood"
+      ]
+    }
   },
   {
     "id": "tough_boss",
@@ -9717,7 +10592,16 @@
         "chance": 0.35
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "plate",
+        "club",
+        "bow"
+      ]
+    }
   },
   {
     "id": "pirate_captain",
@@ -9780,7 +10664,16 @@
         "chance": 0.3
       }
     ],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "hat",
+        "crown"
+      ]
+    }
   },
   {
     "id": "night_hag",
@@ -9853,7 +10746,15 @@
         "chance": 0.25
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "chitin",
+      "kit": [
+        "robe",
+        "hood"
+      ]
+    }
   },
   {
     "id": "dretch",
@@ -9909,7 +10810,14 @@
     "ai_behavior": "aggressive",
     "special_abilities": [],
     "loot_table": [],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "satyr",
@@ -9971,7 +10879,14 @@
         "chance": 0.25
       }
     ],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "fur",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "merrow",
@@ -10052,7 +10967,15 @@
         "chance": 0.3
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "staff",
+        "bare"
+      ]
+    }
   },
   {
     "id": "worg",
@@ -10088,7 +11011,12 @@
     "ai_behavior": "aggressive",
     "special_abilities": [],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "quadruped",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "incubus",
@@ -10173,7 +11101,14 @@
         "chance": 0.3
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "robe"
+      ]
+    }
   },
   {
     "id": "erinyes",
@@ -10266,7 +11201,16 @@
         "chance": 0.5
       }
     ],
-    "xp": 8400
+    "xp": 8400,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "plate",
+        "helm",
+        "sword"
+      ]
+    }
   },
   {
     "id": "glabrezu",
@@ -10351,7 +11295,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 5000
+    "xp": 5000,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "nalfeshnee",
@@ -10442,7 +11393,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 10000
+    "xp": 10000,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "spy",
@@ -10514,7 +11472,16 @@
         "chance": 0.15
       }
     ],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "bow",
+        "hood"
+      ]
+    }
   },
   {
     "id": "druid",
@@ -10579,7 +11546,16 @@
         "chance": 0.25
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "hood",
+        "staff"
+      ]
+    }
   },
   {
     "id": "noble",
@@ -10618,7 +11594,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 25
+    "xp": 25,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "crown"
+      ]
+    }
   },
   {
     "id": "sahuagin_warrior",
@@ -10679,7 +11663,14 @@
         "chance": 0.25
       }
     ],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "blink_dog",
@@ -10716,7 +11707,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "quadruped",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "death_dog",
@@ -10768,7 +11764,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "quadruped",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "grick",
@@ -10825,7 +11826,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "arachnid",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "chuul",
@@ -10905,7 +11911,12 @@
         "chance": 0.3
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "arachnid",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "otyugh",
@@ -10987,7 +11998,12 @@
         "chance": 0.15
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "arachnid",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "shambling_mound",
@@ -11072,7 +12088,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "construct",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "priest_acolyte",
@@ -11133,7 +12154,15 @@
         "chance": 0.25
       }
     ],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "club"
+      ]
+    }
   },
   {
     "id": "black_dragon_wyrmling",
@@ -11212,7 +12241,12 @@
         "chance": 0.35
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "dragon",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "blue_dragon_wyrmling",
@@ -11290,7 +12324,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "dragon",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "green_dragon_wyrmling",
@@ -11371,7 +12410,12 @@
         "chance": 0.35
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "dragon",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "red_dragon_wyrmling",
@@ -11448,7 +12492,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "white_dragon_wyrmling",
@@ -11526,7 +12575,12 @@
         "chance": 0.35
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "dragon",
+      "hide": "bone",
+      "kit": []
+    }
   },
   {
     "id": "brass_dragon_wyrmling",
@@ -11602,7 +12656,12 @@
         "chance": 0.35
       }
     ],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "bronze_dragon_wyrmling",
@@ -11689,7 +12748,12 @@
         "chance": 0.35
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "dragon",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "copper_dragon_wyrmling",
@@ -11765,7 +12829,12 @@
         "chance": 0.35
       }
     ],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "silver_dragon_wyrmling",
@@ -11845,7 +12914,12 @@
         "chance": 0.35
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "dragon",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "gold_dragon_wyrmling",
@@ -11934,7 +13008,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "marilith",
@@ -12039,7 +13118,15 @@
         "chance": 0.6
       }
     ],
-    "xp": 15000
+    "xp": 15000,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "sword",
+        "bare"
+      ]
+    }
   },
   {
     "id": "pit_fiend",
@@ -12159,7 +13246,16 @@
         "chance": 0.7
       }
     ],
-    "xp": 25000
+    "xp": 25000,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "club",
+        "crown",
+        "bare"
+      ]
+    }
   },
   {
     "id": "balor",
@@ -12282,7 +13378,15 @@
         "chance": 0.5
       }
     ],
-    "xp": 22000
+    "xp": 22000,
+    "look": {
+      "body": "biped",
+      "hide": "flame",
+      "kit": [
+        "sword",
+        "bare"
+      ]
+    }
   },
   {
     "id": "horned_devil",
@@ -12378,7 +13482,15 @@
         "chance": 0.4
       }
     ],
-    "xp": 7200
+    "xp": 7200,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "staff",
+        "bare"
+      ]
+    }
   },
   {
     "id": "ice_devil",
@@ -12491,7 +13603,14 @@
         "chance": 0.3
       }
     ],
-    "xp": 11500
+    "xp": 11500,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "staff"
+      ]
+    }
   },
   {
     "id": "ancient_black_dragon",
@@ -12593,7 +13712,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 33000
+    "xp": 33000,
+    "look": {
+      "body": "dragon",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "ancient_blue_dragon",
@@ -12690,7 +13814,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 50000
+    "xp": 50000,
+    "look": {
+      "body": "dragon",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "ancient_green_dragon",
@@ -12794,7 +13923,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 41000
+    "xp": 41000,
+    "look": {
+      "body": "dragon",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "ancient_red_dragon",
@@ -12890,7 +14024,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 62000
+    "xp": 62000,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "ancient_white_dragon",
@@ -12986,7 +14125,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 25000
+    "xp": 25000,
+    "look": {
+      "body": "dragon",
+      "hide": "bone",
+      "kit": []
+    }
   },
   {
     "id": "ancient_brass_dragon",
@@ -13097,7 +14241,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 25000
+    "xp": 25000,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "ancient_bronze_dragon",
@@ -13214,7 +14363,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 41000
+    "xp": 41000,
+    "look": {
+      "body": "dragon",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "ancient_copper_dragon",
@@ -13325,7 +14479,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 33000
+    "xp": 33000,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "ancient_silver_dragon",
@@ -13435,7 +14594,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 50000
+    "xp": 50000,
+    "look": {
+      "body": "dragon",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "ancient_gold_dragon",
@@ -13550,7 +14714,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 62000
+    "xp": 62000,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "tarrasque",
@@ -13703,7 +14872,12 @@
         "chance": 0.8
       }
     ],
-    "xp": 155000
+    "xp": 155000,
+    "look": {
+      "body": "quadruped",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "kraken",
@@ -13834,7 +15008,12 @@
         "chance": 0.8
       }
     ],
-    "xp": 50000
+    "xp": 50000,
+    "look": {
+      "body": "arachnid",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "lich",
@@ -13949,7 +15128,17 @@
         "chance": 0.8
       }
     ],
-    "xp": 33000
+    "xp": 33000,
+    "look": {
+      "body": "biped",
+      "hide": "bone",
+      "kit": [
+        "robe",
+        "crown",
+        "staff",
+        "hood"
+      ]
+    }
   },
   {
     "id": "solar",
@@ -14080,7 +15269,17 @@
         "chance": 0.5
       }
     ],
-    "xp": 33000
+    "xp": 33000,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "plate",
+        "sword",
+        "bow",
+        "crown"
+      ]
+    }
   },
   {
     "id": "planetar",
@@ -14184,7 +15383,15 @@
         "chance": 0.5
       }
     ],
-    "xp": 15000
+    "xp": 15000,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "plate",
+        "sword"
+      ]
+    }
   },
   {
     "id": "deva",
@@ -14271,7 +15478,15 @@
         "chance": 0.5
       }
     ],
-    "xp": 5900
+    "xp": 5900,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "robe",
+        "club"
+      ]
+    }
   },
   {
     "id": "couatl",
@@ -14365,7 +15580,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "dragon",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "aboleth",
@@ -14474,7 +15694,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 5900
+    "xp": 5900,
+    "look": {
+      "body": "arachnid",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "guardian_naga",
@@ -14566,7 +15791,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 5900
+    "xp": 5900,
+    "look": {
+      "body": "quadruped",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "sphinx_of_valor",
@@ -14666,7 +15896,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 18000
+    "xp": 18000,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "dragon_turtle",
@@ -14765,7 +16000,12 @@
         "chance": 0.7
       }
     ],
-    "xp": 18000
+    "xp": 18000,
+    "look": {
+      "body": "quadruped",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "archmage",
@@ -14850,7 +16090,17 @@
         "chance": 0.5
       }
     ],
-    "xp": 8400
+    "xp": 8400,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "robe",
+        "hat",
+        "staff",
+        "crown"
+      ]
+    }
   },
   {
     "id": "roc",
@@ -14912,7 +16162,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 7200
+    "xp": 7200,
+    "look": {
+      "body": "dragon",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "behir",
@@ -15012,7 +16267,12 @@
         "chance": 0.3
       }
     ],
-    "xp": 7200
+    "xp": 7200,
+    "look": {
+      "body": "quadruped",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "spirit_naga",
@@ -15089,7 +16349,12 @@
         "chance": 0.3
       }
     ],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "quadruped",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "dust_mephit",
@@ -15162,7 +16427,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "ice_mephit",
@@ -15244,7 +16516,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "magma_mephit",
@@ -15320,7 +16599,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "flame",
+      "hide": "flame",
+      "kit": []
+    }
   },
   {
     "id": "steam_mephit",
@@ -15399,7 +16683,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "awakened_shrub",
@@ -15436,7 +16727,12 @@
     "ai_behavior": "defensive",
     "special_abilities": [],
     "loot_table": [],
-    "xp": 10
+    "xp": 10,
+    "look": {
+      "body": "construct",
+      "hide": "goblin",
+      "kit": []
+    }
   },
   {
     "id": "awakened_tree",
@@ -15474,7 +16770,12 @@
     "ai_behavior": "defensive",
     "special_abilities": [],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "construct",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "shrieker_fungus",
@@ -15523,7 +16824,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 10
+    "xp": 10,
+    "look": {
+      "body": "cube",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "violet_fungus",
@@ -15566,7 +16872,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "cube",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "animated_rug_of_smothering",
@@ -15626,7 +16937,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "cube",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "gorgon",
@@ -15698,7 +17014,12 @@
     "ai_behavior": "aggressive",
     "special_abilities": [],
     "loot_table": [],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "quadruped",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "homunculus",
@@ -15754,7 +17075,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 10
+    "xp": 10,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "shield_guardian",
@@ -15824,7 +17152,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 2900
+    "xp": 2900,
+    "look": {
+      "body": "construct",
+      "hide": "iron",
+      "kit": [
+        "shield"
+      ]
+    }
   },
   {
     "id": "commoner",
@@ -15866,7 +17201,14 @@
         "chance": 0.2
       }
     ],
-    "xp": 10
+    "xp": 10,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "club"
+      ]
+    }
   },
   {
     "id": "vampire_familiar",
@@ -15953,7 +17295,15 @@
         "chance": 0.5
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "hood",
+        "sword"
+      ]
+    }
   },
   {
     "id": "warrior_infantry",
@@ -16002,7 +17352,16 @@
         "chance": 0.25
       }
     ],
-    "xp": 25
+    "xp": 25,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "helm",
+        "shield",
+        "staff"
+      ]
+    }
   },
   {
     "id": "warrior_veteran",
@@ -16055,7 +17414,16 @@
         "chance": 0.2
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "human",
+      "kit": [
+        "sword",
+        "bow",
+        "hood"
+      ]
+    }
   },
   {
     "id": "azer_sentinel",
@@ -16116,7 +17484,16 @@
         "chance": 0.3
       }
     ],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "flame",
+      "kit": [
+        "plate",
+        "helm",
+        "club"
+      ]
+    }
   },
   {
     "id": "magmin",
@@ -16166,7 +17543,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "flame",
+      "hide": "flame",
+      "kit": []
+    }
   },
   {
     "id": "merfolk_skirmisher",
@@ -16241,7 +17623,15 @@
         "chance": 0.2
       }
     ],
-    "xp": 25
+    "xp": 25,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "staff",
+        "bare"
+      ]
+    }
   },
   {
     "id": "xorn",
@@ -16317,7 +17707,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "construct",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "gray_ooze",
@@ -16384,7 +17779,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "cube",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "minotaur_skeleton",
@@ -16441,7 +17841,14 @@
     "ai_behavior": "aggressive",
     "special_abilities": [],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "bone",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "ogre_zombie",
@@ -16485,7 +17892,14 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "warhorse_skeleton",
@@ -16533,7 +17947,12 @@
     "ai_behavior": "aggressive",
     "special_abilities": [],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "quadruped",
+      "hide": "bone",
+      "kit": []
+    }
   },
   {
     "id": "lamia",
@@ -16606,7 +18025,12 @@
         "chance": 0.6
       }
     ],
-    "xp": 1100
+    "xp": 1100,
+    "look": {
+      "body": "quadruped",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "lemure",
@@ -16655,7 +18079,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 10
+    "xp": 10,
+    "look": {
+      "body": "cube",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "oni",
@@ -16748,7 +18177,15 @@
         "chance": 0.3
       }
     ],
-    "xp": 2900
+    "xp": 2900,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "plate",
+        "sword"
+      ]
+    }
   },
   {
     "id": "cloaker",
@@ -16828,7 +18265,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 3900
+    "xp": 3900,
+    "look": {
+      "body": "arachnid",
+      "hide": "iron",
+      "kit": []
+    }
   },
   {
     "id": "gibbering_mouther",
@@ -16903,7 +18345,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 450
+    "xp": 450,
+    "look": {
+      "body": "cube",
+      "hide": "jelly",
+      "kit": []
+    }
   },
   {
     "id": "grimlock",
@@ -16952,7 +18399,15 @@
         "chance": 0.2
       }
     ],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "biped",
+      "hide": "ogre",
+      "kit": [
+        "club",
+        "bare"
+      ]
+    }
   },
   {
     "id": "sphinx_of_lore",
@@ -17052,7 +18507,12 @@
         "chance": 0.4
       }
     ],
-    "xp": 7200
+    "xp": 7200,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "sphinx_of_wonder",
@@ -17111,7 +18571,12 @@
         "chance": 0.3
       }
     ],
-    "xp": 200
+    "xp": 200,
+    "look": {
+      "body": "dragon",
+      "hide": "ogre",
+      "kit": []
+    }
   },
   {
     "id": "half_dragon",
@@ -17189,7 +18654,15 @@
         "chance": 0.5
       }
     ],
-    "xp": 1800
+    "xp": 1800,
+    "look": {
+      "body": "biped",
+      "hide": "red_scale",
+      "kit": [
+        "plate",
+        "sword"
+      ]
+    }
   },
   {
     "id": "pseudodragon",
@@ -17250,7 +18723,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "dragon",
+      "hide": "red_scale",
+      "kit": []
+    }
   },
   {
     "id": "axe_beak",
@@ -17281,7 +18759,12 @@
     "ai_behavior": "aggressive",
     "special_abilities": [],
     "loot_table": [],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "quadruped",
+      "hide": "fur",
+      "kit": []
+    }
   },
   {
     "id": "winter_wolf",
@@ -17343,7 +18826,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "quadruped",
+      "hide": "pewter",
+      "kit": []
+    }
   },
   {
     "id": "doppelganger",
@@ -17413,7 +18901,14 @@
         "chance": 0.4
       }
     ],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "biped",
+      "hide": "pewter",
+      "kit": [
+        "bare"
+      ]
+    }
   },
   {
     "id": "drider",
@@ -17482,7 +18977,12 @@
         "chance": 0.5
       }
     ],
-    "xp": 2300
+    "xp": 2300,
+    "look": {
+      "body": "arachnid",
+      "hide": "chitin",
+      "kit": []
+    }
   },
   {
     "id": "goblin_minion",
@@ -17531,7 +19031,14 @@
         "chance": 0.2
       }
     ],
-    "xp": 25
+    "xp": 25,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "sword"
+      ]
+    }
   },
   {
     "id": "sprite",
@@ -17590,7 +19097,15 @@
       }
     ],
     "loot_table": [],
-    "xp": 50
+    "xp": 50,
+    "look": {
+      "body": "biped",
+      "hide": "goblin",
+      "kit": [
+        "sword",
+        "bow"
+      ]
+    }
   },
   {
     "id": "swarm_of_crawling_claws",
@@ -17664,7 +19179,12 @@
       }
     ],
     "loot_table": [],
-    "xp": 700
+    "xp": 700,
+    "look": {
+      "body": "arachnid",
+      "hide": "bone",
+      "kit": []
+    }
   },
   {
     "id": "troll_limb",
@@ -17706,6 +19226,11 @@
       }
     ],
     "loot_table": [],
-    "xp": 100
+    "xp": 100,
+    "look": {
+      "body": "arachnid",
+      "hide": "goblin",
+      "kit": []
+    }
   }
 ]

@@ -603,6 +603,7 @@ func _request_ability_check_bonus_choice(options: Array[Dictionary], total: int,
 		decision["done"] = true
 	)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(420, 200))
 	var timeout_at_msec := Time.get_ticks_msec() + 30000
 	while not decision["done"] and Time.get_ticks_msec() < timeout_at_msec and is_inside_tree():
@@ -628,6 +629,7 @@ func _request_reroll_keep_choice() -> String:
 	_active_reroll_keep_decision = decision
 	menu.id_pressed.connect(func(id: int): decision["selected"] = id; decision["done"] = true)
 	menu.popup_hide.connect(func(): decision["done"] = true)
+	ModalSurface.show_title(menu)
 	menu.popup_centered(Vector2i(360, 120))
 	var timeout_at_msec := Time.get_ticks_msec() + 30000
 	while not decision["done"] and Time.get_ticks_msec() < timeout_at_msec and is_inside_tree():

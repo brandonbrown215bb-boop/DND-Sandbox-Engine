@@ -121,7 +121,7 @@ static func open_rest_choice_dialog(host_parent: Node, on_selected: Callable, co
 	var overlay := ColorRect.new()
 	overlay.name = "RestChoiceModalOverlay"
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.0, 0.0, 0.0, 0.65)
+	overlay.color = Color(0, 0, 0, 0)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var center := CenterContainer.new()
@@ -144,31 +144,26 @@ static func open_rest_choice_dialog(host_parent: Node, on_selected: Callable, co
 	vbox.add_theme_constant_override("separation", 12)
 	margin.add_child(vbox)
 
-	var title := Label.new()
-	title.name = "TitleLabel"
-	title.text = "Make Camp — Choose Rest"
-	title.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(title)
-
-	var subtitle := Label.new()
-	subtitle.name = "SubtitleLabel"
-	subtitle.text = "Short Rest advances campaign time by 1 hour and triggers short-rest recovery.\nLong Rest advances campaign time by 8 hours and restores full HP and spell slots."
-	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(subtitle)
+	# UI direction step 5: two choices on a paper sheet, no rules paragraph.
+	vbox.add_child(PaperTheme.title("Make camp"))
 
 	var btn_short := Button.new()
 	btn_short.name = "BtnShortRest"
-	btn_short.text = "Short Rest (1 Hour)"
+	btn_short.text = "Short rest · 1 hour\nSpend Hit Dice; short-rest features come back"
 	vbox.add_child(btn_short)
 
 	var btn_long := Button.new()
 	btn_long.name = "BtnLongRest"
-	btn_long.text = "Long Rest (8 Hours)"
+	btn_long.text = "Long rest · 8 hours\nFull HP, spell slots and features"
 	vbox.add_child(btn_long)
+	for choice in [btn_short, btn_long]:
+		choice.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		choice.custom_minimum_size = Vector2(380, 66)
 
 	var btn_cancel := Button.new()
 	btn_cancel.name = "BtnCancelRest"
-	btn_cancel.text = "Cancel"
+	btn_cancel.text = "Not now · Esc"
+	btn_cancel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	vbox.add_child(btn_cancel)
 
 	overlay.set_meta("btn_short_rest", btn_short)
@@ -189,6 +184,7 @@ static func open_rest_choice_dialog(host_parent: Node, on_selected: Callable, co
 	btn_short.pressed.connect(func(): settle_choice.call("short_rest"))
 	btn_long.pressed.connect(func(): settle_choice.call("long_rest"))
 	btn_cancel.pressed.connect(func(): settle_choice.call(""))
+	ModalSurface.install(center, func(): settle_choice.call(""))
 
 	return {"opened": true, "modal": overlay}
 
@@ -240,37 +236,54 @@ static func _open_hit_dice_actor_modal(host_parent: Node, actor: Character, epoc
 	var overlay := ColorRect.new()
 	overlay.name = "HitDiceRecoveryModalOverlay"
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.0, 0.0, 0.0, 0.72)
+	overlay.color = Color(0, 0, 0, 0)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(420, 220)
+	panel.custom_minimum_size = Vector2(420, 200)
 	center.add_child(panel)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 18)
+	panel.add_child(margin)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
-	var title := Label.new()
-	title.text = "%s — Spend Hit Dice" % actor.character_name
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	box.add_theme_constant_override("separation", 10)
+	margin.add_child(box)
+	box.add_child(PaperTheme.title("%s: Hit Dice" % actor.character_name))
 	var hp_label := Label.new()
-	hp_label.text = "HP %d / %d. Choose a die to roll, or stop." % [actor.current_hp, actor.max_hp]
+	hp_label.text = "HP %d / %d · click a die to roll it (+ CON)" % [actor.current_hp, actor.max_hp]
 	box.add_child(hp_label)
 	var spend_buttons: Dictionary = {}
+	# One die per remaining Hit Die; any die of a pool spends from that pool.
 	for class_id_variant in actor.hit_dice_pools.keys():
 		var class_id := str(class_id_variant)
 		var count := HitDiceRules.remaining_pool(actor, class_id)
 		if count <= 0:
 			continue
 		var pool: Dictionary = actor.hit_dice_pools[class_id]
-		var button := Button.new()
-		button.name = "SpendHitDie_%s" % class_id
-		button.text = "Spend %s d%d Hit Die (%d remaining)" % [str(DataLoader.get_character_class(class_id).get("name", class_id)), int(pool.die_size), count]
-		box.add_child(button)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		box.add_child(row)
+		var pool_label := Label.new()
+		pool_label.text = str(DataLoader.get_character_class(class_id).get("name", class_id))
+		pool_label.custom_minimum_size.x = 110
+		row.add_child(pool_label)
+		var dice: Array[Button] = []
+		for die_index in count:
+			var die := Button.new()
+			die.name = "SpendHitDie_%s" % class_id if die_index == 0 else "SpendHitDie_%s_%d" % [class_id, die_index + 1]
+			die.text = "d%d" % int(pool.die_size)
+			die.tooltip_text = "Roll a d%d Hit Die and add your CON modifier" % int(pool.die_size)
+			die.custom_minimum_size = Vector2(52, 52)
+			row.add_child(die)
+			dice.append(die)
+		var button: Button = dice[0]
 		spend_buttons[class_id] = button
 		var selected_class_id := class_id
+		for extra in dice.slice(1):
+			extra.pressed.connect(func(): button.pressed.emit())
 		button.pressed.connect(func() -> void:
 			if _active_hit_dice_modal != overlay or epoch != _hit_dice_epoch or _hit_dice_actor_index >= _hit_dice_queue.size() or _hit_dice_queue[_hit_dice_actor_index] != actor:
 				return
@@ -300,9 +313,11 @@ static func _open_hit_dice_actor_modal(host_parent: Node, actor: Character, epoc
 	overlay.set_meta("spend_buttons", spend_buttons)
 	var stop := Button.new()
 	stop.name = "StopSpendingHitDice"
-	stop.text = "Stop Spending Dice"
+	stop.text = "Done · Esc"
+	stop.size_flags_horizontal = Control.SIZE_SHRINK_END
 	box.add_child(stop)
 	overlay.set_meta("stop_button", stop)
+	ModalSurface.install(center, func(): stop.pressed.emit())
 	_active_hit_dice_modal = overlay
 	host_parent.add_child(overlay)
 	stop.pressed.connect(func() -> void:

@@ -22,6 +22,14 @@ var exit_button: Button
 var _is_animating_move: bool = false
 
 
+## The quest note's heading: the dungeon, and the room you're in.
+func place_name() -> String:
+	var dungeon := str(dungeon_data.get("name", dungeon_id.capitalize()))
+	if is_instance_valid(local_view):
+		var room := str(local_view.state.get("name", ""))
+		return dungeon if room.is_empty() else "%s · %s" % [dungeon, room]
+	return dungeon + (" · entrance" if party_position == Vector2i.ZERO else "")
+
 func _exit_tree() -> void:
 	_is_animating_move = false
 
@@ -261,7 +269,6 @@ func _on_room_clicked(coord: Vector2i) -> void:
 	party_position = coord
 	room.is_visited = true
 
-	hud.add_log("Moved to room %s (%s)" % [coord, room.type])
 	
 	# Update highlights
 	_highlight_accessible_rooms()
@@ -281,7 +288,6 @@ func _animate_and_enter_room(from_coord: Vector2i, coord: Vector2i, room: Room) 
 
 	party_position = coord
 	room.is_visited = true
-	hud.add_log("Moved to room %s (%s)" % [coord, room.type])
 	_highlight_accessible_rooms()
 	GameManager.advance_campaign_time(60)
 
@@ -582,7 +588,7 @@ func _on_save_pressed() -> void:
 		return
 	var ok := SaveManager.save_game("quicksave")
 	if ok:
-		hud.add_log("[color=green]Game saved to 'quicksave'.[/color]")
+		hud.add_log("[color=green]Game saved.[/color]")
 	else:
 		hud.add_log("[color=red]Save failed (see logs).[/color]")
 

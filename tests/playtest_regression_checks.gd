@@ -212,10 +212,13 @@ static func _check_local_room_layout_and_hit_die_refresh(_assert: Callable) -> v
 				"Playtest Step 22: party rail HP refreshed immediately after Hit Die ('%s' -> '%s', sidebar '%s')" % [rail_before, rail_after, sidebar_text]
 			)
 		view.flush = original_flush
+		_room_pieces_checks(_assert, view, shell, cleric, scout)
 
 	RestRules.reset_windows()
 	if dungeon.local_view != null:
 		dungeon.local_view.stop()
+		var rest_row: Node = dungeon.hud.btn_rest.get_parent()
+		_assert.call(rest_row.get_parent() == dungeon.hud.find_child("DockBox", true, false).get_child(0) and (not dungeon.hud.get_node("Root") is VttShell or dungeon.hud.get_node("Root").pack == null), "Table pieces (step 4): leaving the room puts the dock's own row back and takes the pack away")
 	# Free queued Hit Die overlays and panel_scroll synchronously so headless exit has 0 leaks.
 	for child in dungeon.hud.get_children():
 		if child.is_queued_for_deletion():
@@ -242,6 +245,60 @@ static func _check_local_room_layout_and_hit_die_refresh(_assert: Callable) -> v
 	GameManager.transition_context = past_transition
 	GameManager.game_in_progress = past_in_progress
 	GameManager.test_mode = past_test_mode
+
+
+## UI direction step 4: the room's controls as lists and a pack strip. The old
+## rows still run the rules; these checks prove the lists reach them.
+static func _room_pieces_checks(_assert: Callable, view: LocalRoomView, shell: VttShell, cleric: Character, scout: Character) -> void:
+	var prior := RoomVerbs.open_in_tests
+	RoomVerbs.open_in_tests = true
+	var holder := view.panel_scroll.get_parent() as Control
+	_assert.call(holder.clip_contents and holder.size == Vector2.ZERO and view.room_dock.is_visible_in_tree() and view.panel.is_visible_in_tree(), "Table pieces (step 4): the old room rows sit in a zero-size clipped holder (still visible, so their popups open) and the card shows the room dock")
+	if shell != null:
+		shell._process(0.0)
+		_assert.call(shell.card.get_combined_minimum_size().y < 200.0, "Table pieces (step 4): the card stays small in a room (%.0f px tall)" % shell.card.get_combined_minimum_size().y)
+	RoomVerbs.open_self(view, Vector2(300, 300))
+	var list := VerbList.live
+	var labels: Array = list.rows.map(func(row): return str(row.label)) if list != null else []
+	_assert.call("Search" in labels and "Search by: Look ▸" in labels and "Help a check" in labels, "Table pieces (step 4): your own list holds Search, its sense and Help a check (%s)" % ", ".join(labels.slice(0, 8)))
+	if list != null:
+		list.choose(labels.find("Search by: Look ▸"))
+		var senses := VerbList.live
+		if senses != null:
+			senses.choose(1)
+		var back := VerbList.live
+		_assert.call(view.search_sense.selected == 1 and back != null and back.rows.any(func(row): return str(row.label) == "Search by: Listen ▸"), "Table pieces (step 4): a choice row opens its options, sets the old picker and comes back to the list")
+	if shell != null:
+		shell._on_medallion_clicked(scout)
+	else:
+		RoomVerbs.pick_actor(view, scout)
+	_assert.call(view.actor() == scout and (shell == null or shell.active_character == scout), "Table pieces (step 4): clicking a medallion in a room makes that character the one acting")
+	var caltrops := -1
+	for index in view.items.item_count:
+		if "Caltrops" in view.items.get_item_text(index): caltrops = index
+	RoomVerbs.open_item(view, caltrops, Vector2(300, 500))
+	var item_labels: Array = VerbList.live.rows.map(func(row): return str(row.label)) if VerbList.live != null else []
+	_assert.call(caltrops >= 0 and "Use" in item_labels and "Give" in item_labels and "Eat ¼ day" not in item_labels and "Wait 8 hours" not in item_labels, "Table pieces (step 4): a pack item lists what it can do, hides what it can't, and leaves your own verbs out (%s)" % ", ".join(item_labels))
+	RoomVerbs.open_ally(view, cleric, Vector2(300, 300))
+	var ally := VerbList.live
+	_assert.call(ally != null and str(ally.rows[0].label) == "Act as Playtest Cleric", "Table pieces (step 4): an ally's list starts with acting as them")
+	if ally != null:
+		ally.choose(0)
+	_assert.call(view.actor() == cleric, "Table pieces (step 4): Act as switches who is acting")
+	if view.objects.item_count > 0:
+		view.objects.select(0)
+		view.refresh()
+		RoomVerbs.open_object(view, Vector2(300, 300))
+		var object_labels: Array = VerbList.live.rows.map(func(row): return str(row.label)) if VerbList.live != null else []
+		_assert.call("Inspect" in object_labels and "End Turn" not in object_labels and "Search" not in object_labels, "Table pieces (step 4): an object's list holds that object's verbs only (%s)" % ", ".join(object_labels))
+	if shell != null:
+		view.room_dock.toggle_pack()
+		view.pack_strip._process(0.0)
+		shell._place_pieces()
+		_assert.call(shell.pack == view.pack_strip and view.pack_strip.visible and view.pack_strip.chips().size() == view.items.item_count and shell.frame_margins().w >= shell.size.y - view.pack_strip.position.y, "Table pieces (step 4): I opens the pack strip above the card, one chip per item, and the board frames above it")
+		view.room_dock.toggle_pack()
+	VerbList.close_live()
+	RoomVerbs.open_in_tests = prior
 
 
 static func _grant_counterspell(actor: Character) -> void:

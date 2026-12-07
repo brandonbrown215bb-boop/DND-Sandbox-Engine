@@ -7,7 +7,7 @@ extends RefCounted
 const PEWTER := Color(0.55, 0.57, 0.60, 1.0)
 const BRASS := Color(0.80, 0.60, 0.26, 1.0)
 const WAX := Color(0.62, 0.10, 0.08, 0.0)
-const PARTY := Color(0.10, 0.36, 0.37, 0.0)
+const PARTY := Color(0.16, 0.50, 0.50, 0.0)
 const INK := Color(0.17, 0.10, 0.06, 0.0)
 
 static var _mini_mat: ShaderMaterial
@@ -85,18 +85,33 @@ static func banner() -> Node3D:
 	cylinder(v, c, Vector3(-0.006, 0.01, 0), 0.0022, 0.0018, 0.105, 8, PEWTER)
 	blob(v, c, Vector3(-0.006, 0.117, 0), Vector3(0.0045, 0.0045, 0.0045), BRASS, 1)
 	var root := _node(v, c)
-	# flag: a waved double-sided strip, no outline shell (too thin)
+	# flag: a waved double-sided strip with cloth sag and swallowtail notch (no outline shell, too thin)
 	var fv := PackedVector3Array(); var fc := PackedColorArray()
 	var n := 10
 	for i in n:
 		var x0 := float(i) / n; var x1 := float(i + 1) / n
 		var z0 := sin(x0 * 5.0) * 0.004 * x0; var z1 := sin(x1 * 5.0) * 0.004 * x1
-		var top0 := 0.108 - x0 * 0.004; var top1 := 0.108 - x1 * 0.004
-		var bot0 := 0.074 + x0 * (0.008 if i < n - 2 else 0.0); var bot1 := 0.074 + x1 * (0.008 if i < n - 3 else 0.0)
+		var sag0 := x0 * x0 * 0.009; var sag1 := x1 * x1 * 0.009
+		var top0 := 0.108 - x0 * 0.004 - sag0; var top1 := 0.108 - x1 * 0.004 - sag1
+		var bot0 := 0.074 + x0 * 0.007 - sag0; var bot1 := 0.074 + x1 * 0.007 - sag1
 		var px0 := -0.004 + x0 * 0.052; var px1 := -0.004 + x1 * 0.052
-		_tri(fv, fc, Vector3(px0, bot0, z0), Vector3(px0, top0, z0), Vector3(px1, top1, z1), PARTY)
-		_tri(fv, fc, Vector3(px0, bot0, z0), Vector3(px1, top1, z1), Vector3(px1, bot1, z1), PARTY)
-	# swallowtail notch
+		if i < n - 2:
+			_tri(fv, fc, Vector3(px0, bot0, z0), Vector3(px0, top0, z0), Vector3(px1, top1, z1), PARTY)
+			_tri(fv, fc, Vector3(px0, bot0, z0), Vector3(px1, top1, z1), Vector3(px1, bot1, z1), PARTY)
+		else:
+			# swallowtail notch splits the trailing two segments into upper and lower pennants
+			var mid0 := lerpf(bot0, top0, 0.5)
+			var t_notch := float(i - (n - 2)) / 2.0
+			var notch_top0 := lerpf(mid0, top0, t_notch * 0.72)
+			var notch_bot0 := lerpf(mid0, bot0, t_notch * 0.72)
+			var t_notch1 := float(i + 1 - (n - 2)) / 2.0
+			var mid1 := lerpf(bot1, top1, 0.5)
+			var notch_top1 := lerpf(mid1, top1, t_notch1 * 0.72)
+			var notch_bot1 := lerpf(mid1, bot1, t_notch1 * 0.72)
+			_tri(fv, fc, Vector3(px0, notch_top0, z0), Vector3(px0, top0, z0), Vector3(px1, top1, z1), PARTY)
+			_tri(fv, fc, Vector3(px0, notch_top0, z0), Vector3(px1, top1, z1), Vector3(px1, notch_top1, z1), PARTY)
+			_tri(fv, fc, Vector3(px0, bot0, z0), Vector3(px0, notch_bot0, z0), Vector3(px1, notch_bot1, z1), PARTY)
+			_tri(fv, fc, Vector3(px0, bot0, z0), Vector3(px1, notch_bot1, z1), Vector3(px1, bot1, z1), PARTY)
 	root.add_child(_node(fv, fc, false))
 	return root
 

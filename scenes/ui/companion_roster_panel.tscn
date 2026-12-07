@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://src/overworld/companion_roster_panel.gd" id="1_panel"]
 
 [node name="CompanionRosterPanel" type="PanelContainer"]
-custom_minimum_size = Vector2(560, 560)
+custom_minimum_size = Vector2(980, 330)
 script = ExtResource("1_panel")
 
 [node name="Margin" type="MarginContainer" parent="."]
@@ -52,7 +52,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="CompanionList" type="VBoxContainer" parent="Margin/VBox/Scroll"]
+[node name="CompanionList" type="HFlowContainer" parent="Margin/VBox/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10

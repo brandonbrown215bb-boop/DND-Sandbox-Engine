@@ -7,6 +7,7 @@
   "ability_bonuses": {},
   "speed": 7,
   "size": "medium",
+  "look": {"ears": "round", "beard": false, "stature": 1.14, "build": 0.45, "jaw": 1.2, "skin": ["stone_grey", "skin_tan", "skin_umber"], "hair": ["hair_black", "hair_brown", "hair_grey"], "hair_style": ["bald", "crop", "tail"]},
   "size_options": ["medium"],
   "carrying_size_offset": 1,
   "languages": [

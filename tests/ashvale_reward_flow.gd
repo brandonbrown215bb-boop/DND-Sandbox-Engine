@@ -76,7 +76,7 @@ static func _play(h: Node, menu: Node, overworld_checkpoint: bool) -> void:
 		inactive_level = aldric.level
 	world.hud.btn_town.get_popup().id_pressed.emit(0)
 	var shop: ShopUI
-	for child in world.get_children():
+	for child in world.hud.get_children():
 		if child is ShopUI: shop = child
 	h._assert(shop != null, "The Elderwick General Store opens")
 	if shop == null: return
@@ -439,7 +439,7 @@ static func _travel(world: OverworldState, coord: Vector2i) -> void:
 	world.hex_grid.hex_clicked.emit(coord)
 	var dialog: EventDialog = GameManager.active_event_dialog
 	if dialog != null: dialog.btn_close.pressed.emit()
-	for child in world.get_children():
+	for child in world.hud.get_children():
 		if child is ShopUI and not child.is_queued_for_deletion(): child.btn_close.pressed.emit()
 
 

@@ -54,6 +54,11 @@ func _ready() -> void:
 func update_hud() -> void:
 	if get_node_or_null("Root") is VttShell:
 		$Root.active_character = PlayerManager.get_active_player().get("character")
+		var world := get_parent()
+		if world != null and world.has_method("place_name"):
+			$Root.place_source = world.place_name
+		if world != null and world.has_method("travel_facts"):
+			$Root.travel_source = world.travel_facts
 		$Root.refresh_party()
 	_update_party_sidebar()
 	_update_active_player_display()
@@ -202,6 +207,17 @@ func _update_active_player_display() -> void:
 	if char_data == null: return
 
 	active_player_name.text = "Current Turn: %s" % char_data.character_name
+	# The day rolls over when the turn comes back to the first seat.
+	var next := PlayerManager.peek_next_turn()
+	var next_character: Character = PlayerManager.get_player(int(next.index)).get("character")
+	if bool(next.new_round):
+		btn_end_turn.text = "End the day"
+		btn_end_turn.tooltip_text = "Pass the turn; the day ends and travel resets"
+	elif next_character != null and next_character != char_data:
+		btn_end_turn.text = "Pass to %s" % next_character.character_name.get_slice(" ", 0)
+		btn_end_turn.tooltip_text = "End this seat's turn"
+	else:
+		btn_end_turn.text = "End Turn"
 	var setup := ClassTraining.setup_hint(char_data)
 	btn_sheet.text = "Class setup" if not setup.is_empty() else "Character"
 	btn_sheet.tooltip_text = setup if not setup.is_empty() else "Open the character sheet"

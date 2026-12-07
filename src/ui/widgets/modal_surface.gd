@@ -25,6 +25,34 @@ static func install(target: Control, close: Callable = Callable(), centered: boo
 	target.get_parent().move_child(shield, target.get_index())
 	return shield
 
+## Godot never draws a PopupMenu's title, so a choice menu loses its question.
+## Show the title as a header line above the items. Item ids are kept, so
+## id_pressed handlers don't change. Safe to call on any window.
+const TITLE_HEADER_ID := 1_000_000
+
+static func show_title(window: Window) -> void:
+	var menu := window as PopupMenu
+	if menu == null or menu.title.is_empty() or menu.has_meta("title_shown"):
+		return
+	var items: Array[Dictionary] = []
+	for i in menu.item_count:
+		items.append({"text": menu.get_item_text(i), "id": menu.get_item_id(i), "separator": menu.is_item_separator(i), "disabled": menu.is_item_disabled(i), "metadata": menu.get_item_metadata(i), "tooltip": menu.get_item_tooltip(i), "icon": menu.get_item_icon(i)})
+	menu.clear()
+	menu.add_separator(menu.title, TITLE_HEADER_ID)
+	for item in items:
+		if item.separator:
+			menu.add_separator(item.text)
+			continue
+		menu.add_item(item.text, item.id)
+		var index := menu.item_count - 1
+		menu.set_item_disabled(index, item.disabled)
+		menu.set_item_metadata(index, item.metadata)
+		menu.set_item_tooltip(index, item.tooltip)
+		if item.icon != null:
+			menu.set_item_icon(index, item.icon)
+	menu.set_meta("title_shown", true)
+
+
 static func blocks_world() -> bool:
 	for reference in _windows:
 		var window = reference.get_ref()
@@ -32,7 +60,7 @@ static func blocks_world() -> bool:
 	return _top_surface() != null
 
 static func watch_window(window: Window) -> void:
-	window.theme = UiThemeProfile.current().ui_theme
+	window.theme = PaperTheme.theme()
 	window.wrap_controls = true
 	_windows = _windows.filter(func(reference): return reference.get_ref() != null)
 	_windows.append(weakref(window))
@@ -54,21 +82,20 @@ static func _top_surface() -> ModalSurface:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	color = Color(UiThemeProfile.current().color("surface/base"), 0.82)
+	# UI direction step 5: every modal is a paper sheet on the dimmed table.
+	color = PaperTheme.SHADE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_surfaces.append(weakref(self))
 	_surfaces = _surfaces.filter(func(reference): return reference.get_ref() != null)
-	var profile := UiThemeProfile.current()
-	profile.apply(content)
-	profile.style(content)
-	var frame := GrimoireFrame.new()
-	frame.prominent = true
-	var frame_parent: Control = content
+	content.theme = PaperTheme.theme()
+	content.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	UiThemeProfile.current().style(content)
+	var sheet: Control = content
 	if not content is PanelContainer:
 		var panels := content.find_children("*", "PanelContainer", true, false)
-		if not panels.is_empty(): frame_parent = panels[0]
-	frame_parent.theme_type_variation = "OverlayPanel" if frame_parent is PanelContainer else frame_parent.theme_type_variation
-	frame_parent.add_child(frame)
+		if not panels.is_empty(): sheet = panels[0]
+	if sheet is PanelContainer:
+		sheet.theme_type_variation = "OverlayPanel"
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(content):
@@ -85,6 +112,11 @@ func _process(_delta: float) -> void:
 		_opened_at = _open_counter
 		var focus := get_viewport().gui_get_focus_owner()
 		_opener = weakref(focus) if focus != null else null
+		PaperTheme.ink(content)
+		if not get_parent() is Control:
+			# Straight on a CanvasLayer the anchors don't size the backdrop.
+			position = Vector2.ZERO
+			size = get_viewport_rect().size
 		if center_in_play_area:
 			_center_content(true)
 		var controls := _focusable(content)

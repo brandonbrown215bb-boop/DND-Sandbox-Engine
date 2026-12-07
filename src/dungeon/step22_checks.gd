@@ -114,6 +114,14 @@ static func _press(parent: Node, label: String) -> bool:
 	return true
 
 
+## Hit Dice are die buttons ("d10"); the dialog keeps each pool's first die.
+static func _press_die(modal: Node, class_id: String) -> bool:
+	var die: Button = modal.get_meta("spend_buttons", {}).get(class_id)
+	if die == null or die.disabled: return false
+	die.pressed.emit()
+	return true
+
+
 static func _select_actor(view: LocalRoomView, index: int) -> void:
 	view.actors.select(index)
 	view.actors.item_selected.emit(index)
@@ -144,8 +152,8 @@ static func _prayer(view: LocalRoomView, cleric: Character, elf: Character, chec
 	check.call(bool(marker.get("applied", false)) and MaxHpSourceRules.sources(elf).has("step22:sentinel") and int(elf.feature_uses.get("fighter_action_surge", 0)) > 0, "Step 22 Prayer recharges Short Rest uses without the completed-rest event")
 	var dice := HitDiceRules.remaining_pool(elf, "fighter")
 	var modal := RestRules._active_hit_dice_modal
-	check.call(modal != null and _press(modal, "Spend Fighter"), "Step 22 real Hit Dice button opens for the eligible injured recipient")
-	if RestRules._active_hit_dice_modal != null: _press(RestRules._active_hit_dice_modal, "Stop Spending")
+	check.call(modal != null and _press_die(modal, "fighter"), "Step 22 real Hit Dice button opens for the eligible injured recipient")
+	if RestRules._active_hit_dice_modal != null: (RestRules._active_hit_dice_modal.get_meta("stop_button") as Button).pressed.emit()
 	check.call(HitDiceRules.remaining_pool(elf, "fighter") == dice - 1 and GameManager.campaign_elapsed_seconds - before == 600, "Step 22 spending the offered die adds no rest time")
 	var retry := _button(view.action_row, elf.character_name)
 	check.call(retry != null and retry.disabled and LocalRoomSpellEffects.rest_target_error(declaration, elf).contains("Long Rest"), "Step 22 second casting refuses a recipient who has not Long Rested")

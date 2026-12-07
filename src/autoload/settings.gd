@@ -27,6 +27,8 @@ var tooltip_delay: float = 0.5
 var animation_pace: String = "tabletop"
 ## Overworld drawn as an ink map on a 3D table (art preview). Applies on next overworld load.
 var table_map: bool = false
+## Tactical combat drawn as raised 3D terrain tiles + miniatures (Phase 2 preview). Applies on next combat load.
+var use_3d_board: bool = false
 
 var _overlay: CanvasLayer = null
 
@@ -51,6 +53,7 @@ func save_settings() -> void:
 		"tooltip_delay": tooltip_delay,
 		"animation_pace": animation_pace,
 		"table_map": table_map,
+		"use_3d_board": use_3d_board,
 	}
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file == null:
@@ -86,6 +89,7 @@ func load_settings() -> void:
 	var loaded_pace := str(data.get("animation_pace", "tabletop"))
 	animation_pace = loaded_pace if loaded_pace in ANIMATION_PACES else "tabletop"
 	table_map = bool(data.get("table_map", false))
+	use_3d_board = bool(data.get("use_3d_board", false))
 	_apply_to_audio()
 
 
@@ -173,6 +177,24 @@ func _mount_pacing_selector(overlay: CanvasLayer) -> void:
 	row.add_child(opt)
 	parent.add_child(row)
 	parent.move_child(row, anchor.get_index() + 1)
+	if not parent.has_node("Use3DBoardRow"):
+		var board_row := HBoxContainer.new()
+		board_row.name = "Use3DBoardRow"
+		board_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var board_lbl := Label.new()
+		board_lbl.text = "3D Terrain Board (Combat)"
+		board_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		board_row.add_child(board_lbl)
+		var board_chk := CheckButton.new()
+		board_chk.name = "Use3DBoardCheck"
+		board_chk.button_pressed = use_3d_board
+		board_chk.toggled.connect(func(pressed: bool) -> void:
+			use_3d_board = pressed
+			save_settings()
+		)
+		board_row.add_child(board_chk)
+		parent.add_child(board_row)
+		parent.move_child(board_row, row.get_index() + 1)
 
 
 ## Close the overlay and resume the tree.

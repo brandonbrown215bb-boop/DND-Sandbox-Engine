@@ -10,6 +10,7 @@
   },
   "speed": 6,
   "size": "medium",
+  "look": {"ears": "pointed", "tusks": true, "beard": "sometimes", "build": 0.3, "jaw": 1.25, "skin": ["orc_grey", "orc_green", "skin_tan", "skin_umber"], "hair": ["hair_black", "hair_brown"], "hair_style": ["tail", "crop", "bald", "long"]},
   "languages": [
     "Common"
   ],

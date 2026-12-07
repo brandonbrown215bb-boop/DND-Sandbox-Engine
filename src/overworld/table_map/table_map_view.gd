@@ -33,12 +33,16 @@ var _table_vp: SubViewport
 var _table_rect: TextureRect
 var _sheet: MeshInstance3D
 var _cam: Camera3D
+var _env: Environment
+var _sun: DirectionalLight3D
+var _lamp: OmniLight3D
 var _banner: Node3D
 var _pins := {}
 var _seen := {}
 var _signature := ""
 var _bg_refresh_frames := 0
-var _cam_target := Vector3(0.1, 0.0, 0.03)  # nudged right: the chronicle rail is wider than the party rail
+var _last_night := -1.0
+var _cam_target := Vector3(-0.03, 0.0, 0.08)  # nudged so the map sits above and right of the character card
 var _cam_dist := 1.42
 var _cam_pitch := deg_to_rad(52.0)
 var _panning := false
@@ -95,6 +99,18 @@ static func trail_runs(visited: Array) -> Array:
 	if run.size() > 1:
 		runs.append(run)
 	return runs
+
+
+## Night factor (0 = day, 1 = night) from campaign elapsed seconds (campaign starts at 08:00).
+static func night_amount(campaign_seconds: int) -> float:
+	var hour := fposmod(8.0 + float(maxi(campaign_seconds, 0)) / 3600.0, 24.0)
+	if hour >= 7.0 and hour < 19.0:
+		return 0.0
+	if hour >= 19.0 and hour < 21.0:
+		return smoothstep(19.0, 21.0, hour)
+	if hour >= 5.0 and hour < 7.0:
+		return 1.0 - smoothstep(5.0, 7.0, hour)
+	return 1.0
 
 
 # ---------- setup ----------
@@ -181,15 +197,15 @@ func _build_table() -> void:
 	var world := Node3D.new()
 	_table_vp.add_child(world)
 
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.06, 0.045, 0.035)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.58, 0.55)
-	env.ambient_light_energy = 0.3
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color(0.06, 0.045, 0.035)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.6, 0.58, 0.55)
+	_env.ambient_light_energy = 0.3
+	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we := WorldEnvironment.new()
-	we.environment = env
+	we.environment = _env
 	world.add_child(we)
 
 	var table := MeshInstance3D.new()
@@ -216,13 +232,20 @@ func _build_table() -> void:
 	_sheet.material_override = sm
 	world.add_child(_sheet)
 
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 0.72
-	sun.rotation = Vector3(deg_to_rad(-58), deg_to_rad(-35), 0)
-	sun.shadow_enabled = true
-	sun.shadow_blur = 2.0
-	world.add_child(sun)
+	_sun = DirectionalLight3D.new()
+	_sun.light_color = Color(1.0, 0.95, 0.86)
+	_sun.light_energy = 0.72
+	_sun.rotation = Vector3(deg_to_rad(-58), deg_to_rad(-35), 0)
+	_sun.shadow_enabled = true
+	_sun.shadow_blur = 2.0
+	world.add_child(_sun)
+
+	_lamp = OmniLight3D.new()
+	_lamp.light_color = Color(1.0, 0.72, 0.42)  # style.md lamp palette
+	_lamp.shadow_enabled = true
+	_lamp.omni_range = 1.4
+	_lamp.omni_attenuation = 2.0
+	world.add_child(_lamp)
 
 	_cam = Camera3D.new()
 	_cam.fov = 40.0
@@ -231,6 +254,7 @@ func _build_table() -> void:
 
 	_banner = TableMinis.banner()
 	world.add_child(_banner)
+	_update_lighting(true)
 
 	var layer := CanvasLayer.new()
 	layer.layer = -10
@@ -245,8 +269,7 @@ func _build_table() -> void:
 
 func _on_window_resized() -> void:
 	var size := get_viewport().get_visible_rect().size
-	_table_vp.size = Vector2i(size)
-	_table_rect.size = size
+	_table_vp.size = Vector2i(maxi(1, int(size.x)), maxi(1, int(size.y)))
 
 
 func _update_camera() -> void:
@@ -276,6 +299,9 @@ func _ray_to_table(screen: Vector2) -> Variant:
 
 
 func _on_table_input(event: InputEvent) -> void:
+	if ModalSurface.blocks_world():
+		_panning = false
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
@@ -328,6 +354,25 @@ func _process(_delta: float) -> void:
 		var at := paper_to_table(world_to_paper(hex_grid.position + party_px + Vector2(-0.6, 0.06) * HexUtils.HEX_SIZE, fit))
 		_banner.position = at
 		_banner.rotation.y = deg_to_rad(18.0)
+	_update_lighting()
+
+
+func _update_lighting(force: bool = false) -> void:
+	if _lamp == null or _sun == null or _env == null:
+		return
+	if _banner != null:
+		_lamp.position = _banner.position + Vector3(0.08, 0.34, 0.10)
+	var n := night_amount(GameManager.campaign_elapsed_seconds)
+	if not force and is_equal_approx(n, _last_night):
+		return
+	_last_night = n
+	_sun.light_color = Color(1.0, 0.95, 0.86).lerp(Color(0.45, 0.52, 0.80), n)
+	_sun.light_energy = lerpf(0.72, 0.06, n)
+	_sun.rotation = Vector3(deg_to_rad(lerpf(-58.0, -55.0, n)), deg_to_rad(lerpf(-35.0, 140.0, n)), 0.0)
+	_env.ambient_light_color = Color(0.60, 0.58, 0.55).lerp(Color(0.22, 0.23, 0.33), n)
+	_env.ambient_light_energy = lerpf(0.30, 0.22, n)
+	_env.background_color = Color(0.06, 0.045, 0.035).lerp(Color(0.02, 0.02, 0.03), n)
+	_lamp.light_energy = lerpf(0.04, 0.78, n)
 
 
 func _sync_map() -> void:

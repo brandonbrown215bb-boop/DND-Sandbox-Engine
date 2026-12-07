@@ -1,10 +1,12 @@
 # Ordinary combat actions
 
-The combat **Actions** button offers Ready, Dash, Disengage, Dodge, Hide, Help a
-skill/tool check, Help an attack, Help to stabilize, Search (Perception for hidden
-creatures, Insight for an authored live-creature clue, or Survival for authored
-tracks), Influence for authored
-creature requests, plus Utilize and Study for represented room objects. The existing Dodge button uses the same owner. `ordinary_action`
+The combat verb list (click your own mini, or the Yourself coin / F; each cost
+also appears under its Action or Bonus coin) offers Ready, Dash, Disengage, Dodge,
+Hide, Help a skill/tool check, Help an attack, Help to stabilize, Search
+(Perception for hidden creatures, Insight for an authored live-creature clue, or
+Survival for authored tracks), Influence for authored creature requests, plus
+Utilize and Study for represented room objects. The hidden legacy Actions menu and
+Dodge button use the same owner (`CombatHUD.run_ordinary_action`). `ordinary_action`
 commands carry an action name and, for check Help, the selected proficiency;
 `CombatState` assigns the Action cost. A caller cannot supply a cheaper cost.
 Selecting a target costs nothing until a legal click; cancellation, a lost

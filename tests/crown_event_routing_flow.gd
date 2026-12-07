@@ -227,7 +227,7 @@ static func _finish_fade(h: Node) -> void:
 
 
 static func _shop(world: OverworldState) -> ShopUI:
-	for child in world.get_children():
+	for child in world.hud.get_children():
 		if child is ShopUI and not child.is_queued_for_deletion():
 			return child
 	return null

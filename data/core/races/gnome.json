@@ -7,6 +7,7 @@
   "ability_bonuses": {},
   "speed": 6,
   "size": "small",
+  "look": {"ears": "pointed", "beard": "sometimes", "nose": 1.45, "skin": ["skin_fair", "skin_rose", "skin_tan"], "hair": ["hair_white", "hair_auburn", "hair_blond", "hair_brown"]},
   "size_options": ["small"],
   "languages": [
     "Common"

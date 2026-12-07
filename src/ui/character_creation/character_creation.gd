@@ -213,10 +213,11 @@ func _ready() -> void:
 
 
 func _build_grimoire_spread() -> void:
+	# UI direction step 5: creation is a paper spread on the walnut table.
 	var profile := UiThemeProfile.current()
-	profile.apply(self)
+	theme = PaperTheme.theme()
 	profile.style(self)
-	$Background.color = profile.color("surface/base")
+	$Background.color = Color(0.13, 0.08, 0.05)
 	var outer := $Panel/MarginContainer/VBoxContainer
 	step_label.hide()
 	var steps := HBoxContainer.new()
@@ -227,6 +228,8 @@ func _build_grimoire_spread() -> void:
 		button.text = ["Species", "Class", "Background", "Abilities", "Equipment", "Review"][index]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 44
+		button.theme_type_variation = "PaperTab"
+		button.toggle_mode = true
 		button.pressed.connect(func():
 			if index <= int(current_step):
 				current_step = index as CreationStep
@@ -246,7 +249,7 @@ func _build_grimoire_spread() -> void:
 	area.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	spread.add_child(VSeparator.new())
 	var page := PanelContainer.new()
-	page.theme_type_variation = "OverlayPanel"
+	page.theme_type_variation = "CardPanel"
 	page.custom_minimum_size.x = 360
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spread.add_child(page)
@@ -289,9 +292,20 @@ func _build_grimoire_spread() -> void:
 	class_grid.columns = 2
 	for grid in [race_grid, class_grid]:
 		grid.add_theme_constant_override("v_separation", 8)
-	var frame := GrimoireFrame.new()
-	frame.prominent = true
-	$Panel.add_child(frame)
+	# Review: one scroll for the whole summary, no inner scrollbars, and no
+	# Name row (the name field sits right beside it).
+	var summary_box := summary_panel.get_child(0) as Control
+	var summary_scroll := ScrollContainer.new()
+	summary_scroll.name = "SummaryScroll"
+	summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	summary_panel.add_child(summary_scroll)
+	summary_box.reparent(summary_scroll)
+	summary_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for rich in [summary_stats_label, summary_equip_label]:
+		rich.fit_content = true
+		rich.scroll_active = false
+	summary_name_label.hide()
+	summary_name_label.get_parent().get_node("LblName").hide()
 	btn_next.theme_type_variation = "PrimaryButton"
 	$Panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	resized.connect(_resize_spread)
@@ -300,6 +314,28 @@ func _build_grimoire_spread() -> void:
 func _resize_spread() -> void:
 	$Panel.size = Vector2(minf(1280, size.x - 48), minf(840, size.y - 48))
 	$Panel.position = (size - $Panel.size) / 2
+
+
+## A picker that shows only its current value ("INT", "Spare the Dying") says
+## nothing about what it picks. Pickers whose first entry is "Choose ..." get
+## that phrase as a caption above them, once.
+func _caption_pickers(root: Node) -> void:
+	for picker in root.find_children("*", "OptionButton", true, false):
+		if picker.item_count == 0 or not picker.get_item_text(0).begins_with("Choose "):
+			continue
+		var parent := picker.get_parent()
+		if not parent is VBoxContainer or picker.is_queued_for_deletion():
+			continue
+		var index: int = picker.get_index()
+		if index > 0 and parent.get_child(index - 1).has_meta("picker_caption"):
+			continue
+		var caption := Label.new()
+		caption.set_meta("picker_caption", true)
+		caption.text = picker.get_item_text(0).trim_prefix("Choose ")
+		caption.text = caption.text.substr(0, 1).to_upper() + caption.text.substr(1)
+		caption.theme_type_variation = "MutedLabel"
+		parent.add_child(caption)
+		parent.move_child(caption, index)
 
 
 func _refresh_spread() -> void:
@@ -417,11 +453,18 @@ func _update_step_ui() -> void:
 			summary_panel.visible = true
 			_build_summary_ui()
 	for index in _step_buttons.size():
+		var step_name: String = ["Species", "Class", "Background", "Abilities", "Equipment", "Review"][index]
 		if index == CreationStep.EQUIPMENT:
-			_step_buttons[index].text = "Training & gear" if has_special_training_step(DataLoader.get_character_class(selected_class_id)) else "Equipment"
+			step_name = "Training & gear" if has_special_training_step(DataLoader.get_character_class(selected_class_id)) else "Equipment"
+		# Done steps carry a tick; the open one is the raised tab.
+		_step_buttons[index].text = ("✓ " if index < int(current_step) else "") + step_name
 		_step_buttons[index].disabled = index > int(current_step)
-		_step_buttons[index].theme_type_variation = "PrimaryButton" if index == int(current_step) else "Button"
+		_step_buttons[index].set_pressed_no_signal(index == int(current_step))
+	if _live_summary != null:
+		_live_summary.visible = current_step != CreationStep.SUMMARY
 	_refresh_spread()
+	_caption_pickers(self)
+	PaperTheme.ink(self)
 	if is_instance_valid(previous_focus) and previous_focus.is_visible_in_tree():
 		previous_focus.grab_focus()
 
@@ -1411,7 +1454,7 @@ func _build_summary_ui() -> void:
 	var equip_text := ""
 	var gear_counts := _gear_counts(selected_equipment)
 	for gear_id in gear_counts:
-		equip_text += "- %s (%s)\n" % [_gear_label(gear_id, gear_counts[gear_id]), DataLoader.get_item(gear_id).get("description", "")]
+		equip_text += "- %s\n" % _gear_label(gear_id, gear_counts[gear_id])
 	summary_equip_label.text = equip_text
 	if not selected_background_id.is_empty():
 		var background := DataLoader.get_background(selected_background_id)

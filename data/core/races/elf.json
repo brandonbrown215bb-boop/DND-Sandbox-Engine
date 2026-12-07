@@ -4,6 +4,7 @@
   "description": "Elves are a graceful people with keen senses, fey ancestry, and supernatural elven lineages.",
   "rules_edition": "2024",
   "creature_type": "humanoid",
+  "look": {"ears": "long", "beard": false, "build": -0.25, "stature": 1.04, "jaw": 0.85, "skin": ["skin_fair", "skin_rose", "skin_tan", "skin_umber"], "hair": ["hair_blond", "hair_black", "hair_white", "hair_auburn"], "hair_style": ["long", "tail", "long", "crop"]},
   "ability_bonuses": {
     "DEX": 2,
     "INT": 1
