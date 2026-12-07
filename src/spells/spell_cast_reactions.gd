@@ -21,13 +21,13 @@ static func _collect_spell_cast_reactions(cast: SpellCastContext) -> void:
 		if bool(cast.spell.get("_metamagic_seeking_free", false)):
 			cast.reaction_decisions["metamagic:arcane_apotheosis"] = true
 	var apotheosis_already_assigned := bool(cast.spell.get("_metamagic_distant_free", false)) or bool(cast.spell.get("_metamagic_transmuted_free", false)) or bool(cast.spell.get("_metamagic_seeking_free", false)) or bool(cast.spell.get("_metamagic_quickened_free", false)) or bool(cast.spell.get("_metamagic_twinned_free", false))
-	cast.apotheosis_available = cast.caster.has_feature("sorcerer_arcane_apotheosis") and cast.caster.has_condition("innate_sorcery") and not bool(cast.caster.feature_uses.get("sorcerer_arcane_apotheosis_used_this_turn", false)) and not apotheosis_already_assigned
+	cast.apotheosis_available = cast.caster.has_feature_effect("arcane_apotheosis") and cast.caster.has_condition("innate_sorcery") and not bool(cast.caster.feature_uses.get("sorcerer_arcane_apotheosis_used_this_turn", false)) and not apotheosis_already_assigned
 	cast.apotheosis_assigned = apotheosis_already_assigned
 	cast.quickened_selected = bool(cast.spell.get("_metamagic_quickened", false))
 	cast.twinned_selected = bool(cast.spell.get("_metamagic_twinned", false))
 	var already_selected_metamagic := int(cast.quickened_selected) + int(cast.twinned_selected) + int(bool(cast.reaction_decisions.get("metamagic:distant", false))) + int(bool(cast.reaction_decisions.get("metamagic:transmuted", false))) + int(bool(cast.reaction_decisions.get("metamagic:seeking", false)))
 	var quickened_combo_allowed_at_innate := (not cast.quickened_selected or cast.caster.has_condition("innate_sorcery")) and (not cast.twinned_selected or cast.caster.has_condition("innate_sorcery"))
-	if not bool(cast.spell.get("_produce_flame_hurl", false)) and cast.caster.has_feature("sorcerer_metamagic") and "empowered_spell" in cast.caster.sorcerer_metamagic_choices and already_selected_metamagic < 2 and quickened_combo_allowed_at_innate and (cast.caster.get_sorcery_points() > 0 or cast.apotheosis_available) and _spell_has_damage_payload(cast.spell):
+	if not bool(cast.spell.get("_produce_flame_hurl", false)) and cast.caster.has_feature_effect("metamagic") and "empowered_spell" in cast.caster.sorcerer_metamagic_choices and already_selected_metamagic < 2 and quickened_combo_allowed_at_innate and (cast.caster.get_sorcery_points() > 0 or cast.apotheosis_available) and _spell_has_damage_payload(cast.spell):
 		var empowered_free := cast.apotheosis_available
 		var empowered_prompt := "Use Arcane Apotheosis to make this Metamagic free?" if empowered_free else "Spend 1 Sorcery Point to reroll selected damage dice (up to your Charisma modifier, minimum one). New rolls must stand."
 		if await cast.hud.request_reaction(cast.owner_label, "metamagic:empowered", empowered_prompt, "Use Empowered Spell?", "Empower Spell", "Empowered Spell — %s" % cast.owner_label):
@@ -37,7 +37,7 @@ static func _collect_spell_cast_reactions(cast: SpellCastContext) -> void:
 				cast.apotheosis_assigned = true
 	var prior_metamagic_count := int(cast.quickened_selected) + int(cast.twinned_selected) + int(bool(cast.reaction_decisions.get("metamagic:distant", false))) + int(bool(cast.reaction_decisions.get("metamagic:transmuted", false))) + int(bool(cast.reaction_decisions.get("metamagic:seeking", false))) + int(bool(cast.reaction_decisions.get("metamagic:empowered", false)))
 	var heightened_combo_allowed := (prior_metamagic_count == 0 or (cast.caster.has_condition("innate_sorcery") and prior_metamagic_count < 2) or (prior_metamagic_count == 1 and bool(cast.reaction_decisions.get("metamagic:empowered", false)))) and quickened_combo_allowed_at_innate
-	if cast.caster.has_feature("sorcerer_metamagic") and "heightened_spell" in cast.caster.sorcerer_metamagic_choices and heightened_combo_allowed and (cast.caster.get_sorcery_points() >= 2 or (cast.apotheosis_available and not cast.apotheosis_assigned)) and CombatAction.spell_requires_saving_throw(cast.spell) and cast.spell.get("target", "") == "single":
+	if cast.caster.has_feature_effect("metamagic") and "heightened_spell" in cast.caster.sorcerer_metamagic_choices and heightened_combo_allowed and (cast.caster.get_sorcery_points() >= 2 or (cast.apotheosis_available and not cast.apotheosis_assigned)) and CombatAction.spell_requires_saving_throw(cast.spell) and cast.spell.get("target", "") == "single":
 		var heightened_free := cast.apotheosis_available and not cast.apotheosis_assigned
 		var heightened_prompt := "Use Arcane Apotheosis to make this Metamagic free?" if heightened_free else "Spend 2 Sorcery Points to give one target Disadvantage on its saving throw."
 		if await cast.hud.request_reaction(cast.owner_label, "metamagic:heightened", heightened_prompt, "Use Heightened Spell?", "Heighten Spell", "Heightened Spell — %s" % cast.owner_label):
@@ -99,7 +99,7 @@ static func choose_preparation_options(cast: SpellCastContext) -> void:
 		cast.counterspell_decisions["spell_damage_context"] = {}
 	var chosen_metamagic_count := int(cast.quickened_selected) + int(cast.twinned_selected) + int(bool(cast.reaction_decisions.get("metamagic:distant", false))) + int(bool(cast.reaction_decisions.get("metamagic:transmuted", false))) + int(bool(cast.reaction_decisions.get("metamagic:seeking", false))) + int(bool(cast.reaction_decisions.get("metamagic:empowered", false))) + int(bool(cast.reaction_decisions.get("metamagic:heightened", false)))
 	var careful_combo_allowed := chosen_metamagic_count == 0 or (cast.caster.has_condition("innate_sorcery") and chosen_metamagic_count < 2)
-	if cast.caster.has_feature("sorcerer_metamagic") and "careful_spell" in cast.caster.sorcerer_metamagic_choices and CombatAction.spell_requires_saving_throw(cast.spell) and careful_combo_allowed and (cast.caster.get_sorcery_points() > 0 or (cast.apotheosis_available and not cast.apotheosis_assigned)):
+	if cast.caster.has_feature_effect("metamagic") and "careful_spell" in cast.caster.sorcerer_metamagic_choices and CombatAction.spell_requires_saving_throw(cast.spell) and careful_combo_allowed and (cast.caster.get_sorcery_points() > 0 or (cast.apotheosis_available and not cast.apotheosis_assigned)):
 		var careful_candidates: Array[Dictionary] = []
 		for target_hex in cast.targets:
 			for player_entity in cast.players:

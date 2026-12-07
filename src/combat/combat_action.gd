@@ -1640,7 +1640,7 @@ static func unarmed_attack_profile(attacker: Character) -> Dictionary:
 			}
 	var martial_arts := attacker.can_use_martial_arts()
 	var damage_die := attacker.get_martial_arts_die() if martial_arts else "1"
-	var damage_type := "force" if attacker.has_feature("monk_empowered_strikes") else "bludgeoning"
+	var damage_type := "force" if attacker.has_feature_effect("empowered_strikes") else "bludgeoning"
 	return {
 		"id": "unarmed_strike", "type": "weapon", "weapon_type": "simple", "properties": [], "_unarmed_strike": true,
 		"ability": "DEX" if martial_arts and attacker.ability_scores.get_score("DEX") >= attacker.ability_scores.get_score("STR") else "STR",
@@ -1652,7 +1652,7 @@ static func unarmed_attack_profile(attacker: Character) -> Dictionary:
 
 ## Resolve the two unarmed strikes granted by Monk Flurry of Blows.
 static func resolve_stunning_strike(attacker: Character, target: Dictionary, decisions: Dictionary = {}) -> Dictionary:
-	if attacker == null or not attacker.has_feature("monk_stunning_strike") or int(target.get("current_hp", 0)) <= 0 or int(attacker.feature_uses.get("stunning_strike_used", 0)) > 0 or attacker.get_focus_points() < 1:
+	if attacker == null or not attacker.has_feature_effect("stunning_strike") or int(target.get("current_hp", 0)) <= 0 or int(attacker.feature_uses.get("stunning_strike_used", 0)) > 0 or attacker.get_focus_points() < 1:
 		return {"success": false, "message": "Stunning Strike is unavailable."}
 	attacker.spend_focus_points(1)
 	attacker.feature_uses["stunning_strike_used"] = 1
@@ -1696,7 +1696,7 @@ static func _damage_reduction_expands_all_types(target: Character) -> bool:
 	for feature in target.features:
 		if not feature is Dictionary:
 			continue
-		if str(feature.get("id", "")) == "monk_deflect_energy":
+		if not Character.feature_record_effect(feature, "deflect_energy").is_empty():
 			return true
 		for eff in feature.get("effects", []):
 			if eff is Dictionary and str(eff.get("reaction", "")) == "deflect_energy":
@@ -1938,7 +1938,7 @@ static func resolve_deflect_redirect(monk: Character, target, damage_type: Strin
 ## Costs belong to the validated command, not to individual strikes.
 static func resolve_flurry_of_blows(attacker: Character, target_entity) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
-	var strike_count := 3 if attacker != null and attacker.has_feature("monk_heightened_focus") else 2
+	var strike_count := 3 if attacker != null and attacker.has_feature_effect("heightened_focus") else 2
 	for strike_index in strike_count:
 		if target_entity is Character and not target_entity.is_alive:
 			break

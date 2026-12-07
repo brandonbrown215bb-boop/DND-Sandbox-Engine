@@ -127,7 +127,7 @@ static func run(check: Callable) -> void:
 	var floor_actor := actor()
 	var extender := actor()
 	extender.class_id = "sorcerer"
-	extender.features.append({"id":"sorcerer_metamagic"})
+	extender.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	extender.sorcerer_metamagic_choices.assign(["extended_spell"])
 	check.call(SorcererRules.can_extend_spell(extender, DataLoader.get_spell("fixture:l_spell_plain")) and SorcererRules.can_extend_spell(extender, DataLoader.get_spell("barkskin")), "L: Extended Spell applies to source-carrier spells (saves allow up to double duration)")
 	ClassProgression.choose_feature_option(floor_actor, "fixture:l_choice_plain", "l_grant_plain")

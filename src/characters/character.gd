@@ -738,6 +738,18 @@ func extra_fighting_styles() -> int:
 	return total
 
 
+## True when a feature grants the named reaction (an effect of type "reaction").
+func has_reaction_effect(reaction: String) -> bool:
+	return get_feature_effects("reaction").any(func(e): return str(e.get("reaction", "")) == reaction)
+
+
+## The first effect of this type on one feature record (empty when absent).
+static func feature_record_effect(feature: Dictionary, effect_type: String) -> Dictionary:
+	for effect in feature.get("effects", []):
+		if effect is Dictionary and str(effect.get("type", "")) == effect_type: return effect
+	return {}
+
+
 func has_feature_effect(effect_type: String) -> bool:
 	return not get_feature_effect(effect_type).is_empty()
 
@@ -1211,7 +1223,7 @@ func is_monk_weapon(weapon: Dictionary) -> bool:
 
 
 func can_use_martial_arts() -> bool:
-	if not has_feature("monk_martial_arts") or not is_unarmored():
+	if not has_feature_effect("martial_arts") or not is_unarmored():
 		return false
 	var weapon_id := inventory.get_weapon()
 	return weapon_id.is_empty() or is_monk_weapon(DataLoader.get_item(weapon_id))
@@ -1244,7 +1256,7 @@ func _sync_focus_points(previous_maximum: int = 0) -> void:
 
 
 func use_uncanny_metabolism() -> Dictionary:
-	if current_hp <= 0 or is_dead() or not has_feature("monk_uncanny_metabolism") or int(feature_uses.get("uncanny_metabolism_used", 0)) > 0:
+	if current_hp <= 0 or is_dead() or not has_feature_effect("uncanny_metabolism") or int(feature_uses.get("uncanny_metabolism_used", 0)) > 0:
 		return {"success": false}
 	feature_uses["uncanny_metabolism_used"] = 1
 	feature_uses["focus_points"] = get_max_focus_points()
@@ -2074,7 +2086,7 @@ func heal(amount: int) -> int:
 ## Check if this character has proficiency in a saving throw.
 func is_proficient_in_save(ability: String, include_form: bool = true) -> bool:
 	if include_form and DruidRules.current_form(self).get("saving_throw_bonuses", {}).has(ability.to_upper()): return true
-	if has_feature("monk_disciplined_survivor"):
+	if has_feature_effect("disciplined_survivor"):
 		return true
 	if ability.to_upper() in saving_throw_proficiencies:
 		return true
@@ -2573,7 +2585,7 @@ func recover_pact_magic_slots(fraction: float = 0.5) -> int:
 
 
 func get_max_sorcery_points() -> int:
-	if not has_feature("sorcerer_sorcery_points"):
+	if not has_feature_effect("sorcery_points"):
 		return 0
 	return get_class_level("sorcerer")
 
@@ -2689,7 +2701,7 @@ func tick_conditions() -> void:
 			shillelagh_copy_id = ""
 		if condition == "sacred_weapon":
 			sacred_weapon_copy_id = ""
-	if has_feature("monk_self_restoration"):
+	if has_feature_effect("self_restoration"):
 		MonkRules.apply_self_restoration(self)
 	tick_modifiers()
 	BarbarianRules.advance_rage_time(self, 6)
@@ -3579,7 +3591,7 @@ func saving_throw_test_to_dc(ability: String, dc: int, advantage: bool = false, 
 			result["initial_roll_token_id"] = initial_token_id
 		total = int(result["total"])
 		last_save_note = "Indomitable reroll +%d: %d vs DC %d." % [level, total, dc]
-	if not bool(result.get("auto_failed", false)) and total < dc and has_feature("monk_disciplined_survivor") and spend_focus_points(1):
+	if not bool(result.get("auto_failed", false)) and total < dc and has_feature_effect("disciplined_survivor") and spend_focus_points(1):
 		var initial_replaced := bool(result.get("roll_token_replaced", false))
 		var initial_token_id := str(result.get("roll_token_id", ""))
 		result = make_saving_throw_result(ability, advantage, disadvantage, {"cover_source": decisions.cover_source, "spell_visibility": decisions.get("spell_visibility", {})} if decisions.has("cover_source") else {})

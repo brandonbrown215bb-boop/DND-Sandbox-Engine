@@ -186,7 +186,7 @@ static func run(check: Callable) -> void:
 	sorcerer.initialize("Empowered sorcerer", "human", "sorcerer", AbilityScores.new())
 	sorcerer.character_id = "shared-sorcerer"
 	sorcerer.sorcerer_metamagic_choices.append("empowered_spell")
-	sorcerer.features.append({"id": "sorcerer_metamagic"})
+	sorcerer.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	sorcerer.feature_uses["sorcery_points"] = 3
 	sorcerer.spell_slots["1"] = 3
 	var empower_spell := DataLoader.get_spell("sandbox:ordered_empowered")
@@ -419,7 +419,7 @@ static func run(check: Callable) -> void:
 	sorc_area.initialize("Area Sorc", "human", "sorcerer", AbilityScores.new())
 	sorc_area.character_id = "sorc-area"
 	sorc_area.sorcerer_metamagic_choices.append("empowered_spell")
-	sorc_area.features.append({"id": "sorcerer_metamagic"})
+	sorc_area.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	sorc_area.feature_uses["sorcery_points"] = 3
 	sorc_area.spell_slots["1"] = 3
 
@@ -467,7 +467,7 @@ static func run(check: Callable) -> void:
 	multi_sorc.character_id = "multi-sorc"
 	multi_sorc.ability_scores.charisma = 14
 	multi_sorc.sorcerer_metamagic_choices.append("empowered_spell")
-	multi_sorc.features.append({"id": "sorcerer_metamagic"})
+	multi_sorc.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	multi_sorc.feature_uses["sorcery_points"] = 3
 	var empower_decisions := {"metamagic:empowered": true, "metamagic:empowered_dice": [0]}
 	var roll1_details := {"dice_terms": [{"sides": 6, "results": [1, 2], "kept": [true, true], "count": 2, "subtotal": 3}], "final_total": 3}
@@ -491,7 +491,7 @@ static func run(check: Callable) -> void:
 	b1r1_sorc.initialize("B1R1 Sorcerer", "human", "sorcerer", AbilityScores.new())
 	b1r1_sorc.character_id = "b1r1-sorc"
 	b1r1_sorc.sorcerer_metamagic_choices.append("empowered_spell")
-	b1r1_sorc.features.append({"id": "sorcerer_metamagic"})
+	b1r1_sorc.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	b1r1_sorc.feature_uses["sorcery_points"] = 3
 	b1r1_sorc.spell_slots["1"] = 3
 	var b1r1_target := {"id": "b1r1_t1", "name": "B1R1 Target", "current_hp": 100, "max_hp": 100, "is_alive": true, "armor_class": -100, "conditions": {}, "ability_scores": {"DEX": -100}}
@@ -577,7 +577,7 @@ static func run(check: Callable) -> void:
 		made.initialize(label, "human", "sorcerer", AbilityScores.new())
 		made.character_id = id
 		made.sorcerer_metamagic_choices.append("empowered_spell")
-		made.features.append({"id": "sorcerer_metamagic"})
+		made.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 		made.feature_uses["sorcery_points"] = 3
 		made.spell_slots["1"] = 5
 		return made
@@ -671,7 +671,7 @@ static func run(check: Callable) -> void:
 	enc_sorc.initialize("Encounter Sorc", "human", "sorcerer", AbilityScores.new())
 	enc_sorc.character_id = "enc-sorc"
 	enc_sorc.sorcerer_metamagic_choices.append("empowered_spell")
-	enc_sorc.features.append({"id": "sorcerer_metamagic"})
+	enc_sorc.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	enc_sorc.feature_uses["sorcery_points"] = 3
 	enc_sorc.spell_slots["1"] = 3
 
@@ -734,7 +734,7 @@ static func run(check: Callable) -> void:
 	sec_sorc.initialize("Secondary Sorc", "human", "sorcerer", AbilityScores.new())
 	sec_sorc.character_id = "sec-sorc"
 	sec_sorc.sorcerer_metamagic_choices.append("empowered_spell")
-	sec_sorc.features.append({"id": "sorcerer_metamagic"})
+	sec_sorc.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	sec_sorc.feature_uses["sorcery_points"] = 3
 	sec_sorc.spell_slots["1"] = 3
 
@@ -777,7 +777,7 @@ static func run(check: Callable) -> void:
 	raw_sorc.initialize("Raw Area Sorc", "human", "sorcerer", AbilityScores.new())
 	raw_sorc.character_id = "raw-sorc"
 	raw_sorc.sorcerer_metamagic_choices.append("empowered_spell")
-	raw_sorc.features.append({"id": "sorcerer_metamagic"})
+	raw_sorc.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	raw_sorc.feature_uses["sorcery_points"] = 3
 	raw_sorc.spell_slots["1"] = 3
 
@@ -845,7 +845,7 @@ static func run(check: Callable) -> void:
 	summary_sorc.initialize("Summary Sorc", "human", "sorcerer", AbilityScores.new())
 	summary_sorc.character_id = "sum-sorc"
 	summary_sorc.sorcerer_metamagic_choices.append("empowered_spell")
-	summary_sorc.features.append({"id": "sorcerer_metamagic"})
+	summary_sorc.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	summary_sorc.feature_uses["sorcery_points"] = 3
 	summary_sorc.spell_slots["1"] = 3
 
@@ -894,7 +894,7 @@ static func run(check: Callable) -> void:
 	chain_sorc.character_id = "chain-sorc"
 	chain_sorc.ability_scores.charisma = 14
 	chain_sorc.sorcerer_metamagic_choices.append("empowered_spell")
-	chain_sorc.features.append({"id": "sorcerer_metamagic"})
+	chain_sorc.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	chain_sorc.feature_uses["sorcery_points"] = 3
 	chain_sorc.spell_slots["1"] = 3
 
@@ -1304,7 +1304,7 @@ static func run(check: Callable) -> void:
 	var chain_susp_sorcerer := Character.new()
 	chain_susp_sorcerer.initialize("Chain Sorcerer", "human", "sorcerer", AbilityScores.new())
 	chain_susp_sorcerer.character_id = "chain-sorcerer"
-	chain_susp_sorcerer.features.append({"id": "sorcerer_metamagic"})
+	chain_susp_sorcerer.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	chain_susp_sorcerer.sorcerer_metamagic_choices.append("empowered_spell")
 	chain_susp_sorcerer.feature_uses["sorcery_points"] = 3
 	chain_susp_sorcerer.ability_scores.charisma = 16
@@ -1669,7 +1669,7 @@ static func run(check: Callable) -> void:
 	var wk_sorc := Character.new()
 	wk_sorc.initialize("WK Sorcerer", "human", "sorcerer", AbilityScores.new())
 	wk_sorc.character_id = "wk-sorc"
-	wk_sorc.features.append({"id": "sorcerer_metamagic"})
+	wk_sorc.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	wk_sorc.sorcerer_metamagic_choices.append("empowered_spell")
 	wk_sorc.feature_uses["sorcery_points"] = 3
 	wk_sorc.ability_scores.charisma = 16
@@ -1917,7 +1917,7 @@ static func _damage_stage_policy_checks(check: Callable) -> void:
 	pending_target.max_hp = 100
 	pending_target.current_hp = 100
 	pending_target.ability_scores.dexterity = -100
-	caster.features.append({"id": "sorcerer_metamagic"})
+	caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	caster.sorcerer_metamagic_choices.append("empowered_spell")
 	caster.feature_uses["sorcery_points"] = 3
 	caster.ability_scores.charisma = 16
@@ -2206,7 +2206,7 @@ static func _avoided_cantrip_checks(check: Callable) -> void:
 	sorcerer.initialize("Empowered cantrip fixture", "human", "sorcerer", AbilityScores.new())
 	sorcerer.character_id = "avoided-empowered"
 	sorcerer.features.append(feature.duplicate(true))
-	if not sorcerer.has_feature("sorcerer_metamagic"): sorcerer.features.append({"id": "sorcerer_metamagic"})
+	if not sorcerer.has_feature_effect("metamagic"): sorcerer.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	sorcerer.sorcerer_metamagic_choices.assign(["empowered_spell"])
 	sorcerer.feature_uses["sorcery_points"] = 3
 	beams.projectiles["damage"] = "1d6"
@@ -2544,7 +2544,7 @@ static func _failed_save_outcome_override_checks(check: Callable) -> void:
 	ordered_caster.character_id = "ordered-outcome-override-owner"
 	ordered_caster.current_hp = 5
 	ordered_caster.max_hp = 10
-	ordered_caster.features.append({"id": "sorcerer_metamagic"})
+	ordered_caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	ordered_caster.sorcerer_metamagic_choices.append("empowered_spell")
 	ordered_caster.feature_uses["sorcery_points"] = 2
 	var ordered_source := "fixture:resolute_roll_outcomes:attack-continuation"
@@ -2668,7 +2668,7 @@ static func _failed_save_outcome_override_checks(check: Callable) -> void:
 	var empowered_ordered_spell: Dictionary = DataLoader.get_spell("sandbox:failed_save_override_empowered_ordered").duplicate(true)
 	check.call(SharedSpell.content_error(empowered_ordered_spell).is_empty(), "Ordered save and Empowered Spell continuation fixture validates through DataLoader")
 	caster.class_id = "sorcerer"
-	caster.features.append({"id": "sorcerer_metamagic"})
+	caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	caster.sorcerer_metamagic_choices.append("empowered_spell")
 	caster.ability_scores.charisma = 16
 	caster.feature_uses["sorcery_points"] = 2
@@ -4257,7 +4257,7 @@ static func _shared_margin_hp_gate_checks(check: Callable) -> void:
 	sorcerer.initialize("Margin Gate Sorcerer", "human", "sorcerer", AbilityScores.new())
 	sorcerer.character_id = "margin-gate-sorcerer"
 	sorcerer.sorcerer_metamagic_choices.append("empowered_spell")
-	sorcerer.features.append({"id": "sorcerer_metamagic"})
+	sorcerer.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	sorcerer.feature_uses["sorcery_points"] = 3
 	sorcerer.spell_slots["1"] = 2
 	var save_target := {"id": "margin-gate-target", "name": "Margin Gate Target", "current_hp": 100, "max_hp": 100, "temp_hp": 0, "is_alive": true, "ability_scores": {"CON": -100}, "conditions": {}}

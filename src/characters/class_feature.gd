@@ -541,8 +541,9 @@ static func execute(character: Character, feature: Dictionary, target = null, bu
 	if feature.has("transfer_grant"): return {"success":false, "message":"Choose gift recipients through combat controls."}
 	var feature_id: String = feature.get("id", "")
 	var feature_name: String = feature.get("name", "Unknown")
-	var sorcery_incarnate_reactivation := feature_id == "sorcerer_innate_sorcery" and character.class_id == "sorcerer" and character.level >= 7 and int(character.feature_uses.get(feature_id, 0)) <= 0
-	if feature_id == "sorcerer_innate_sorcery" and character.has_condition("innate_sorcery"):
+	var innate := not Character.feature_record_effect(feature, "innate_sorcery").is_empty()
+	var sorcery_incarnate_reactivation := innate and character.has_feature_effect("sorcery_incarnate") and int(character.feature_uses.get(feature_id, 0)) <= 0
+	if innate and character.has_condition("innate_sorcery"):
 		return {"success": false, "message": "Innate Sorcery is already active."}
 	if sorcery_incarnate_reactivation and character.get_sorcery_points() < 2:
 		return {"success": false, "message": "Sorcery Incarnate can reactivate Innate Sorcery for 2 Sorcery Points."}

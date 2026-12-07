@@ -1151,13 +1151,13 @@ func _roll_initiative_and_start() -> void:
 			var init_d20 := InitiativeTracker.roll_result(char_data, dex, init_decisions, bool(_encounter_context.get("surprise", false)))
 			total = int(init_d20.total)
 			var used_metabolism := false
-			if char_data.has_feature("monk_uncanny_metabolism") and not char_data.feature_uses.get("uncanny_metabolism_used", false) and (char_data.get_focus_points() < char_data.get_max_focus_points() or char_data.current_hp < char_data.max_hp):
+			if char_data.has_feature_effect("uncanny_metabolism") and not char_data.feature_uses.get("uncanny_metabolism_used", false) and (char_data.get_focus_points() < char_data.get_max_focus_points() or char_data.current_hp < char_data.max_hp):
 				if await hud.request_reaction(_owner_label_for_character(char_data), "uncanny_metabolism", "Restore all Focus and recover hit points (once per Long Rest).", "Use Uncanny Metabolism?", "Recover", "Uncanny Metabolism"):
 					var recovery := char_data.use_uncanny_metabolism()
 					used_metabolism = bool(recovery.get("success", false))
 					if used_metabolism:
 						hud.add_log(recovery.get("message", "Focus restored."))
-			if not used_metabolism and char_data.has_feature("monk_perfect_focus"):
+			if not used_metabolism and char_data.has_feature_effect("perfect_focus"):
 				if MonkRules.apply_perfect_focus(char_data):
 					hud.add_log("%s regains Focus up to 4 with Perfect Focus." % char_data.character_name)
 			await _recover_combat_pools(char_data, "initiative_rolled", 0)
@@ -3192,8 +3192,8 @@ func _collect_reaction_decisions(target: Character) -> Dictionary:
 			var payment := await hud.request_spell_payment(target, "shield")
 			decisions["shield"] = not payment.is_empty()
 			decisions[SpellPermissionRules.reaction_key(target, "shield")] = payment
-	if target.reaction_available and target.has_feature("monk_deflect_attacks"):
-		var prompt_text := "Use your Reaction to reduce incoming damage if this attack hits." if target.has_feature("monk_deflect_energy") else "Use your Reaction to reduce damage if this physical attack hits."
+	if target.reaction_available and target.has_reaction_effect("deflect_attacks"):
+		var prompt_text := "Use your Reaction to reduce incoming damage if this attack hits." if target.has_feature_effect("deflect_energy") else "Use your Reaction to reduce damage if this physical attack hits."
 		decisions["deflect_attacks"] = await hud.request_reaction(owner_label, "deflect_attacks", prompt_text)
 	if target.has_feature("barbarian_relentless_rage") and target.has_condition("raging") and target.feature_uses.has("bardic_inspiration_die"):
 		var die := str(target.feature_uses.get("bardic_inspiration_die", "1d6"))
@@ -3359,7 +3359,7 @@ func _offer_stunning_strike(target: Dictionary, weapon: Dictionary, hit_result: 
 	await _settle_monster_concentration()
 	if caster == null:
 		caster = active_character
-	if caster == null or not hit_result.get("hit", false) or int(target.get("current_hp", 0)) <= 0 or not caster.has_feature("monk_stunning_strike") or caster.get_focus_points() < 1 or int(caster.feature_uses.get("stunning_strike_used", 0)) > 0:
+	if caster == null or not hit_result.get("hit", false) or int(target.get("current_hp", 0)) <= 0 or not caster.has_feature_effect("stunning_strike") or caster.get_focus_points() < 1 or int(caster.feature_uses.get("stunning_strike_used", 0)) > 0:
 		return
 	if weapon.get("id", "") != "unarmed_strike" and not caster.is_monk_weapon(weapon):
 		return
@@ -4050,7 +4050,7 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 	if use_attack_substitution:
 		has_action_budget = true
 	var choosing_produce_flame_mode := action_type == "cast_spell" and SpellCastMarkers.marker_kind(selected_spell) == "hand_flame" and active_character != null and produce_flame_markers.has(active_character.character_id)
-	if action_type == "use_feature" and str(extra_data.get("feature", {}).get("id", "")) in ["monk_flurry_of_blows", "monk_bonus_unarmed_strike"] and remaining_flurry_swings > 0:
+	if action_type == "use_feature" and not Character.feature_record_effect(extra_data.get("feature", {}), "unarmed_attack").is_empty() and remaining_flurry_swings > 0:
 		has_action_budget = true
 	if not has_action_budget and choosing_produce_flame_mode:
 		has_action_budget = _can_spend_action_cost("magic_action") or _can_spend_action_cost("bonus_action")
@@ -4623,8 +4623,9 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 				hud.add_log("Lay on Hands: select an ally within touch range.")
 				_highlight_lay_on_hands_targets()
 				return
-			if feature.get("id", "") in ["monk_bonus_unarmed_strike", "monk_flurry_of_blows"]:
-				if feature.get("id", "") == "monk_bonus_unarmed_strike" and not active_character.can_use_martial_arts():
+			var unarmed_effect := Character.feature_record_effect(feature, "unarmed_attack")
+			if not unarmed_effect.is_empty():
+				if bool(unarmed_effect.get("requires_martial_arts", false)) and not active_character.can_use_martial_arts():
 					hud.add_log("Martial Arts requires no armor or shield and only Monk weapons.")
 					return
 				if remaining_flurry_swings <= 0 and active_character.get_focus_points() < int(feature.get("focus_cost", 0)):
@@ -4632,7 +4633,7 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 					return
 				pending_action_type = "unarmed_attack"
 				pending_feature_data = paid_unarmed_grant if remaining_flurry_swings > 0 else feature
-				var unarmed_label := "Flurry of Blows" if feature.get("id", "") == "monk_flurry_of_blows" else "Bonus Unarmed Strike"
+				var unarmed_label := str(feature.get("name", "Unarmed Strike"))
 				hud.add_log("%s: select an adjacent enemy." % unarmed_label)
 				_highlight_unarmed_targets()
 				return
@@ -6568,12 +6569,15 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		var focus_cost := int(pending_feature_data.get("focus_cost", 0))
 		if remaining_flurry_swings <= 0:
 			if not _can_spend_action_cost("bonus_action") or active_character.get_focus_points() < focus_cost: return
-			if feature_id == "monk_bonus_unarmed_strike" and not active_character.can_use_martial_arts(): return
+			var strike_effect := Character.feature_record_effect(pending_feature_data, "unarmed_attack")
+			if bool(strike_effect.get("requires_martial_arts", false)) and not active_character.can_use_martial_arts(): return
 			if not active_character.use_feature(feature_id): return
 			active_character.spend_focus_points(focus_cost)
 			_spend_action_cost("bonus_action")
-			if active_character.has_feature("monk_fleet_step"): _grant_extra_movement_speed()
-			remaining_flurry_swings = 3 if feature_id == "monk_flurry_of_blows" and active_character.has_feature("monk_heightened_focus") else 2 if feature_id == "monk_flurry_of_blows" else 1
+			if active_character.has_feature_effect("fleet_step"): _grant_extra_movement_speed()
+			# A multi-strike unarmed feature (Flurry) gains one more strike with heightened_focus.
+			remaining_flurry_swings = maxi(1, int(strike_effect.get("count", 1)))
+			if remaining_flurry_swings > 1 and active_character.has_feature_effect("heightened_focus"): remaining_flurry_swings += 1
 			paid_unarmed_grant = pending_feature_data.duplicate(true)
 		strike_unit_parent = "flurry"
 		pending_action_type = ""
@@ -7671,7 +7675,7 @@ func _execute_class_feature(feature: Dictionary) -> void:
 			resolving_player_action = true
 			await _offer_fighter_movement("Tactical Shift")
 			resolving_player_action = false
-		if feature.get("action_cost", "") == "bonus_action" and active_character.has_feature("monk_fleet_step"):
+		if feature.get("action_cost", "") == "bonus_action" and active_character.has_feature_effect("fleet_step"):
 			_grant_extra_movement_speed()
 		if str(feature.get("action_cost", "action")) not in ["free", "none"]: await _completed_player_action()
 		hud.update_hud(active_character, tracker)
@@ -7695,7 +7699,7 @@ func _execute_class_feature(feature: Dictionary) -> void:
 	
 	var monk_choice := str(feature.get("selected_action", ""))
 	var focus_cost := int(feature.get("focus_cost", 0))
-	if f_id in ["monk_patient_defense", "monk_step_of_the_wind"]:
+	if not Character.feature_record_effect(feature, "monk_bonus_action").is_empty():
 		if monk_choice not in feature.get("options", []):
 			return
 		focus_cost = 1 if monk_choice in ["disengage_dodge", "dash_disengage"] else 0
@@ -7726,11 +7730,11 @@ func _execute_class_feature(feature: Dictionary) -> void:
 				if monk_choice == "disengage_dodge":
 					_apply_ordinary_effect("dodge")
 					active_character.feature_uses["monk_patient_dodge"] = true
-					if active_character.has_feature("monk_heightened_focus"):
+					if active_character.has_feature_effect("heightened_focus"):
 						var temp_hp := Dice.parse_dice_string(active_character.get_martial_arts_die()) + Dice.parse_dice_string(active_character.get_martial_arts_die())
 						active_character.temp_hp = maxi(active_character.temp_hp, temp_hp)
 						hud.add_log("Heightened Focus grants %d Temporary Hit Points." % temp_hp)
-				if active_character.has_feature("monk_fleet_step") and f_id == "monk_patient_defense":
+				if active_character.has_feature_effect("fleet_step") and "disengage_dodge" in feature.get("options", []):
 					_apply_ordinary_effect("dash")
 					hud.add_log("Fleet Step grants Step of the Wind dash movement.")
 				hud.add_log("%s: %s (%d Focus remaining)." % [feature.get("name", f_id), monk_choice.replace("_", " + "), active_character.get_focus_points()])

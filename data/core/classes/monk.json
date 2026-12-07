@@ -4,7 +4,12 @@
   "description": "SRD 5.2.1 Monk with partial levels 1-20 mechanics. Unsupported terrain, falling, Open Hand Technique, Quivering Palm and Epic Boon choices remain unavailable.",
   "hit_die": "d8",
   "primary_ability": "DEX",
-  "multiclass_prerequisite": {"all": ["DEX", "WIS"]},
+  "multiclass_prerequisite": {
+    "all": [
+      "DEX",
+      "WIS"
+    ]
+  },
   "saving_throw_proficiencies": [
     "STR",
     "DEX"
@@ -15,7 +20,38 @@
     "martial_light"
   ],
   "creation_proficiency_choices": true,
-  "tool_choices": {"pick": 1, "from": ["alchemists_supplies", "brewers_supplies", "calligraphers_supplies", "carpenters_tools", "cartographers_tools", "cobblers_tools", "cooks_utensils", "glassblowers_tools", "jewelers_tools", "leatherworkers_tools", "masons_tools", "painters_supplies", "potters_tools", "smiths_tools", "tinkers_tools", "weavers_tools", "woodcarvers_tools", "bagpipes", "drum", "dulcimer", "flute", "horn", "lute", "lyre", "pan_flute", "shawm", "viol"]},
+  "tool_choices": {
+    "pick": 1,
+    "from": [
+      "alchemists_supplies",
+      "brewers_supplies",
+      "calligraphers_supplies",
+      "carpenters_tools",
+      "cartographers_tools",
+      "cobblers_tools",
+      "cooks_utensils",
+      "glassblowers_tools",
+      "jewelers_tools",
+      "leatherworkers_tools",
+      "masons_tools",
+      "painters_supplies",
+      "potters_tools",
+      "smiths_tools",
+      "tinkers_tools",
+      "weavers_tools",
+      "woodcarvers_tools",
+      "bagpipes",
+      "drum",
+      "dulcimer",
+      "flute",
+      "horn",
+      "lute",
+      "lyre",
+      "pan_flute",
+      "shawm",
+      "viol"
+    ]
+  },
   "skill_choices": {
     "pick": 2,
     "from": [
@@ -103,7 +139,8 @@
         "type": "active",
         "effects": [
           {
-            "type": "unarmed_attack"
+            "type": "unarmed_attack",
+            "requires_martial_arts": true
           }
         ],
         "action_cost": "bonus_action",

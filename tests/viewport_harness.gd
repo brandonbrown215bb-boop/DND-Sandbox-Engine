@@ -6825,7 +6825,7 @@ func _capture_reaction_decision(hud: CombatHUD, result: Array[bool]) -> void:
 
 
 func _capture_monk_choice(hud: CombatHUD, result: Array[String]) -> void:
-	result.append(await hud.request_monk_bonus_action("monk_patient_defense"))
+	result.append(await hud.request_monk_bonus_action(["disengage", "disengage_dodge"]))
 
 
 func _answer_stunning_prompt(combat: Node, target: Vector2i) -> void:
@@ -7370,7 +7370,7 @@ func test_result_reducer_continuation_flow() -> void:
 	var caster := _class_seat(0, "Alice", "sorcerer")
 	caster.known_spells = [spell_id]
 	_own_class_spells(caster) # Batch 084 R3 fixture repair
-	caster.features.append({"id": "sorcerer_metamagic", "type": "passive"})
+	caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}], "type": "passive"})
 	caster.sorcerer_metamagic_choices = ["empowered_spell"]
 	caster.feature_uses["sorcery_points"] = 3
 	caster.spell_slots = {"1": 2}
@@ -8647,7 +8647,7 @@ func test_batch_i_review_flow() -> void:
 			_assert(bool(settled.get("hit", false)) == final_hit and bool(settled.get("post_roll_bonus_paid", not should_pay)) == should_pay and str(settled.get("selected_payment", {}).get("state", "")) == ("committed" if should_pay else "refunded") and int(ResourcePoolRules.availability(caster, source_id).get("current", -1)) == 2 - int(should_pay), "Shared attack %s %s keeps visible paid flag, canonical receipt and exact pool consistent (paid=%s receipt=%s)" % [policy, "hit" if final_hit else "miss", str(settled.get("post_roll_bonus_paid")), str(settled.get("selected_payment"))])
 	# A deferred occurrence keeps its original bypass even if a caller tampers
 	# with the display result or starts a newer occurrence for the same actors.
-	caster.features.append({"id": "sorcerer_metamagic"})
+	caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	caster.sorcerer_metamagic_choices.append("empowered_spell")
 	caster.feature_uses["sorcery_points"] = 3
 	var deferred_spell: Dictionary = DataLoader.get_spell("fixture:combined_bypass_renamed").duplicate(true)
@@ -10448,7 +10448,7 @@ func test_shared_margin_hp_gate_flow() -> void:
 	_assert(exact_fail.get("started", false) and exact_fail.get("save_prompt_seen", false) and exact_fail.get("pending_hp_unchanged", false), "Real picker, target selection and S092 save choice pause before damage and aftermath")
 	_assert(exact_margin == -5 and int(exact_fail.get("temp_hp", -1)) == 2 and int(exact_fail.get("hp_after", 100)) < 100, "Production settlement preserves the exact signed -5 failed-save margin and applies its aftermath once")
 	_assert(int(exact_fail.get("slots_before", 0)) - int(exact_fail.get("slots_after", 0)) == 1 and exact_fail.get("action_spent", false) and exact_fail.get("settled", false), "The exact-boundary cast pays one slot and one Magic Action")
-	caster.features.append({"id": "sorcerer_metamagic", "name": "Fixture Empowered Spell", "type": "passive"})
+	caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}], "name": "Fixture Empowered Spell", "type": "passive"})
 	caster.sorcerer_metamagic_choices.append("empowered_spell")
 	caster.feature_uses["sorcery_points"] = 3
 	caster.current_hp = 100
@@ -12428,7 +12428,7 @@ func test_shared_spell_flow() -> void:
 	_assert(not CombatAction.has_condition(foe, "poisoned"), "New-ID repeat saves run through the encounter lifecycle")
 	combat.turn_budget.reset(caster, combat.player_entities)
 	# B1R1 Production lifecycle scenario: actual scene-tree exit teardown while an owned request is pending
-	caster.features.append({"id": "sorcerer_metamagic"})
+	caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	caster.sorcerer_metamagic_choices.append("empowered_spell")
 	caster.feature_uses["sorcery_points"] = 3
 	foe["armor_class"] = -100
@@ -14869,8 +14869,8 @@ func test_shared_spell_p1_flow() -> void:
 	var resume_caster := _fresh_char("P1 Resume Sorcerer", "human", "sorcerer", {"STR": 10, "DEX": 14, "CON": 14, "INT": 10, "WIS": 10, "CHA": 16})
 	resume_caster.max_hp = 30
 	resume_caster.current_hp = 20
-	resume_caster.features.append({"id": "sorcerer_sorcery_points"})
-	resume_caster.features.append({"id": "sorcerer_metamagic"})
+	resume_caster.features.append({"id": "sorcerer_sorcery_points", "effects": [{"type": "sorcery_points"}]})
+	resume_caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	resume_caster.sorcerer_metamagic_choices.append("empowered_spell")
 	resume_caster.feature_uses["sorcery_points"] = 3
 	resume_caster.spell_slots = {"1": 2}
@@ -14912,8 +14912,8 @@ func test_shared_spell_p1_flow() -> void:
 	var formula_resume_caster := _fresh_char("Formula Resume Sorcerer", "human", "sorcerer", {"STR": 10, "DEX": 14, "CON": 14, "INT": 16, "WIS": 10, "CHA": 16})
 	formula_resume_caster.max_hp = 100
 	formula_resume_caster.current_hp = 50
-	formula_resume_caster.features.append({"id": "sorcerer_sorcery_points"})
-	formula_resume_caster.features.append({"id": "sorcerer_metamagic"})
+	formula_resume_caster.features.append({"id": "sorcerer_sorcery_points", "effects": [{"type": "sorcery_points"}]})
+	formula_resume_caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}]})
 	formula_resume_caster.sorcerer_metamagic_choices.append("empowered_spell")
 	formula_resume_caster.feature_uses["sorcery_points"] = 3
 	formula_resume_caster.spell_slots = {"1": 2}
@@ -18086,7 +18086,7 @@ func test_shared_spell_outcome_maps_flow() -> void:
 	# A dice-bearing copy reaches the real Empowered damage chooser. The authored
 	# maps/rider remain identical; the choice suspends settlement between roll
 	# and damage/step continuation.
-	owner.features.append({"id": "sorcerer_metamagic", "name": "Fixture Empowered Spell", "type": "passive"})
+	owner.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}], "name": "Fixture Empowered Spell", "type": "passive"})
 	owner.sorcerer_metamagic_choices.append("empowered_spell")
 	owner.feature_uses["sorcery_points"] = 3
 	owner.features.erase(owned_defense)
@@ -18718,7 +18718,7 @@ func test_shared_spell_attack_bonus_flow() -> void:
 	owner.temp_hp = 0
 	owner.roll_tokens["diviner_portent"] = [{"token_id": "fixture:attack_spell:ordered9", "value": 9, "feature_id": "diviner_portent", "pool_id": "diviner_portent", "die_sides": 20}]
 	RollTokenRules.clear_turn_counter(owner, "diviner_portent")
-	owner.features.append({"id": "sorcerer_metamagic", "name": "Fixture Empowered Spell", "type": "passive"})
+	owner.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}], "name": "Fixture Empowered Spell", "type": "passive"})
 	owner.sorcerer_metamagic_choices.append("empowered_spell")
 	owner.feature_uses["sorcery_points"] = 3
 	var ordered_started := await _start_fixture_spell_from_picker(combat, "sandbox:owned_spell_attack_renamed")
@@ -19440,7 +19440,7 @@ func test_attack_result_adjustment_flow() -> void:
 	_own_class_spells(owner) # Batch 084 R3 fixture repair
 	owner.wizard_spellbook.assign(["sandbox:owned_spell_attack_neutral", "sandbox:owned_spell_attack_renamed"])
 	owner.spell_slots["1"] = 8
-	var empowered_feature := {"id": "sorcerer_metamagic", "name": "Fixture Empowered Spell", "type": "passive"}
+	var empowered_feature := {"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}], "name": "Fixture Empowered Spell", "type": "passive"}
 	var wizard_class: Dictionary = DataLoader.classes.get("wizard", {})
 	var wizard_spells: Array = wizard_class.get("spell_list_ids", [])
 	wizard_spells.append_array(["sandbox:owned_spell_attack_neutral", "sandbox:owned_spell_attack_renamed"])
@@ -20088,7 +20088,7 @@ func test_post_roll_die_bonus_flow() -> void:
 	_assert(empty_spell_popup_was_visible and empty_spell_source_index >= 0 and empty_source_pool_at_offer > 0 and not removed_source_feature.is_empty(), "Real visible renamed spell chooser offered the owned d8 before its exact feature was removed (request=%s popup_was_visible=%s index=%d pool=%d)" % [empty_spell_request_id, str(empty_spell_popup_was_visible), empty_spell_source_index, empty_source_pool_at_offer])
 	_assert(bool(empty_spell_record.get("settled", false)) and empty_spell_after.is_empty() and restored_source_feature and int(die_rolls["d8_single"]) == empty_attack_d8_before and int(ResourcePoolRules.availability(owner, renamed_source).get("current", -1)) == empty_source_pool_at_offer and int(monster.get("current_hp", 0)) == empty_spell_hp_at_offer and int(owner.spell_slots.get("1", 0)) == empty_spell_slots_before - 1 and CombatAction.has_condition(monster, "poisoned") and not CombatAction.has_condition(monster, "restrained"), "Selecting the old d8 after exact source removal rolls/pays nothing and finishes only the original miss/rider (settled=%s active=%s restored=%s d8=%d/%d pool=%d/%d hp=%d/%d slots=%d/%d poisoned=%s restrained=%s)" % [str(empty_spell_record.get("settled", false)), str(empty_spell_after), str(restored_source_feature), int(die_rolls["d8_single"]), empty_attack_d8_before, int(ResourcePoolRules.availability(owner, renamed_source).get("current", -1)), empty_source_pool_at_offer, int(monster.get("current_hp", 0)), empty_spell_hp_at_offer, int(owner.spell_slots.get("1", 0)), empty_spell_slots_before, str(CombatAction.has_condition(monster, "poisoned")), str(CombatAction.has_condition(monster, "restrained"))])
 	# Ordered attack yields a fresh source request and a real damage popup.
-	owner.features.append({"id": "sorcerer_metamagic", "name": "Fixture Empowered Spell", "type": "passive"})
+	owner.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}], "name": "Fixture Empowered Spell", "type": "passive"})
 	owner.sorcerer_metamagic_choices.append("empowered_spell")
 	owner.feature_uses["sorcery_points"] = 3
 	var renamed_owned_pool: Dictionary = owner.numeric_resource_pools.get(renamed_source, {})
@@ -22330,7 +22330,7 @@ func test_formula_number_flow() -> void:
 	caster.spell_slots={"1":4}
 	caster.max_hp=100
 	caster.current_hp=30
-	caster.features.append({"id":"sorcerer_metamagic","type":"passive"})
+	caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}],"type":"passive"})
 	caster.sorcerer_metamagic_choices=["empowered_spell"]
 	caster.feature_uses.sorcery_points=5
 	var original_dex := caster.ability_scores.get_score("DEX")
@@ -22442,7 +22442,7 @@ func test_class_level_table_flow() -> void:
 	caster.spell_slots={"1":4}
 	caster.max_hp=200
 	caster.current_hp=30
-	caster.features.append({"id":"sorcerer_metamagic","type":"passive"})
+	caster.features.append({"id": "sorcerer_metamagic", "effects": [{"type": "metamagic"}],"type":"passive"})
 	caster.sorcerer_metamagic_choices=["empowered_spell"]
 	caster.feature_uses.sorcery_points=5
 	var features: Array = []

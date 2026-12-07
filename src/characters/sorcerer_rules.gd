@@ -25,7 +25,7 @@ static func metamagic_options() -> Dictionary:
 
 
 static func can_quicken_spell(c: Character, spell_data: Dictionary, used_levelled_spell_this_turn: bool, turn_budget: CombatTurnBudget, free_cost_available: bool = false) -> bool:
-	if c == null or c.class_id != "sorcerer" or not c.has_feature("sorcerer_metamagic"):
+	if c == null or c.class_id != "sorcerer" or not c.has_feature_effect("metamagic"):
 		return false
 	if "quickened_spell" not in c.sorcerer_metamagic_choices or str(spell_data.get("casting_time", "action")) != "action":
 		return false
@@ -61,7 +61,7 @@ static func careful_spell_target_id(target) -> String:
 
 
 static func is_careful_spell_target(caster: Character, spell_data: Dictionary, target, selected_target_ids: Array) -> bool:
-	if caster == null or caster.class_id != "sorcerer" or not caster.has_feature("sorcerer_metamagic"):
+	if caster == null or caster.class_id != "sorcerer" or not caster.has_feature_effect("metamagic"):
 		return false
 	if "careful_spell" not in caster.sorcerer_metamagic_choices or not CombatAction.spell_requires_saving_throw(spell_data):
 		return false
@@ -70,7 +70,7 @@ static func is_careful_spell_target(caster: Character, spell_data: Dictionary, t
 
 
 static func can_extend_spell(caster: Character, spell_data: Dictionary) -> bool:
-	return caster != null and caster.get_class_level("sorcerer") > 0 and caster.has_feature("sorcerer_metamagic") and "extended_spell" in caster.sorcerer_metamagic_choices and not bool(spell_data.get("_metamagic_extended", false)) and int(spell_data.get("duration_seconds", 0)) >= 60
+	return caster != null and caster.get_class_level("sorcerer") > 0 and caster.has_feature_effect("metamagic") and "extended_spell" in caster.sorcerer_metamagic_choices and not bool(spell_data.get("_metamagic_extended", false)) and int(spell_data.get("duration_seconds", 0)) >= 60
 
 
 static func apply_extended_spell(spell_data: Dictionary) -> Dictionary:
@@ -91,7 +91,7 @@ static func apply_extended_spell(spell_data: Dictionary) -> Dictionary:
 
 
 static func can_subtle_spell(caster: Character, spell_data: Dictionary) -> bool:
-	if caster == null or caster.class_id != "sorcerer" or not caster.has_feature("sorcerer_metamagic") or "subtle_spell" not in caster.sorcerer_metamagic_choices or bool(spell_data.get("_metamagic_subtle", false)):
+	if caster == null or caster.class_id != "sorcerer" or not caster.has_feature_effect("metamagic") or "subtle_spell" not in caster.sorcerer_metamagic_choices or bool(spell_data.get("_metamagic_subtle", false)):
 		return false
 	var components: Variant = spell_data.get("components", null)
 	if not components is Array or components.is_empty():
@@ -134,7 +134,7 @@ static func twinned_extra_target_count(spell_data: Dictionary, slot_level: int) 
 
 
 static func can_twinned_spell(caster: Character, spell_data: Dictionary, slot_level: int, free_cost_available: bool = false) -> bool:
-	if caster == null or caster.class_id != "sorcerer" or not caster.has_feature("sorcerer_metamagic") or "twinned_spell" not in caster.sorcerer_metamagic_choices:
+	if caster == null or caster.class_id != "sorcerer" or not caster.has_feature_effect("metamagic") or "twinned_spell" not in caster.sorcerer_metamagic_choices:
 		return false
 	# Twinned Spell adds one effective spell level. Test target scaling after
 	# that increase so a level-1 spell with one extra target at level 2 can be
@@ -209,7 +209,7 @@ static func available_slot_conversion_levels(c: Character) -> Array[int]:
 
 
 static func available_slot_conversions(c: Character) -> Array[Dictionary]:
-	if c == null or not c.has_feature("sorcerer_sorcery_points"):
+	if c == null or not c.has_feature_effect("sorcery_points"):
 		return []
 	var room := c.get_max_sorcery_points() - c.get_sorcery_points()
 	return SpellSlotRules.pool_rows(c).filter(func(row): return int(row.remaining) > 0 and int(row.level) <= room)
@@ -217,7 +217,7 @@ static func available_slot_conversions(c: Character) -> Array[Dictionary]:
 
 static func available_created_slot_levels(c: Character) -> Array[int]:
 	var levels: Array[int] = []
-	if c == null or not c.has_feature("sorcerer_sorcery_points"):
+	if c == null or not c.has_feature_effect("sorcery_points"):
 		return levels
 	for level in SLOT_POINT_COSTS:
 		if c.get_class_level("sorcerer") >= int(SLOT_MINIMUM_LEVELS[level]) and c.get_sorcery_points() >= int(SLOT_POINT_COSTS[level]) and SpellSlotRules.can_create(c, int(level), 1):
@@ -229,14 +229,14 @@ static func available_created_slot_levels(c: Character) -> Array[int]:
 static func spend_metamagic_cost(c: Character, point_cost: int, decisions: Dictionary) -> bool:
 	if c == null or point_cost < 0:
 		return false
-	if bool(decisions.get("metamagic:arcane_apotheosis", false)) and c.has_feature("sorcerer_arcane_apotheosis") and c.has_condition("innate_sorcery") and not bool(c.feature_uses.get("sorcerer_arcane_apotheosis_used_this_turn", false)):
+	if bool(decisions.get("metamagic:arcane_apotheosis", false)) and c.has_feature_effect("arcane_apotheosis") and c.has_condition("innate_sorcery") and not bool(c.feature_uses.get("sorcerer_arcane_apotheosis_used_this_turn", false)):
 		c.feature_uses["sorcerer_arcane_apotheosis_used_this_turn"] = true
 		return true
 	return c.spend_sorcery_points(point_cost)
 
 
 static func convert_slot_to_points(c: Character, slot_level: int, pool_id: String = "ordinary") -> Dictionary:
-	if c == null or not c.has_feature("sorcerer_sorcery_points"):
+	if c == null or not c.has_feature_effect("sorcery_points"):
 		return {"success": false, "message": "Font of Magic requires a Sorcerer with Sorcery Points."}
 	if slot_level < 1 or SpellSlotRules.remaining(c, pool_id, slot_level) <= 0:
 		return {"success": false, "message": "No spell slot of that level is available."}
@@ -248,7 +248,7 @@ static func convert_slot_to_points(c: Character, slot_level: int, pool_id: Strin
 
 
 static func create_spell_slot(c: Character, slot_level: int, budget: CombatTurnBudget = null) -> Dictionary:
-	if c == null or not c.has_feature("sorcerer_sorcery_points"):
+	if c == null or not c.has_feature_effect("sorcery_points"):
 		return {"success": false, "message": "Font of Magic requires a Sorcerer with Sorcery Points."}
 	if not SLOT_POINT_COSTS.has(slot_level) or c.get_class_level("sorcerer") < int(SLOT_MINIMUM_LEVELS.get(slot_level, 99)):
 		return {"success": false, "message": "Your Sorcerer level cannot create a slot of that level."}

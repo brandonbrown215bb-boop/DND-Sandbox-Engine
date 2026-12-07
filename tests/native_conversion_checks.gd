@@ -76,13 +76,12 @@ static func run(check: Callable) -> void:
 	await _spirit_copy(check)
 	_hidden_copy(check)
 	_champion_copies(check)
+	_monk_sorcerer_copies(check)
 
 
 ## Champion features renamed onto another class still work from their effects.
 static func _champion_copies(check: Callable) -> void:
 	var subclass := DataLoader.get_subclass("champion")
-	if subclass.is_empty():
-		subclass = JSON.parse_string(FileAccess.get_file_as_string("res://data/core/subclasses/champion.json"))
 	var renamed: Array = []
 	for feature in _all_feature_dicts(subclass):
 		if str(feature.get("id", "")).begins_with("champion_"):
@@ -99,6 +98,22 @@ static func _champion_copies(check: Callable) -> void:
 	var healed := FighterRules.start_turn(hero)
 	check.call(renamed.size() >= 4 and hero.death_save_revive_minimum() == 18 and hero.extra_fighting_styles() == 1 and hero.has_feature_effect("initiative_advantage") and hero.has_feature_effect("move_after_crit"), P + "renamed Champion features keep revive range, extra style, initiative and crit movement")
 	check.call(hero.heroic_inspiration and healed == 5 + hero.ability_scores.get_ability_modifier("CON") and hero.current_hp == 15 + healed, P + "renamed Heroic Warrior and Survivor refresh Inspiration and heal while Bloodied")
+
+
+## Monk and Sorcerer features renamed onto another class work from their effects.
+static func _monk_sorcerer_copies(check: Callable) -> void:
+	var hero := Character.new()
+	hero.initialize("Renamed Adept", "human", "rogue", AbilityScores.new())
+	hero.character_id = "renamed_adept"
+	var before_type := str(CombatAction.unarmed_attack_profile(hero).get("damage_type", ""))
+	var before_energy := CombatAction._damage_reduction_expands_all_types(hero)
+	for source in [DataLoader.get_character_class("monk"), DataLoader.get_character_class("sorcerer")]:
+		for feature in _all_feature_dicts(source):
+			if str(feature.id) in ["monk_empowered_strikes", "monk_deflect_energy", "sorcerer_sorcery_points"]:
+				var copy: Dictionary = feature.duplicate(true)
+				copy["id"] = "renamed_" + str(feature.id)
+				hero.features.append(copy)
+	check.call(before_type == "bludgeoning" and str(CombatAction.unarmed_attack_profile(hero).get("damage_type", "")) == "force" and not before_energy and CombatAction._damage_reduction_expands_all_types(hero) and hero.has_feature_effect("sorcery_points"), P + "renamed Empowered Strikes, Deflect Energy and Sorcery Points work from their effects")
 
 
 static func _all_feature_dicts(value) -> Array:

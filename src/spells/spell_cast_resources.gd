@@ -72,7 +72,7 @@ static func commit_metamagic(cast: SpellCastContext) -> bool:
 	var free_selections := 0
 	for kind in ["quickened", "distant", "transmuted", "subtle", "twinned"]:
 		if bool(cast.spell.get("_metamagic_" + kind, false)) and bool(cast.spell.get("_metamagic_" + kind + "_free", false)): free_selections += 1
-	if free_selections > 0 and (free_selections > 1 or not cast.caster.has_feature("sorcerer_arcane_apotheosis") or not cast.caster.has_condition("innate_sorcery") or bool(cast.caster.feature_uses.get("sorcerer_arcane_apotheosis_used_this_turn", false))):
+	if free_selections > 0 and (free_selections > 1 or not cast.caster.has_feature_effect("arcane_apotheosis") or not cast.caster.has_condition("innate_sorcery") or bool(cast.caster.feature_uses.get("sorcerer_arcane_apotheosis_used_this_turn", false))):
 		cast.hud.add_log("The selected free Metamagic use is no longer available.")
 		cast.clear_pending(SpellCastContext.CLEAR_ACTION | SpellCastContext.CLEAR_SPELL)
 		if cast.highlight_reachable.is_valid(): cast.highlight_reachable.call()

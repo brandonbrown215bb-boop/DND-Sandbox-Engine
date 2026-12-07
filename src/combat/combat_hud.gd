@@ -947,7 +947,7 @@ func build_feature_list() -> void:
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, disengage_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "%s lets you take the Disengage action as a Bonus Action." % str(DataLoader.get_spell(str(active_character.concentrating_on.get("spell_id", ""))).get("name", "Your spell")))
 		features_registered.append({"id": "zone_disengage", "name": "Disengage", "type": "active", "action_cost": "bonus_action"})
-	if active_character.has_feature("sorcerer_sorcery_points"):
+	if active_character.has_feature_effect("sorcery_points"):
 		var conversion_levels := SorcererRules.available_slot_conversion_levels(active_character)
 		var conversion_disabled := conversion_levels.is_empty()
 		feature_list.add_item("Font of Magic: Convert Slot to Points (Free)" + (" [Unavailable]" if conversion_disabled else ""))
@@ -1164,13 +1164,11 @@ func build_feature_list() -> void:
 			disabled = disabled or not ClericRules.channel_divinity_error(active_character).is_empty()
 		if turn_budget != null and f.has("action_cost"):
 			disabled = disabled or not turn_budget.can_spend(str(f.get("action_cost", "action")))
-		if str(f_id).begins_with("monk_"):
+		if f.has("focus_cost") or str(f.get("resolver", "")) == "monk_rules":
 			var focus_cost := int(f.get("focus_cost", 0))
 			display_name = "%s%s" % [f.get("name", f_id), (" (%d Focus)" % focus_cost) if focus_cost > 0 else ""]
-			if f_id == "monk_wholeness_of_body":
-				display_name = "Wholeness of Body %d/%d (Bonus)" % [current_uses, max_uses]
 			disabled = disabled or (focus_cost > 0 and active_character.get_focus_points() < focus_cost)
-			if f_id == "monk_bonus_unarmed_strike":
+			if bool(Character.feature_record_effect(f, "unarmed_attack").get("requires_martial_arts", false)):
 				disabled = disabled or not active_character.can_use_martial_arts()
 		if f_id == "druid_wild_shape" and DruidRules.is_shaped(active_character):
 			display_name = "Return to normal form (Bonus Action)"
@@ -1200,7 +1198,7 @@ func build_feature_list() -> void:
 			if disabled:
 				display_name += " [%s]" % available["reason"]
 
-		if f_id in ["monk_flurry_of_blows", "monk_bonus_unarmed_strike"] and get_parent().get("remaining_flurry_swings") != null and int(get_parent().remaining_flurry_swings) > 0:
+		if not Character.feature_record_effect(f, "unarmed_attack").is_empty() and get_parent().get("remaining_flurry_swings") != null and int(get_parent().remaining_flurry_swings) > 0:
 			disabled = false
 			display_name = "Continue unarmed strikes (%d remaining)" % int(get_parent().remaining_flurry_swings)
 		feature_list.add_item(display_name)
@@ -1208,8 +1206,6 @@ func build_feature_list() -> void:
 		feature_list.set_item_disabled(item_idx, disabled)
 		if f_id == "fighter_second_wind":
 			feature_list.set_item_tooltip(item_idx, "Bonus Action: heal 1d10+%d HP. Short Rest restores one use; Long Rest restores all." % active_character.level)
-		elif f_id == "monk_wholeness_of_body":
-			feature_list.set_item_tooltip(item_idx, "Bonus Action: heal Martial Arts die (%s) + Wisdom modifier HP. Long Rest restores all uses." % active_character.get_martial_arts_die())
 		else:
 			feature_list.set_item_tooltip(item_idx, str(f.get("description", "")))
 		features_registered.append(f)
@@ -1507,8 +1503,8 @@ func run_feature(feature: Dictionary) -> void:
 			if selected_slot <= 0:
 				return
 			feature["selected_spell_slot_level"] = selected_slot
-	elif feature.get("id", "") in ["monk_patient_defense", "monk_step_of_the_wind"]:
-		var selected_option := await request_monk_bonus_action(str(feature["id"]))
+	elif not Character.feature_record_effect(feature, "monk_bonus_action").is_empty():
+		var selected_option := await request_monk_bonus_action(feature.get("options", []))
 		if selected_option.is_empty():
 			return
 		feature = feature.duplicate(true)
@@ -2572,8 +2568,8 @@ func request_resistance_damage_type() -> String:
 	return await _request_popup_choice("Choose Resistance's damage type", types, labels)
 
 
-func request_monk_bonus_action(feature_id: String) -> String:
-	var defense := feature_id == "monk_patient_defense"
+func request_monk_bonus_action(options: Array) -> String:
+	var defense := "disengage_dodge" in options
 	if GameManager.test_mode:
 		return "disengage" if defense else "dash"
 	var menu := PopupMenu.new()

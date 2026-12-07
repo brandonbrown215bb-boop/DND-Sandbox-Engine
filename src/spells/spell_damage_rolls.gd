@@ -199,7 +199,7 @@ static func _resolve_exploding_dice(caster: Character, details: Dictionary) -> D
 static func _can_empower(caster: Character, decisions: Dictionary) -> bool:
 	if caster == null or not bool(decisions.get("metamagic:empowered", false)):
 		return false
-	if not caster.has_feature("sorcerer_metamagic") or not "empowered_spell" in caster.sorcerer_metamagic_choices:
+	if not caster.has_feature_effect("metamagic") or not "empowered_spell" in caster.sorcerer_metamagic_choices:
 		return false
 	var cha_mod := maxi(1, caster.ability_scores.get_ability_modifier("CHA"))
 	var remaining: int = int(decisions.get("empowered_remaining_dice", cha_mod))
@@ -208,7 +208,7 @@ static func _can_empower(caster: Character, decisions: Dictionary) -> bool:
 	var sp_spent := bool(decisions.get("empowered_sp_spent", false))
 	if not sp_spent:
 		if caster.get_sorcery_points() < 1:
-			var free_cost := bool(decisions.get("metamagic:arcane_apotheosis", false)) and caster.has_feature("sorcerer_arcane_apotheosis") and caster.has_condition("innate_sorcery") and not bool(caster.feature_uses.get("sorcerer_arcane_apotheosis_used_this_turn", false))
+			var free_cost := bool(decisions.get("metamagic:arcane_apotheosis", false)) and caster.has_feature_effect("arcane_apotheosis") and caster.has_condition("innate_sorcery") and not bool(caster.feature_uses.get("sorcerer_arcane_apotheosis_used_this_turn", false))
 			if not free_cost:
 				return false
 	return true

@@ -50,7 +50,7 @@ static func get_wholeness_of_body_max_uses(c: Character) -> int:
 ## Activate Wholeness of Body healing as a Bonus Action.
 ## Restores HP equal to 1 roll of Martial Arts die + Wisdom modifier.
 static func use_wholeness_of_body(monk: Character) -> Dictionary:
-	if monk == null or not monk.has_feature("monk_wholeness_of_body"):
+	if monk == null or monk.get_feature("monk_wholeness_of_body").is_empty():
 		return {"success": false, "message": "Wholeness of Body is unavailable."}
 	var result := ClassFeature.execute(monk, monk.get_feature("monk_wholeness_of_body"))
 	result["healing"] = int(result.get("results", [{}])[0].get("amount", 0))
@@ -61,7 +61,7 @@ static func use_wholeness_of_body(monk: Character) -> Dictionary:
 ## Activate Superior Defense (Level 18):
 ## Expends 3 Focus Points to gain resistance to all damage except Force for 10 turns (1 minute).
 static func activate_superior_defense(monk: Character, spend_focus: bool = false) -> Dictionary:
-	if monk == null or not monk.has_feature("monk_superior_defense"):
+	if monk == null or not monk.has_feature_effect("superior_defense"):
 		return {"success": false, "message": "Superior Defense is unavailable."}
 	if spend_focus:
 		if monk.get_focus_points() < 3:
@@ -74,7 +74,7 @@ static func activate_superior_defense(monk: Character, spend_focus: bool = false
 ## Apply Self-Restoration (Level 10):
 ## Removes one condition (Charmed, Frightened, or Poisoned) from the Monk.
 static func apply_self_restoration(monk: Character, specific_condition: String = "") -> bool:
-	if monk == null or not monk.has_feature("monk_self_restoration"):
+	if monk == null or not monk.has_feature_effect("self_restoration"):
 		return false
 	if specific_condition != "":
 		if specific_condition in ["charmed", "frightened", "poisoned"] and monk.has_condition(specific_condition):
@@ -91,7 +91,7 @@ static func apply_self_restoration(monk: Character, specific_condition: String =
 ## Apply Perfect Focus (Level 15):
 ## When rolling initiative, if remaining Focus is 3 or fewer, restore to 4.
 static func apply_perfect_focus(monk: Character) -> bool:
-	if monk == null or not monk.has_feature("monk_perfect_focus"):
+	if monk == null or not monk.has_feature_effect("perfect_focus"):
 		return false
 	if monk.get_focus_points() <= 3:
 		monk.feature_uses["focus_points"] = 4
@@ -108,7 +108,7 @@ static func resolve_open_hand_technique(_monk: Character, _target: Dictionary, _
 ## Resolve Quivering Palm (Level 17):
 ## Costs 4 Focus Points. Target makes Constitution save: 10d12 Force damage on fail, half on success.
 static func resolve_quivering_palm(attacker: Character, target: Dictionary) -> Dictionary:
-	if attacker == null or not attacker.has_feature("monk_quivering_palm") or int(target.get("current_hp", 0)) <= 0 or attacker.get_focus_points() < 4:
+	if attacker == null or not attacker.has_feature_effect("quivering_palm") or int(target.get("current_hp", 0)) <= 0 or attacker.get_focus_points() < 4:
 		return {"success": false, "message": "Quivering Palm is unavailable or requires 4 Focus."}
 	attacker.spend_focus_points(4)
 	var dc := 8 + attacker.proficiency_bonus + attacker.ability_scores.get_ability_modifier("WIS")
