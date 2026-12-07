@@ -4346,6 +4346,58 @@
     "upcast": {
       "starting_level": 4,
       "damage_per_level": "1d8"
+    },
+    "execution": "shared",
+    "duration_seconds": 60,
+    "zone": {
+      "persist_in_room": true,
+      "save_marker": true,
+      "side_hazard": {
+        "distance": 2,
+        "faces": "away_from_caster"
+      },
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "end_turn"
+          ],
+          "damage": "5d8",
+          "damage_type": "fire",
+          "upcast": {
+            "starting_level": 4,
+            "damage_per_level": "1d8"
+          }
+        },
+        {
+          "on": [
+            "end_turn"
+          ],
+          "side": true,
+          "damage": "5d8",
+          "damage_type": "fire",
+          "upcast": {
+            "starting_level": 4,
+            "damage_per_level": "1d8"
+          }
+        }
+      ],
+      "room_hazard": {
+        "on": [
+          "enter",
+          "end_turn"
+        ],
+        "damage": "5d8",
+        "damage_type": "fire",
+        "upcast": {
+          "starting_level": 4,
+          "damage_per_level": "1d8"
+        },
+        "trigger_limit": 100
+      },
+      "room_zone_transfer": {
+        "trigger_limit": 100
+      }
     }
   },
   {

@@ -23,7 +23,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"moonbeam",
 	"spirit_guardians",
 	"black_tentacles",
-	"meteor_swarm", "flame_strike", "ice_storm"]
+	"meteor_swarm", "flame_strike", "ice_storm",
+	"wall_of_fire"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -54,6 +55,48 @@ static func run(check: Callable) -> void:
 	_shared_room_save(check)
 	await _guardians_copy(check)
 	await _tentacles_copy(check)
+	await _wall_copy(check)
+
+
+## A renamed Wall of Fire burns the side away from its caster, spares the
+## caster's side, and burns a creature that walks into it.
+static func _wall_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("wall_of_fire").duplicate(true)
+	spell["id"] = "renamed_firewall"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Wall Caster", "human", "wizard", AbilityScores.new())
+	caster.character_id = "wall_caster"
+	var friend := Character.new()
+	friend.initialize("Wall Friend", "human", "fighter", AbilityScores.new())
+	friend.character_id = "wall_friend"
+	var beyond := {"id": "wall_beyond", "name": "Orc", "hex_position": Vector2i(2, 0), "current_hp": 90, "max_hp": 90, "is_alive": true, "conditions": {}, "condition_sources": {}}
+	var walker := {"id": "wall_walker", "name": "Goblin", "hex_position": Vector2i(0, 0), "current_hp": 90, "max_hp": 90, "is_alive": true, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-3, 0)}, {"character": friend, "hex_position": Vector2i(-1, 0)}]
+	var monsters: Array[Dictionary] = [beyond, walker]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	caster.concentrating_on = {"spell_id": spell.id}
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = spell
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = Vector2i(0, -2)
+	cast.targets.assign(HexUtils.hex_line(Vector2i(0, -2), Vector2i(0, 2)))
+	cast.slot_level_used = 4
+	var source: String = await SharedZones.create(cast)
+	var zone: Dictionary = zones.active_spell_zones.get(source, {})
+	var friend_hp := friend.current_hp
+	await SharedZones.trigger(zones, beyond, Vector2i(2, 0), "end_turn")
+	await SharedZones.trigger(zones, friend, Vector2i(-1, 0), "end_turn")
+	await SharedZones.trigger(zones, walker, Vector2i(0, 0), "enter")
+	check.call(not zone.is_empty() and int(beyond.current_hp) < 90 and friend.current_hp == friend_hp, P + "renamed Wall of Fire burns only the side away from its caster")
+	check.call(int(walker.current_hp) < 90, P + "renamed Wall of Fire burns a creature entering it")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
 
 
 ## A renamed Black Tentacles grabs creatures in its square when it appears,

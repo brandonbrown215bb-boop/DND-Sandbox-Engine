@@ -12,7 +12,7 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 			var dispelled := SpellZoneTerrain.dispel_darkness_in_area(cast.areas, cast.targets)
 			if dispelled > 0:
 				cast.hud.add_log("%s dispels %d magical Darkness area%s." % [str(cast.spell.get("name", "The spell")), dispelled, "" if dispelled == 1 else "s"])
-	if str(cast.spell.get("id", "")) in ["grease", "spike_growth", "moonbeam", "plant_growth", "sleet_storm", "wall_of_fire", "cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "conjure_animals", "conjure_celestial", "conjure_woodland_beings", "aura_of_life", "antilife_shell", "beacon_of_hope"] and cast.targets.is_empty():
+	if str(cast.spell.get("id", "")) in ["grease", "spike_growth", "moonbeam", "plant_growth", "sleet_storm", "cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "conjure_animals", "conjure_celestial", "conjure_woodland_beings", "aura_of_life", "antilife_shell", "beacon_of_hope"] and cast.targets.is_empty():
 		# A zone remains a valid cast even when no creature starts in it.
 		cast.successful = true
 	if str(cast.spell.get("id", "")) == "entangle":
@@ -34,8 +34,6 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 		SpellZoneTerrain._create_entangle_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.restrained_targets)
 	if not handled_by_shared_zone and spell_id == "sleet_storm" and cast.successful:
 		SpellZoneTerrain._create_sleet_storm_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, bool(cast.spell.get("_metamagic_extended", false)))
-	if not handled_by_shared_zone and spell_id == "wall_of_fire" and cast.successful and cast.command_selection.size() == 1:
-		SpellZoneTerrain._create_wall_of_fire_zone(cast.areas, cast.caster, cast.target_coord, cast.command_selection[0], cast.area_source_id, cast.slot_level_used, bool(cast.spell.get("_metamagic_extended", false)))
 	if not handled_by_shared_zone and spell_id in ["cloud_of_daggers", "cloudkill"] and not cast.interrupted:
 		cast.successful = true
 	if not handled_by_shared_zone and spell_id == "cloud_of_daggers" and cast.successful:

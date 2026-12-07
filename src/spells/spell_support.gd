@@ -11,7 +11,7 @@ const AVAILABLE_SLICES := [
 	"find_steed", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
 	
 	
-	"wall_of_fire",
+	
 	"plant_growth",
 	
 	

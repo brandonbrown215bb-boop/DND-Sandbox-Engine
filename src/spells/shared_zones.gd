@@ -11,9 +11,9 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard",
 ]
-const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift"]
+const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
 const OBSCUREMENT_KINDS := ["fog", "magical_darkness"]
 const ROOM_HAZARD_KEYS := ["on", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_duration", "condition_uses_source", "trigger_limit", "once_per_turn"]
@@ -183,6 +183,12 @@ static func zone_error(spell: Dictionary) -> String:
 		if trigger.has("upcast") and (not trigger.has("damage") or not trigger.upcast is Dictionary or not SharedSpell._dice_formula(str(trigger.upcast.get("damage_per_level", "")))): return "zone trigger upcast needs damage and a damage_per_level die."
 		if trigger.has("locks_shape_shift") and (not trigger.locks_shape_shift is bool or not trigger.has("save")): return "zone trigger locks_shape_shift is a boolean that needs a save."
 		if not (trigger.has("damage") or trigger.has("condition") or trigger.has("push")): return "zone triggers need damage, a condition or a push."
+	if z.has("side_hazard"):
+		# One side of a wall burns: cells within `distance` hexes, facing away from or toward the caster.
+		var side: Variant = z.side_hazard
+		if not side is Dictionary or side.keys().any(func(k): return str(k) not in ["distance", "faces"]) or not SharedSpell._integer(side.get("distance"), 1, 6) or str(side.get("faces", "")) not in ["away_from_caster", "toward_caster"]: return "zone side_hazard needs a distance of 1..6 and faces away_from_caster or toward_caster."
+	for trigger in z.get("triggers", []):
+		if trigger.has("side") and (not trigger.side is bool or not z.has("side_hazard") or trigger.has("near")): return "zone trigger side needs a side_hazard (and no near)."
 	if z.has("drift"):
 		# Moves `distance` hexes directly away from the caster at the start of each caster turn.
 		if not z.drift is Dictionary or z.drift.keys().any(func(k): return str(k) != "distance") or not SharedSpell._integer(z.drift.get("distance"), 1, 12): return "zone drift needs only a distance of 1..12 hexes."
@@ -334,6 +340,8 @@ static func create(cast: SpellCastContext) -> String:
 	if is_heavily_obscured(cast.spell):
 		zone["heavily_obscured"] = true
 		zone["obscurement_kind"] = obscurement_kind(cast.spell)
+	if z.get("side_hazard") is Dictionary:
+		zone["dangerous_coords"] = _side_cells(zones, coords, origin, z.side_hazard)
 	if transfer.has("height_feet"): zone["height_feet"] = int(transfer.height_feet)
 	if transfer.has("dim_light"): zone["dim_light"] = bool(transfer.dim_light)
 	if transfer.has("douses_exposed_flames"): zone["douses_exposed_flames"] = bool(transfer.douses_exposed_flames)
@@ -375,6 +383,22 @@ static func create(cast: SpellCastContext) -> String:
 	if zones.highlight_reachable.is_valid():
 		zones.highlight_reachable.call()
 	return source_id
+
+
+## Cells within the side hazard's distance of the wall, on the chosen side of it.
+static func _side_cells(zones: CombatSpellZones, wall: Array, caster_hex: Vector2i, side: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if zones == null or zones.hex_grid == null: return out
+	var away := str(side.get("faces", "away_from_caster")) == "away_from_caster"
+	for cell in wall:
+		for candidate in Targeting.get_sphere_targets(cell, int(side.distance), zones.hex_grid):
+			if candidate in wall or candidate in out: continue
+			var nearest: Vector2i = wall[0]
+			for w in wall:
+				if HexUtils.get_distance(candidate, w) < HexUtils.get_distance(candidate, nearest): nearest = w
+			var beyond := HexUtils.get_distance(caster_hex, candidate) - HexUtils.get_distance(caster_hex, nearest)
+			if (away and beyond > 0) or (not away and beyond < 0): out.append(candidate)
+	return out
 
 
 static func _apply_area_flags(zones: CombatSpellZones, zone: Dictionary) -> void:
@@ -552,7 +576,7 @@ static func _trigger_zone(zones: CombatSpellZones, zone: Dictionary, target, coo
 	for index in z.get("triggers", []).size():
 		var t: Dictionary = z.triggers[index]
 		if event not in t.on: continue
-		var reach_ok: bool = HexUtils.get_distance(coord, zone.center) <= int(t.near) if t.has("near") else coord in zone.coords
+		var reach_ok: bool = coord in zone.get("dangerous_coords", []) if bool(t.get("side", false)) else HexUtils.get_distance(coord, zone.center) <= int(t.near) if t.has("near") else coord in zone.coords
 		if not reach_ok: continue
 		if event != "move":
 			# The first time per turn for each creature (entering and starting/ending share it).

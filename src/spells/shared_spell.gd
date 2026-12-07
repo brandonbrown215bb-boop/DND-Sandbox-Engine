@@ -348,9 +348,10 @@ static func _validate_single_effect(effect: Variant) -> String:
 	else:
 		allowed.append_array(["shape", "radius", "size"])
 		if effect.get("shape", "") == "line":
-			# A caster-originating line (e.g. a 100-foot bolt): length in hexes, one hex wide.
+			# A caster-originating line (e.g. a 100-foot bolt), or a placed line between two
+			# chosen points (area_point_count 2, e.g. a wall): length in hexes, one hex wide.
 			allowed.append("origin")
-			if effect.get("origin", "") != "self": return "Shared line areas must originate from self."
+			if effect.has("origin") and effect.get("origin", "") != "self": return "Shared line areas originate from self or join two chosen points."
 			if not _integer(effect.get("size"), 1, 40): return "Shared line areas require a length of 1..40 hexes."
 		elif effect.get("shape", "") == "square":
 			# A cube anchored on a point within range (its footprint in feet), not caster-adjacent.
@@ -753,9 +754,11 @@ static func content_error(spell: Dictionary) -> String:
 			if component.has("upcast") and (not component.upcast is Dictionary or (component.upcast.has("damage_per_level") and not _dice_formula(str(component.upcast.damage_per_level)))): return "A damage component upcast needs a damage_per_level die."
 	if spell.has("area_point_count"):
 		# Several area centers chosen at once; a creature in more than one is affected once.
-		var line_shape: bool = spell.get("effects", []).any(func(e): return e is Dictionary and str(e.get("type", "")) == "area_selection" and str(e.get("shape", "")) == "line")
+		var line_shape: bool = spell.get("effects", []).any(func(e): return e is Dictionary and str(e.get("type", "")) == "area_selection" and str(e.get("shape", "")) == "line" and not e.has("origin"))
 		if str(spell.get("target", "")) != "area" or not _integer(spell.area_point_count, 2, 4) or (line_shape and int(spell.area_point_count) != 2): return "area_point_count is 2-4 area centers (exactly 2 for a line)."
 	if spell.has("area_height_feet") and not _integer(spell.area_height_feet, 1, 1000): return "area_height_feet must be 1-1000."
+	if spell.get("effects", []).any(func(e): return e is Dictionary and str(e.get("type", "")) == "area_selection" and str(e.get("shape", "")) == "line" and not e.has("origin")) and int(spell.get("area_point_count", 1)) != 2:
+		return "A placed line joins exactly two chosen points (area_point_count 2)."
 	if (upcast.has("healing_per_level") or upcast.has("healing_dice_per_level")) and not has_effect(spell, "heal"):
 		return "Healing upcasts require a healing payload."
 	if upcast.has("temporary_hp_per_level") and not has_effect(spell, "temporary_hp"):
