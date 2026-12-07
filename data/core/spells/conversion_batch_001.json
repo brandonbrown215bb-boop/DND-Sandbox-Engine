@@ -22,12 +22,7 @@
     "material": "a Holy Symbol worth at least 5 GP",
     "material_component_cost": 5.0,
     "material_component_item_id": "holy_symbol",
-    "material_component_item_ids": [
-      "holy_symbol",
-      "amulet",
-      "emblem",
-      "reliquary"
-    ],
+    "material_component_item_ids": ["holy_symbol", "amulet", "emblem", "reliquary"],
     "name": "Bless",
     "range": 6.0,
     "rules_source": "dnd-2024-srd-5.2.1",

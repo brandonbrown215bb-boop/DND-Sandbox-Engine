@@ -8,15 +8,8 @@
     "casting_time": "action",
     "range": 12,
     "target": "single",
-    "classes": [
-      "druid",
-      "sorcerer",
-      "wizard"
-    ],
-    "components": [
-      "S",
-      "M"
-    ],
+    "classes": ["druid", "sorcerer", "wizard"],
+    "components": ["S", "M"],
     "material": "a drop of water or a piece of ice",
     "requires_target_sight": true,
     "duration": "Instantaneous",
@@ -25,29 +18,8 @@
     "rules_status": "2024-gameplay-partial",
     "execution": "shared",
     "steps": [
-      {
-        "id": "shard",
-        "type": "attack",
-        "target": "target",
-        "attack_type": "ranged_spell",
-        "damage": "1d10",
-        "damage_type": "piercing"
-      },
-      {
-        "id": "burst",
-        "type": "save",
-        "save": "DEX",
-        "target": "area",
-        "shape": "sphere",
-        "radius": 1,
-        "damage": "2d6",
-        "damage_type": "cold",
-        "half_on_save": false,
-        "upcast": {
-          "starting_level": 1,
-          "damage_per_level": "1d6"
-        }
-      }
+      {"id": "shard", "type": "attack", "target": "target", "attack_type": "ranged_spell", "damage": "1d10", "damage_type": "piercing"},
+      {"id": "burst", "type": "save", "save": "DEX", "target": "area", "shape": "sphere", "radius": 1, "damage": "2d6", "damage_type": "cold", "half_on_save": false, "upcast": {"starting_level": 1, "damage_per_level": "1d6"}}
     ]
   }
 ]

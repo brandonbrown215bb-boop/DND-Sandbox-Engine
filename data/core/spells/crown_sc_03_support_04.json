@@ -8,14 +8,8 @@
     "school": "evocation",
     "casting_time": "action",
     "range": 18,
-    "classes": [
-      "wizard"
-    ],
-    "components": [
-      "V",
-      "S",
-      "M"
-    ],
+    "classes": ["wizard"],
+    "components": ["V", "S", "M"],
     "material": "powdered rhubarb leaf",
     "duration": "instantaneous",
     "concentration": false,
@@ -25,18 +19,8 @@
     "attack_type": "ranged_spell",
     "damage": "4d4",
     "damage_type": "acid",
-    "damage_scale_by_outcome": {
-      "hit": 1.0,
-      "miss": 0.5
-    },
-    "delayed_damage": {
-      "damage": "2d4",
-      "damage_type": "acid",
-      "trigger": "end_of_target_next_turn"
-    },
-    "upcast": {
-      "starting_level": 2,
-      "damage_per_level": "1d4"
-    }
+    "damage_scale_by_outcome": {"hit": 1.0, "miss": 0.5},
+    "delayed_damage": {"damage": "2d4", "damage_type": "acid", "trigger": "end_of_target_next_turn"},
+    "upcast": {"starting_level": 2, "damage_per_level": "1d4"}
   }
 ]

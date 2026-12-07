@@ -8,16 +8,8 @@
     "school": "evocation",
     "casting_time": "action",
     "range": 0,
-    "classes": [
-      "bard",
-      "druid",
-      "sorcerer",
-      "wizard"
-    ],
-    "components": [
-      "V",
-      "S"
-    ],
+    "classes": ["bard", "druid", "sorcerer", "wizard"],
+    "components": ["V", "S"],
     "duration": "instantaneous",
     "concentration": false,
     "rules_source": "SRD5.2.1",
@@ -28,30 +20,9 @@
     "half_on_save": true,
     "damage": "2d8",
     "damage_type": "thunder",
-    "upcast": {
-      "starting_level": 1,
-      "damage_per_level": "1d8"
-    },
-    "effects": [
-      {
-        "type": "area_selection",
-        "shape": "cube",
-        "size": 3
-      },
-      {
-        "type": "push",
-        "distance": 2,
-        "on_failed_save": true
-      }
-    ],
-    "area_object_push": {
-      "distance": 2,
-      "scope": "unsecured"
-    },
-    "effect_noise": {
-      "volume": "loud",
-      "range_feet": 300,
-      "origin": "caster"
-    }
+    "upcast": {"starting_level": 1, "damage_per_level": "1d8"},
+    "effects": [{"type": "area_selection", "shape": "cube", "size": 3}, {"type": "push", "distance": 2, "on_failed_save": true}],
+    "area_object_push": {"distance": 2, "scope": "unsecured"},
+    "effect_noise": {"volume": "loud", "range_feet": 300, "origin": "caster"}
   }
 ]

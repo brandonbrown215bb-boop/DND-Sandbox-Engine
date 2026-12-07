@@ -8,16 +8,8 @@
     "school": "evocation",
     "casting_time": "action",
     "range": 12,
-    "classes": [
-      "bard",
-      "sorcerer",
-      "wizard"
-    ],
-    "components": [
-      "V",
-      "S",
-      "M"
-    ],
+    "classes": ["bard", "sorcerer", "wizard"],
+    "components": ["V", "S", "M"],
     "material": "a chip of mica",
     "duration": "instantaneous",
     "concentration": false,
@@ -30,20 +22,9 @@
     "half_on_save": true,
     "damage": "3d8",
     "damage_type": "thunder",
-    "save_disadvantage_creature_types": [
-      "construct"
-    ],
+    "save_disadvantage_creature_types": ["construct"],
     "targets_objects": true,
-    "upcast": {
-      "starting_level": 2,
-      "damage_per_level": "1d8"
-    },
-    "effects": [
-      {
-        "type": "area_selection",
-        "shape": "sphere",
-        "radius": 2
-      }
-    ]
+    "upcast": {"starting_level": 2, "damage_per_level": "1d8"},
+    "effects": [{"type": "area_selection", "shape": "sphere", "radius": 2}]
   }
 ]
