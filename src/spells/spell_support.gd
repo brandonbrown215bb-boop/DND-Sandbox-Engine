@@ -5,7 +5,7 @@ extends RefCounted
 const AVAILABLE_SLICES := [
 	"animate_dead",
 	"animate_objects",
-	"aid", "alter_self", "animal_friendship", "animal_messenger", "antilife_shell", "aura_of_life", "beacon_of_hope", "detect_evil_and_good", "detect_poison_and_disease", "goodberry",
+	"aid", "alter_self", "animal_friendship", "animal_messenger", "antilife_shell", "aura_of_life", "beacon_of_hope", "goodberry",
 	"black_tentacles", "blight", "charm_monster", "cloudkill", "command", "counterspell",
 	"conjure_animals", "conjure_celestial", "dancing_lights", "disintegrate",
 	"find_steed", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
@@ -14,9 +14,9 @@ const AVAILABLE_SLICES := [
 	"mage_hand", "meteor_swarm", "wall_of_fire",
 	"misty_step", "moonbeam", "plant_growth",
 	"power_word_stun", "prestidigitation", "produce_flame", "protection_from_energy",
-	"protection_from_evil_and_good", "protection_from_poison", "purify_food_and_drink", "create_or_destroy_water",
+	"protection_from_evil_and_good", "purify_food_and_drink", "create_or_destroy_water",
 	"regenerate", "resilient_sphere",
-	"resistance", "shield", 
+	"shield", 
 	"spirit_guardians", "sunburst",
 ]
 

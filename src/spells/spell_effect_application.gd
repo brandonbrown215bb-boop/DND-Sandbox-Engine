@@ -118,6 +118,15 @@ static func _apply_spell_specific(cast: SpellCastContext, p_target: Character = 
 ## Setup a granted condition needs from the cast (keyed on the condition, so a
 ## renamed spell granting it behaves the same).
 static func condition_setup(target, condition: String, spell: Dictionary) -> void:
+	if condition == "resistance_spell":
+		# The chosen type is read only while the condition lasts.
+		if target is Character:
+			target.resistance_damage_type = str(spell.get("_resistance_damage_type", ""))
+			target.resistance_last_turn_serial = -1
+		elif target is Dictionary:
+			target["resistance_damage_type"] = str(spell.get("_resistance_damage_type", ""))
+			target["resistance_last_turn_serial"] = -1
+		return
 	if not target is Character: return
 	match condition:
 		"guidance":

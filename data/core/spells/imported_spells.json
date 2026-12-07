@@ -4149,12 +4149,19 @@
     "duration": "1 hour",
     "duration_seconds": 3600,
     "concentration": false,
-    "neutralizes_condition": "poisoned",
-    "grants_condition": "protection_from_poison",
-    "saving_throw_condition": "poisoned",
-    "damage_resistance": "poison",
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "remove_condition",
+        "condition": "poisoned"
+      },
+      {
+        "type": "grant_condition",
+        "condition": "protection_from_poison"
+      }
+    ]
   },
   {
     "id": "purify_food_and_drink",
@@ -4341,24 +4348,10 @@
     ],
     "concentration": true,
     "duration": "concentration, up to 1 minute",
-    "damage_type_options": [
-      "acid",
-      "bludgeoning",
-      "cold",
-      "fire",
-      "lightning",
-      "necrotic",
-      "piercing",
-      "poison",
-      "radiant",
-      "slashing",
-      "thunder"
-    ],
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "resistance_spell",
-        "duration": 10
+        "condition": "resistance_spell"
       }
     ],
     "classes": [
@@ -4368,7 +4361,9 @@
     "range_kind": "touch",
     "choice_schema": {
       "kind": "resistance_damage_type"
-    }
+    },
+    "execution": "shared",
+    "duration_seconds": 60
   },
   {
     "id": "revivify",

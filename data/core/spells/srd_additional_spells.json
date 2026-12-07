@@ -5560,7 +5560,6 @@
     "school": "divination",
     "casting_time": "action",
     "range": 0,
-    "range_feet": 0,
     "target": "self",
     "attack_type": "none",
     "classes": [
@@ -5581,7 +5580,8 @@
       }
     ],
     "rules_source": "dnd-2024-srd-5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "detect_poison_and_disease",
@@ -5591,7 +5591,6 @@
     "school": "divination",
     "casting_time": "action",
     "range": 0,
-    "range_feet": 0,
     "target": "self",
     "attack_type": "none",
     "classes": [
@@ -5617,7 +5616,8 @@
     ],
     "rules_source": "dnd-2024-srd-5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "ritual": true
+    "ritual": true,
+    "execution": "shared"
   },
   {
     "id": "identify",

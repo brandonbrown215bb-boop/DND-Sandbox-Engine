@@ -9,7 +9,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"chain_lightning", "fly", "freedom_of_movement", "heal", "spider_climb", "water_walk",
 	"blade_ward", "guidance", "jump", "longstrider", "see_invisibility", "shillelagh", "starry_wisp",
 	"detect_magic", "darkvision", "true_seeing", "mage_armor",
-	"heroism", "barkskin", "levitate"]
+	"heroism", "barkskin", "levitate",
+	"detect_evil_and_good", "detect_poison_and_disease", "protection_from_poison", "resistance"]
 
 
 static func run(check: Callable) -> void:

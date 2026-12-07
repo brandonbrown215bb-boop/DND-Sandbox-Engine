@@ -8,7 +8,7 @@ static func _refresh_detect_evil_and_good_senses(cast: SpellCastContext) -> void
 	var detectable_types := ["aberration", "celestial", "elemental", "fey", "fiend", "undead"]
 	for detector_entry in cast.players:
 		var detector: Character = detector_entry.get("character")
-		if detector == null or not detector.is_alive or not SpellEffects.has_spell(detector, "detect_evil_and_good"):
+		if detector == null or not detector.is_alive or not CombatAction.has_condition(detector, "detect_evil_and_good"):
 			continue
 		var detector_id := SpellEffects.caster_id(detector)
 		active_detectors[detector_id] = true
@@ -62,7 +62,7 @@ static func _refresh_detect_poison_and_disease_senses(cast: SpellCastContext) ->
 	var active_detectors: Dictionary = {}
 	for detector_entry in cast.players:
 		var detector: Character = detector_entry.get("character")
-		if detector == null or not detector.is_alive or not SpellEffects.has_spell(detector, "detect_poison_and_disease"):
+		if detector == null or not detector.is_alive or not CombatAction.has_condition(detector, "detect_poison_and_disease"):
 			continue
 		var detector_id := SpellEffects.caster_id(detector)
 		active_detectors[detector_id] = true
