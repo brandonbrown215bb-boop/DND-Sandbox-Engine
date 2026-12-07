@@ -4927,3 +4927,28 @@ Wind Wall and Zone of Truth.
   (stage-1 zones end with the encounter). Suggestion, Zone of Truth and the
   Speak with Animals/Plants spells need authored NPC tasks, questions or facts
   that Crown doesn't have yet. Augury needs authored courses.
+
+## Native zone spells to shared data (2026-12-07)
+
+These spells left `SpellSupport.AVAILABLE_SLICES` and now run as shared zone
+data, each with a renamed-copy check in `NativeConversionChecks`: Cloudkill,
+Moonbeam, Spirit Guardians, Black Tentacles, Wall of Fire, Flame Strike, Ice
+Storm, Meteor Swarm, Aura of Life, Antilife Shell, Plant Growth, Otiluke's
+Resilient Sphere, Conjure Woodland Beings, Conjure Minor Elementals, Conjure
+Animals and Conjure Celestial. The new zone keys are listed in
+[shared spells](../mechanics/shared-spells.md#shared-zones-stage-1). Rooms
+holding any shared zone validate it by its data (`DungeonPersistence`), which
+also fixed upcast shared zones failing room saves. Legacy native zones in older
+saves keep their native code paths.
+
+- Limits: Wall of Fire has no ring and its burning side faces away from the
+  caster with no choice; Spirit Guardians spares allies when no designation is
+  made; Ice Storm leaves no Difficult Terrain; multi-part damage logs name only
+  the first type; Black Tentacles' per-slot durations come from existing data;
+  Conjure Celestial heals allies and sears enemies rather than asking per
+  creature; Plant Growth can't exclude cells; Aura of Life treats undead and
+  constructs as living.
+- Still on the allowlist: Shield and Counterspell (reaction pipeline), Conjure
+  Elemental and Conjure Fey (summon-specific attacks and restraint), Find Steed
+  and Animate Objects (summoned creatures), and Animate Dead (out-of-combat
+  remains flow). Monk, sorcerer and champion feature-name branches remain.

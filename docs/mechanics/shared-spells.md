@@ -1108,13 +1108,57 @@ Concentration or `duration_seconds`:
   also allows the casting turn). A move goes up to `distance` hexes; with `ram`,
   entering a creature's space runs the save triggers on it and stops there. A
   redirect re-aims a caster-origin line.
+- More trigger options: `on` may include `appear` (creatures in the area when
+  the zone is created) and `move`; `affects: "allies"|"enemies"` limits a
+  trigger to the caster's side or the other side; `heal` (a number or a dice
+  formula, upcast with `upcast.damage_per_level`, `heal_adds_ability_mod` adds
+  the caster's spellcasting modifier) restores Hit Points to a living creature,
+  only at 0 HP with `at_zero_hp`; `locks_shape_shift` reverts a shape-shifted
+  creature that fails and blocks shape-shifting until it leaves; `side` fires
+  on the cells of a `side_hazard` instead of the zone's own cells. A plain move
+  (not `ram`) fires `enter` for creatures the area moves onto.
+- Who it touches: `exempt_allies` skips the caster's side; `allies_only` skips
+  everyone else; a `choice_schema` of kind `zone_designations` lets the caster
+  name the creatures it skips (and pick a type from `damage_type_choices`).
+- Movement: `halves_speed` doubles the cost of moving inside for affected
+  creatures; `movement_cost_multiplier: N` makes every foot cost N feet;
+  `difficult_terrain` with `exempt_allies` is Difficult Terrain for enemies only.
+- Placement and motion: `aura_follow_caster` keeps the zone centered on its
+  caster; `drift: {distance}` moves it straight away from the caster at the
+  start of each caster turn; `move.action_cost: "after_caster_moves"` is a free
+  move, once per turn, after the caster has moved; `side_hazard: {distance,
+  faces}` marks one side of a wall as dangerous.
+- Lasting: `outlasts_spell` keeps an instantaneous spell's zone for the rest of
+  the encounter (Plant Growth).
+- Holding back: `repels: {exempt_creature_types, blocks_melee_across,
+  ends_if_forced_through}` stops affected creatures crossing its edge (and
+  melee reaching across); with `ends_if_forced_through` the spell ends when the
+  caster's move would shove one through.
+- Caster benefits: `caster_bonus_disengage` lets the concentrating caster
+  Disengage as a Bonus Action; `attack_rider: {damage, upcast}` adds those dice
+  (type chosen from the spell's `damage_type_choices`) to the caster's hits on
+  creatures inside; `caster_near: {within, condition}` gives the caster that
+  condition while it stands within `within` hexes of the center.
+- Markers used by zones: `life_warded` (necrotic Resistance and a protected Hit
+  Point maximum), `pack_braced` (Strength-save Advantage), `shape_shift_locked`.
+  A marker consequence `resist_<type>` grants Resistance to that damage type.
 - A `nauseated` condition (Stinking Cloud) takes the holder's Action and Bonus
   Action for that turn; a nauseated monster ends its turn.
 
-Stage 1 limits: zones are combat-only (they end with the encounter and aren't
-carried into the local room or save files), lines are one hex wide, zone saves
-don't offer Portent/Bardic Inspiration-style choices, and light, flammability,
-ignition and lightly-obscured areas aren't represented. `ConversionBatch006Checks`
+Stage 1 limits: zones are combat-only unless they declare `persist_in_room` or
+`room_zone_transfer` (a room that holds one validates it generically by its data), lines are one hex wide, zone saves
+don't offer Portent/Bardic Inspiration-style choices, `light` is a bright/dim
+radius only, and flammability, ignition and lightly-obscured areas aren't
+represented. Wall of Fire has no ring shape and its burning side has no choice
+UI (it faces away from the caster); Spirit Guardians spares allies when no
+designation is made; Ice Storm leaves no Difficult Terrain; Conjure Celestial
+heals allies and sears enemies rather than asking per creature; Plant Growth
+can't exclude cells; Aura of Life treats undead and constructs as living.
+
+Spell-level area fields: `damage_components` (1-4 typed damage parts rolled
+together, each with its own `upcast`, `{}` for none), `area_point_count` (2-4
+chosen points, e.g. Meteor Swarm; a placed line needs 2), `area_height_feet`,
+and `damage_type_choices`. `ConversionBatch006Checks`
 and `conversion_batch_006_flow` cover the boundary.
 
 ## Time markers: Haste and Slow
