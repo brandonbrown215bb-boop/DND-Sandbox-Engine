@@ -15,6 +15,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"blight", "mass_cure_wounds", "protection_from_energy", "protection_from_evil_and_good",
 	"beacon_of_hope", "enhance_ability",
 	"misty_step", "aid", "power_word_stun"]
+## Spells moved off the allowlist onto a world-hook data block (not shared execution).
+const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker"}
 
 
 static func run(check: Callable) -> void:
@@ -25,6 +27,13 @@ static func run(check: Callable) -> void:
 		copy["id"] = "renamed_" + id
 		copy["name"] = "Renamed " + str(spell.get("name", id))
 		check.call(SharedSpell.content_error(copy).is_empty() and SpellSupport.is_available(copy), P + "a renamed %s validates and is castable" % id)
+	for id in HOOKED:
+		var hooked := DataLoader.get_spell(id)
+		var block := str(HOOKED[id])
+		var renamed := hooked.duplicate(true)
+		renamed["id"] = "renamed_" + id
+		check.call(id not in SpellSupport.AVAILABLE_SLICES and hooked.has(block) and SpellSupport.is_available(hooked) and SpellSupport.is_available(renamed), P + "%s runs from its %s block and a renamed copy is castable" % [id, block])
+	check.call(SpellCastMarkers.marker_kind({"marker": {"kind": "hand_flame"}}) == "hand_flame" and not SpellCastMarkers.marker_error({"marker": {"kind": "bogus"}}).is_empty(), P + "marker kinds are read from data and unknown kinds are refused")
 	# Upcast radius growth reads the data, not the ID.
 	var fog := DataLoader.get_spell("fog_cloud").duplicate(true)
 	fog["id"] = "renamed_fog"

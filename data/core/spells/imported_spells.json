@@ -1306,6 +1306,9 @@
     "rules_status": "2024-supported",
     "choice_schema": {
       "kind": "dancing_lights"
+    },
+    "marker": {
+      "kind": "floating_lights"
     }
   },
   {
@@ -4014,6 +4017,9 @@
     "rules_status": "2024-gameplay-partial",
     "choice_schema": {
       "kind": "prestidigitation"
+    },
+    "marker": {
+      "kind": "minor_trick"
     }
   },
   {
@@ -4037,7 +4043,10 @@
     "duration_seconds": 600,
     "concentration": false,
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "marker": {
+      "kind": "hand_flame"
+    }
   },
   {
     "id": "protection_from_energy",

@@ -136,7 +136,7 @@ static func _end_concentration(cast: SpellCastContext, caster: Character) -> voi
 		cast.areas.end_area_concentration(caster)
 	if MinorIllusionRules.is_illusion(DataLoader.get_spell(spell_id)) and cast != null and cast.minor_illusion_markers != null:
 		cast.minor_illusion_markers.erase(caster.character_id)
-	if spell_id == "dancing_lights":
+	if SpellCastMarkers.marker_kind(spell_id) == "floating_lights":
 		if cast != null and cast.dancing_light_sets != null:
 			cast.dancing_light_sets.erase(caster.character_id)
 	var effect_targets: Array = cast.areas._spell_effect_targets() if (cast != null and cast.areas != null) else caster.concentrating_on.get("targets", [])

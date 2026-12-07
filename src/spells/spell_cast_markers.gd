@@ -2,20 +2,47 @@
 class_name SpellCastMarkers
 extends RefCounted
 
+## World markers a cantrip places: the spell's `marker.kind` names the
+## capability, never its ID, so a renamed copy behaves the same.
+const MARKER_KINDS := ["light_point", "floating_lights", "spectral_hand", "minor_trick", "hand_flame"]
+
+
+static func marker_kind(spell_or_id) -> String:
+	var spell: Dictionary = spell_or_id if spell_or_id is Dictionary else DataLoader.get_spell(str(spell_or_id))
+	var marker: Variant = spell.get("marker", {})
+	return str(marker.get("kind", "")) if marker is Dictionary else ""
+
+
+static func marker_error(spell: Dictionary) -> String:
+	var marker: Variant = spell.get("marker")
+	if not marker is Dictionary or marker.size() != 1 or str(marker.get("kind", "")) not in MARKER_KINDS:
+		return "marker needs exactly one supported kind (%s)." % ", ".join(MARKER_KINDS)
+	return ""
+
+
+## A known spell (by ID) that places this kind of marker, or "".
+static func known_marker_spell(character: Character, kind: String) -> String:
+	if character == null: return ""
+	for spell_id in character.known_spells:
+		if marker_kind(str(spell_id)) == kind: return str(spell_id)
+	return ""
+
+
 static func _resolve_spell_cast_markers(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "prestidigitation":
+	var kind := marker_kind(cast.spell)
+	if kind == "minor_trick":
 		return await _cast_prestidigitation(cast)
-	if str(cast.spell.get("id", "")) == "produce_flame" and bool(cast.spell.get("_produce_flame_create", false)):
+	if kind == "hand_flame" and bool(cast.spell.get("_produce_flame_create", false)):
 		return await _cast_produce_flame(cast)
 	if MinorIllusionRules.is_illusion(cast.spell):
 		return await _cast_minor_illusion(cast)
 	if MessageRules.is_exchange(cast.spell):
 		return await _cast_message(cast)
-	if str(cast.spell.get("id", "")) == "mage_hand":
+	if kind == "spectral_hand":
 		return await _cast_mage_hand(cast)
-	if str(cast.spell.get("id", "")) == "light":
+	if kind == "light_point":
 		return await _cast_light(cast)
-	if str(cast.spell.get("id", "")) == "dancing_lights":
+	if kind == "floating_lights":
 		return await _cast_dancing_lights(cast)
 	return false
 
@@ -195,7 +222,7 @@ static func _cast_dancing_lights(cast: SpellCastContext) -> bool:
 		if light_result.get("success", false):
 			cast.dancing_light_sets[cast.caster.character_id] = light_result["lights"]
 			cast.caster.concentrating_on = {
-				"spell_id": "dancing_lights",
+				"spell_id": str(cast.spell.get("id", "")),
 				"effects": [],
 				"targets": [],
 				"dancing_lights_cast_round": cast.tracker.current_round,
@@ -216,7 +243,7 @@ static func _cast_dancing_lights(cast: SpellCastContext) -> bool:
 
 
 static func _tick_dancing_lights_duration(cast: SpellCastContext, caster: Character) -> void:
-	if caster == null or str(caster.concentrating_on.get("spell_id", "")) != "dancing_lights":
+	if caster == null or marker_kind(str(caster.concentrating_on.get("spell_id", ""))) != "floating_lights":
 		return
 	if cast.tracker.current_round <= int(caster.concentrating_on.get("dancing_lights_cast_round", cast.tracker.current_round)):
 		return

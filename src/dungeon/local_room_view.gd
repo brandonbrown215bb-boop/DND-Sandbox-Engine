@@ -1103,7 +1103,7 @@ func refresh() -> void:
 				choose_exact("Pour into %s" % supply_name, QuantityRules.room_pour_options(supply_room, supply_id, actor()), func(o):
 					if not is_same(state, supply_room): return LocalRoomRules.failure("That room is no longer open.")
 					return QuantityRules.pour_into_room_option(supply_room, _selected(objects), actor(), o), func(): return QuantityRules.pour_into_room(state, _selected(objects), actor(), _selected(items)), true))
-		if "prestidigitation" in actor().known_spells:
+		if not SpellCastMarkers.known_marker_spell(actor(), "minor_trick").is_empty():
 			if float(object.get("volume_cubic_feet", 1001.0)) <= 1.0:
 				_add_button(action_row, "Clean", func():
 					_result(LocalRoomRules.prestidigitation(state, str(object["id"]), "clean", actor())))

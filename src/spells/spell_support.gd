@@ -7,13 +7,13 @@ const AVAILABLE_SLICES := [
 	"animate_objects",
 	"alter_self", "animal_messenger", "antilife_shell", "aura_of_life", "goodberry",
 	"black_tentacles", "cloudkill", "command", "counterspell",
-	"conjure_animals", "conjure_celestial", "dancing_lights", "disintegrate",
+	"conjure_animals", "conjure_celestial", "disintegrate",
 	"find_steed", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
 	
-	"light", 
-	"mage_hand", "meteor_swarm", "wall_of_fire",
+	
+	"meteor_swarm", "wall_of_fire",
 	"moonbeam", "plant_growth",
-	"prestidigitation", "produce_flame", 
+	
 	"purify_food_and_drink", "create_or_destroy_water",
 	"regenerate", "resilient_sphere",
 	"shield", 
@@ -51,6 +51,10 @@ static func availability(spell: Dictionary) -> Dictionary:
 		# Familiar spells are cast through the local-room familiar hook.
 		var familiar_combat_block := _combat_block_reason(spell)
 		return {"available": familiar_combat_block.is_empty(), "reason": familiar_combat_block}
+	if spell.has("marker") and not spell.has("execution"):
+		var marker_error := SpellCastMarkers.marker_error(spell)
+		if marker_error.is_empty(): marker_error = _combat_block_reason(spell)
+		return {"available": marker_error.is_empty(), "reason": marker_error}
 	if spell.has("illusion") and not spell.has("execution"):
 		var illusion_error := MinorIllusionRules.content_error(spell)
 		return {"available": illusion_error.is_empty(), "reason": illusion_error}

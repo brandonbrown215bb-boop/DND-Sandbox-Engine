@@ -1516,7 +1516,9 @@ static func prestidigitation(state: Dictionary, id: String, mode: String, charac
 		return failure("That Prestidigitation mode is unsupported.")
 	if mode in ["clean", "soil"] and float(object.get("volume_cubic_feet", 1001.0)) > 1.0:
 		return failure("Cleaning or soiling requires an object no larger than 1 cubic foot.")
-	var spell := DataLoader.get_spell("prestidigitation")
+	var trick_id := SpellCastMarkers.known_marker_spell(character, "minor_trick")
+	if trick_id.is_empty(): return failure("You don't know a spell that does that.")
+	var spell := DataLoader.get_spell(trick_id)
 	var caster_error := _room_spell_caster_error(character, spell)
 	if not caster_error.is_empty(): return failure(caster_error)
 	var origin := coord(state.get("party_positions", {}).get(character.character_id, [-999, -999]))

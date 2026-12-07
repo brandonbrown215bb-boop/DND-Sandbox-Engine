@@ -228,7 +228,7 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 				return null
 			command.payload["slot_level"] = creation_level
 		"move_dancing_lights":
-			if str(character.concentrating_on.get("spell_id", "")) != "dancing_lights":
+			if SpellCastMarkers.marker_kind(str(character.concentrating_on.get("spell_id", ""))) != "floating_lights":
 				return null
 		"retarget_spell":
 			if not SpellRetargetRules.open(character):

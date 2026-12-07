@@ -904,7 +904,7 @@ func build_feature_list() -> void:
 		feature_list.add_item("Dismiss Mage Hand (Magic Action)" + (" [Unavailable]" if control_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, control_disabled)
 		features_registered.append({"id": "mage_hand_dismiss", "name": "Dismiss Mage Hand", "type": "active", "action_cost": "magic_action"})
-	if str(active_character.concentrating_on.get("spell_id", "")) == "dancing_lights":
+	if SpellCastMarkers.marker_kind(str(active_character.concentrating_on.get("spell_id", ""))) == "floating_lights":
 		var move_disabled := turn_budget != null and not turn_budget.can_spend("bonus_action")
 		feature_list.add_item("Move Dancing Lights (Bonus Action)" + (" [Unavailable]" if move_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, move_disabled)

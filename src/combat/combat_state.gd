@@ -4049,7 +4049,7 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 	var use_attack_substitution := cost_type in ["action", "magic_action"] and attack_substitution_units > 0 and _remaining_strike_units() >= attack_substitution_units
 	if use_attack_substitution:
 		has_action_budget = true
-	var choosing_produce_flame_mode := action_type == "cast_spell" and str(selected_spell.get("id", "")) == "produce_flame" and active_character != null and produce_flame_markers.has(active_character.character_id)
+	var choosing_produce_flame_mode := action_type == "cast_spell" and SpellCastMarkers.marker_kind(selected_spell) == "hand_flame" and active_character != null and produce_flame_markers.has(active_character.character_id)
 	if action_type == "use_feature" and str(extra_data.get("feature", {}).get("id", "")) in ["monk_flurry_of_blows", "monk_bonus_unarmed_strike"] and remaining_flurry_swings > 0:
 		has_action_budget = true
 	if not has_action_budget and choosing_produce_flame_mode:
@@ -4561,7 +4561,7 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 				pending_spell_data["casting_time"] = "action"
 				pending_spell_data["_wish_duplicate"] = casts_wish
 				pending_spell_data["_ignore_material_components"] = true
-				if str(pending_spell_data.get("id", "")) == "produce_flame":
+				if SpellCastMarkers.marker_kind(pending_spell_data) == "hand_flame":
 					pending_spell_data["_produce_flame_create"] = true
 				hud.add_log("Divine Intervention casts %s without a spell slot. Select its target." % intervention_spell.get("name", "the spell"))
 				_highlight_spell_targets()

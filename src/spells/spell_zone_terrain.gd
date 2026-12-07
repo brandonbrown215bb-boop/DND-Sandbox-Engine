@@ -350,7 +350,7 @@ static func _create_darkness_zone(zones: CombatSpellZones, active_character: Cha
 				break
 		if overlaps:
 			var light_caster := zones._spell_zone_caster({"caster_id": str(caster_id)})
-			if light_caster != null and str(light_caster.concentrating_on.get("spell_id", "")) == "dancing_lights":
+			if light_caster != null and SpellCastMarkers.marker_kind(str(light_caster.concentrating_on.get("spell_id", ""))) == "floating_lights":
 				zones.end_concentration.call(light_caster)
 			else:
 				zones.dancing_light_sets.erase(caster_id)

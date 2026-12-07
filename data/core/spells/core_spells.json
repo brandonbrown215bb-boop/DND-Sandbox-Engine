@@ -86,7 +86,10 @@
       "cleric",
       "sorcerer",
       "wizard"
-    ]
+    ],
+    "marker": {
+      "kind": "light_point"
+    }
   },
   {
     "id": "magic_missile",
@@ -572,7 +575,10 @@
       "sorcerer",
       "warlock",
       "wizard"
-    ]
+    ],
+    "marker": {
+      "kind": "spectral_hand"
+    }
   },
   {
     "id": "true_strike",
