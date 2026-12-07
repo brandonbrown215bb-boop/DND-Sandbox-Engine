@@ -834,7 +834,7 @@ static func resolve_condition_spell_repeat_save(target, source: String, advantag
 static func can_perceive_invisible(entity, distance_feet: int) -> bool:
 	if entity == null or distance_feet < 0: return false
 	if CombatPerception._has_blindsight(entity, distance_feet): return true
-	return not has_condition(entity, "blinded") and (CombatPerception._has_truesight(entity, distance_feet) or SpellEffects.has_spell(entity, "see_invisibility"))
+	return not has_condition(entity, "blinded") and (CombatPerception._has_truesight(entity, distance_feet) or has_condition(entity, "see_invisibility"))
 
 
 ## Shared "blurred" condition (or a legacy Blur record): attacks against the

@@ -189,7 +189,7 @@ static func _end_concentration(cast: SpellCastContext, caster: Character) -> voi
 				var cond = effect.get("condition", "")
 				if target is Character:
 					target.remove_condition(cond)
-					if spell_id == "guidance":
+					if cond == "guidance":
 						target.guidance_skill = ""
 					if spell_id == "resistance":
 						target.resistance_damage_type = ""

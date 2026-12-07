@@ -115,6 +115,18 @@ static func _apply_spell_specific(cast: SpellCastContext, p_target: Character = 
 			cast.hud.add_log("[color=cyan]%s is protected from those creature types while %s concentrates.[/color]" % [m_target.get("name", "Target"), cast.caster.character_name])
 
 
+## Setup a granted condition needs from the cast (keyed on the condition, so a
+## renamed spell granting it behaves the same).
+static func condition_setup(target, condition: String, spell: Dictionary) -> void:
+	if not target is Character: return
+	match condition:
+		"guidance":
+			target.guidance_skill = str(spell.get("_guidance_skill", ""))
+		"shillelagh":
+			target.shillelagh_weapon_id = target.inventory.get_weapon()
+			target.shillelagh_copy_id = target.inventory.attacking_copy_id(target.shillelagh_weapon_id)
+
+
 static func cure_sight_rot(target: Character) -> bool:
 	if target == null or not target.condition_sources.get("blinded", {}).has("disease:sight_rot"):
 		return false
@@ -251,14 +263,10 @@ static func _apply_payloads(cast: SpellCastContext, p_target: Character = null, 
 					continue
 				if p_target != null:
 					p_target.add_condition(cond, dur)
-					if str(spell_data.get("id", "")) == "guidance":
-						p_target.guidance_skill = str(spell_data.get("_guidance_skill", ""))
 					if str(spell_data.get("id", "")) == "resistance":
 						p_target.resistance_damage_type = str(spell_data.get("_resistance_damage_type", ""))
 						p_target.resistance_last_turn_serial = -1
-					if str(spell_data.get("id", "")) == "shillelagh":
-						p_target.shillelagh_weapon_id = p_target.inventory.get_weapon()
-						p_target.shillelagh_copy_id = p_target.inventory.attacking_copy_id(p_target.shillelagh_weapon_id)
+					condition_setup(p_target, str(cond), spell_data)
 					cast.hud.add_log("[color=green]%s is now %s for %d turns![/color]" % [p_target.character_name, cond, dur])
 				elif not m_target.is_empty():
 					var immunities: Array = m_target.get("condition_immunities", [])

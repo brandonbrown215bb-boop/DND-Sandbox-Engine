@@ -143,14 +143,19 @@
       {
         "type": "grant_condition",
         "condition": "starry_wisp",
-        "duration": 2,
-        "on_spell_hit": true
+        "on_spell_hit": true,
+        "expiry": {
+          "boundary": "caster_turn_end",
+          "turns": 2
+        }
       }
     ],
     "classes": [
       "bard",
       "druid"
-    ]
+    ],
+    "execution": "shared",
+    "duration_seconds": 12
   },
   {
     "id": "blight",
@@ -5481,12 +5486,12 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "see_invisibility",
-        "duration": 600
+        "condition": "see_invisibility"
       }
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "detect_magic",

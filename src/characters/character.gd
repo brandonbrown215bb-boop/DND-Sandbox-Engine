@@ -623,8 +623,9 @@ func get_speed(ignore_restrained: bool = false) -> int:
 	if CombatAction.is_speed_zero(self, ignore_restrained):
 		return 0
 	var movement_bonus := 0
-	if has_condition("longstrider"):
+	if has_condition("longstrider"): # legacy saves
 		movement_bonus += 2
+	movement_bonus += SpellEffects.condition_amount(self, "speed_increased")
 	for feature in features:
 		for effect in _feature_effects(feature):
 			if effect.get("type", "") != "speed_bonus":

@@ -520,8 +520,7 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "blade_ward",
-        "duration": 10
+        "condition": "blade_ward"
       }
     ],
     "classes": [
@@ -529,7 +528,9 @@
       "sorcerer",
       "warlock",
       "wizard"
-    ]
+    ],
+    "execution": "shared",
+    "duration_seconds": 60
   },
   {
     "id": "bless",
@@ -2412,8 +2413,7 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "guidance",
-        "duration": 10
+        "condition": "guidance"
       }
     ],
     "classes": [
@@ -2423,7 +2423,9 @@
     "range_kind": "touch",
     "choice_schema": {
       "kind": "guidance_skill"
-    }
+    },
+    "execution": "shared",
+    "duration_seconds": 60
   },
   {
     "id": "guiding_bolt",
@@ -2991,14 +2993,14 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "jumping",
-        "duration": 10
+        "condition": "jumping"
       }
     ],
     "upcast": {
       "additional_targets_per_level": 1,
       "starting_level": 1
-    }
+    },
+    "execution": "shared"
   },
   {
     "id": "knock",
@@ -3275,8 +3277,8 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "longstrider",
-        "duration": 600
+        "condition": "speed_increased",
+        "amount": 2
       }
     ],
     "upcast": {
@@ -3293,7 +3295,8 @@
     "rules_status": "2024-supported",
     "concentration": false,
     "range_kind": "touch",
-    "accepts_extra_targets": true
+    "accepts_extra_targets": true,
+    "execution": "shared"
   },
   {
     "id": "mage_armor",
@@ -4687,14 +4690,14 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "shillelagh",
-        "duration": 10
+        "condition": "shillelagh"
       }
     ],
     "classes": [
       "druid"
     ],
-    "concentration": false
+    "concentration": false,
+    "execution": "shared"
   },
   {
     "id": "shocking_grasp",
