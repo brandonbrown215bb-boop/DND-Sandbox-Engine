@@ -16,7 +16,7 @@
 | Registry hash | `DataLoader.get_registry_hash()` returns the full JSON snapshot string, not a digest. SHA-256 of that string: `4348f4fecb5a978a164d0cea1c2af48bde469ca9be6128fc3432cef948ea495a` |
 | Runner | Supported Windows runner (`.artifacts/tools/godot/Godot_v4.7-stable_win64_console.exe --headless --path . res://scenes/spell_inventory_export.tscn`). Exit 0, `SPELL INVENTORY EXPORTED: 362 unique spells`, with no SCRIPT, Parse or Compile errors. Output is in `.artifacts/spell-status/runtime.json` (ignored), with logs beside it. |
 | SRD source | SRD 5.2.1 PDF. 088-1 used reading-order `pdftotext`. 088-2 uses a column-split extract (`-x 0/297 -W 297 -H 783` per page, pp.100–180). |
-| Per-spell table | [spell-inventory.csv](spell-inventory.csv): one row per loaded ID, with class memberships, SRD header classes, winning source file, shared or native execution, availability or refusal reason, milestone flag and audit batch. |
+| Per-spell table | [spell-inventory.csv](spell-inventory.csv) (execution, availability and refusal columns refreshed from a 2026-12-07 export; other columns are from the export above): one row per loaded ID, with class memberships, SRD header classes, winning source file, shared or native execution, availability or refusal reason, milestone flag and audit batch. |
 
 ## Reconciled inventory totals (fresh export, not historical)
 
@@ -26,9 +26,9 @@
 | Matching SRD 5.2.1 spells (milestone) | 339 |
 | Out-of-milestone (not in SRD 5.2.1) | 23 |
 | SRD 5.2.1 spells missing from the loaded inventory | 0 (339 SRD `Casting Time:` blocks, all matched to a loaded ID) |
-| Cast-available / refused | 134 / 228 |
-| Available milestone / available out-of-milestone | 132 / 2 (`blade_ward`, `cloud_of_daggers`) |
-| Shared execution / native | 18 / 344 |
+| Cast-available / refused | 204 / 158 (refreshed 2026-12-07) |
+| Available milestone / available out-of-milestone | 202 / 2 (`blade_ward`, `cloud_of_daggers`) (refreshed 2026-12-07) |
+| Shared execution / native | 175 / 187 (refreshed 2026-12-07) |
 | Class memberships (8 casting classes) | 896 (bard 135, cleric 109, druid 125, paladin 45, ranger 48, sorcerer 141, warlock 73, wizard 220) |
 | Loaded IDs with no class membership | 10 (all out-of-milestone) |
 | IDs defined in more than one data file (winner = loaded `_source`) | 53 |

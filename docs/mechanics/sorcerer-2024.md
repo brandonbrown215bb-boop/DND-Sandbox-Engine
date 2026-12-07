@@ -57,6 +57,11 @@ Area spells share one settled damage roll and one Empowered cost across their
 targets. Training permits saving the available spell catalog while missing
 cantrip/prepared choices remain pending.
 
+Since 2026-12-07 the runtime finds these features by their data effects, not
+their IDs: `sorcery_points`, `metamagic`, `arcane_apotheosis`, `innate_sorcery`
+and `sorcery_incarnate`. A renamed copy of a feature still works (checked in
+`NativeConversionChecks`). The rules themselves remain in `SorcererRules`.
+
 <a id="srd-feature-inventory"></a>
 
 ## SRD 5.2.1 feature inventory — 2026-10-26

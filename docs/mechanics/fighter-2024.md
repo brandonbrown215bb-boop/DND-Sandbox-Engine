@@ -219,6 +219,14 @@ Loaded: 10 `native` (`fighter_rules`), 1 `executor` (Second Wind), 8 `effects`.
 
 All 6 are `native` (`fighter_rules`). Improved and Superior Critical carry `modify_crit_range` data.
 
+Since 2026-12-07 every Champion feature carries its effects and the code reads
+those, not the IDs: `initiative_advantage`, `skill_check_advantage`,
+`move_after_crit` (Remarkable Athlete), `extra_fighting_style`,
+`heroic_inspiration_each_turn`, and `death_save_advantage`,
+`death_save_revive_minimum` and `bloodied_turn_regain` (Survivor). The 18–20
+revive threshold reads `death_save_revive_minimum`. Renamed
+copies still work (checked in `NativeConversionChecks`).
+
 | Feature (lvl) | SRD clause | Class. | Slice / limit or gap |
 |---|---|---|---|
 | Improved Critical (3) | Weapon and Unarmed Strike attacks crit on 19–20 | ES / **GAP** | Native checks (weapons only). Shared natural-roll outcome threshold: **S-240**. Repo note "applies only to weapons" vs SRD "weapons and Unarmed Strikes": SRC/ADR-0023 check needed |

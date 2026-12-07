@@ -299,7 +299,7 @@ spend their slot/action once. A new ordinary spell does not need a new button.
 | --- | --- |
 | `heal` | `value` and optional `ability_bonus_from_caster`; respects healing prevention, caps at maximum HP and can heal unconscious living targets |
 | `temporary_hp` | `value` and optional `ability_bonus_from_caster`; retains the greater existing amount |
-| `grant_condition` | `condition`; uses the spell's required `duration_seconds`, source ownership and optional Concentration |
+| `grant_condition` | `condition`; uses the spell's required `duration_seconds`, source ownership and optional Concentration. Conditions with world readers: `nondetected` (detection and Detect Magic/Poison skip the holder), `aura_masked` (Detect Magic reads nonmagical), `resilient_sphere` (a saved enclosure ends the spell; the sphere blocks outside damage); `disguised` is a marker only. |
 | `remove_condition` | `condition`; removes the modeled condition and its sources |
 | `area_selection` | `shape` and positive `radius`/`size`; geometry, not an ongoing hazard |
 
