@@ -238,7 +238,7 @@ static func effective_ac(target, base_ac: int) -> int:
 
 static func end_mage_armor_if_armored(target) -> void:
 	for source in SpellEffects.records(target).keys().duplicate():
-		if str(SpellEffects.records(target)[source].get("spell_id", "")) == "mage_armor":
+		if SpellEffects.has_grant(target, str(source), "mage_armor"):
 			SpellEffects.remove(target, str(source))
 
 

@@ -889,7 +889,7 @@ func build_feature_list() -> void:
 		features_registered.append({"id": "dismiss_light", "name": "Dismiss Light", "type": "active", "action_cost": "action"})
 		feature_list.add_item("%s Light (free)" % ("Uncover" if light_marker_covered else "Cover"))
 		features_registered.append({"id": "cover_light", "name": "Cover Light", "type": "active", "action_cost": "free"})
-	if SpellEffects.has_spell(active_character, "detect_magic"):
+	if CombatAction.has_condition(active_character, "detect_magic"):
 		var detect_disabled := turn_budget != null and not turn_budget.can_spend("magic_action")
 		feature_list.add_item("Inspect Magic Auras (Magic Action)" + (" [Unavailable]" if detect_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, detect_disabled)

@@ -4099,12 +4099,12 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "truesight",
-        "duration": 600
+        "condition": "truesight"
       }
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "tsunami",
@@ -5452,12 +5452,12 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "darkvision",
-        "duration": 4800
+        "condition": "darkvision"
       }
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "see_invisibility",
@@ -5501,7 +5501,6 @@
     "school": "divination",
     "casting_time": "action",
     "range": 0,
-    "range_feet": 0,
     "target": "self",
     "attack_type": "none",
     "ritual": true,
@@ -5529,7 +5528,8 @@
       }
     ],
     "rules_source": "dnd-2024-srd-5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "blur",

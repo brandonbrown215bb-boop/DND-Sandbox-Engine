@@ -1814,7 +1814,7 @@ func base_ac_candidates() -> Array[Dictionary]:
 		if has_condition("mage_armor"):
 			var found := false
 			for source in SpellEffects.records(self):
-				if str(SpellEffects.records(self)[source].get("spell_id", "")) != "mage_armor": continue
+				if not SpellEffects.has_grant(self, str(source), "mage_armor"): continue
 				found = true
 				candidates.append({"id": JSON.stringify(["mage", str(source)]), "name": "Mage Armor", "value": 13 + dex + shield})
 			if not found: candidates.append({"id": JSON.stringify(["mage", "legacy"]), "name": "Mage Armor", "value": 13 + dex + shield})
@@ -1852,7 +1852,7 @@ static func saved_base_ac_choice_error(data: Dictionary) -> String:
 		if parts[1] == "legacy":
 			var saved_conditions: Variant = data.get("conditions", {})
 			if not saved_conditions is Dictionary or not saved_conditions.has("mage_armor"): return "Mage Armor source is not active."
-		elif not effects.get(parts[1]) is Dictionary or effects[parts[1]].get("spell_id", "") != "mage_armor": return "Mage Armor source is not owned."
+		elif not effects.get(parts[1]) is Dictionary or not (data.get("condition_sources", {}).get("mage_armor", {}) is Dictionary and data.get("condition_sources", {}).get("mage_armor", {}).has(parts[1])) and effects[parts[1]].get("spell_id", "") != "mage_armor": return "Mage Armor source is not owned."
 	if parts[0] == "protection":
 		var grants: Variant = data.get("protection_grants", [])
 		if not grants is Array: return "Base AC protection source is not owned."

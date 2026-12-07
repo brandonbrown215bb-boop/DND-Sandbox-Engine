@@ -7,7 +7,8 @@ extends RefCounted
 const P := "NativeConversion: "
 const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "entangle", "darkness", "sleet_storm",
 	"chain_lightning", "fly", "freedom_of_movement", "heal", "spider_climb", "water_walk",
-	"blade_ward", "guidance", "jump", "longstrider", "see_invisibility", "shillelagh", "starry_wisp"]
+	"blade_ward", "guidance", "jump", "longstrider", "see_invisibility", "shillelagh", "starry_wisp",
+	"detect_magic", "darkvision", "true_seeing", "mage_armor"]
 
 
 static func run(check: Callable) -> void:

@@ -158,8 +158,8 @@
     "concentration": false,
     "effects": [
       {
-        "type": "set_base_ac",
-        "value": 13
+        "type": "grant_condition",
+        "condition": "mage_armor"
       }
     ],
     "classes": [
@@ -169,7 +169,8 @@
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "range_kind": "touch",
-    "requires_unarmored_target": true
+    "requires_unarmored_target": true,
+    "execution": "shared"
   },
   {
     "id": "burning_hands",

@@ -196,7 +196,7 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 			if source_id.is_empty() or grant_id.is_empty() or not character.has_campaign_modifier_grant(source_id, grant_id, int(GameManager.campaign_elapsed_seconds)):
 				return null
 		"detect_magic_inspect":
-			if not SpellEffects.has_spell(character, "detect_magic"):
+			if not CombatAction.has_condition(character, "detect_magic"):
 				return null
 		"use_item":
 			var item: Dictionary = command.payload.get("item", {})
