@@ -152,7 +152,7 @@ static func choose_style(c: Character, style: String, replace_index: int = -1) -
 			return false
 		styles[replace_index] = style
 		c.fighter_training["style_swap"] = false
-	elif styles.size() < (2 if c.has_feature("champion_additional_fighting_style") else 1):
+	elif styles.size() < 1 + c.extra_fighting_styles():
 		styles.append(style)
 	else:
 		return false
@@ -270,10 +270,12 @@ static func start_turn(c: Character) -> int:
 	c.feature_uses.erase("fighter_cleave_used")
 	# A miss on the previous turn remains valid until this turn ends.
 	c.fighter_studied_previous = c.fighter_studied_targets.duplicate()
-	if c.has_feature("champion_heroic_warrior"):
+	if c.has_feature_effect("heroic_inspiration_each_turn"):
 		c.heroic_inspiration = true
-	if c.has_feature("champion_survivor") and c.current_hp > 0 and c.current_hp <= c.max_hp / 2:
-		return c.heal(maxi(0, 5 + c.ability_scores.get_ability_modifier("CON")))
+	# Bloodied (at or below half HP, above 0): regain base + ability modifier at turn start.
+	for effect in c.get_feature_effects("bloodied_turn_regain"):
+		if c.current_hp > 0 and c.current_hp <= c.max_hp / 2:
+			return c.heal(maxi(0, int(effect.get("base", 0)) + c.ability_scores.get_ability_modifier(str(effect.get("ability", "CON")))))
 	return 0
 
 static func end_turn(c: Character) -> void:

@@ -927,7 +927,7 @@ func _feature_content_error(feature: Dictionary) -> String:
 	if not resolver.is_empty() and resolver not in ["fighter_rules", "monk_rules", "barbarian_rules", "cleric_rules", "druid_rules", "paladin_rules", "warlock_rules"]:
 		return "Unknown resolver '%s'" % resolver
 	if feature.get("effects", []).is_empty() and feature.get("passive_effects", []).is_empty():
-		var implemented := ["fighter_fighting_style", "fighter_weapon_mastery", "fighter_tactical_mind", "fighter_tactical_shift", "fighter_tactical_master", "fighter_studied_attacks", "fighter_indomitable", "fighter_epic_boon", "champion_remarkable_athlete", "champion_additional_fighting_style", "champion_heroic_warrior", "champion_survivor"]
+		var implemented := ["fighter_fighting_style", "fighter_weapon_mastery", "fighter_tactical_mind", "fighter_tactical_shift", "fighter_tactical_master", "fighter_studied_attacks", "fighter_indomitable", "fighter_epic_boon"]
 		if resolver == "barbarian_rules" and feature.get("id", "") in ["barbarian_instinctive_pounce", "barbarian_persistent_rage", "barbarian_relentless_rage", "barbarian_brutal_strike", "barbarian_improved_brutal_strike_13", "barbarian_improved_brutal_strike_17"]:
 			return ""
 		if resolver == "cleric_rules" and feature.get("id", "") in ["cleric_divine_spark", "cleric_turn_undead", "cleric_sear_undead", "cleric_improved_blessed_strikes", "cleric_divine_intervention", "cleric_greater_divine_intervention"]:

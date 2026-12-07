@@ -517,7 +517,7 @@ static func _weapon_attack_numeric_bonus(check: Callable) -> void:
 	check.call(not ClassProgression.saved_choices_error(bad_choice).is_empty(), "A subclass belonging to another class is rejected")
 	var duelist := _character("fighter", 7)
 	check.call(duelist.subclass_id.is_empty() and ClassProgression.choose_subclass(duelist, "fixture:duelist"), "An additive Fighter subclass registers without replacing Fighter data")
-	check.call(duelist.crit_range == 20 and not duelist.has_feature("champion_additional_fighting_style") and not FighterRules.choose_style(duelist, "archery"), "A different Fighter subclass receives neither Champion criticals nor its second style")
+	check.call(duelist.crit_range == 20 and duelist.extra_fighting_styles() == 0 and not FighterRules.choose_style(duelist, "archery"), "A different Fighter subclass receives neither Champion criticals nor its second style")
 	for entitlement in 3:
 		ClassProgression.improve_scores(duelist, "STR", "STR")
 	check.call(ClassProgression.pending_improvements(duelist).is_empty() and FighterRules.saved_training_error(duelist.to_dict()).is_empty() and ClassProgression.saved_choices_error(duelist.to_dict()).is_empty(), "A Fighter subclass can grant an additional improvement without the legacy count rejecting its save")

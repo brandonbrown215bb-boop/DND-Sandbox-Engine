@@ -75,6 +75,40 @@ static func run(check: Callable) -> void:
 	await _pillar_copy(check)
 	await _spirit_copy(check)
 	_hidden_copy(check)
+	_champion_copies(check)
+
+
+## Champion features renamed onto another class still work from their effects.
+static func _champion_copies(check: Callable) -> void:
+	var subclass := DataLoader.get_subclass("champion")
+	if subclass.is_empty():
+		subclass = JSON.parse_string(FileAccess.get_file_as_string("res://data/core/subclasses/champion.json"))
+	var renamed: Array = []
+	for feature in _all_feature_dicts(subclass):
+		if str(feature.get("id", "")).begins_with("champion_"):
+			var copy: Dictionary = feature.duplicate(true)
+			copy["id"] = "renamed_" + str(feature.id).trim_prefix("champion_")
+			renamed.append(copy)
+	var hero := Character.new()
+	hero.initialize("Renamed Hero", "human", "rogue", AbilityScores.new())
+	hero.character_id = "renamed_hero"
+	for copy in renamed: hero.features.append(copy)
+	hero.max_hp = 40
+	hero.current_hp = 15
+	hero.heroic_inspiration = false
+	var healed := FighterRules.start_turn(hero)
+	check.call(renamed.size() >= 4 and hero.death_save_revive_minimum() == 18 and hero.extra_fighting_styles() == 1 and hero.has_feature_effect("initiative_advantage") and hero.has_feature_effect("move_after_crit"), P + "renamed Champion features keep revive range, extra style, initiative and crit movement")
+	check.call(hero.heroic_inspiration and healed == 5 + hero.ability_scores.get_ability_modifier("CON") and hero.current_hp == 15 + healed, P + "renamed Heroic Warrior and Survivor refresh Inspiration and heal while Bloodied")
+
+
+static func _all_feature_dicts(value) -> Array:
+	var found: Array = []
+	if value is Dictionary:
+		if value.has("id") and value.has("effects"): found.append(value)
+		for v in value.values(): found.append_array(_all_feature_dicts(v))
+	elif value is Array:
+		for v in value: found.append_array(_all_feature_dicts(v))
+	return found
 
 
 ## A renamed Wall of Fire burns the side away from its caster, spares the

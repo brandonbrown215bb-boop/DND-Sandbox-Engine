@@ -86,7 +86,7 @@ func _build_styles() -> void:
 				if FighterRules.choose_style(character, FighterRules.STYLES[selected.selected], i):
 					refresh.call()
 			)
-	if character.has_feature("champion_additional_fighting_style") and styles.size() < 2:
+	if character.extra_fighting_styles() > 0 and styles.size() < 1 + character.extra_fighting_styles():
 		var row := HBoxContainer.new()
 		add_child(row)
 		var selected := _options(row, FighterRules.STYLES)

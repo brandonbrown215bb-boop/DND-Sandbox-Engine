@@ -223,7 +223,7 @@ static func _choose_half_move(host: Node, battle: CombatState, destination: Vect
 	await battle._on_hex_clicked(destination)
 
 static func _granted_and_push(host: Node, battle: CombatState, actor: Character, entry: Dictionary, check: Callable) -> void:
-	actor.features.append({"id":"champion_remarkable_athlete"})
+	actor.features.append({"id":"champion_remarkable_athlete", "effects": [{"type": "move_after_crit", "label": "Remarkable Athlete"}]})
 	entry.hex_position = Vector2i(1, 0)
 	actor.reaction_available = true
 	entry.reaction_available = true

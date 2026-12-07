@@ -25,7 +25,20 @@
         "name": "Remarkable Athlete",
         "description": "Advantage on Initiative and Strength (Athletics). After a critical hit, move up to half Speed without Opportunity Attacks.",
         "type": "passive",
-        "effects": [],
+        "effects": [
+          {
+            "type": "initiative_advantage"
+          },
+          {
+            "type": "skill_check_advantage",
+            "ability": "STR",
+            "skill": "Athletics"
+          },
+          {
+            "type": "move_after_crit",
+            "label": "Remarkable Athlete"
+          }
+        ],
         "resolver": "fighter_rules",
         "rules_source": "dnd-2024-srd-5.2.1",
         "rules_status": "2024-supported"
@@ -37,7 +50,12 @@
         "name": "Additional Fighting Style",
         "description": "Choose a second, different Fighting Style feat.",
         "type": "passive",
-        "effects": [],
+        "effects": [
+          {
+            "type": "extra_fighting_style",
+            "value": 1
+          }
+        ],
         "resolver": "fighter_rules",
         "rules_source": "dnd-2024-srd-5.2.1",
         "rules_status": "2024-supported"
@@ -49,7 +67,11 @@
         "name": "Heroic Warrior",
         "description": "Start each combat turn with Heroic Inspiration if you have none.",
         "type": "passive",
-        "effects": [],
+        "effects": [
+          {
+            "type": "heroic_inspiration_each_turn"
+          }
+        ],
         "resolver": "fighter_rules",
         "rules_source": "dnd-2024-srd-5.2.1",
         "rules_status": "2024-supported"
@@ -78,7 +100,20 @@
         "name": "Survivor",
         "description": "Advantage on death saves; 18-20 restores 1 HP. Start a turn Bloodied with at least 1 HP: heal 5 plus Constitution modifier.",
         "type": "passive",
-        "effects": [],
+        "effects": [
+          {
+            "type": "death_save_advantage"
+          },
+          {
+            "type": "death_save_revive_minimum",
+            "value": 18
+          },
+          {
+            "type": "bloodied_turn_regain",
+            "base": 5,
+            "ability": "CON"
+          }
+        ],
         "resolver": "fighter_rules",
         "rules_source": "dnd-2024-srd-5.2.1",
         "rules_status": "2024-supported"

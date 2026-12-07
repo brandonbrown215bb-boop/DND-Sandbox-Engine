@@ -7478,7 +7478,7 @@ func _check_battle_end_conditions() -> bool:
 		if p.get("is_familiar", false) or p.get("is_steed", false) or p.get("is_created_creature", false) or p.get("is_created_actor", false):
 			continue
 		var c: Character = p.get("character")
-		if c != null and (c.is_alive or (not c.disintegrated and (c.has_feature("fighter_indomitable") or c.has_feature("champion_survivor")) and c.death_save_failures < 3 and c.death_save_successes < 3)):
+		if c != null and (c.is_alive or (not c.disintegrated and (c.has_feature("fighter_indomitable") or c.has_feature_effect("death_save_advantage")) and c.death_save_failures < 3 and c.death_save_successes < 3)):
 			players_alive = true
 			break
 
@@ -8102,9 +8102,9 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 			await _push_combat_target(target, entity["hex_position"], int(barbarian_effects["push_distance"]), false)
 		if bool(barbarian_effects.get("move_after_push", false)):
 			await _offer_fighter_movement("Forceful Blow", actor, target["hex_position"])
-	if result.get("crit", false) and not result.get("critical_move_offered", false) and actor.has_feature("champion_remarkable_athlete"):
+	if result.get("crit", false) and not result.get("critical_move_offered", false) and actor.has_feature_effect("move_after_crit"):
 		result["critical_move_offered"] = true
-		await _offer_fighter_movement("Remarkable Athlete", actor)
+		await _offer_fighter_movement(str(actor.get_feature_effect("move_after_crit").get("label", "Critical Hit")), actor)
 	if result.get("hit", false) and result.get("mastery", "") == "push":
 		await _offer_push_mastery(actor, target, entity["hex_position"])
 	if result.get("hit", false) and result.get("mastery", "") == "cleave" and not actor.feature_uses.get("fighter_cleave_used", false):

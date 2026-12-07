@@ -722,6 +722,22 @@ func get_feature_effect(effect_type: String) -> Dictionary:
 	return {}
 
 
+## The lowest natural death-save roll that counts as a 20 (death_save_revive_minimum).
+func death_save_revive_minimum() -> int:
+	var minimum := 20
+	for effect in get_feature_effects("death_save_revive_minimum"):
+		minimum = mini(minimum, int(effect.get("value", 20)))
+	return minimum
+
+
+## Extra Fighting Style choices from features (extra_fighting_style).
+func extra_fighting_styles() -> int:
+	var total := 0
+	for effect in get_feature_effects("extra_fighting_style"):
+		total += int(effect.get("value", 1))
+	return total
+
+
 func has_feature_effect(effect_type: String) -> bool:
 	return not get_feature_effect(effect_type).is_empty()
 
@@ -3585,18 +3601,19 @@ func make_death_save(accepted_bardic_inspiration: bool = false, accepted_stroke_
 	var automatic_rule := ZeroHpAftermathRules.pending_death_save_rule(self)
 	if not automatic_rule.is_empty():
 		return ZeroHpAftermathRules.resolve_automatic_death_save(self, automatic_rule)
-	var has_death_save_advantage := has_feature("champion_survivor") or has_condition("beacon_of_hope")
+	var has_death_save_advantage := has_feature_effect("death_save_advantage") or has_condition("beacon_of_hope")
+	var revive_minimum := death_save_revive_minimum()
 	var d20_details := RollTokenRules.resolve_d20_test(self, "death_save", has_death_save_advantage, false, decisions)
 	var natural := int(d20_details.get("total", 1))
 	var bane_penalty := Dice.roll(4, self) if has_condition("baned") else 0
 	var bless_bonus := Dice.roll(4, self) if has_condition("blessed") else 0
 	var total := natural + bless_bonus - bane_penalty - exhaustion_level * 2
-	if natural < (18 if has_feature("champion_survivor") else 20) and total < 10 and has_feature("fighter_indomitable") and fighter_training.get("auto_indomitable", true) and use_feature("fighter_indomitable"):
+	if natural < revive_minimum and total < 10 and has_feature("fighter_indomitable") and fighter_training.get("auto_indomitable", true) and use_feature("fighter_indomitable"):
 		natural = Dice.roll_with_advantage(20, self) if has_death_save_advantage else Dice.roll(20, self)
 		bane_penalty = Dice.roll(4, self) if has_condition("baned") else 0
 		bless_bonus = Dice.roll(4, self) if has_condition("blessed") else 0
 		total = natural + level + bless_bonus - bane_penalty - exhaustion_level * 2
-	var natural_auto_revive := natural >= (18 if has_feature("champion_survivor") else 20)
+	var natural_auto_revive := natural >= revive_minimum
 	var stroke_used := false
 	if not natural_auto_revive and total < 10 and accepted_stroke_of_luck:
 		var stroke := RogueRules.apply_stroke_of_luck(self, {"natural_roll": natural, "modifier": total - natural, "total": total, "dc": 10, "success": false}, true)
@@ -3613,7 +3630,7 @@ func make_death_save(accepted_bardic_inspiration: bool = false, accepted_stroke_
 			total = int(inspiration["total"])
 			inspiration_bonus = int(inspiration.get("bonus", 0))
 			inspiration_used = true
-	if natural >= (18 if has_feature("champion_survivor") else 20):
+	if natural >= revive_minimum:
 		heal(1)
 	elif natural == 1:
 		death_save_failures = mini(3, death_save_failures + 2)

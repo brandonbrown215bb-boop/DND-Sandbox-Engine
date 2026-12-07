@@ -196,9 +196,12 @@ static func ability_check_roll_mode(character: Character, ability: String, skill
 	if character != null and character.has_ability_check_advantage(ability):
 		has_advantage = true
 		contributors.append({"source_kind": "native", "source_id": "existing_ability_check_advantage", "mode": "advantage", "status": "active"})
-	if character != null and character.has_feature("champion_remarkable_athlete") and ability.to_upper() == "STR" and skill == "Athletics":
-		has_advantage = true
-		contributors.append({"source_kind": "native", "source_id": "champion_remarkable_athlete", "mode": "advantage", "status": "active"})
+	if character != null:
+		for effect in character.get_feature_effects("skill_check_advantage"):
+			if str(effect.get("ability", "")).to_upper() == ability.to_upper() and str(effect.get("skill", "")) == skill:
+				has_advantage = true
+				contributors.append({"source_kind": "feature_effect", "source_id": "skill_check_advantage", "mode": "advantage", "status": "active"})
+				break
 	if bool(context.get("target_charmed_by_actor", false)) and (bool(context.get("influence_action", false)) or ability.to_upper() == "CHA" or skill in ["Persuasion", "Deception", "Intimidation", "Performance"]):
 		has_advantage = true
 		contributors.append({"source_kind": "native", "source_id": "charmed_social", "mode": "advantage", "status": "active"})
