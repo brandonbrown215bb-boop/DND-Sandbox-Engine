@@ -935,7 +935,7 @@ func build_feature_list() -> void:
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, celestial_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "After you move on your turn, move the pillar up to 30 feet once per turn.")
 		features_registered.append({"id": "conjure_celestial_move", "name": "Move Conjure Celestial Pillar", "type": "active"})
-	if str(active_character.concentrating_on.get("spell_id", "")) == "conjure_fey":
+	if str(active_character.concentrating_on.get("spell_id", "")) == "conjure_fey" and not SharedZones.concentration_is_shared(active_character):
 		var fey_move_disabled := turn_budget != null and not turn_budget.can_spend("bonus_action")
 		feature_list.add_item("Teleport Conjure Fey Spirit (Bonus Action)" + (" [Unavailable]" if fey_move_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, fey_move_disabled)
@@ -2618,6 +2618,10 @@ func request_conjure_elemental_element() -> String:
 
 
 func request_conjure_fey_attack_target(targets: Array) -> String:
+	return await request_zone_strike_target(targets, "Conjure Fey")
+
+
+func request_zone_strike_target(targets: Array, spell_name: String) -> String:
 	var options: Array[String] = []
 	var labels: Dictionary = {}
 	for target in targets:
@@ -2630,7 +2634,7 @@ func request_conjure_fey_attack_target(targets: Array) -> String:
 		return ""
 	if GameManager.test_mode:
 		return options[0]
-	return await _request_popup_choice("Choose a creature for Conjure Fey's melee spell attack", options, labels)
+	return await _request_popup_choice("Choose a creature for %s's attack" % spell_name, options, labels)
 
 
 func request_identify_mode(seeded_mode: String = "") -> String:

@@ -58,6 +58,7 @@ Reactive stopping spells or abilities declare a `cancellation_rule` object:
   - `type: "check"`: Stopping caster rolls ability check against DC (e.g., 10 + spell level).
   - `type: "none"`: Automatic cancellation without a roll.
 - **Outcome**: A successful cancellation marks the target cast as interrupted (`interrupted = true`, `canceled = true`), settles the target cast payment per its declared interruption policy, and terminates resolution. Unrelated casts are untouched.
+- **`interrupted_slot: "refund"`**: the stopped caster keeps a spent spell slot (other payment kinds still commit), as 2024 Counterspell does. SRD Counterspell is now shared data with this rule and a CON save contest; a bare `counterspell` yes in older decision shapes still names that record.
 
 ---
 

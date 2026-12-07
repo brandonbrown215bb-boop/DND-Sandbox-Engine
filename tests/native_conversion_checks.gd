@@ -5,7 +5,7 @@ class_name NativeConversionChecks
 extends RefCounted
 
 const P := "NativeConversion: "
-const CONVERTED := ["disguise_self", "nystuls_magic_aura", "nondetection", "wind_wall", "grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "entangle", "darkness", "sleet_storm",
+const CONVERTED := ["conjure_fey", "disguise_self", "nystuls_magic_aura", "nondetection", "wind_wall", "grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "entangle", "darkness", "sleet_storm",
 	"chain_lightning", "fly", "freedom_of_movement", "heal", "spider_climb", "water_walk",
 	"blade_ward", "guidance", "jump", "longstrider", "see_invisibility", "shillelagh", "starry_wisp",
 	"detect_magic", "darkvision", "true_seeing", "mage_armor",
@@ -80,6 +80,7 @@ static func run(check: Callable) -> void:
 	_monk_sorcerer_copies(check)
 	_counterspell_copy(check)
 	_aura_mask_copies(check)
+	await _fey_copy(check)
 
 
 ## Champion features renamed onto another class still work from their effects.
@@ -170,6 +171,45 @@ static func _aura_mask_copies(check: Callable) -> void:
 	var aura := DetectionRules.detect_magic_aura(caster, friend, Vector2i.ZERO, Vector2i(1, 0), grid)
 	check.call(masked == [true, true] and CombatAction.has_condition(caster, "disguised") and CombatAction.has_condition(friend, "aura_masked") and not bool(aura.get("detected", true)), P + "renamed Disguise Self and Magic Aura apply, and the masked aura reads as nonmagical")
 	grid.free()
+
+
+## A renamed Conjure Fey takes up its space, strikes a creature beside it when it
+## appears and after it teleports, and the Frightened ends at the caster's next turn.
+static func _fey_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("conjure_fey").duplicate(true)
+	spell["id"] = "renamed_glimmer"
+	DataLoader.spells[spell.id] = spell
+	var caster := _wizard("Glimmer Caster")
+	var hit_on_appear := false
+	var frightened := false
+	var blocked := false
+	var hit_after_move := false
+	var cleared := false
+	for attempt in 6:
+		var foe := {"id": "glimmer_foe", "name": "Ogre", "hex_position": Vector2i(1, 0), "current_hp": 500, "max_hp": 500, "armor_class": -100, "is_alive": true, "conditions": {}, "condition_sources": {}}
+		var far_foe := {"id": "glimmer_far", "name": "Orc", "hex_position": Vector2i(5, 0), "current_hp": 500, "max_hp": 500, "armor_class": -100, "is_alive": true, "conditions": {}, "condition_sources": {}}
+		var grid := SharedZonesUnificationChecks._make_grid()
+		var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-6, 0)}]
+		var monsters: Array[Dictionary] = [foe, far_foe]
+		var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+		zones.collect_attack_decision = func(_a): return {}
+		zones.collect_shield_decision = func(_a, _b, _c): return {}
+		var source := await _placed_cast(spell, caster, players, zones, Vector2i(0, 0), 6)
+		var zone: Dictionary = zones.active_spell_zones.get(source, {})
+		if int(foe.current_hp) < 500 and int(far_foe.current_hp) == 500:
+			hit_on_appear = true
+			frightened = CombatAction.has_condition(foe, "frightened")
+			blocked = zones.occupied_by_creature_or_space(Vector2i(0, 0)) and not zones.occupied_by_creature_or_space(Vector2i(0, 2))
+			CombatAction.active_turn_serial += 1
+			var before := int(far_foe.current_hp)
+			await SharedZones.move(zones, zone, Vector2i(4, 0), Vector2i(-6, 0))
+			hit_after_move = zone.get("center") == Vector2i(4, 0) and int(far_foe.current_hp) < before
+			SharedZones.expire_strike_conditions(zones, caster)
+			cleared = not CombatAction.has_condition(foe, "frightened")
+		SharedZonesUnificationChecks.teardown(zones, grid)
+		if hit_on_appear and hit_after_move: break
+	check.call(hit_on_appear and frightened and blocked and hit_after_move and cleared, P + "renamed Conjure Fey occupies its space, strikes on appearing and after teleporting, and the fright ends on the caster's turn")
+	DataLoader.spells.erase(spell.id)
 
 
 static func _wizard(name: String) -> Character:

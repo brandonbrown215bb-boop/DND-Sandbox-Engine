@@ -1188,23 +1188,45 @@
       "V",
       "S"
     ],
-    "target": "single",
-    "attack_type": "melee_spell",
-    "damage": "3d12",
-    "damage_type": "psychic",
-    "frightened_on_hit": true,
-    "summon_size": "Medium",
-    "summon_intangible": false,
-    "upcast": {
-      "starting_level": 6,
-      "damage_per_level": "1d12"
-    },
+    "target": "area",
+    "attack_type": "none",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "classes": [
       "druid"
     ],
-    "requires_unoccupied_space": "fey"
+    "requires_unoccupied_space": "standard",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "square",
+        "size_feet": 5
+      }
+    ],
+    "zone": {
+      "occupies_space": true,
+      "move": {
+        "action_cost": "bonus_action",
+        "distance": 6
+      },
+      "strike": {
+        "on": [
+          "appear",
+          "moved"
+        ],
+        "attack": "melee_spell",
+        "reach": 1,
+        "damage": "3d12",
+        "damage_type": "psychic",
+        "adds_ability_mod": true,
+        "upcast": {
+          "starting_level": 6,
+          "damage_per_level": "1d12"
+        },
+        "condition": "frightened"
+      }
+    }
   },
   {
     "id": "conjure_minor_elementals",

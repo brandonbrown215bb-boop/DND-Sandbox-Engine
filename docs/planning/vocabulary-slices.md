@@ -4955,7 +4955,18 @@ saves keep their native code paths.
   Conjure Celestial heals allies and sears enemies rather than asking per
   creature; Plant Growth can't exclude cells; Aura of Life treats undead and
   constructs as living.
-- Still on the allowlist: Shield and Counterspell (reaction pipeline), Conjure
-  Elemental and Conjure Fey (summon-specific attacks and restraint), Find Steed
-  and Animate Objects (summoned creatures), and Animate Dead (out-of-combat
-  remains flow). Monk, sorcerer and champion feature-name branches remain.
+- Later the same day: Conjure Elemental and Conjure Fey (zone `strike`,
+  `occupies_space`), Counterspell (`cancellation_rule.interrupted_slot`),
+  Nondetection, Wind Wall, Disguise Self and Nystul's Magic Aura (conditions
+  read by `DetectionRules`) moved to shared data with renamed-copy checks.
+  Champion, Monk and Sorcerer feature checks now read feature effects
+  (`death_save_revive_minimum`, `extra_fighting_style`, `bloodied_turn_regain`,
+  `move_after_crit`, `skill_check_advantage`, the monk/sorcerer effect types and
+  `unarmed_attack.requires_martial_arts`); `NativeConversionChecks` runs renamed
+  Champion/Monk/Sorcerer features.
+- Still on the allowlist: Find Steed and Animate Objects (summoned creatures
+  with saved state), and Animate Dead (out-of-combat remains flow). Disguise
+  Self has no appearance effect; Nystul's Magic Aura only masks (no false aura
+  or creature-type choice). Locate Object, Locate Animals or Plants, Rope Trick,
+  Tenser's Floating Disk, Phantom Steed, Illusory Script, Glyph of Warding and
+  Magic Circle need world systems that don't exist yet.

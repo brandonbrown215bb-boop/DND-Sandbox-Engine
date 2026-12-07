@@ -11,7 +11,7 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels", "movement_cost_multiplier", "outlasts_spell", "caster_bonus_disengage", "attack_rider", "caster_near",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels", "movement_cost_multiplier", "outlasts_spell", "caster_bonus_disengage", "attack_rider", "caster_near", "occupies_space", "strike",
 ]
 const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side", "heal", "at_zero_hp", "affects", "heal_adds_ability_mod", "unless_zone_holds", "only_if_held", "releases_on_save"]
 ## until_zone_ends: kept wherever the creature goes, removed when the zone ends.
@@ -210,6 +210,19 @@ static func zone_error(spell: Dictionary) -> String:
 		if not ar is Dictionary or ar.keys().any(func(k): return str(k) not in ["damage", "upcast"]) or not SharedSpell._dice_formula(str(ar.get("damage", ""))): return "zone attack_rider needs a damage die (and an optional upcast)."
 		if ar.has("upcast") and (not ar.upcast is Dictionary or not SharedSpell._dice_formula(str(ar.upcast.get("damage_per_level", "")))): return "zone attack_rider upcast needs a damage_per_level die."
 		if not spell.get("damage_type_choices") is Array: return "zone attack_rider needs damage_type_choices on the spell."
+	if z.has("occupies_space") and not z.occupies_space is bool: return "zone occupies_space must be a boolean."
+	if z.has("strike"):
+		# A spirit in the zone makes one spell attack against a creature the caster picks within
+		# `reach` hexes of its center, when it appears and/or after it moves; a hit adds `condition`
+		# until the start of the caster's next turn.
+		var st: Variant = z.strike
+		if not st is Dictionary or st.keys().any(func(k): return str(k) not in ["on", "attack", "reach", "damage", "damage_type", "adds_ability_mod", "upcast", "condition"]): return "zone strike accepts only on, attack, reach, damage, damage_type, adds_ability_mod, upcast and condition."
+		if not st.get("on") is Array or st.on.is_empty() or st.on.any(func(e): return str(e) not in ["appear", "moved"]): return "zone strike on lists appear and/or moved."
+		if str(st.get("attack", "")) not in ["melee_spell", "ranged_spell"] or not SharedSpell._integer(st.get("reach"), 1, 24): return "zone strike needs a melee_spell or ranged_spell attack and a reach of 1..24 hexes."
+		if not SharedSpell._dice_formula(str(st.get("damage", ""))) or str(st.get("damage_type", "")) not in DataLoader.VALID_DAMAGE_TYPES: return "zone strike needs a damage die and a damage_type."
+		if st.has("adds_ability_mod") and not st.adds_ability_mod is bool: return "zone strike adds_ability_mod must be a boolean."
+		if st.has("upcast") and (not st.upcast is Dictionary or not SharedSpell._dice_formula(str(st.upcast.get("damage_per_level", "")))): return "zone strike upcast needs a damage_per_level die."
+		if st.has("condition") and str(st.condition) not in SharedSpell.CONDITIONS: return "zone strike condition is unsupported."
 	if z.has("movement_cost_multiplier") and not SharedSpell._integer(z.movement_cost_multiplier, 2, 8): return "zone movement_cost_multiplier must be 2..8 (each foot costs that many)."
 	if z.has("repels"):
 		# Holds affected creatures back: they can't cross its edge (nor melee across it).
@@ -412,6 +425,9 @@ static func create(cast: SpellCastContext) -> String:
 			var occupant = zones._spell_target_at_hex(coord)
 			if occupant != null: await _trigger_zone(zones, zone, occupant, coord, "appear")
 		refresh_inside(zones)
+	if "appear" in z.get("strike", {}).get("on", []):
+		zone["spellcasting_ability"] = SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability())
+		await strike(zones, zone, str(cast.spell.get("_test_strike_target_id", "")))
 	zones.refresh_grid.call()
 	if zones.highlight_reachable.is_valid():
 		zones.highlight_reachable.call()
@@ -547,6 +563,9 @@ static func _zone_area_condition(z: Dictionary) -> String:
 
 ## Cleanup when the zone ends: its granted conditions end with it.
 static func on_removed(zones: CombatSpellZones, zone: Dictionary) -> void:
+	var strike_condition := str(rule(DataLoader.get_spell(str(zone.get("spell_id", "")))).get("strike", {}).get("condition", ""))
+	if not strike_condition.is_empty():
+		for target in zone.get("frightened_targets", []): CombatAction.remove_condition_source(target, str(zone.source_id), [strike_condition])
 	var z := rule(DataLoader.get_spell(str(zone.get("spell_id", ""))))
 	var conditions: Array = z.get("conditions_inside", []).duplicate()
 	var area_cond := _zone_area_condition(z)
@@ -683,6 +702,50 @@ static func _trigger_zone(zones: CombatSpellZones, zone: Dictionary, target, coo
 
 ## Shared `drift` zones the caster owns move directly away from it at the start
 ## of its turn; a creature whose space the zone moves into triggers `enter`.
+## True when a shared zone that occupies its space sits at `coord`.
+static func space_taken(zones: CombatSpellZones, coord: Vector2i) -> bool:
+	for zone in zones.active_spell_zones.values():
+		if bool(zone.get("shared_zone", false)) and zone.get("center") == coord and bool(rule(DataLoader.get_spell(str(zone.spell_id))).get("occupies_space", false)): return true
+	return false
+
+
+## The zone's spirit attacks one creature the caster picks within its reach.
+static func strike(zones: CombatSpellZones, zone: Dictionary, chosen_id: String = "") -> Dictionary:
+	var spell := DataLoader.get_spell(str(zone.spell_id))
+	var st: Dictionary = rule(spell).get("strike", {})
+	var caster := zones._spell_zone_caster(zone)
+	if st.is_empty() or caster == null: return {}
+	var targets := zones._spell_targets_within(zone.center, int(st.reach)).filter(func(t): return str(t.id) != caster.character_id)
+	if targets.is_empty(): return {}
+	var target_id := chosen_id if targets.any(func(t): return str(t.id) == chosen_id) else str(targets[0].id)
+	if targets.size() > 1 and target_id != chosen_id:
+		target_id = await zones.hud.request_zone_strike_target(targets, str(spell.get("name", "The spirit")))
+	var target = zones._spell_zone_target_by_id(target_id)
+	if target == null: return {}
+	var attack := spell.duplicate(true)
+	for key in ["execution", "zone", "effects", "area_radius", "requires_unoccupied_space", "area_height_feet"]: attack.erase(key)
+	attack["target"] = "single"
+	attack["attack_type"] = str(st.attack)
+	attack["damage"] = str(st.damage)
+	attack["damage_type"] = str(st.damage_type)
+	if st.has("upcast"): attack["upcast"] = st.upcast
+	attack["_skip_counterspell"] = true
+	attack["_spellcasting_ability"] = str(zone.get("spellcasting_ability", caster.get_spellcasting_ability()))
+	if bool(st.get("adds_ability_mod", false)):
+		attack["_spell_damage_bonus_override"] = caster.ability_scores.get_ability_modifier(attack["_spellcasting_ability"])
+	return await SpellZoneConjurations._resolve_conjure_fey_attack(zones, zone, target, attack, str(st.get("condition", "")))
+
+
+## Conditions a zone strike added end at the start of the caster's next turn.
+static func expire_strike_conditions(zones: CombatSpellZones, caster: Character) -> void:
+	for zone in zones.active_spell_zones.values():
+		if not bool(zone.get("shared_zone", false)) or str(zone.get("caster_id", "")) != caster.character_id: continue
+		var condition := str(rule(DataLoader.get_spell(str(zone.spell_id))).get("strike", {}).get("condition", ""))
+		for target in zone.get("frightened_targets", []):
+			if not condition.is_empty(): CombatAction.remove_condition_source(target, str(zone.source_id), [condition])
+		zone["frightened_targets"] = []
+
+
 static func drift_for_caster(zones: CombatSpellZones, caster: Character, caster_hex: Vector2i) -> void:
 	for zone in zones.active_spell_zones.values().duplicate():
 		if not bool(zone.get("shared_zone", false)) or str(zone.get("caster_id", "")) != caster.character_id: continue
@@ -919,6 +982,7 @@ static func move(zones: CombatSpellZones, zone: Dictionary, destination: Vector2
 	else:
 		var center: Vector2i = zone.center
 		if HexUtils.get_distance(center, destination) > int(m.distance): return ""
+		if bool(rule(spell).get("occupies_space", false)) and zones.occupied_by_creature_or_space(destination): return ""
 		var stop := destination
 		if bool(m.get("ram", false)):
 			for cell in HexUtils.hex_line(center, destination):
@@ -945,6 +1009,7 @@ static func move(zones: CombatSpellZones, zone: Dictionary, destination: Vector2
 	_apply_area_flags(zones, zone)
 	if bool(rule(spell).get("disperses_gas", false)): _disperse_gas(zones, zone)
 	refresh_inside(zones)
+	if "moved" in rule(spell).get("strike", {}).get("on", []): await strike(zones, zone)
 	zones.refresh_grid.call()
 	return "%s %s." % [str(spell.get("name", "The zone")), "changes direction" if bool(m.get("redirect", false)) else "moves"]
 

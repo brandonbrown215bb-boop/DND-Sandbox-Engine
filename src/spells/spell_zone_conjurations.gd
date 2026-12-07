@@ -403,31 +403,36 @@ static func _resolve_spirit_guardians_zone_save(zones: CombatSpellZones, target,
 	return result
 
 
-static func _resolve_conjure_fey_attack(zones: CombatSpellZones, zone: Dictionary, target) -> Dictionary:
+## A zone spirit's spell attack (shared strikes pass the attack and its condition;
+## legacy native Conjure Fey zones from older saves use the record).
+static func _resolve_conjure_fey_attack(zones: CombatSpellZones, zone: Dictionary, target, prepared: Dictionary = {}, condition: String = "frightened") -> Dictionary:
 	var caster := zones._spell_zone_caster(zone)
 	if caster == null or target == null or not zones.active_spell_zones.has(str(zone.get("source_id", ""))):
 		return {}
 	var target_hex := zones._spell_zone_target_hex(target)
 	var center: Vector2i = zone.get("center", Vector2i.ZERO)
-	if HexUtils.get_distance(center, target_hex) > 1:
+	var reach := int(SharedZones.rule(DataLoader.get_spell(str(zone.get("spell_id", "")))).get("strike", {}).get("reach", 1))
+	if HexUtils.get_distance(center, target_hex) > reach:
 		return {"success": false, "reason": "target_out_of_reach"}
-	var spell_data: Dictionary = DataLoader.get_spell("conjure_fey").duplicate(true)
-	spell_data["_spellcasting_ability"] = str(zone.get("spellcasting_ability", caster.get_spellcasting_ability()))
-	spell_data["_spell_damage_bonus_override"] = caster.ability_scores.get_ability_modifier(spell_data["_spellcasting_ability"])
+	var spell_data: Dictionary = prepared
+	if spell_data.is_empty():
+		spell_data = DataLoader.get_spell("conjure_fey").duplicate(true)
+		spell_data["_spellcasting_ability"] = str(zone.get("spellcasting_ability", caster.get_spellcasting_ability()))
+		spell_data["_spell_damage_bonus_override"] = caster.ability_scores.get_ability_modifier(spell_data["_spellcasting_ability"])
 	var decisions: Dictionary = await zones.collect_attack_decision.call(caster)
 	if target is Character:
 		decisions.merge(await zones.collect_shield_decision.call(target, spell_data, decisions), true)
 	var distance_feet := HexUtils.get_distance(center, target_hex) * 5
 	var result := CombatAction.resolve_spell(caster, target, spell_data, false, decisions, [], int(zone.get("slot_level", 6)), distance_feet)
-	if bool(result.get("hit", false)):
-		CombatAction.apply_condition(target, "frightened", 1000, str(zone.get("source_id", "")))
+	if bool(result.get("hit", false)) and not condition.is_empty():
+		CombatAction.apply_condition(target, condition, 1000, str(zone.get("source_id", "")))
 		var frightened_targets: Array = zone.get("frightened_targets", [])
-		if target not in frightened_targets and zones._has_spell_condition_source(target, str(zone.get("source_id", "")), "frightened"):
+		if target not in frightened_targets and zones._has_spell_condition_source(target, str(zone.get("source_id", "")), condition):
 			frightened_targets.append(target)
 		zone["frightened_targets"] = frightened_targets
 		var target_name: String = target.character_name if target is Character else str(target.get("name", "The creature"))
-		result["message"] = str(result.get("message", "Conjure Fey hits.")) + " %s is Frightened until the start of your next turn." % target_name
-	zones.hud.add_log(str(result.get("message", "The Conjure Fey attack resolves.")))
+		result["message"] = str(result.get("message", "The spirit hits.")) + " %s is %s until the start of your next turn." % [target_name, condition.capitalize()]
+	zones.hud.add_log(str(result.get("message", "The spirit's attack resolves.")))
 	var damage_taken := int(result.get("damage", 0))
 	if target is Character and damage_taken > 0:
 		await zones.check_concentration.call(target, damage_taken)

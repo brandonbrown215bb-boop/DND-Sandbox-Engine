@@ -364,16 +364,30 @@ func _attack_rider_applies_to_target(caster: Character, target) -> bool:
 
 
 func _conjure_fey_targets_within(center: Vector2i) -> Array[Dictionary]:
+	return _spell_targets_within(center, 1)
+
+
+## Living creatures within `reach` hexes of `center`, as {id, name}.
+func _spell_targets_within(center: Vector2i, reach: int) -> Array[Dictionary]:
 	var targets: Array[Dictionary] = []
 	for player in player_entities:
 		var character: Character = player.get("character")
-		if character == null or not character.is_alive or HexUtils.get_distance(player.get("hex_position", Vector2i.ZERO), center) > 1:
+		if character == null or not character.is_alive or HexUtils.get_distance(player.get("hex_position", Vector2i.ZERO), center) > reach:
 			continue
 		targets.append({"id": character.character_id, "name": character.character_name})
 	for monster in monster_entities:
-		if bool(monster.get("is_alive", false)) and HexUtils.get_distance(monster.get("hex_position", Vector2i.ZERO), center) <= 1:
+		if bool(monster.get("is_alive", false)) and HexUtils.get_distance(monster.get("hex_position", Vector2i.ZERO), center) <= reach:
 			targets.append({"id": str(monster.get("id", "")), "name": str(monster.get("name", "The creature"))})
 	return targets
+
+
+func _spell_zone_target_by_id(target_id: String):
+	return _conjure_fey_target_by_id(target_id)
+
+
+## A creature, or a shared zone that occupies its space, stands at `coord`.
+func occupied_by_creature_or_space(coord: Vector2i) -> bool:
+	return not hex_grid.has_tile(coord) or _has_creature_at(coord) or SharedZones.space_taken(self, coord)
 
 
 func _conjure_fey_target_by_id(target_id: String):
@@ -481,6 +495,7 @@ func _advance_cloudkill_zones_for_caster(caster: Character) -> void:
 		if player_entity.get("character") == caster:
 			caster_hex = player_entity.get("hex_position", Vector2i.ZERO)
 			break
+	SharedZones.expire_strike_conditions(self, caster)
 	await SharedZones.drift_for_caster(self, caster, caster_hex)
 	var current_turn := _current_spell_trigger_turn()
 	for source_value in active_spell_zones.keys().duplicate():
@@ -564,7 +579,7 @@ func _remove_spell_zone(source_id: String) -> void:
 	if str(zone.get("spell_id", "")) == "conjure_elemental":
 		for target in zone.get("restrained_targets", []):
 			CombatAction.remove_condition_source(target, source_id, ["restrained"])
-	if str(zone.get("spell_id", "")) == "conjure_fey":
+	if str(zone.get("spell_id", "")) == "conjure_fey" and not bool(zone.get("shared_zone", false)):
 		for target in zone.get("frightened_targets", []):
 			CombatAction.remove_condition_source(target, source_id, ["frightened"])
 	if str(zone.get("spell_id", "")) == "conjure_woodland_beings":
@@ -1033,9 +1048,9 @@ func _is_occupied_hex(active_character: Character, coord: Vector2i) -> bool:
 		if monster.get("hex_position", Vector2i.ZERO) == coord and monster.get("is_alive", false):
 			return true
 	for zone in active_spell_zones.values():
-		if str(zone.get("spell_id", "")) == "conjure_fey" and zone.get("center", Vector2i.ZERO) == coord:
+		if str(zone.get("spell_id", "")) == "conjure_fey" and not bool(zone.get("shared_zone", false)) and zone.get("center", Vector2i.ZERO) == coord:
 			return true
-	return false
+	return SharedZones.space_taken(self, coord)
 
 
 func _is_unoccupied_conjure_elemental_space(center: Vector2i) -> bool:

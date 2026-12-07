@@ -48,7 +48,8 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 		cast.successful = true
 	if not handled_by_shared_zone and spell_id == "darkness" and cast.successful:
 		SpellZoneTerrain._create_darkness_zone(cast.areas, cast.caster, cast.target_coord, bool(cast.spell.get("_metamagic_extended", false)))
-	if str(cast.spell.get("id", "")) == "conjure_fey" and not cast.interrupted:
+	# Legacy native Conjure Fey (a record without shared execution).
+	if str(cast.spell.get("id", "")) == "conjure_fey" and not SharedSpell.uses(cast.spell) and not cast.interrupted:
 		cast.successful = true
 		var fey_source_id := SpellZoneConjurations._create_conjure_fey_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.slot_level_used)
 		var fey_zone: Dictionary = cast.areas.active_spell_zones.get(fey_source_id, {})

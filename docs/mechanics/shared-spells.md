@@ -1139,6 +1139,12 @@ Concentration or `duration_seconds`:
   (type chosen from the spell's `damage_type_choices`) to the caster's hits on
   creatures inside; `caster_near: {within, condition}` gives the caster that
   condition while it stands within `within` hexes of the center.
+- Spirits: `occupies_space` makes the zone's center count as occupied (nothing
+  else can be placed or teleported there); `strike: {on, attack, reach, damage,
+  damage_type, adds_ability_mod, upcast, condition}` makes one spell attack
+  against a creature within `reach` hexes of the center (`on`: `appear` and/or
+  `moved`); a hit adds `condition` until the start of the caster's next turn.
+  The caster picks the target when more than one is in reach (Conjure Fey).
 - Markers used by zones: `life_warded` (necrotic Resistance and a protected Hit
   Point maximum), `pack_braced` (Strength-save Advantage), `shape_shift_locked`.
   A marker consequence `resist_<type>` grants Resistance to that damage type.

@@ -46,8 +46,9 @@ New work follows ADR-0018: behavior comes from data blocks (`room_effect`,
 `illusion`, `message_exchange`, invocation effects; see
 [shared spells](docs/mechanics/shared-spells.md)), never from a spell or
 feature ID, and each new block gets a check that a renamed copy still
-works. Older native paths (`AVAILABLE_SLICES`, monk/sorcerer/champion
-feature names) stay until their own replacement lands. Eldritch Smite is now a
+works. Champion, Monk and Sorcerer features now run from their effects; the
+allowlist (`AVAILABLE_SLICES`) is down to Find Steed, Animate Objects and Animate
+Dead, which stay until a saved-summon replacement lands. Eldritch Smite is now a
 `post_hit_rider` effect offered after a hit in live combat (it was never offered
 before), and the familiar spell is found by its `remote_link`, not its ID. The CXM-24 drag and CXM-48 Wild Resurgence
 menu fixes passed their live retests. CXM-41 still has Augury, forecasts and Suggestion

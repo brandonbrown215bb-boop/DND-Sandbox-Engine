@@ -3225,9 +3225,11 @@ func _test_conjure_elemental_spell() -> void:
 func _test_conjure_fey_spell() -> void:
 	var fey: Dictionary = DataLoader.get_spell("conjure_fey")
 	var caster: Character = _fresh_char("Conjure Fey Druid", "human", "druid", {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 16, "CHA": 10})
-	_assert(SpellSupport.is_available(fey) and fey.get("rules_source", "") == "SRD5.2.1" and int(fey.get("range", 0)) == 12 and fey.get("damage_type", "") == "psychic" and bool(fey.get("concentration", false)), "Conjure Fey is an available SRD concentration spell with a 60-foot range and Psychic melee spell attack")
-	_assert(int(fey.get("duration_seconds", 0)) == 600 and fey.get("summon_size", "") == "Medium" and bool(fey.get("frightened_on_hit", false)), "Conjure Fey summons a Medium spirit for up to 10 minutes and frightens a creature on a hit")
-	_assert(CombatAction.spell_damage_formula(caster, fey, 6) == "3d12" and CombatAction.spell_damage_formula(caster, fey, 8) == "3d12 + 2d12", "Conjure Fey deals 3d12 plus the caster's spellcasting modifier and gains 1d12 per slot above 6 under SRD 5.2.1")
+	var strike: Dictionary = SharedZones.rule(fey).get("strike", {})
+	_assert(SpellSupport.is_available(fey) and fey.get("rules_source", "") == "SRD5.2.1" and int(fey.get("range", 0)) == 12 and strike.get("damage_type", "") == "psychic" and strike.get("attack", "") == "melee_spell" and bool(fey.get("concentration", false)), "Conjure Fey is an available SRD concentration spell with a 60-foot range and Psychic melee spell attack")
+	_assert(int(fey.get("duration_seconds", 0)) == 600 and bool(SharedZones.rule(fey).get("occupies_space", false)) and strike.get("condition", "") == "frightened", "Conjure Fey summons a space-filling spirit for up to 10 minutes and frightens a creature on a hit")
+	var strike_spell := {"damage": strike.damage, "level": 6, "upcast": strike.upcast}
+	_assert(bool(strike.get("adds_ability_mod", false)) and CombatAction.spell_damage_formula(caster, strike_spell, 6) == "3d12" and CombatAction.spell_damage_formula(caster, strike_spell, 8) == "3d12 + 2d12", "Conjure Fey deals 3d12 plus the caster's spellcasting modifier and gains 1d12 per slot above 6 under SRD 5.2.1")
 	print("CONJURE_FEY_SUMMON_CHECKS_COMPLETE")
 
 
