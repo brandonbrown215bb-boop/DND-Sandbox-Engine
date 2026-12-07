@@ -5043,14 +5043,20 @@
     ],
     "target": "single",
     "attack_type": "none",
-    "save": "",
     "classes": [
       "cleric"
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "allows_downed_target": true,
-    "target_selection_mode": "any_in_range"
+    "target_selection_mode": "any_in_range",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "beacon_of_hope"
+      }
+    ]
   },
   {
     "id": "divine_favor",
@@ -5208,7 +5214,6 @@
     "material": "fur or a feather",
     "target": "single_ally",
     "attack_type": "none",
-    "save": "",
     "classes": [
       "bard",
       "cleric",
@@ -5224,9 +5229,20 @@
     },
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "choice_schema": {
-      "kind": "enhance_ability"
-    }
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition_options": [
+          "enhanced_str",
+          "enhanced_dex",
+          "enhanced_int",
+          "enhanced_wis",
+          "enhanced_cha"
+        ],
+        "choice_per_target": true
+      }
+    ]
   },
   {
     "id": "faerie_fire",

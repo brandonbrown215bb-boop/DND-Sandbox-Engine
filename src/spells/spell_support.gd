@@ -5,12 +5,12 @@ extends RefCounted
 const AVAILABLE_SLICES := [
 	"animate_dead",
 	"animate_objects",
-	"aid", "alter_self", "animal_messenger", "antilife_shell", "aura_of_life", "beacon_of_hope", "goodberry",
+	"aid", "alter_self", "animal_messenger", "antilife_shell", "aura_of_life", "goodberry",
 	"black_tentacles", "cloudkill", "command", "counterspell",
 	"conjure_animals", "conjure_celestial", "dancing_lights", "disintegrate",
 	"find_steed", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
 	
-	"enhance_ability", "light", 
+	"light", 
 	"mage_hand", "meteor_swarm", "wall_of_fire",
 	"misty_step", "moonbeam", "plant_growth",
 	"power_word_stun", "prestidigitation", "produce_flame", 

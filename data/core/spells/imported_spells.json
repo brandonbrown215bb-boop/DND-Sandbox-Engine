@@ -461,7 +461,6 @@
     "range": 6,
     "target": "single",
     "attack_type": "none",
-    "save": "",
     "classes": [
       "cleric"
     ],

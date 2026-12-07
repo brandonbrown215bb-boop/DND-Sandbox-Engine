@@ -45,14 +45,8 @@ static func grant_beacon_of_hope(target, cast: Dictionary) -> bool:
 	var source := str(cast.get("source_id", ""))
 	if source.is_empty():
 		return false
-	var record: Dictionary = cast.duplicate(true)
-	record["spell_id"] = "beacon_of_hope"
-	record["conditions"] = []
-	var all_records := SpellEffects.records(target)
-	all_records[source] = record
-	if target is Dictionary:
-		target["spell_effects"] = all_records
-	return true
+	SpellEffects.grant(target, cast, "beacon_of_hope")
+	return CombatAction.has_condition(target, "beacon_of_hope")
 
 
 static func grant_death_ward(target, cast: Dictionary) -> bool:
@@ -217,6 +211,8 @@ static func apply_turn_start(target) -> void:
 
 
 static func has_enhance_ability_advantage(target, ability: String) -> bool:
+	if CombatAction.has_condition(target, "enhanced_" + ability.to_lower()):
+		return true
 	for record in SpellEffects.records(target).values():
 		if str(record.get("spell_id", "")) == "enhance_ability" and str(record.get("ability", "")).to_upper() == ability.to_upper():
 			return true
@@ -233,7 +229,7 @@ static func magic_weapon_bonus(target, weapon_id: String) -> int:
 
 
 static func maximize_healing(target, rolled_amount: int, maximum_amount: int) -> int:
-	return maxi(rolled_amount, maximum_amount) if SpellEffects.has_spell(target, "beacon_of_hope") else rolled_amount
+	return maxi(rolled_amount, maximum_amount) if CombatAction.has_condition(target, "beacon_of_hope") else rolled_amount
 
 
 static func effective_ac(target, base_ac: int) -> int:

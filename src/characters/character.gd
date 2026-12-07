@@ -2199,7 +2199,7 @@ func make_saving_throw_result(ability: String, advantage: bool = false, disadvan
 
 func _has_saving_throw_advantage(ability: String) -> bool:
 	if CombatAction.save_has_advantage(self, ability): return true
-	if ability.to_upper() == "WIS" and SpellEffects.has_spell(self, "beacon_of_hope"):
+	if ability.to_upper() == "WIS" and has_condition("beacon_of_hope"):
 		return true
 	if ability.to_upper() == "STR" and bool(feature_uses.get("conjure_animals_strength_advantage", false)):
 		return true
@@ -3585,7 +3585,7 @@ func make_death_save(accepted_bardic_inspiration: bool = false, accepted_stroke_
 	var automatic_rule := ZeroHpAftermathRules.pending_death_save_rule(self)
 	if not automatic_rule.is_empty():
 		return ZeroHpAftermathRules.resolve_automatic_death_save(self, automatic_rule)
-	var has_death_save_advantage := has_feature("champion_survivor") or SpellEffects.has_spell(self, "beacon_of_hope")
+	var has_death_save_advantage := has_feature("champion_survivor") or has_condition("beacon_of_hope")
 	var d20_details := RollTokenRules.resolve_d20_test(self, "death_save", has_death_save_advantage, false, decisions)
 	var natural := int(d20_details.get("total", 1))
 	var bane_penalty := Dice.roll(4, self) if has_condition("baned") else 0

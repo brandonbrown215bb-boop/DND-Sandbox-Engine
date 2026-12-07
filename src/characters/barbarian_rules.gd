@@ -183,7 +183,7 @@ static func roll_monster_save_result(target: Dictionary, ability: String, source
 			"automatically_fails": true,
 			"roll_token_replaced": false,
 		}
-	var beacon_advantage := CombatAction.save_has_advantage(target, ability) or advantage or (SpellEffects.has_spell(target, "beacon_of_hope") and ability.to_upper() == "WIS")
+	var beacon_advantage := CombatAction.save_has_advantage(target, ability) or advantage or (CombatAction.has_condition(target, "beacon_of_hope") and ability.to_upper() == "WIS")
 	var staggered_disadvantage := disadvantage or consume_staggered_save(target) or CombatAction.save_has_disadvantage(target, ability)
 	var d20_details := RollTokenRules.resolve_d20_test(target, "monster_save", beacon_advantage, staggered_disadvantage, decisions)
 	var roll := int(d20_details.get("total", 1))

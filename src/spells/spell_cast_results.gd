@@ -404,14 +404,6 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 		cast.interrupted = true
 		return
 	cast.successful = true
-	if str(cast.spell.get("id", "")) == "enhance_ability":
-		var enhance_coord_key := "%d,%d" % [target_hex.x, target_hex.y]
-		var enhance_ability := str(cast.spell.get("_enhance_ability_choices", {}).get(enhance_coord_key, "STR"))
-		if SpellEffects.grant_enhance_ability(p_target, cast.spell.get("_effect_cast", {}), enhance_ability):
-			cast.hud.add_log("[color=cyan]%s gains Advantage on %s checks while %s concentrates.[/color]" % [p_target.character_name, enhance_ability, cast.caster.character_name])
-	if str(cast.spell.get("id", "")) == "beacon_of_hope":
-		SpellEffects.grant_beacon_of_hope(p_target, cast.spell.get("_effect_cast", {}))
-		cast.hud.add_log("[color=cyan]%s is strengthened by Beacon of Hope.[/color]" % p_target.character_name)
 	if str(cast.spell.get("id", "")) == "conjure_celestial":
 		cast.initial_targets[cast.areas._spell_zone_target_id(p_target)] = cast.areas._current_spell_trigger_turn()
 	
@@ -514,9 +506,6 @@ static func _resolve_monster_target(cast: SpellCastContext, m_target: Dictionary
 		cast.interrupted = true
 		return
 	cast.successful = true
-	if str(cast.spell.get("id", "")) == "beacon_of_hope":
-		SpellEffects.grant_beacon_of_hope(m_target, cast.spell.get("_effect_cast", {}))
-		cast.hud.add_log("[color=cyan]%s is strengthened by Beacon of Hope.[/color]" % str(m_target.get("name", "The creature")))
 	if str(cast.spell.get("id", "")) == "conjure_celestial":
 		cast.initial_targets[cast.areas._spell_zone_target_id(m_target)] = cast.areas._current_spell_trigger_turn()
 	if str(cast.spell.get("id", "")) == "animal_messenger" and not bool(res.get("saved", true)):

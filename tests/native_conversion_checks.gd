@@ -12,7 +12,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"heroism", "barkskin", "levitate",
 	"detect_evil_and_good", "detect_poison_and_disease", "protection_from_poison", "resistance",
 	"charm_monster", "animal_friendship",
-	"blight", "mass_cure_wounds", "protection_from_energy", "protection_from_evil_and_good"]
+	"blight", "mass_cure_wounds", "protection_from_energy", "protection_from_evil_and_good",
+	"beacon_of_hope", "enhance_ability"]
 
 
 static func run(check: Callable) -> void:
@@ -54,6 +55,13 @@ static func _protection_copies(check: Callable) -> void:
 	check.call(c.resist_damage(10, "fire") == 10 and CombatAction.protected_creature_types_for_target(c).is_empty(), P + "ending renamed Protection spells removes both protections")
 	DataLoader.spells.erase(energy.id)
 	DataLoader.spells.erase(evil.id)
+	# Renamed Enhance Ability: the per-target pick is the granted condition.
+	var enhance := DataLoader.get_spell("enhance_ability").duplicate(true)
+	enhance["id"] = "renamed_knack"
+	enhance["_chosen_conditions"] = {c.character_id: "enhanced_dex"}
+	var picked := SharedSpell.chosen_condition(enhance.effects[0], enhance, c)
+	SpellEffects.grant(c, SpellEffects.begin_cast(c, enhance), picked)
+	check.call(picked == "enhanced_dex" and SpellEffectBenefits.has_enhance_ability_advantage(c, "DEX") and not SpellEffectBenefits.has_enhance_ability_advantage(c, "STR"), P + "renamed Enhance Ability grants Advantage on the chosen ability only")
 
 
 ## Renamed movement spells grant the same benefits: no ID is consulted.

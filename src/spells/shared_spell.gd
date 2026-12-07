@@ -3,7 +3,7 @@
 class_name SharedSpell
 extends RefCounted
 
-const CONDITIONS := ["breathe_water", "blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "invisible", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "veiled", "comprehending", "tongues", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling", "guided", "empowered_weapons", "phantasm", "blade_ward", "guidance", "jumping", "see_invisibility", "shillelagh", "starry_wisp", "speed_increased", "darkvision", "truesight", "detect_magic", "mage_armor", "detect_evil_and_good", "detect_poison_and_disease", "protection_from_poison", "resistance_spell", "protection_from_energy", "protection_from_evil_and_good"]
+const CONDITIONS := ["breathe_water", "blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "invisible", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "veiled", "comprehending", "tongues", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling", "guided", "empowered_weapons", "phantasm", "blade_ward", "guidance", "jumping", "see_invisibility", "shillelagh", "starry_wisp", "speed_increased", "darkvision", "truesight", "detect_magic", "mage_armor", "detect_evil_and_good", "detect_poison_and_disease", "protection_from_poison", "resistance_spell", "protection_from_energy", "protection_from_evil_and_good", "beacon_of_hope", "enhanced_str", "enhanced_dex", "enhanced_int", "enhanced_wis", "enhanced_cha"]
 ## Conditions whose consumer reads an authored magnitude (hexes) from the source record.
 const AMOUNT_CONDITIONS := {"speed_reduced": [1, 12], "speed_increased": [1, 12]}
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
@@ -1319,7 +1319,7 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 					amount = int(rolled.get("final_total", 0))
 					if effect.has("reroll_policy"):
 						var reroll_result := {"details": rolled, "receipt": {"selected": [], "rerolls": [], "paid": false}}
-						if SpellEffects.has_spell(target, "beacon_of_hope"):
+						if CombatAction.has_condition(target, "beacon_of_hope"):
 							reroll_result["receipt"]["skipped_reason"] = "beacon_maximizes_healing"
 						else:
 							reroll_result = _apply_authored_healing_rerolls(caster, rolled, effect["reroll_policy"])

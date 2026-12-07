@@ -4554,7 +4554,7 @@ static func _batch_025_dice_checks(check: Callable) -> void:
 	var refused_payment: Dictionary = unpaid_receipt.get("payment", {})
 	check.call(unpaid_receipt.get("payment_refused", false) and str(unpaid_receipt.get("source_instance_id", "")) == "fixture:batch025_healing_reroll_source" and int(unpaid_receipt.get("cost_amount", 0)) == 1 and refused_payment.get("success", true) == false and unpaid_receipt.get("selected", []).is_empty() and unpaid_receipt.get("rerolls", []).is_empty() and int(unpaid_result.get("healing", -1)) == 1 and int(ResourcePoolRules.availability(caster, "fixture:batch025_healing_reroll_source").get("current", -1)) == 0, "Authored healing reroll records exact-source refusal and skips cleanly when its cost source is empty")
 	ResourcePoolRules.acquire(caster, heal_pool, "fixture:batch025_beacon_reroll_source")
-	var beacon_target := {"id": "fixture:batch025_beacon", "name": "Beacon target", "current_hp": 0, "max_hp": 20, "is_alive": true, "conditions": {}, "temp_hp": 0, "spell_effects": {"fixture:beacon": {"spell_id": "beacon_of_hope"}}}
+	var beacon_target := {"id": "fixture:batch025_beacon", "name": "Beacon target", "current_hp": 0, "max_hp": 20, "is_alive": true, "conditions": {"beacon_of_hope": 10}, "temp_hp": 0, "spell_effects": {"fixture:beacon": {"spell_id": "beacon_of_hope"}}}
 	var beacon_policy: Dictionary = healing_policy.duplicate(true)
 	beacon_policy.cost.source_instance_id = "fixture:batch025_beacon_reroll_source"
 	FighterChecks._seed_die(6, 2)
@@ -4620,6 +4620,7 @@ static func _batch_025_review_regressions(check: Callable) -> void:
 		check.call(SharedSpell.content_error(spell).is_empty() and (int(target.current_hp) == 11 if kind == "heal" else int(target.temp_hp) == 10), "Batch 025 %s formula result receives its declared multiplier" % kind)
 	spell.erase("steps")
 	target["spell_effects"] = {"fixture:beacon": {"spell_id": "beacon_of_hope"}}
+	target.get("conditions", {})["beacon_of_hope"] = 10
 	for numerator in [0, 2]:
 		spell["effects"] = [{"type": "heal", "value": "2d6", "dice_policy": {"remove": 1}, "result_multiplier": {"numerator": numerator}}]
 		target["current_hp"] = 1
