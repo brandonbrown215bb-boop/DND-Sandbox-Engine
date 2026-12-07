@@ -3191,7 +3191,7 @@ func _test_cloudkill_spell() -> void:
 	var area_selection := EventResolver.resolve_area_selection(area_effect)
 	var caster: Character = _fresh_char("Cloudkill Wizard", "human", "wizard", {"STR": 10, "DEX": 10, "CON": 10, "INT": 16, "WIS": 10, "CHA": 10})
 	_assert(SpellSupport.is_available(cloudkill) and cloudkill.get("rules_source", "") == "SRD5.2.1" and int(cloudkill.get("range", 0)) == 24 and cloudkill.get("save", "") == "CON" and cloudkill.get("damage_type", "") == "poison" and bool(cloudkill.get("half_on_save", false)), "Cloudkill is an available SRD concentration spell with a 120-foot range and Constitution Poison save")
-	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 4 and bool(cloudkill.get("area_heavily_obscured", false)), "Cloudkill records its 20-foot-radius Heavily Obscured Sphere")
+	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 4 and SharedZones.is_heavily_obscured(cloudkill), "Cloudkill records its 20-foot-radius Heavily Obscured Sphere")
 	_assert(int(cloudkill.get("duration_seconds", 0)) == 600 and CombatAction.spell_damage_formula(caster, cloudkill, 6) == "5d8 + 1d8", "Cloudkill lasts 10 minutes and upcasts by 1d8 per slot level above 5")
 	print("CLOUDKILL_AREA_CHECKS_COMPLETE")
 

@@ -807,7 +807,6 @@
     "save": "CON",
     "half_on_save": true,
     "area_radius": 4,
-    "area_heavily_obscured": true,
     "effects": [
       {
         "type": "area_selection",
@@ -820,7 +819,32 @@
       "damage_per_level": "1d8"
     },
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "zone": {
+      "obscured": "heavy",
+      "obscurement_kind": "fog",
+      "gas": true,
+      "drift": {
+        "distance": 2
+      },
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "end_turn"
+          ],
+          "save": "CON",
+          "damage": "5d8",
+          "damage_type": "poison",
+          "half_on_save": true,
+          "upcast": {
+            "starting_level": 5,
+            "damage_per_level": "1d8"
+          }
+        }
+      ]
+    }
   },
   {
     "id": "commune",

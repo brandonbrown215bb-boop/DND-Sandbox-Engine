@@ -471,11 +471,13 @@ func _advance_cloudkill_zones_for_caster(caster: Character) -> void:
 		if player_entity.get("character") == caster:
 			caster_hex = player_entity.get("hex_position", Vector2i.ZERO)
 			break
+	await SharedZones.drift_for_caster(self, caster, caster_hex)
 	var current_turn := _current_spell_trigger_turn()
 	for source_value in active_spell_zones.keys().duplicate():
 		var source_id := str(source_value)
 		var zone: Dictionary = active_spell_zones.get(source_id, {})
-		if str(zone.get("spell_id", "")) != "cloudkill" or str(zone.get("caster_id", "")) != caster.character_id:
+		# Legacy native Cloudkill zones from older saves.
+		if bool(zone.get("shared_zone", false)) or str(zone.get("spell_id", "")) != "cloudkill" or str(zone.get("caster_id", "")) != caster.character_id:
 			continue
 		if str(zone.get("last_move_turn", "")) == current_turn:
 			continue

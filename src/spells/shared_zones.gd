@@ -10,7 +10,7 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift",
 ]
 const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
@@ -181,6 +181,9 @@ static func zone_error(spell: Dictionary) -> String:
 		if trigger.has("near") and not SharedSpell._integer(trigger.near, 1, 12): return "zone trigger near must be 1..12 hexes."
 		if trigger.has("upcast") and (not trigger.has("damage") or not trigger.upcast is Dictionary or not SharedSpell._dice_formula(str(trigger.upcast.get("damage_per_level", "")))): return "zone trigger upcast needs damage and a damage_per_level die."
 		if not (trigger.has("damage") or trigger.has("condition") or trigger.has("push")): return "zone triggers need damage, a condition or a push."
+	if z.has("drift"):
+		# Moves `distance` hexes directly away from the caster at the start of each caster turn.
+		if not z.drift is Dictionary or z.drift.keys().any(func(k): return str(k) != "distance") or not SharedSpell._integer(z.drift.get("distance"), 1, 12): return "zone drift needs only a distance of 1..12 hexes."
 	if z.has("move"):
 		var m: Variant = z.move
 		if not m is Dictionary or m.keys().any(func(k): return str(k) not in ["action_cost", "distance", "ram", "same_turn", "redirect"]): return "zone move accepts only action_cost, distance, ram, same_turn and redirect."
@@ -498,30 +501,69 @@ static func trigger(zones: CombatSpellZones, target, coord: Vector2i, event: Str
 	var results: Array[Dictionary] = []
 	for zone in zones.active_spell_zones.values().duplicate():
 		if not bool(zone.get("shared_zone", false)): continue
-		var spell := DataLoader.get_spell(str(zone.spell_id))
-		var z := rule(spell)
-		if airborne and event == "enter" and bool(zone.get("airborne_exempt", z.get("airborne_exempt", false))):
-			continue
-		if bool(zone.get("exempt_allies", z.get("exempt_allies", false))) and _is_ally_of_caster(zones, zone, target):
-			continue
-		var target_id := zones._spell_zone_target_id(target)
-		if event == "end_turn":
-			var expiring: Array = zone.turn_end.get(target_id, [])
-			if not expiring.is_empty():
-				CombatAction.remove_condition_source(target, str(zone.source_id), expiring)
-				zone.turn_end.erase(target_id)
-		for index in z.get("triggers", []).size():
-			var t: Dictionary = z.triggers[index]
-			if event not in t.on: continue
-			var reach_ok: bool = HexUtils.get_distance(coord, zone.center) <= int(t.near) if t.has("near") else coord in zone.coords
-			if not reach_ok: continue
-			if event != "move":
-				# The first time per turn for each creature (entering and starting/ending share it).
-				var key := "%s:%d" % [target_id, index]
-				if str(zone.triggered.get(key, "")) == zones._current_spell_trigger_turn(): continue
-				zone.triggered[key] = zones._current_spell_trigger_turn()
-			results.append(await _resolve(zones, zone, spell, t, target))
+		results.append_array(await _trigger_zone(zones, zone, target, coord, event, airborne))
 	return results
+
+
+static func _trigger_zone(zones: CombatSpellZones, zone: Dictionary, target, coord: Vector2i, event: String, airborne: bool = false) -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	var spell := DataLoader.get_spell(str(zone.spell_id))
+	var z := rule(spell)
+	if airborne and event == "enter" and bool(zone.get("airborne_exempt", z.get("airborne_exempt", false))):
+		return results
+	if bool(zone.get("exempt_allies", z.get("exempt_allies", false))) and _is_ally_of_caster(zones, zone, target):
+		return results
+	var target_id := zones._spell_zone_target_id(target)
+	if event == "end_turn":
+		var expiring: Array = zone.turn_end.get(target_id, [])
+		if not expiring.is_empty():
+			CombatAction.remove_condition_source(target, str(zone.source_id), expiring)
+			zone.turn_end.erase(target_id)
+	for index in z.get("triggers", []).size():
+		var t: Dictionary = z.triggers[index]
+		if event not in t.on: continue
+		var reach_ok: bool = HexUtils.get_distance(coord, zone.center) <= int(t.near) if t.has("near") else coord in zone.coords
+		if not reach_ok: continue
+		if event != "move":
+			# The first time per turn for each creature (entering and starting/ending share it).
+			var key := "%s:%d" % [target_id, index]
+			if str(zone.triggered.get(key, "")) == zones._current_spell_trigger_turn(): continue
+			zone.triggered[key] = zones._current_spell_trigger_turn()
+		results.append(await _resolve(zones, zone, spell, t, target))
+	return results
+
+
+## Shared `drift` zones the caster owns move directly away from it at the start
+## of its turn; a creature whose space the zone moves into triggers `enter`.
+static func drift_for_caster(zones: CombatSpellZones, caster: Character, caster_hex: Vector2i) -> void:
+	for zone in zones.active_spell_zones.values().duplicate():
+		if not bool(zone.get("shared_zone", false)) or str(zone.get("caster_id", "")) != caster.character_id: continue
+		var spell := DataLoader.get_spell(str(zone.spell_id))
+		var drift: Dictionary = rule(spell).get("drift", {})
+		if drift.is_empty(): continue
+		var turn := zones._current_spell_trigger_turn()
+		if str(zone.get("last_move_turn", "")) == turn: continue
+		var center: Vector2i = zone.center
+		var destination := center
+		var best := HexUtils.get_distance(caster_hex, center)
+		for direction in HexUtils.DIRECTIONS:
+			var candidate: Vector2i = center + direction * int(drift.distance)
+			if HexUtils.get_distance(caster_hex, candidate) > best:
+				best = HexUtils.get_distance(caster_hex, candidate)
+				destination = candidate
+		var old_coords: Array = zone.coords.duplicate()
+		var shift: Vector2i = destination - center
+		zone["center"] = destination
+		zone["coords"] = zone.coords.map(func(c): return c + shift)
+		zone["last_move_turn"] = turn
+		_apply_area_flags(zones, zone)
+		zones.hud.add_log("[color=olive]%s drifts %d feet away from %s.[/color]" % [str(spell.get("name", "The zone")), int(drift.distance) * 5, caster.character_name])
+		for coord in zone.coords:
+			if coord in old_coords: continue
+			var occupant = zones._spell_target_at_hex(coord)
+			if occupant != null: await _trigger_zone(zones, zone, occupant, coord, "enter")
+		refresh_inside(zones)
+	zones.refresh_grid.call()
 
 
 static func _resolve(zones: CombatSpellZones, zone: Dictionary, spell: Dictionary, t: Dictionary, target) -> Dictionary:
