@@ -6,7 +6,7 @@ const AVAILABLE_SLICES := [
 	"animate_dead",
 	"animate_objects",
 	
-	"counterspell",
+	
 	
 	"find_steed", "conjure_fey", 
 	

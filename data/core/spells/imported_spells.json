@@ -1535,7 +1535,17 @@
       "S"
     ],
     "duration": "1 hour",
-    "concentration": false
+    "concentration": false,
+    "execution": "shared",
+    "duration_seconds": 3600,
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "disguised"
+      }
+    ]
   },
   {
     "id": "dispel_magic",
@@ -3806,7 +3816,17 @@
     ],
     "material": "a small square of silk",
     "duration": "24 hours",
-    "concentration": false
+    "concentration": false,
+    "execution": "shared",
+    "duration_seconds": 86400,
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "aura_masked"
+      }
+    ]
   },
   {
     "id": "pass_without_trace",

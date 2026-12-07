@@ -5,7 +5,7 @@ class_name NativeConversionChecks
 extends RefCounted
 
 const P := "NativeConversion: "
-const CONVERTED := ["nondetection", "wind_wall", "grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "entangle", "darkness", "sleet_storm",
+const CONVERTED := ["disguise_self", "nystuls_magic_aura", "nondetection", "wind_wall", "grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "entangle", "darkness", "sleet_storm",
 	"chain_lightning", "fly", "freedom_of_movement", "heal", "spider_climb", "water_walk",
 	"blade_ward", "guidance", "jump", "longstrider", "see_invisibility", "shillelagh", "starry_wisp",
 	"detect_magic", "darkvision", "true_seeing", "mage_armor",
@@ -33,7 +33,8 @@ const CONVERTED := ["nondetection", "wind_wall", "grease", "spike_growth", "clou
 	"conjure_minor_elementals",
 	"conjure_animals",
 	"conjure_celestial",
-	"conjure_elemental"]
+	"conjure_elemental",
+	"counterspell"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -77,6 +78,8 @@ static func run(check: Callable) -> void:
 	_hidden_copy(check)
 	_champion_copies(check)
 	_monk_sorcerer_copies(check)
+	_counterspell_copy(check)
+	_aura_mask_copies(check)
 
 
 ## Champion features renamed onto another class still work from their effects.
@@ -114,6 +117,71 @@ static func _monk_sorcerer_copies(check: Callable) -> void:
 				copy["id"] = "renamed_" + str(feature.id)
 				hero.features.append(copy)
 	check.call(before_type == "bludgeoning" and str(CombatAction.unarmed_attack_profile(hero).get("damage_type", "")) == "force" and not before_energy and CombatAction._damage_reduction_expands_all_types(hero) and hero.has_feature_effect("sorcery_points"), P + "renamed Empowered Strikes, Deflect Energy and Sorcery Points work from their effects")
+
+
+## A renamed Counterspell stops a cast whose caster fails the Constitution
+## save, and the stopped caster keeps the slot it spent.
+static func _counterspell_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("counterspell").duplicate(true)
+	spell["id"] = "renamed_spellbreak"
+	DataLoader.spells[spell.id] = spell
+	var stopper := _wizard("Break Wizard")
+	stopper.reaction_available = true
+	SpellPermissionChecks.grant_slot_permission(stopper, [spell.id])
+	var foe := _wizard("Foe Wizard")
+	foe.add_modifier("roll", "save:CON", -1000, 4)
+	foe.spell_slots["1"] = 0
+	var incoming := DataLoader.get_spell("magic_missile")
+	var cast := SpellResolutionContext.new()
+	cast.caster = foe
+	cast.target = stopper
+	cast.spell = incoming
+	cast.spell_definition_id = str(incoming.id)
+	cast.slot_level = 1
+	cast.incoming_slot_spent = true
+	cast.incoming_slot_key = "1"
+	cast.incoming_slot_pool_id = "ordinary"
+	cast.observers = [stopper]
+	var choices := SpellPermissionRules.payment_choices(stopper, spell.id)
+	cast.decisions = {"stopping_spell:%s" % stopper.character_name: spell, SpellPermissionRules.reaction_key(stopper, spell.id): choices[0] if not choices.is_empty() else {}}
+	CastInterruptionRules.reserve_cast_payment(cast, incoming)
+	var result := CastInterruptionRules.resolve_cancellation(cast)
+	check.call(bool(result.get("canceled", false)) and bool(result.get("incoming_spell_slot_refunded", false)) and int(foe.spell_slots["1"]) == 1 and not stopper.reaction_available, P + "renamed Counterspell stops a failed-save cast and refunds the stopped caster's slot")
+	DataLoader.spells.erase(spell.id)
+
+
+## Renamed Disguise Self and Nystul's Magic Aura apply their conditions; the
+## masked aura hides a magical target from Detect Magic.
+static func _aura_mask_copies(check: Callable) -> void:
+	var caster := _wizard("Mask Wizard")
+	var friend := _wizard("Mask Friend")
+	var grid := HexGrid.new()
+	grid.generate_procedural(6, 6)
+	var masked := []
+	for id in ["disguise_self", "nystuls_magic_aura"]:
+		var spell := DataLoader.get_spell(id).duplicate(true)
+		spell["id"] = "renamed_" + id
+		spell.erase("material")
+		DataLoader.spells[spell.id] = spell
+		var target: Character = caster if str(spell.get("target", "")) == "self" else friend
+		var result := CombatAction.resolve_spell(caster, target, spell, false, {}, [], int(spell.level), 1)
+		masked.append(bool(result.get("success", false)))
+		DataLoader.spells.erase(spell.id)
+	var aura := DetectionRules.detect_magic_aura(caster, friend, Vector2i.ZERO, Vector2i(1, 0), grid)
+	check.call(masked == [true, true] and CombatAction.has_condition(caster, "disguised") and CombatAction.has_condition(friend, "aura_masked") and not bool(aura.get("detected", true)), P + "renamed Disguise Self and Magic Aura apply, and the masked aura reads as nonmagical")
+	grid.free()
+
+
+static func _wizard(name: String) -> Character:
+	var scores := AbilityScores.new()
+	scores.from_dict({"STR": 10, "DEX": 14, "CON": 14, "INT": 16, "WIS": 12, "CHA": 10})
+	var caster := Character.new()
+	caster.initialize(name, "human", "wizard", scores)
+	caster.character_id = name.to_lower().replace(" ", "_")
+	caster.max_hp = 30
+	caster.current_hp = 30
+	caster.spell_slots = {"1": 4, "2": 3, "3": 2}
+	return caster
 
 
 static func _all_feature_dicts(value) -> Array:

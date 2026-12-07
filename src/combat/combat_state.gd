@@ -3437,10 +3437,8 @@ func _collect_counterspell_decisions(caster: Character, spell_data: Dictionary =
 	if not components.any(func(component): return str(component) in ["V", "S", "M"]):
 		return {"decisions":decisions,"observers":observers}
 	var stopping_spells: Array[Dictionary] = []
-	var native := DataLoader.get_spell("counterspell")
-	if SpellSupport.is_available(native): stopping_spells.append(native)
 	for candidate in DataLoader.get_all_spells():
-		if candidate.get("id", "") != "counterspell" and candidate.get("casting_time", "") == "reaction" and candidate.has("cancellation_rule") and SpellSupport.is_available(candidate):
+		if candidate.get("casting_time", "") == "reaction" and candidate.has("cancellation_rule") and SpellSupport.is_available(candidate):
 			stopping_spells.append(candidate)
 	var incoming := SpellResolutionContext.new()
 	incoming.caster = caster

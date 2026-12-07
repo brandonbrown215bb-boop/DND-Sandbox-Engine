@@ -1894,7 +1894,7 @@ func _test_spellcasting() -> void:
 	var mid_spell_ids := ["misty_step", "scorching_ray", "fireball", "counterspell"]
 	for spell_id in mid_spell_ids:
 		var mid_spell: Dictionary = DataLoader.get_spell(spell_id)
-		var mid_resolution_payload: bool = not mid_spell.get("effects", []).is_empty() or mid_spell.has("damage") or SpellProjectileResolver.is_projectile(mid_spell) or mid_spell.has("save") or str(mid_spell.get("attack_type", "none")) != "none"
+		var mid_resolution_payload: bool = not mid_spell.get("effects", []).is_empty() or mid_spell.has("cancellation_rule") or mid_spell.has("damage") or SpellProjectileResolver.is_projectile(mid_spell) or mid_spell.has("save") or str(mid_spell.get("attack_type", "none")) != "none"
 		_assert(not mid_spell.is_empty(), "%s is present in the curated level-2/3 spell cohort" % spell_id)
 		_assert(int(mid_spell.get("level", -1)) in [2, 3], "%s remains a level-2/3 spell" % spell_id)
 		_assert(str(mid_spell.get("casting_time", "")) in DataLoader.VALID_SPELL_CASTING_TIMES and int(mid_spell.get("range", -1)) >= 0, "%s has a valid casting time and range" % spell_id)

@@ -31,14 +31,14 @@ static func barrier_blocks_detection(origin: Vector2i, target_hex: Vector2i, hex
 
 static func is_nondetected(target) -> bool:
 	if target == null: return false
-	if SpellEffects.has_spell(target, "nondetection") or CombatAction.has_condition(target, "nondetected"):
+	if CombatAction.has_condition(target, "nondetected"):
 		return true
 	return target is Dictionary and bool(target.get("nondetected", false))
 
 static func nystul_mask_type(target) -> String:
 	if target == null: return ""
 	for record in SpellEffects.records(target).values():
-		if record is Dictionary and str(record.get("spell_id", "")) == "nystuls_magic_aura" and not str(record.get("mask_creature_type", "")).is_empty():
+		if record is Dictionary and not str(record.get("mask_creature_type", "")).is_empty():
 			return str(record.mask_creature_type).to_lower()
 	if target is Dictionary and not str(target.get("nystuls_mask_type", "")).is_empty():
 		return str(target.nystuls_mask_type).to_lower()
@@ -54,7 +54,7 @@ static func effective_creature_type(target) -> String:
 static func nystul_false_aura(target) -> Dictionary:
 	if target == null: return {}
 	for record in SpellEffects.records(target).values():
-		if record is Dictionary and str(record.get("spell_id", "")) == "nystuls_magic_aura" and record.get("false_aura") is Dictionary:
+		if record is Dictionary and record.get("false_aura") is Dictionary:
 			return record.false_aura
 	if target is Dictionary and target.get("false_aura") is Dictionary:
 		return target.false_aura
@@ -64,6 +64,9 @@ static func detect_magic_aura(observer, target, observer_hex: Vector2i, target_h
 	if target == null or not same_plane(observer, target) or HexUtils.get_distance(observer_hex, target_hex) > range_hexes:
 		return {"detected": false}
 	if barrier_blocks_detection(observer_hex, target_hex, hex_grid) or is_nondetected(target):
+		return {"detected": false}
+	# aura_masked (granted by a masking spell): the target reads as nonmagical.
+	if CombatAction.has_condition(target, "aura_masked"):
 		return {"detected": false}
 	var fake := nystul_false_aura(target)
 	if not fake.is_empty():

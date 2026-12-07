@@ -41,8 +41,10 @@ static func cancellation_rule_error(rule: Variant) -> String:
 	if not rule is Dictionary or rule.is_empty():
 		return "Cancellation rule must be a nonempty object."
 	for key in rule:
-		if key not in ["target_scope", "min_spell_level", "max_spell_level", "spell_levels", "schools", "sources", "spell_ids", "contest", "stopping_cost_policy"]:
+		if key not in ["target_scope", "min_spell_level", "max_spell_level", "spell_levels", "schools", "sources", "spell_ids", "contest", "stopping_cost_policy", "interrupted_slot"]:
 			return "Cancellation rule contains unsupported field '%s'." % str(key)
+	if rule.has("interrupted_slot") and str(rule["interrupted_slot"]) != "refund":
+		return "cancellation_rule interrupted_slot must be 'refund'."
 	if rule.has("target_scope") and str(rule["target_scope"]) != "whole_cast":
 		return "cancellation_rule target_scope must be 'whole_cast'."
 	var min_lvl := int(rule.get("min_spell_level", 0))
@@ -379,11 +381,12 @@ static func resolve_cancellation(cast: SpellResolutionContext) -> Dictionary:
 			var id := str(custom_val.get("id", "")) if custom_val is Dictionary else str(custom_val)
 			stopping_spell = DataLoader.get_spell(id)
 		elif bool(cast.decisions.get(decision_key, cast.decisions.get("counterspell", false))):
+			# Older decision shape: a bare yes names the SRD Counterspell record.
 			stopping_spell = DataLoader.get_spell("counterspell")
 		if not SpellSupport.is_available(stopping_spell): continue
 		var spell_components: Array = cast.spell.get("components", [])
 		if not spell_components.any(func(component): return str(component) in ["V", "S", "M"]): continue
-		if stopping_spell.is_empty() or (not stopping_spell.has("cancellation_rule") and stopping_spell.get("id", "") != "counterspell") or stopping_spell.get("casting_time", "") != "reaction":
+		if stopping_spell.is_empty() or not stopping_spell.has("cancellation_rule") or stopping_spell.get("casting_time", "") != "reaction":
 			continue
 		var cancellation_rule: Dictionary = stopping_spell.get("cancellation_rule", {})
 		if not cancellation_rule.is_empty():
@@ -433,7 +436,8 @@ static func resolve_cancellation(cast: SpellResolutionContext) -> Dictionary:
 			cast.decisions["canceled"] = true
 			var original_kind := str(cast.decisions.get("cast_payment_receipt", {}).get("kind", ""))
 			var target_settlement: Dictionary
-			if stopping_spell.get("id", "") != "counterspell":
+			# interrupted_slot "refund": the stopped caster keeps a spent slot (other payments commit).
+			if str(cancellation_rule.get("interrupted_slot", "")) != "refund":
 				target_settlement = settle_cast_outcome(cast, "interrupted")
 			elif original_kind != "slot":
 				target_settlement = commit_cast_payment(cast)

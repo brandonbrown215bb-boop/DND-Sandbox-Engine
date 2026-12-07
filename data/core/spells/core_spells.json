@@ -386,12 +386,6 @@
     },
     "range": 12,
     "target": "single",
-    "effects": [
-      {
-        "type": "counterspell_save"
-      }
-    ],
-    "save": "CON",
     "components": [
       "S"
     ],
@@ -402,7 +396,17 @@
       "sorcerer",
       "warlock",
       "wizard"
-    ]
+    ],
+    "execution": "shared",
+    "cancellation_rule": {
+      "target_scope": "whole_cast",
+      "contest": {
+        "type": "save",
+        "ability": "CON",
+        "dc_from": "stopping_caster"
+      },
+      "interrupted_slot": "refund"
+    }
   },
   {
     "id": "bless",
