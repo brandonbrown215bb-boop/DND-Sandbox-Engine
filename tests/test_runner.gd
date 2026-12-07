@@ -162,6 +162,8 @@ func _ready() -> void:
 	_run_group("spells", func(): ConversionBatch006Checks.run(_assert)) # shared zones
 	_run_group("spells", func(): ConversionBatch007Checks.run(_assert)) # Haste, Slow
 	_run_group("spells", func(): ConversionBatch008Checks.run(_assert)) # Hideous Laughter, Hellish Rebuke, smites, Mirror Image
+	_run_group("spells", func(): PhantasmalForceChecks.run(_assert))
+	_run_group("world", func(): CampShelterChecks.run(_assert))
 	_run_group("spells", func(): ConversionBatch009Checks.run(_assert)) # Feather Fall, Enlarge/Reduce, Fear, Blink, Gaseous Form
 	_run_group("spells", _test_moonbeam_spell)
 	_run_group("spells", _test_plant_growth_spell)

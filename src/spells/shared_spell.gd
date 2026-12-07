@@ -3,7 +3,7 @@
 class_name SharedSpell
 extends RefCounted
 
-const CONDITIONS := ["breathe_water", "blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "invisible", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "veiled", "comprehending", "tongues", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling", "guided", "empowered_weapons"]
+const CONDITIONS := ["breathe_water", "blinded", "deafened", "frightened", "poisoned", "prone", "restrained", "stunned", "paralyzed", "incapacitated", "invisible", "blessed", "baned", "shield_of_faith", "speed_reduced", "healing_prevented", "opportunity_attack_blocked", "next_attack_disadvantage", "invisibility_suppressed", "charmed", "blurred", "outlined", "unconscious", "speed_zero", "enfeebled", "enthralled", "veiled", "comprehending", "tongues", "calmed", "calmed_indifferent", "cursed_str", "cursed_dex", "cursed_con", "cursed_int", "cursed_wis", "cursed_cha", "cursed_attack_source", "cursed_dodge", "cursed_necrotic", "hunters_mark", "location_known", "hexed_str", "hexed_dex", "hexed_con", "hexed_int", "hexed_wis", "hexed_cha", "fleet_footed", "breath_weapon", "nauseated", "hasted", "slowed", "ignited", "mirror_images", "enlarge", "reduce", "fleeing", "gaseous", "blinking", "ethereal", "feather_falling", "guided", "empowered_weapons", "phantasm"]
 ## Conditions whose consumer reads an authored magnitude (hexes) from the source record.
 const AMOUNT_CONDITIONS := {"speed_reduced": [1, 12]}
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
@@ -309,7 +309,7 @@ static func _validate_single_effect(effect: Variant) -> String:
 		if kind == "grant_condition" and effect.has("escape_check"):
 			allowed.append("escape_check")
 			var esc: Variant = effect["escape_check"]
-			if not esc is Dictionary or esc.keys().any(func(k): return str(k) not in ["ability", "skill"]) or str(esc.get("ability", "")) not in ["STR", "DEX"] or not esc.get("skill", "") is String: return "escape_check needs ability STR/DEX and a skill."
+			if not esc is Dictionary or esc.keys().any(func(k): return str(k) not in ["ability", "skill"]) or str(esc.get("ability", "")) not in ["STR", "DEX", "INT"] or not esc.get("skill", "") is String: return "escape_check needs ability STR/DEX/INT and a skill."
 		if kind == "grant_condition" and effect.has("drops_held_items"):
 			allowed.append("drops_held_items")
 			if not effect["drops_held_items"] is bool: return "drops_held_items must be a boolean."

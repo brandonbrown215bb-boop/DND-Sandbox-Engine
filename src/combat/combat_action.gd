@@ -135,6 +135,8 @@ const MARKER_RULES := {
 	"enfeebled": {"str_d20_disadvantage": true, "damage_roll_penalty_d8": true},
 	"ray_of_enfeeblement": {"str_d20_disadvantage": true, "damage_roll_penalty_d8": true},
 	"enthralled": {"perception_penalty_10": true},
+	# Phantasmal Force: a label only; its damage and Study check live on the spell record.
+	"phantasm": {},
 	# Pass without Trace: a flat bonus per skill (see marker_skill_bonus).
 	"veiled": {"skill_check_bonus": {"Stealth": 10}},
 	# Calm-style markers: suppress_<condition> both suppresses an existing

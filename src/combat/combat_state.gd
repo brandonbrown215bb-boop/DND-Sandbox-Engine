@@ -1651,13 +1651,22 @@ func _apply_turn_start_source_damage(entity) -> Array[Dictionary]:
 	return receipts
 
 
-## Batch 008: a restraint whose spell-effect record declares an escape_check
-## (Ensnaring Strike): the check uses the record's save DC and ends the source.
-func _record_escape_source(entity) -> String:
-	var sources: Dictionary = (entity.condition_sources if entity is Character else entity.get("condition_sources", {})).get("restrained", {})
-	for source_value in sources.keys():
-		var record: Dictionary = SpellEffects.records(entity).get(str(source_value), {})
-		if record.get("escape_check") is Dictionary: return str(source_value)
+## Batch 008: a spell condition whose effect record declares an escape_check
+## (Ensnaring Strike's restraint, Phantasmal Force's Study): the check uses the
+## record's save DC and ends the source.
+static func _record_escape_source(entity, restrained_only: bool = false) -> String:
+	var by_condition: Dictionary = entity.condition_sources if entity is Character else entity.get("condition_sources", {})
+	var conditions: Array = by_condition.keys()
+	conditions.sort()
+	conditions.erase("restrained")
+	conditions.push_front("restrained") # a restraint is escaped first
+	if restrained_only: conditions = ["restrained"]
+	for condition in conditions:
+		var sources: Variant = by_condition.get(condition, {})
+		if not sources is Dictionary: continue
+		for source_value in sources.keys():
+			var record: Dictionary = SpellEffects.records(entity).get(str(source_value), {})
+			if record.get("escape_check") is Dictionary: return str(source_value)
 	return ""
 
 
@@ -1676,9 +1685,9 @@ func _escape_record_restraint(entity, source_id: String) -> Dictionary:
 	if total >= dc:
 		SpellEffects.remove(entity, source_id, "escaped", {"total": total, "dc": dc})
 		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
-		hud.add_log("[color=green]%s uses its Action to break free of %s (%d vs DC %d).[/color]" % [label, spell_name, total, dc])
+		hud.add_log("[color=green]%s uses its Action to %s %s (%d vs DC %d).[/color]" % [label, "see through" if str(rule.ability) == "INT" else "break free of", spell_name, total, dc])
 	else:
-		hud.add_log("[color=orange]%s uses its Action to escape %s, but fails (%d vs DC %d).[/color]" % [label, spell_name, total, dc])
+		hud.add_log("[color=orange]%s uses its Action to %s %s, but fails (%d vs DC %d).[/color]" % [label, "see through" if str(rule.ability) == "INT" else "escape", spell_name, total, dc])
 	_update_grid_entities()
 	return {"escaped": total >= dc, "total": total, "dc": dc}
 
@@ -2310,7 +2319,8 @@ func _try_escape_tether(character: Character) -> bool:
 
 
 func _try_monster_escape_restrained_zone(monster: Dictionary) -> bool:
-	var record_source := _record_escape_source(monster)
+	# Monsters only fight restraints; they don't stop to Study a phantasm they believe in.
+	var record_source := _record_escape_source(monster, true)
 	if not record_source.is_empty():
 		_escape_record_restraint(monster, record_source)
 		return true

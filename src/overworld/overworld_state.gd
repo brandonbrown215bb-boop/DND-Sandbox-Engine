@@ -627,6 +627,10 @@ func _execute_rest_command(command: PlayerCommand) -> void:
 	if hex_grid != null:
 		TabletopPacing.spawn_floating_callout(hex_grid, hex_grid.map_to_local(PartyManager.get_exploration_position()), "+HP / Restored", Color(0.55, 0.95, 0.65))
 
+	var shelter := CampShelterRules.find(_get_party_characters())
+	if not shelter.is_empty():
+		hud.add_log("[color=green]%s raises %s as a ritual. Nothing can get in; the night passes peacefully.[/color]" % [shelter.character.character_name, str(shelter.spell.get("name", "a shelter"))])
+		return
 	# Ambush check: the most stealthy party member tries to keep the camp quiet.
 	var dc := _compute_ambush_dc()
 	var best_stealth := _party_best_stealth_mod()

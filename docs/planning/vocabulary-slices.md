@@ -4895,3 +4895,30 @@ with ordinary dice. Logs and screenshots are in the ignored
   nothing. Later runs with per-turn diagnostics didn't reproduce it. The log is
   `run4-continue.log`.
 - The Ashvale Guardian, an SRD Wight (CR 3), can wipe a level-2 party.
+
+## Uncastable in-scope spells (2026-12-07)
+
+Asking `SpellSupport.availability` for every level 0–3 spell in the
+[content scope](crown-content-scope.md) found 20 that can't be cast at all:
+Augury, Disguise Self, Find Traps, Glyph of Warding, Illusory Script,
+Leomund's Tiny Hut, Locate Animals or Plants, Locate Object, Magic Circle,
+Nondetection, Nystul's Magic Aura, Phantasmal Force, Phantom Steed, Rope Trick,
+Speak with Animals, Speak with Plants, Suggestion, Tenser's Floating Disk,
+Wind Wall and Zone of Truth.
+
+- **Phantasmal Force** is shared data: INT save, a `phantasm` marker with a
+  2d8 psychic `turn_start_damage`, and an INT (Investigation) `escape_check`.
+  Spell escape checks now work on any spell condition, not only Restrained, and
+  accept INT. A player studies by clicking their own hex; monsters don't stop to
+  study a phantasm they believe in. Limits: the damage lands at the start of the
+  target's turn rather than the caster's, and there's no placed 10-foot cube.
+  `PhantasmalForceChecks`.
+- **Leomund's Tiny Hut** declares `camp_shelter: {hours}`. When the party camps
+  on the overworld, a member who can ritual-cast a shelter (Ritual Adept reads
+  the spellbook) raises it for free and the ambush roll is skipped. Ritual only,
+  so camping never spends a slot unasked. Limits: no dome in dungeon rooms or
+  combat. `CampShelterChecks`.
+- Still open: Magic Circle needs a zone that survives from a room into combat
+  (stage-1 zones end with the encounter). Suggestion, Zone of Truth and the
+  Speak with Animals/Plants spells need authored NPC tasks, questions or facts
+  that Crown doesn't have yet. Augury needs authored courses.

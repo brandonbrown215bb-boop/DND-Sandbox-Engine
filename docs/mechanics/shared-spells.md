@@ -1165,9 +1165,11 @@ Batch 008 fields, read by the existing combat owners:
     damages the holder at the start of each of its combat turns while it holds the
     condition (scaled by `per_level` for each slot above the spell's level),
     then an optional save against the source's DC ends the source on a success.
-  - `escape_check: {"ability", "skill"}` lets a holder Restrained by that source
-    use its action for the check against the source's DC. A player clicks its own
-    hex; a monster tries it on its turn. Success ends the source.
+  - `escape_check: {"ability", "skill"}` lets a holder of that source use its
+    action for the check against the source's DC; `ability` is STR, DEX or INT.
+    A player clicks its own hex; a monster tries it on its turn, but only for a
+    Restrained source. Success ends the source (Phantasmal Force's Study is an
+    INT (Investigation) check on its `phantasm` marker).
   - `remains_after_end: true` leaves the condition behind as an ordinary
     condition when the source really ends (Hideous Laughter's Prone).
   - `decoys: N` (Mirror Image): when a weapon attack roll hits the holder, roll a

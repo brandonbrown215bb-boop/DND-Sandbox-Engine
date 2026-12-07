@@ -42,6 +42,11 @@ static func availability(spell: Dictionary) -> Dictionary:
 	if spell.has("message_exchange") and not spell.has("execution"):
 		var exchange_error := MessageRules.exchange_error(spell)
 		return {"available": exchange_error.is_empty(), "reason": exchange_error}
+	if spell.has("camp_shelter") and not spell.has("execution"):
+		# Raised as a ritual when the party makes camp (CampShelterRules).
+		var shelter_error: String = CampShelterRules.content_error(spell)
+		if shelter_error.is_empty(): shelter_error = _combat_block_reason(spell)
+		return {"available": shelter_error.is_empty(), "reason": shelter_error}
 	if FamiliarRules.is_familiar_spell(spell) and not spell.has("execution"):
 		# Familiar spells are cast through the local-room familiar hook.
 		var familiar_combat_block := _combat_block_reason(spell)

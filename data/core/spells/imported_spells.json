@@ -3049,7 +3049,13 @@
     "material": "a crystal bead",
     "duration": "8 hours",
     "concentration": false,
-    "ritual": true
+    "ritual": true,
+    "camp_shelter": {
+      "hours": 8
+    },
+    "duration_seconds": 28800,
+    "combat_castable": false,
+    "combat_unavailable_reason": "Leomund's Tiny Hut takes a minute to cast; raise it when you make camp."
   },
   {
     "id": "lesser_restoration",
@@ -3822,8 +3828,6 @@
     "range": 12,
     "target": "single",
     "attack_type": "none",
-    "damage": "2d8",
-    "damage_type": "psychic",
     "save": "INT",
     "classes": [
       "bard",
@@ -3837,7 +3841,25 @@
       "S",
       "M"
     ],
-    "material": "a bit of fleece"
+    "material": "a bit of fleece",
+    "execution": "shared",
+    "requires_target_sight": true,
+    "duration_seconds": 60,
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "phantasm",
+        "on_failed_save": true,
+        "turn_start_damage": {
+          "damage": "2d8",
+          "damage_type": "psychic"
+        },
+        "escape_check": {
+          "ability": "INT",
+          "skill": "Investigation"
+        }
+      }
+    ]
   },
   {
     "id": "phantom_steed",
