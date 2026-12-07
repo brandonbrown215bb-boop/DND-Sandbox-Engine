@@ -32,7 +32,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"conjure_woodland_beings",
 	"conjure_minor_elementals",
 	"conjure_animals",
-	"conjure_celestial"]
+	"conjure_celestial",
+	"conjure_elemental"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -72,6 +73,7 @@ static func run(check: Callable) -> void:
 	await _elementals_copy(check)
 	await _pack_copy(check)
 	await _pillar_copy(check)
+	await _spirit_copy(check)
 
 
 ## A renamed Wall of Fire burns the side away from its caster, spares the
@@ -334,6 +336,39 @@ static func _pillar_copy(check: Callable) -> void:
 	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
 	var source := await _placed_cast(spell, caster, players, zones, Vector2i(0, 0), 7)
 	check.call(not source.is_empty() and friend.current_hp > 1 and int(foe.current_hp) < 90, P + "renamed Conjure Celestial heals an ally and sears an enemy when it appears")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Conjure Elemental restrains one creature at a time with the chosen
+## element until it saves at the start of its turn, then can take another.
+static func _spirit_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("conjure_elemental").duplicate(true)
+	spell["id"] = "renamed_spirit"
+	spell["_chosen_damage_type"] = "cold"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Spirit Caster", "human", "wizard", AbilityScores.new())
+	caster.character_id = "spirit_caster"
+	var first := {"id": "spirit_first", "name": "Orc", "hex_position": Vector2i(1, 0), "current_hp": 200, "max_hp": 200, "is_alive": true, "saving_throw_bonuses": {"DEX": -100}, "conditions": {}, "condition_sources": {}}
+	var second := {"id": "spirit_second", "name": "Orc Two", "hex_position": Vector2i(-1, 0), "current_hp": 200, "max_hp": 200, "is_alive": true, "saving_throw_bonuses": {"DEX": -100}, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-5, 0)}]
+	var monsters: Array[Dictionary] = [first, second]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	var source := await _placed_cast(spell, caster, players, zones, Vector2i(0, 0), 5)
+	var zone: Dictionary = zones.active_spell_zones.get(source, {})
+	await SharedZones.trigger(zones, first, Vector2i(1, 0), "start_turn")
+	await SharedZones.trigger(zones, second, Vector2i(-1, 0), "start_turn")
+	check.call(str(zone.get("damage_type", "")) == "cold" and int(first.current_hp) < 200 and CombatAction.has_condition(first, "restrained") and int(second.current_hp) == 200 and not CombatAction.has_condition(second, "restrained"), P + "renamed Conjure Elemental restrains one creature at a time with the chosen element")
+	CombatAction.active_turn_serial += 1
+	zones.tracker.current_round += 1
+	first["saving_throw_bonuses"] = {"DEX": 100}
+	await SharedZones.trigger(zones, first, Vector2i(1, 0), "start_turn")
+	await SharedZones.trigger(zones, second, Vector2i(-1, 0), "start_turn")
+	check.call(not CombatAction.has_condition(first, "restrained") and CombatAction.has_condition(second, "restrained"), P + "renamed Conjure Elemental frees a creature that saves, then can hold another")
+	zones._remove_spell_zone(source)
+	check.call(not CombatAction.has_condition(second, "restrained"), P + "renamed Conjure Elemental's hold ends with the spell")
 	SharedZonesUnificationChecks.teardown(zones, grid)
 	DataLoader.spells.erase(spell.id)
 

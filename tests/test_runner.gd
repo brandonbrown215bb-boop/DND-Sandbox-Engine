@@ -3215,10 +3215,10 @@ func _test_conjure_celestial_spell() -> void:
 func _test_conjure_elemental_spell() -> void:
 	var elemental: Dictionary = DataLoader.get_spell("conjure_elemental")
 	var caster: Character = _fresh_char("Conjure Elemental Wizard", "human", "wizard", {"STR": 10, "DEX": 10, "CON": 10, "INT": 16, "WIS": 10, "CHA": 10})
-	_assert(SpellSupport.is_available(elemental) and elemental.get("rules_source", "") == "SRD5.2.1" and int(elemental.get("range", 0)) == 12 and elemental.get("save", "") == "DEX" and bool(elemental.get("concentration", false)), "Conjure Elemental is an available SRD concentration spell with a 60-foot range and Dexterity save")
-	_assert(int(elemental.get("duration_seconds", 0)) == 600 and elemental.get("summon_size", "") == "Large" and bool(elemental.get("summon_intangible", false)), "Conjure Elemental summons a Large intangible spirit for up to 10 minutes")
-	_assert(elemental.get("element_choices", {}) == {"air": "lightning", "earth": "thunder", "fire": "fire", "water": "cold"}, "Air, Earth, Fire, and Water select Lightning, Thunder, Fire, and Cold damage")
-	_assert(CombatAction.spell_damage_formula(caster, elemental, 5) == "8d8" and CombatAction.spell_damage_formula(caster, elemental, 7) == "8d8 + 2d8", "Conjure Elemental starts at 8d8 and adds 1d8 per slot above 5 under SRD 5.2.1")
+	_assert(SpellSupport.is_available(elemental) and elemental.get("rules_source", "") == "SRD5.2.1" and int(elemental.get("range", 0)) == 12 and SharedZones.rule(elemental).triggers[0].save == "DEX" and bool(elemental.get("concentration", false)), "Conjure Elemental is an available SRD concentration spell with a 60-foot range and Dexterity save")
+	_assert(int(elemental.get("duration_seconds", 0)) == 600 and str(elemental.get("requires_unoccupied_space", "")) == "large" and str(SharedZones.rule(elemental).triggers[0].condition_lasts) == "until_zone_ends", "Conjure Elemental places a Large spirit for up to 10 minutes that holds its target until the spell ends")
+	_assert(elemental.get("damage_type_choices", []) == ["lightning", "thunder", "fire", "cold"] and str(elemental.get("choice_schema", {}).get("kind", "")) == "damage_type", "Air, Earth, Fire, and Water select Lightning, Thunder, Fire, and Cold damage")
+	_assert(SharedZones._primary_damage_formula(caster, elemental, 5) == "8d8" and SharedZones._primary_damage_formula(caster, elemental, 7) == "8d8 + 2d8", "Conjure Elemental starts at 8d8 and adds 1d8 per slot above 5 under SRD 5.2.1")
 	print("CONJURE_ELEMENTAL_SUMMON_CHECKS_COMPLETE")
 
 

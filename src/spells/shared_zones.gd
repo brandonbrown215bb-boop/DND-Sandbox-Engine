@@ -13,8 +13,9 @@ const KEYS := [
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
 	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels", "movement_cost_multiplier", "outlasts_spell", "caster_bonus_disengage", "attack_rider", "caster_near",
 ]
-const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side", "heal", "at_zero_hp", "affects", "heal_adds_ability_mod"]
-const LASTS := ["while_inside", "turn_end", "persistent"]
+const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side", "heal", "at_zero_hp", "affects", "heal_adds_ability_mod", "unless_zone_holds", "only_if_held", "releases_on_save"]
+## until_zone_ends: kept wherever the creature goes, removed when the zone ends.
+const LASTS := ["while_inside", "turn_end", "persistent", "until_zone_ends"]
 const OBSCUREMENT_KINDS := ["fog", "magical_darkness"]
 const ROOM_HAZARD_KEYS := ["on", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_duration", "condition_uses_source", "trigger_limit", "once_per_turn"]
 const ROOM_TRANSFER_KEYS := ["enabled", "footprint_mode", "height_feet", "dim_light", "douses_exposed_flames", "trigger_limit", "area_condition", "radius_hexes"]
@@ -185,6 +186,12 @@ static func zone_error(spell: Dictionary) -> String:
 		if trigger.has("heal") and (not (SharedSpell._integer(trigger.heal, 1, 100) or (trigger.heal is String and SharedSpell._dice_formula(trigger.heal))) or trigger.has("save") or trigger.has("damage")): return "zone trigger heal is 1..100 Hit Points or a dice formula, with no save or damage."
 		if trigger.has("heal_adds_ability_mod") and (not trigger.heal_adds_ability_mod is bool or not trigger.has("heal")): return "zone trigger heal_adds_ability_mod is a boolean that needs heal."
 		if trigger.has("affects") and str(trigger.affects) not in ["allies", "enemies"]: return "zone trigger affects must be allies or enemies."
+		# unless_zone_holds: skipped while the zone holds anyone with its condition. only_if_held: runs
+		# only for a creature holding the zone's `condition`, wherever it is; releases_on_save ends it.
+		for flag in ["unless_zone_holds", "only_if_held", "releases_on_save"]:
+			if trigger.has(flag) and not trigger[flag] is bool: return "zone trigger %s must be a boolean." % flag
+		if bool(trigger.get("releases_on_save", false)) and not trigger.has("save"): return "zone trigger releases_on_save needs a save."
+
 		if trigger.has("at_zero_hp") and (not trigger.at_zero_hp is bool or not trigger.has("heal")): return "zone trigger at_zero_hp is a boolean that needs heal."
 		if not (trigger.has("damage") or trigger.has("condition") or trigger.has("push") or trigger.has("heal")): return "zone triggers need damage, a condition, a push or heal."
 	if z.has("side_hazard"):
@@ -479,6 +486,31 @@ static func _unaffected(zones: CombatSpellZones, zone: Dictionary, z: Dictionary
 	return bool(zone.get("exempt_allies", z.get("exempt_allies", false))) and _is_ally_of_caster(zones, zone, target)
 
 
+## Conditions an `until_zone_ends` trigger grants (what the zone "holds" a creature with).
+static func _held_condition_names(z: Dictionary) -> Array[String]:
+	var names: Array[String] = []
+	for t in z.get("triggers", []):
+		if str(t.get("condition_lasts", "")) == "until_zone_ends":
+			for c in _conditions(t):
+				if c not in names: names.append(c)
+	return names
+
+
+## Creatures currently held by this zone (holding one of its until_zone_ends conditions from it).
+static func _held_conditions(zones: CombatSpellZones, zone: Dictionary, z: Dictionary) -> Array:
+	var names := _held_condition_names(z)
+	var out: Array = []
+	if names.is_empty(): return out
+	for target in zones._spell_effect_targets():
+		if target is Dictionary and not bool(target.get("is_alive", true)): continue
+		if target is Character and not target.is_alive: continue
+		for c in names:
+			if zones._has_spell_condition_source(target, str(zone.source_id), c):
+				out.append(target)
+				break
+	return out
+
+
 ## True when the caster's concentration spell is a zone that lets it take the
 ## Disengage action as a Bonus Action (`caster_bonus_disengage`).
 static func grants_bonus_disengage(caster: Character) -> bool:
@@ -629,11 +661,16 @@ static func _trigger_zone(zones: CombatSpellZones, zone: Dictionary, target, coo
 		if not expiring.is_empty():
 			CombatAction.remove_condition_source(target, str(zone.source_id), expiring)
 			zone.turn_end.erase(target_id)
+	# Who the zone holds as this event starts (a hold made now waits for a later turn).
+	var held := _held_conditions(zones, zone, z)
 	for index in z.get("triggers", []).size():
 		var t: Dictionary = z.triggers[index]
 		if event not in t.on: continue
 		if t.has("affects") and (str(t.affects) == "allies") != _is_ally_of_caster(zones, zone, target): continue
-		var reach_ok: bool = coord in zone.get("dangerous_coords", []) if bool(t.get("side", false)) else HexUtils.get_distance(coord, zone.center) <= int(t.near) if t.has("near") else coord in zone.coords
+		if bool(t.get("unless_zone_holds", false)) and not held.is_empty(): continue
+		var holds_target := held.any(func(h): return h == target)
+		if bool(t.get("only_if_held", false)) and not holds_target: continue
+		var reach_ok: bool = true if bool(t.get("only_if_held", false)) else (coord in zone.get("dangerous_coords", []) if bool(t.get("side", false)) else HexUtils.get_distance(coord, zone.center) <= int(t.near) if t.has("near") else coord in zone.coords)
 		if not reach_ok: continue
 		if event != "move":
 			# The first time per turn for each creature (entering and starting/ending share it).
@@ -734,6 +771,9 @@ static func _resolve(zones: CombatSpellZones, zone: Dictionary, spell: Dictionar
 			target["is_alive"] = false
 			zones.tracker.remove_combatant(str(target.get("id", "")))
 			zones.enemy_defeated.call(target, caster)
+	if saved and bool(t.get("releases_on_save", false)):
+		CombatAction.remove_condition_source(target, str(zone.source_id), _held_condition_names(rule(spell)))
+		zones.hud.add_log("%s breaks free of %s." % [target_name, spell_name])
 	if not saved and t.has("condition"):
 		var lasts := str(t.get("condition_lasts", "while_inside"))
 		for condition in _conditions(t):

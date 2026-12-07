@@ -1108,24 +1108,8 @@
       "V",
       "S"
     ],
-    "target": "single",
+    "target": "area",
     "attack_type": "none",
-    "damage": "8d8",
-    "damage_type": "lightning",
-    "save": "DEX",
-    "half_on_save": false,
-    "summon_size": "Large",
-    "summon_intangible": true,
-    "element_choices": {
-      "air": "lightning",
-      "earth": "thunder",
-      "fire": "fire",
-      "water": "cold"
-    },
-    "upcast": {
-      "starting_level": 5,
-      "damage_per_level": "1d8"
-    },
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "classes": [
@@ -1134,7 +1118,59 @@
     ],
     "requires_unoccupied_space": "large",
     "choice_schema": {
-      "kind": "conjure_elemental"
+      "kind": "damage_type",
+      "options": [
+        "lightning",
+        "thunder",
+        "fire",
+        "cold"
+      ],
+      "prompt": "Conjure Elemental: Air (Lightning), Earth (Thunder), Fire (Fire) or Water (Cold)"
+    },
+    "execution": "shared",
+    "area_radius": 1,
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 1
+      }
+    ],
+    "damage_type_choices": [
+      "lightning",
+      "thunder",
+      "fire",
+      "cold"
+    ],
+    "zone": {
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "start_turn"
+          ],
+          "unless_zone_holds": true,
+          "save": "DEX",
+          "damage": "8d8",
+          "damage_type": "lightning",
+          "condition": "restrained",
+          "condition_lasts": "until_zone_ends",
+          "upcast": {
+            "starting_level": 5,
+            "damage_per_level": "1d8"
+          }
+        },
+        {
+          "on": [
+            "start_turn"
+          ],
+          "only_if_held": true,
+          "releases_on_save": true,
+          "save": "DEX",
+          "damage": "4d8",
+          "damage_type": "lightning"
+        }
+      ]
     }
   },
   {

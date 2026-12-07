@@ -8,7 +8,7 @@ const AVAILABLE_SLICES := [
 	
 	"counterspell",
 	
-	"find_steed", "conjure_elemental", "conjure_fey", 
+	"find_steed", "conjure_fey", 
 	
 	
 	

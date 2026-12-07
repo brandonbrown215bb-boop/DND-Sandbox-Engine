@@ -119,7 +119,7 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	cast.interrupted = false
 	cast.damage_dealt = 0
 	var area_spell_id := str(cast.spell.get("id", ""))
-	if area_spell_id in ["entangle", "sleet_storm", "cloudkill", "conjure_elemental", "conjure_fey"]:
+	if area_spell_id in ["entangle", "sleet_storm", "cloudkill", "conjure_fey"]:
 		cast.areas._spell_zone_serial += 1
 		cast.area_source_id = "%s:%s:%d" % [area_spell_id, cast.caster.character_id, cast.areas._spell_zone_serial]
 	# Each creature in an area is affected once, even if forced movement during this cast
