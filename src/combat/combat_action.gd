@@ -1003,7 +1003,12 @@ static func protected_creature_types_for_target(target) -> Array:
 		sources = target.protection_from_evil_and_good_sources
 	elif target is Dictionary:
 		sources = target.get("protection_from_evil_and_good_sources", {})
-	for source_types in sources.values():
+	var all_types: Array = sources.values()
+	if has_condition(target, "protection_from_evil_and_good"):
+		for record in SpellEffects.records(target).values():
+			if record is Dictionary and "protection_from_evil_and_good" in record.get("conditions", []):
+				all_types.append(DataLoader.get_spell(str(record.get("spell_id", ""))).get("protected_creature_types", []))
+	for source_types in all_types:
 		if source_types is Array:
 			for protected_type in source_types:
 				if protected_type not in protected_types:

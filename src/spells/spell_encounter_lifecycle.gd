@@ -168,18 +168,12 @@ static func _end_concentration(cast: SpellCastContext, caster: Character) -> voi
 			elif target is Dictionary:
 				target.get("conditions", {}).erase("shield_of_faith")
 		caster.remove_condition("shield_of_faith")
-	if spell_id == "protection_from_energy":
-		for target in targets:
-			if target is Character:
-				target.protection_from_energy_type = ""
-			elif target is Dictionary:
-				target.erase("protection_from_energy_type")
-	if spell_id == "protection_from_evil_and_good":
-		for target in targets:
-			if target is Character:
-				target.protection_from_evil_and_good_sources.erase(caster.character_id)
-			elif target is Dictionary:
-				target.get("protection_from_evil_and_good_sources", {}).erase(caster.character_id)
+	for target in targets:
+		SpellEffectApplication.condition_teardown(target, "protection_from_energy")
+		if target is Character:
+			target.protection_from_evil_and_good_sources.erase(caster.character_id)
+		elif target is Dictionary:
+			target.get("protection_from_evil_and_good_sources", {}).erase(caster.character_id)
 	
 	# Remove conditions applied by this spell
 	var effects: Array = caster.concentrating_on.get("effects", [])

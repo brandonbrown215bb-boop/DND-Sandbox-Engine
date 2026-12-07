@@ -2373,7 +2373,7 @@ func _test_spellcasting() -> void:
 	var protected_fire := energy_target.resist_damage(17, "fire")
 	energy_target.remove_condition("superior_defense")
 	var unprotected_cold := energy_target.resist_damage(17, "cold")
-	_assert(protection_energy_spell.get("rules_source", "") == "SRD5.2.1" and protection_energy_spell.get("rules_status", "") == "2024-gameplay-partial" and protection_energy_spell.get("concentration", false) and protection_energy_spell.get("duration_seconds", 0) == 3600 and protection_energy_spell.get("effects", [])[0].get("damage_types", []).size() == 5 and not str(protection_energy_spell.get("description", "")).ends_with("..."), "Protection from Energy records its SRD duration, concentration, and five eligible damage types")
+	_assert(protection_energy_spell.get("rules_source", "") == "SRD5.2.1" and protection_energy_spell.get("rules_status", "") == "2024-gameplay-partial" and protection_energy_spell.get("concentration", false) and protection_energy_spell.get("duration_seconds", 0) == 3600 and protection_energy_spell.get("choice_schema", {}).get("options", []).size() == 5 and not str(protection_energy_spell.get("description", "")).ends_with("..."), "Protection from Energy records its SRD duration, concentration, and five eligible damage types")
 	_assert(protected_fire == 8 and unprotected_cold == 17, "Protection from Energy grants Resistance only to its selected damage type and does not stack with another Resistance source")
 	for energy_class in ["cleric", "druid", "ranger", "sorcerer", "wizard"]:
 		_assert("protection_from_energy" in DataLoader.get_character_class(energy_class).get("spell_list_ids", []), "Protection from Energy is available to %s" % energy_class.capitalize())

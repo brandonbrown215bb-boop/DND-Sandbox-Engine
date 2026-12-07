@@ -66,7 +66,8 @@ static func _native_concentration_lifetimes(check: Callable) -> void:
 	cast.slot_level_used = 4
 	caster.concentrating_on = {"spell_id": "protection_from_energy", "targets": []}
 	SpellEncounterLifecycle.capture_concentration_lifetime(cast)
-	check.call(int(caster.concentrating_on.get("duration_rounds_remaining", 0)) == 1200 and int(caster.concentrating_on.get("cast_level", 0)) == 4 and DataLoader.get_spell("protection_from_energy") == catalog, "CXM-21 Extended Protection from Energy captures 2 hours and the paid level-4 slot without touching the catalog")
+	# Shared (managed) spells keep the doubled lifetime on their own effect record.
+	check.call(int(cast.spell.get("duration_seconds", 0)) == 7200 and int(caster.concentrating_on.get("cast_level", 0)) == 4 and DataLoader.get_spell("protection_from_energy") == catalog, "CXM-21 Extended Protection from Energy captures 2 hours and the paid level-4 slot without touching the catalog")
 	cast.spell = DataLoader.get_spell("antilife_shell").duplicate(true)
 	cast.slot_level_used = 5
 	caster.concentrating_on = {"spell_id": "antilife_shell", "targets": []}

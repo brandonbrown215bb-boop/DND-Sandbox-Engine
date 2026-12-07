@@ -11,7 +11,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"detect_magic", "darkvision", "true_seeing", "mage_armor",
 	"heroism", "barkskin", "levitate",
 	"detect_evil_and_good", "detect_poison_and_disease", "protection_from_poison", "resistance",
-	"charm_monster", "animal_friendship"]
+	"charm_monster", "animal_friendship",
+	"blight", "mass_cure_wounds", "protection_from_energy", "protection_from_evil_and_good"]
 
 
 static func run(check: Callable) -> void:
@@ -27,6 +28,32 @@ static func run(check: Callable) -> void:
 	fog["id"] = "renamed_fog"
 	check.call(SharedZones._spell_radius_hexes(fog, 3) == SharedZones._spell_radius_hexes(fog, 1) + 8, P + "renamed Fog Cloud grows 20 feet per slot level")
 	_movement_copies(check)
+	_protection_copies(check)
+
+
+## Renamed Protection spells protect while granted and stop when the source ends.
+static func _protection_copies(check: Callable) -> void:
+	var energy := DataLoader.get_spell("protection_from_energy").duplicate(true)
+	energy["id"] = "renamed_energy_ward"
+	energy[str(energy.choice_schema.store_key)] = "fire"
+	var evil := DataLoader.get_spell("protection_from_evil_and_good").duplicate(true)
+	evil["id"] = "renamed_planar_ward"
+	DataLoader.spells[energy.id] = energy
+	DataLoader.spells[evil.id] = evil
+	var c := Character.new()
+	c.initialize("Warded", "human", "fighter", AbilityScores.new(), "gold", {})
+	c.character_id = "renamed_warded"
+	for spell in [energy, evil]:
+		var cast := SpellEffects.begin_cast(c, spell)
+		var condition := str(spell.effects[0].condition)
+		SpellEffects.grant(c, cast, condition)
+		SpellEffectApplication.condition_setup(c, condition, spell)
+	check.call(c.resist_damage(10, "fire") == 5 and "fiend" in CombatAction.protected_creature_types_for_target(c), P + "renamed Protection spells grant fire resistance and planar protection")
+	for source in SpellEffects.records(c).keys().duplicate():
+		SpellEffects.remove(c, str(source), "concentration_ended")
+	check.call(c.resist_damage(10, "fire") == 10 and CombatAction.protected_creature_types_for_target(c).is_empty(), P + "ending renamed Protection spells removes both protections")
+	DataLoader.spells.erase(energy.id)
+	DataLoader.spells.erase(evil.id)
 
 
 ## Renamed movement spells grant the same benefits: no ID is consulted.

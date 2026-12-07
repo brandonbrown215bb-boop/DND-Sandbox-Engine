@@ -102,22 +102,16 @@ static func _apply_spell_specific(cast: SpellCastContext, p_target: Character = 
 			monster_conditions["protection_from_poison"] = maxi(600, int(monster_conditions.get("protection_from_poison", 0)))
 			m_target["conditions"] = monster_conditions
 			cast.hud.add_log("[color=cyan]%s's poison is neutralized and it gains Poison resistance for 1 hour.[/color]" % m_target.get("name", "Target"))
-	if str(spell_data.get("id", "")) == "protection_from_evil_and_good" and resolution.get("success", false):
-		var protected_types: Array = spell_data.get("protected_creature_types", []).duplicate()
-		var source_id := cast.caster.character_id
-		if p_target != null:
-			p_target.protection_from_evil_and_good_sources[source_id] = protected_types
-			cast.hud.add_log("[color=cyan]%s is protected from Aberrations, Celestials, Elementals, Fey, Fiends, and Undead while %s concentrates.[/color]" % [p_target.character_name, cast.caster.character_name])
-		elif not m_target.is_empty():
-			var sources: Dictionary = m_target.get("protection_from_evil_and_good_sources", {})
-			sources[source_id] = protected_types
-			m_target["protection_from_evil_and_good_sources"] = sources
-			cast.hud.add_log("[color=cyan]%s is protected from those creature types while %s concentrates.[/color]" % [m_target.get("name", "Target"), cast.caster.character_name])
 
 
 ## Setup a granted condition needs from the cast (keyed on the condition, so a
 ## renamed spell granting it behaves the same).
 static func condition_setup(target, condition: String, spell: Dictionary) -> void:
+	if condition == "protection_from_energy":
+		var energy := str(spell.get(str(spell.get("choice_schema", {}).get("store_key", "_chosen_damage_type")), ""))
+		if target is Character: target.protection_from_energy_type = energy
+		elif target is Dictionary: target["protection_from_energy_type"] = energy
+		return
 	if condition == "resistance_spell":
 		# The chosen type is read only while the condition lasts.
 		if target is Character:
@@ -134,6 +128,23 @@ static func condition_setup(target, condition: String, spell: Dictionary) -> voi
 		"shillelagh":
 			target.shillelagh_weapon_id = target.inventory.get_weapon()
 			target.shillelagh_copy_id = target.inventory.attacking_copy_id(target.shillelagh_weapon_id)
+
+
+## Undo condition_setup state once the last grant of the condition is gone.
+static func condition_teardown(target, condition: String) -> void:
+	if CombatAction.has_condition(target, condition): return
+	match condition:
+		"protection_from_energy":
+			if target is Character: target.protection_from_energy_type = ""
+			elif target is Dictionary: target.erase("protection_from_energy_type")
+		"resistance_spell":
+			if target is Character:
+				target.resistance_damage_type = ""
+				target.resistance_last_turn_serial = -1
+			elif target is Dictionary:
+				target.erase("resistance_damage_type")
+		"guidance":
+			if target is Character: target.guidance_skill = ""
 
 
 static func cure_sight_rot(target: Character) -> bool:

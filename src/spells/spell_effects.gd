@@ -293,6 +293,8 @@ static func remove(target, source: String, end_reason: String = "source_removed"
 	if target is Character and record.has("created_actors"):
 		CreatedActorRules.end_source(target, record, end_reason, cause)
 	CombatAction.remove_condition_source(target, source, record.get("conditions", []))
+	for ended_condition in record.get("conditions", []):
+		SpellEffectApplication.condition_teardown(target, str(ended_condition))
 	if target is Character and "gaseous" in record.get("conditions", []):
 		target.feature_uses["gas_return_pending"] = true
 	if record.has("max_hp_source"): event["max_hp_source"] = MaxHpSourceRules.remove(target, source, end_reason)

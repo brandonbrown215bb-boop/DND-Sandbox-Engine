@@ -190,7 +190,8 @@
       "sorcerer",
       "warlock",
       "wizard"
-    ]
+    ],
+    "execution": "shared"
   },
   {
     "id": "heal",
@@ -2697,8 +2698,7 @@
       {
         "type": "area_selection",
         "shape": "sphere",
-        "radius": 6,
-        "maximum_targets": 6
+        "radius": 6
       },
       {
         "type": "heal",
@@ -2713,7 +2713,8 @@
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "allows_downed_target": true,
-    "area_target_limit": 6
+    "area_target_limit": 6,
+    "execution": "shared"
   },
   {
     "id": "mass_healing_word",

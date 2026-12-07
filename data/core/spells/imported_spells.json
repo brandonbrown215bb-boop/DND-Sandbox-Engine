@@ -4061,15 +4061,8 @@
     "concentration": true,
     "effects": [
       {
-        "type": "damage_resistance",
-        "damage_types": [
-          "acid",
-          "cold",
-          "fire",
-          "lightning",
-          "thunder"
-        ],
-        "duration": 600
+        "type": "grant_condition",
+        "condition": "protection_from_energy"
       }
     ],
     "rules_source": "SRD5.2.1",
@@ -4088,7 +4081,8 @@
       ],
       "store_key": "_protection_from_energy_type",
       "prompt": "Protection from Energy"
-    }
+    },
+    "execution": "shared"
   },
   {
     "id": "protection_from_evil_and_good",
@@ -4130,7 +4124,14 @@
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "range_kind": "touch",
-    "requires_willing_party_target": true
+    "requires_willing_party_target": true,
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "protection_from_evil_and_good"
+      }
+    ]
   },
   {
     "id": "protection_from_poison",
