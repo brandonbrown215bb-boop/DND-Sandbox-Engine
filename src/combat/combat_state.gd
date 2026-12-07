@@ -301,7 +301,7 @@ func _update_grid_entities(observer_override: Character = null) -> void:
 	for p in player_entities:
 		if p.get("character") != null and p["character"].is_alive:
 			var character: Character = p["character"]
-			var emanation_source := _conjure_minor_elementals_zone_source_for_caster(character)
+			var emanation_source := _attack_rider_zone_source_for_caster(character)
 			var emanation_zone: Dictionary = active_spell_zones.get(emanation_source, {})
 			var woodland_source := _conjure_woodland_beings_zone_source_for_caster(character)
 			var woodland_zone: Dictionary = active_spell_zones.get(woodland_source, {})
@@ -4229,12 +4229,11 @@ func _on_hud_action(action_type: String, extra_data: Dictionary) -> void:
 			hud.add_log("Choose a space up to 30 feet from the Conjure Fey spirit, then choose a creature it can reach.")
 			_highlight_conjure_fey_movement()
 			return
-		"conjure_woodland_beings_disengage":
-			var woodland_source := _conjure_woodland_beings_zone_source_for_caster(active_character)
-			if woodland_source.is_empty() or not _spend_action_cost("bonus_action"):
+		"zone_disengage":
+			if not SharedZones.grants_bonus_disengage(active_character) or not _spend_action_cost("bonus_action"):
 				return
 			active_character.add_condition("disengaging", 1)
-			hud.add_log("[color=green]%s uses Conjure Woodland Beings: Disengage.[/color]" % active_character.character_name)
+			hud.add_log("[color=green]%s Disengages as a Bonus Action (%s).[/color]" % [active_character.character_name, str(DataLoader.get_spell(str(active_character.concentrating_on.get("spell_id", ""))).get("name", "spell"))])
 			await _completed_player_action()
 			hud.update_hud(active_character, tracker)
 			return
@@ -6335,7 +6334,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			if not shillelagh_damage_type.is_empty():
 				attack_reaction_decisions["shillelagh_damage_type"] = shillelagh_damage_type
 		# Resolve weapon attack
-		var conjure_minor_elementals_packet := await _conjure_minor_elementals_damage_choice(active_character, clicked_monster)
+		var conjure_minor_elementals_packet := await _attack_rider_damage_choice(active_character, clicked_monster)
 		var attack_additional_damage := {"packets": [conjure_minor_elementals_packet]} if not conjure_minor_elementals_packet.is_empty() else {}
 		if not TabletopPacing.is_instant() and _is_melee_weapon(weapon, dist) and hex_grid != null:
 			await hex_grid.animate_lunge(_entity_visual_key(active_character), coord, 0.18)
@@ -6433,7 +6432,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			var extra_brutal := await _request_brutal_strike(active_character, weapon, has_disadvantage)
 			if not extra_brutal.is_empty():
 				extra_decisions["barbarian_brutal_strike_effects"] = extra_brutal
-			var extra_packet := await _conjure_minor_elementals_damage_choice(active_character, clicked_monster)
+			var extra_packet := await _attack_rider_damage_choice(active_character, clicked_monster)
 			var extra_additional_damage := {"packets": [extra_packet]} if not extra_packet.is_empty() else {}
 			if not TabletopPacing.is_instant():
 				await TabletopPacing.beat(get_tree(), 0.20)
@@ -8144,7 +8143,7 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 					cleave_decisions["barbarian_brutal_strike_effects"] = cleave_effects
 				cleave_decisions.merge(cleave_choice.decisions, true)
 				cleave_decisions["allow_whole_damage_choice"] = true
-				var cleave_packet := await _conjure_minor_elementals_damage_choice(actor, other)
+				var cleave_packet := await _attack_rider_damage_choice(actor, other)
 				var cleave_additional_damage := {"packets": [cleave_packet]} if not cleave_packet.is_empty() else {}
 				var cleave := await _settle_attack_profile_hit_choice(CombatAction.resolve_weapon_attack(actor, other, cleave_weapon, false, false, CombatPerception.weapon_decisions(hex_grid, actor, other, cleave_decisions), cleave_additional_damage))
 				await _offer_divine_smite(other, cleave_weapon, cleave, actor)
@@ -8246,7 +8245,7 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 				hb_decisions["barbarian_brutal_strike_effects"] = hb_effects
 			hb_decisions.merge(hb_choice.decisions, true)
 			hb_decisions["allow_whole_damage_choice"] = true
-			var hb_packet := await _conjure_minor_elementals_damage_choice(actor, chosen_other)
+			var hb_packet := await _attack_rider_damage_choice(actor, chosen_other)
 			var hb_additional_damage := {"packets": [hb_packet]} if not hb_packet.is_empty() else {}
 			var hb_result := await _settle_attack_profile_hit_choice(CombatAction.resolve_weapon_attack(actor, chosen_other, hb_weapon, false, false, CombatPerception.weapon_decisions(hex_grid, actor, chosen_other, hb_decisions), hb_additional_damage))
 			await _offer_divine_smite(chosen_other, hb_weapon, hb_result, actor)
@@ -8420,7 +8419,7 @@ func _offer_light_attack(target: Dictionary) -> void:
 			light_decisions["barbarian_brutal_strike_effects"] = light_effects
 		light_decisions.merge(light_choice.decisions, true)
 		light_decisions["allow_whole_damage_choice"] = true
-		var light_packet := await _conjure_minor_elementals_damage_choice(active_character, candidate)
+		var light_packet := await _attack_rider_damage_choice(active_character, candidate)
 		var light_additional_damage := {"packets": [light_packet]} if not light_packet.is_empty() else {}
 		var result := await _settle_attack_profile_hit_choice(CombatAction.resolve_weapon_attack(active_character, candidate, weapon, false, false, CombatPerception.weapon_decisions(hex_grid, active_character, candidate, light_decisions), light_additional_damage))
 		await _offer_divine_smite(candidate, weapon, result)
@@ -9132,8 +9131,8 @@ func _create_conjure_minor_elementals_zone(source_id: String, slot_level: int) -
 	return SpellZoneConjurations._create_conjure_minor_elementals_zone(_spell_zones(), active_character, source_id, slot_level)
 
 
-func _conjure_minor_elementals_zone_source_for_caster(caster: Character) -> String:
-	return _spell_zones()._conjure_minor_elementals_zone_source_for_caster(caster)
+func _attack_rider_zone_source_for_caster(caster: Character) -> String:
+	return _spell_zones()._attack_rider_zone_source_for_caster(caster)
 
 
 func _conjure_woodland_beings_zone_source_for_caster(caster: Character) -> String:
@@ -9188,16 +9187,16 @@ func _resolve_spirit_guardians_area_movement(zone: Dictionary, old_center: Vecto
 	return await _spell_zones()._resolve_spirit_guardians_area_movement(zone, old_center, new_center)
 
 
-func _conjure_minor_elementals_applies_to_target(caster: Character, target) -> bool:
-	return _spell_zones()._conjure_minor_elementals_applies_to_target(caster, target)
+func _attack_rider_applies_to_target(caster: Character, target) -> bool:
+	return _spell_zones()._attack_rider_applies_to_target(caster, target)
 
 
-func _conjure_minor_elementals_damage_choice(caster: Character, target) -> Dictionary:
-	return await SpellZoneConjurations._conjure_minor_elementals_damage_choice(_spell_zones(), caster, target)
+func _attack_rider_damage_choice(caster: Character, target) -> Dictionary:
+	return await SpellZoneConjurations._attack_rider_damage_choice(_spell_zones(), caster, target)
 
 
-func _conjure_minor_elementals_spell_attack_choices(caster: Character, target, spell_data: Dictionary) -> Array[Dictionary]:
-	return await SpellZoneConjurations._conjure_minor_elementals_spell_attack_choices(_spell_zones(), caster, target, spell_data)
+func _attack_rider_spell_attack_choices(caster: Character, target, spell_data: Dictionary) -> Array[Dictionary]:
+	return await SpellZoneConjurations._attack_rider_spell_attack_choices(_spell_zones(), caster, target, spell_data)
 
 
 func _player_movement_cost(coord: Vector2i, character: Character, movement_mode: String = "") -> float:
@@ -9937,7 +9936,7 @@ func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: 
 					opportunity_decisions.merge(await _collect_roll_token_decision(char_data, "attack", "%s Opportunity Attack roll against %s" % [char_data.character_name, str(entity_dict.get("name", "target"))], opportunity_decisions), true)
 					if not opportunity_effects.is_empty():
 						opportunity_decisions["barbarian_brutal_strike_effects"] = opportunity_effects
-					var opportunity_packet := await _conjure_minor_elementals_damage_choice(char_data, entity_dict)
+					var opportunity_packet := await _attack_rider_damage_choice(char_data, entity_dict)
 					var opportunity_additional_damage := {"packets": [opportunity_packet]} if not opportunity_packet.is_empty() else {}
 					opportunity_decisions.merge(oa_choice.decisions, true)
 					opportunity_decisions["allow_whole_damage_choice"] = true

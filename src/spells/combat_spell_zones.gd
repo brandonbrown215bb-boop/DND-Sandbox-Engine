@@ -270,8 +270,16 @@ func _conjure_fey_zone_source_for_caster(caster: Character) -> String:
 	return source_for_caster(caster, "conjure_fey")
 
 
-func _conjure_minor_elementals_zone_source_for_caster(caster: Character) -> String:
-	return source_for_caster(caster, "conjure_minor_elementals")
+## The caster's zone that adds damage to its hits (a shared `attack_rider`, or a
+## legacy native Conjure Minor Elementals zone): both carry attack_damage_formula.
+func _attack_rider_zone_source_for_caster(caster: Character) -> String:
+	if caster == null:
+		return ""
+	for source_value in active_spell_zones:
+		var zone: Dictionary = active_spell_zones[source_value]
+		if str(zone.get("caster_id", "")) == caster.character_id and zone.has("attack_damage_formula"):
+			return str(source_value)
+	return ""
 
 
 func _conjure_woodland_beings_zone_source_for_caster(caster: Character) -> String:
@@ -347,8 +355,8 @@ func _resolve_spirit_guardians_area_movement(zone: Dictionary, old_center: Vecto
 	return results
 
 
-func _conjure_minor_elementals_applies_to_target(caster: Character, target) -> bool:
-	var source_id := _conjure_minor_elementals_zone_source_for_caster(caster)
+func _attack_rider_applies_to_target(caster: Character, target) -> bool:
+	var source_id := _attack_rider_zone_source_for_caster(caster)
 	if source_id.is_empty() or target == null:
 		return false
 	var zone: Dictionary = active_spell_zones.get(source_id, {})

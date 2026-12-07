@@ -512,31 +512,31 @@ static func _resolve_conjure_woodland_beings_zone_save(zones: CombatSpellZones, 
 
 
 
-static func _conjure_minor_elementals_damage_choice(zones: CombatSpellZones, caster: Character, target) -> Dictionary:
-	if not zones._conjure_minor_elementals_applies_to_target(caster, target):
+static func _attack_rider_damage_choice(zones: CombatSpellZones, caster: Character, target) -> Dictionary:
+	if not zones._attack_rider_applies_to_target(caster, target):
 		return {}
-	var source_id := zones._conjure_minor_elementals_zone_source_for_caster(caster)
+	var source_id := zones._attack_rider_zone_source_for_caster(caster)
 	var zone: Dictionary = zones.active_spell_zones.get(source_id, {})
 	var damage_type := str(zone.get("_test_damage_type", ""))
 	if damage_type.is_empty():
-		damage_type = await zones.hud.request_damage_type_choice(zone.get("damage_type_choices", ["acid", "cold", "fire", "lightning"]), "Conjure Minor Elementals")
+		damage_type = await zones.hud.request_damage_type_choice(zone.get("damage_type_choices", ["acid", "cold", "fire", "lightning"]), str(DataLoader.get_spell(str(zone.get("spell_id", ""))).get("name", "Spell")))
 	if damage_type.is_empty() or damage_type not in zone.get("damage_type_choices", []):
 		return {}
-	return {"formula": str(zone.get("attack_damage_formula", "2d8")), "type": damage_type, "label": "Conjure Minor Elementals"}
+	return {"formula": str(zone.get("attack_damage_formula", "2d8")), "type": damage_type, "label": str(DataLoader.get_spell(str(zone.get("spell_id", ""))).get("name", "Spell"))}
 
 
-static func _conjure_minor_elementals_spell_attack_choices(zones: CombatSpellZones, caster: Character, target, spell_data: Dictionary) -> Array[Dictionary]:
+static func _attack_rider_spell_attack_choices(zones: CombatSpellZones, caster: Character, target, spell_data: Dictionary) -> Array[Dictionary]:
 	var choices: Array[Dictionary] = []
-	if not zones._conjure_minor_elementals_applies_to_target(caster, target):
+	if not zones._attack_rider_applies_to_target(caster, target):
 		return choices
 	var count := int(spell_data.get("_projectile_count_for_target", spell_data.get("_scorching_ray_count_for_target", 1))) if SpellProjectileResolver.view(spell_data).has("damage_per_ray") else 1
-	var source_id := zones._conjure_minor_elementals_zone_source_for_caster(caster)
+	var source_id := zones._attack_rider_zone_source_for_caster(caster)
 	var zone: Dictionary = zones.active_spell_zones.get(source_id, {})
 	for _attack in maxi(1, count):
 		var damage_type := str(zone.get("_test_damage_type", ""))
 		if damage_type.is_empty():
-			damage_type = await zones.hud.request_damage_type_choice(zone.get("damage_type_choices", ["acid", "cold", "fire", "lightning"]), "Conjure Minor Elementals")
+			damage_type = await zones.hud.request_damage_type_choice(zone.get("damage_type_choices", ["acid", "cold", "fire", "lightning"]), str(DataLoader.get_spell(str(zone.get("spell_id", ""))).get("name", "Spell")))
 		if damage_type.is_empty() or damage_type not in zone.get("damage_type_choices", []):
 			return []
-		choices.append({"formula": str(zone.get("attack_damage_formula", "2d8")), "type": damage_type, "label": "Conjure Minor Elementals"})
+		choices.append({"formula": str(zone.get("attack_damage_formula", "2d8")), "type": damage_type, "label": str(DataLoader.get_spell(str(zone.get("spell_id", ""))).get("name", "Spell"))})
 	return choices

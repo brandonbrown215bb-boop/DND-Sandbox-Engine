@@ -4,7 +4,7 @@
 class_name CombatCommand
 extends RefCounted
 
-const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "end_gaseous_form", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "ground_ignite", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "retarget_spell", "use_granted_spell", "move_shared_zone", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "conjure_woodland_beings_disengage", "dismiss_light", "cover_light", "investigate_illusion", "chain_familiar_attack", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
+const TYPES := ["ready_action", "ordinary_action", "command_created_actor", "choose_aura_protection", "use_captured_grant", "dismiss_source_benefit", "end_gaseous_form", "attack", "cast_spell", "activate_magic_item", "use_feature", "use_item", "ground_ignite", "extinguish_light", "eat_goodberry", "font_of_magic_convert", "font_of_magic_create", "toggle_find_steed_mount", "toggle_shield", "move_dancing_lights", "retarget_spell", "use_granted_spell", "move_shared_zone", "move_moonbeam", "move_cloud_of_daggers", "move_conjure_animals", "move_conjure_celestial", "move_conjure_fey", "zone_disengage", "dismiss_light", "cover_light", "investigate_illusion", "chain_familiar_attack", "dismiss_timed_numeric_modifier", "choose_protection", "detect_magic_inspect", "control_mage_hand", "dismiss_mage_hand", "dodge", "end_turn", "cancel", "move"]
 
 var action_type: String
 var payload: Dictionary
@@ -254,8 +254,8 @@ static func from_hud_for_character(kind: String, data: Dictionary, character: Ch
 		"move_conjure_fey":
 			if str(character.concentrating_on.get("spell_id", "")) != "conjure_fey":
 				return null
-		"conjure_woodland_beings_disengage":
-			if str(character.concentrating_on.get("spell_id", "")) != "conjure_woodland_beings":
+		"zone_disengage":
+			if not SharedZones.grants_bonus_disengage(character):
 				return null
 	return command
 

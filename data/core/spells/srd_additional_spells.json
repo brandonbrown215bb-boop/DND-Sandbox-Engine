@@ -1152,27 +1152,34 @@
     ],
     "target": "self",
     "attack_type": "none",
-    "emanation_radius_feet": 15,
-    "emanation_radius_hexes": 3,
-    "attack_damage_rider": "2d8",
-    "attack_damage_rider_type_choices": [
+    "duration_seconds": 600,
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "classes": [
+      "druid",
+      "wizard"
+    ],
+    "execution": "shared",
+    "area_radius": 3,
+    "effects": [],
+    "damage_type_choices": [
       "acid",
       "cold",
       "fire",
       "lightning"
     ],
-    "enemy_difficult_terrain": true,
-    "duration_seconds": 600,
-    "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial",
-    "upcast": {
-      "starting_level": 4,
-      "damage_per_level": "1d8"
-    },
-    "classes": [
-      "druid",
-      "wizard"
-    ]
+    "zone": {
+      "aura_follow_caster": true,
+      "exempt_allies": true,
+      "difficult_terrain": true,
+      "attack_rider": {
+        "damage": "2d8",
+        "upcast": {
+          "starting_level": 4,
+          "damage_per_level": "1d8"
+        }
+      }
+    }
   },
   {
     "id": "conjure_woodland_beings",
@@ -1191,22 +1198,35 @@
     ],
     "target": "self",
     "attack_type": "none",
-    "emanation_radius_feet": 10,
-    "emanation_radius_hexes": 2,
-    "bonus_action_disengage": true,
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "classes": [
       "druid",
       "ranger"
     ],
-    "damage": "5d8",
-    "damage_type": "force",
-    "save": "WIS",
-    "half_on_save": true,
-    "upcast": {
-      "starting_level": 4,
-      "damage_per_level": "1d8"
+    "execution": "shared",
+    "area_radius": 2,
+    "effects": [],
+    "zone": {
+      "aura_follow_caster": true,
+      "exempt_allies": true,
+      "caster_bonus_disengage": true,
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "end_turn"
+          ],
+          "save": "WIS",
+          "damage": "5d8",
+          "damage_type": "force",
+          "half_on_save": true,
+          "upcast": {
+            "starting_level": 4,
+            "damage_per_level": "1d8"
+          }
+        }
+      ]
     }
   },
   {

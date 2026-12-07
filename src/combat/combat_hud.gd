@@ -941,12 +941,12 @@ func build_feature_list() -> void:
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, fey_move_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "On a later turn, teleport the spirit up to 30 feet to an unoccupied space and make its melee spell attack.")
 		features_registered.append({"id": "conjure_fey_move", "name": "Teleport Conjure Fey Spirit", "type": "active", "action_cost": "bonus_action"})
-	if str(active_character.concentrating_on.get("spell_id", "")) == "conjure_woodland_beings":
+	if SharedZones.grants_bonus_disengage(active_character):
 		var disengage_disabled := turn_budget != null and not turn_budget.can_spend("bonus_action")
 		feature_list.add_item("Disengage (Bonus Action)" + (" [Unavailable]" if disengage_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, disengage_disabled)
-		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "Conjure Woodland Beings lets you take the Disengage action as a Bonus Action.")
-		features_registered.append({"id": "conjure_woodland_beings_disengage", "name": "Disengage", "type": "active", "action_cost": "bonus_action"})
+		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "%s lets you take the Disengage action as a Bonus Action." % str(DataLoader.get_spell(str(active_character.concentrating_on.get("spell_id", ""))).get("name", "Your spell")))
+		features_registered.append({"id": "zone_disengage", "name": "Disengage", "type": "active", "action_cost": "bonus_action"})
 	if active_character.has_feature("sorcerer_sorcery_points"):
 		var conversion_levels := SorcererRules.available_slot_conversion_levels(active_character)
 		var conversion_disabled := conversion_levels.is_empty()
@@ -1395,9 +1395,9 @@ func run_feature(feature: Dictionary) -> void:
 		if active_character == feature_owner:
 			action_selected.emit("move_conjure_fey", {})
 		return
-	if str(feature.get("id", "")) == "conjure_woodland_beings_disengage":
+	if str(feature.get("id", "")) == "zone_disengage":
 		if active_character == feature_owner:
-			action_selected.emit("conjure_woodland_beings_disengage", {})
+			action_selected.emit("zone_disengage", {})
 		return
 	if str(feature.get("id", "")) == "chain_familiar_attack":
 		if active_character == feature_owner:

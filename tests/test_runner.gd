@@ -3233,21 +3233,22 @@ func _test_conjure_fey_spell() -> void:
 
 func _test_conjure_minor_elementals_spell() -> void:
 	var spell: Dictionary = DataLoader.get_spell("conjure_minor_elementals")
-	var rider_types: Array = spell.get("attack_damage_rider_type_choices", [])
+	var z := SharedZones.rule(spell)
 	_assert(SpellSupport.is_available(spell) and spell.get("rules_source", "") == "SRD5.2.1" and spell.get("target", "") == "self" and bool(spell.get("concentration", false)), "Conjure Minor Elementals is an available SRD self emanation with Concentration")
-	_assert(int(spell.get("emanation_radius_feet", 0)) == 15 and int(spell.get("emanation_radius_hexes", 0)) == 3 and int(spell.get("duration_seconds", 0)) == 600, "Conjure Minor Elementals records a 15-foot Emanation and 10-minute duration")
-	_assert(spell.get("attack_damage_rider", "") == "2d8" and rider_types == ["acid", "cold", "fire", "lightning"] and bool(spell.get("enemy_difficult_terrain", false)), "The spell adds a chosen elemental damage type on hits and makes the Emanation Difficult Terrain for enemies")
-	_assert(spell.get("upcast", {}).get("starting_level", 0) == 4 and spell.get("upcast", {}).get("damage_per_level", "") == "1d8", "Higher-level slots add 1d8 to the attack rider per level above four under SRD 5.2.1")
+	_assert(int(spell.get("area_radius", 0)) == 3 and bool(z.get("aura_follow_caster", false)) and int(spell.get("duration_seconds", 0)) == 600, "Conjure Minor Elementals records a 15-foot Emanation and 10-minute duration")
+	_assert(z.get("attack_rider", {}).get("damage", "") == "2d8" and spell.get("damage_type_choices", []) == ["acid", "cold", "fire", "lightning"] and bool(z.get("difficult_terrain", false)) and bool(z.get("exempt_allies", false)), "The spell adds a chosen elemental damage type on hits and makes the Emanation Difficult Terrain for enemies")
+	_assert(z.get("attack_rider", {}).get("upcast", {}).get("starting_level", 0) == 4 and z.get("attack_rider", {}).get("upcast", {}).get("damage_per_level", "") == "1d8", "Higher-level slots add 1d8 to the attack rider per level above four under SRD 5.2.1")
 	print("CONJURE_MINOR_ELEMENTALS_DATA_CHECKS_COMPLETE")
 
 
 func _test_conjure_woodland_beings_spell() -> void:
 	var spell: Dictionary = DataLoader.get_spell("conjure_woodland_beings")
+	var z := SharedZones.rule(spell)
 	var caster: Character = _fresh_char("Woodland Beings Druid", "human", "druid", {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 16, "CHA": 10})
-	_assert(SpellSupport.is_available(spell) and spell.get("rules_source", "") == "SRD5.2.1" and spell.get("target", "") == "self" and spell.get("save", "") == "WIS" and bool(spell.get("concentration", false)), "Conjure Woodland Beings is an available SRD self Emanation with a Wisdom save and Concentration")
-	_assert(int(spell.get("emanation_radius_feet", 0)) == 10 and int(spell.get("emanation_radius_hexes", 0)) == 2 and int(spell.get("duration_seconds", 0)) == 600, "Conjure Woodland Beings records its 10-foot Emanation and 10-minute duration")
-	_assert(spell.get("damage", "") == "5d8" and spell.get("damage_type", "") == "force" and bool(spell.get("half_on_save", false)) and CombatAction.spell_damage_formula(caster, spell, 5) == "5d8 + 1d8", "The zone deals 5d8 Force or half on a success and adds 1d8 per slot above four")
-	_assert(bool(spell.get("bonus_action_disengage", false)) and spell.get("classes", []) == ["druid", "ranger"], "The active spell also grants Bonus Action Disengage to its Druid and Ranger casters")
+	_assert(SpellSupport.is_available(spell) and spell.get("rules_source", "") == "SRD5.2.1" and spell.get("target", "") == "self" and z.triggers[0].save == "WIS" and bool(spell.get("concentration", false)), "Conjure Woodland Beings is an available SRD self Emanation with a Wisdom save and Concentration")
+	_assert(int(spell.get("area_radius", 0)) == 2 and bool(z.get("aura_follow_caster", false)) and int(spell.get("duration_seconds", 0)) == 600, "Conjure Woodland Beings records its 10-foot Emanation and 10-minute duration")
+	_assert(z.triggers[0].damage == "5d8" and z.triggers[0].damage_type == "force" and bool(z.triggers[0].half_on_save) and SharedZones._primary_damage_formula(caster, spell, 5) == "5d8 + 1d8", "The zone deals 5d8 Force or half on a success and adds 1d8 per slot above four")
+	_assert(bool(z.get("caster_bonus_disengage", false)) and spell.get("classes", []) == ["druid", "ranger"], "The active spell also grants Bonus Action Disengage to its Druid and Ranger casters")
 	print("CONJURE_WOODLAND_BEINGS_DATA_CHECKS_COMPLETE")
 
 

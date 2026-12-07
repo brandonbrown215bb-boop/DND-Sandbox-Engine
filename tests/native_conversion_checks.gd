@@ -28,7 +28,9 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"aura_of_life",
 	"antilife_shell",
 	"plant_growth",
-	"resilient_sphere"]
+	"resilient_sphere",
+	"conjure_woodland_beings",
+	"conjure_minor_elementals"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -64,6 +66,8 @@ static func run(check: Callable) -> void:
 	await _shell_copy(check)
 	await _overgrowth_copy(check)
 	_sphere_copy(check)
+	await _woodland_copy(check)
+	await _elementals_copy(check)
 
 
 ## A renamed Wall of Fire burns the side away from its caster, spares the
@@ -185,6 +189,74 @@ static func _guardians_copy(check: Callable) -> void:
 	players[0]["hex_position"] = Vector2i(0, 0)
 	await SharedZones.follow_caster(zones, caster, Vector2i(-3, 0), Vector2i(0, 0))
 	check.call(zone.center == Vector2i(0, 0) and int(far.current_hp) < 60, P + "renamed Spirit Guardians follows its caster onto a creature")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+static func _aura_cast(spell: Dictionary, caster: Character, players: Array[Dictionary], zones: CombatSpellZones, slot: int) -> String:
+	caster.concentrating_on = {"spell_id": spell.id}
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = spell.duplicate(true)
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = players[0].hex_position
+	cast.slot_level_used = slot
+	return await SharedZones.create(cast)
+
+
+## A renamed Conjure Woodland Beings hurts foes it sweeps onto or that end a
+## turn in it, spares allies, and grants a Bonus Action Disengage.
+static func _woodland_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("conjure_woodland_beings").duplicate(true)
+	spell["id"] = "renamed_thicket"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Thicket Caster", "human", "druid", AbilityScores.new())
+	caster.character_id = "thicket_caster"
+	var friend := Character.new()
+	friend.initialize("Thicket Friend", "human", "fighter", AbilityScores.new())
+	friend.character_id = "thicket_friend"
+	var foe := {"id": "thicket_foe", "name": "Bandit", "hex_position": Vector2i(3, 0), "current_hp": 80, "max_hp": 80, "is_alive": true, "saving_throw_bonuses": {"WIS": -100}, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(0, 0)}, {"character": friend, "hex_position": Vector2i(-1, 0)}]
+	var monsters: Array[Dictionary] = [foe]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	var source := await _aura_cast(spell, caster, players, zones, 4)
+	var friend_hp := friend.current_hp
+	await SharedZones.trigger(zones, friend, Vector2i(-1, 0), "end_turn")
+	players[0]["hex_position"] = Vector2i(1, 0)
+	await SharedZones.follow_caster(zones, caster, Vector2i(0, 0), Vector2i(1, 0))
+	check.call(not source.is_empty() and int(foe.current_hp) < 80 and friend.current_hp == friend_hp, P + "renamed Conjure Woodland Beings hurts a foe it sweeps onto and spares allies")
+	check.call(SharedZones.grants_bonus_disengage(caster), P + "renamed Conjure Woodland Beings grants a Bonus Action Disengage")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Conjure Minor Elementals adds its chosen-type dice to hits on
+## creatures in the aura and makes the aura Difficult Terrain for enemies.
+static func _elementals_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("conjure_minor_elementals").duplicate(true)
+	spell["id"] = "renamed_motes"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Mote Caster", "human", "wizard", AbilityScores.new())
+	caster.character_id = "mote_caster"
+	var near := {"id": "mote_near", "name": "Goblin", "hex_position": Vector2i(2, 0), "current_hp": 20, "max_hp": 20, "is_alive": true, "conditions": {}, "condition_sources": {}}
+	var far := {"id": "mote_far", "name": "Wolf", "hex_position": Vector2i(6, 0), "current_hp": 20, "max_hp": 20, "is_alive": true, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(0, 0)}]
+	var monsters: Array[Dictionary] = [near, far]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	var source := await _aura_cast(spell, caster, players, zones, 5)
+	var zone: Dictionary = zones.active_spell_zones.get(source, {})
+	zone["_test_damage_type"] = "cold"
+	var packet: Dictionary = await SpellZoneConjurations._attack_rider_damage_choice(zones, caster, near)
+	var none: Dictionary = await SpellZoneConjurations._attack_rider_damage_choice(zones, caster, far)
+	check.call(str(packet.get("type", "")) == "cold" and str(packet.get("formula", "")).contains("2d8") and str(packet.get("formula", "")).contains("1d8") and none.is_empty(), P + "renamed Conjure Minor Elementals adds upcast chosen-type dice only inside its aura")
+	check.call(is_equal_approx(SharedZones.enemy_extra_movement_cost(zones, Vector2i(1, 0), "mote_near"), 1.0) and is_zero_approx(SharedZones.enemy_extra_movement_cost(zones, Vector2i(1, 0), "mote_caster")), P + "renamed Conjure Minor Elementals is Difficult Terrain for enemies only")
 	SharedZonesUnificationChecks.teardown(zones, grid)
 	DataLoader.spells.erase(spell.id)
 

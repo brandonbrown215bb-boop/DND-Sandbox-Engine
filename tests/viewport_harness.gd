@@ -3926,7 +3926,7 @@ func test_conjure_minor_elementals_spell_flow() -> void:
 		if combat.pending_action_type.is_empty() and not combat.resolving_player_action and not combat._cast_in_progress:
 			break
 		await get_tree().process_frame
-	var source_id: String = combat._conjure_minor_elementals_zone_source_for_caster(wizard)
+	var source_id: String = combat._attack_rider_zone_source_for_caster(wizard)
 	var zone: Dictionary = combat.active_spell_zones.get(source_id, {})
 	_assert(not source_id.is_empty() and zone.get("spell_id", "") == "conjure_minor_elementals" and int(zone.get("rounds_remaining", 0)) == 100, "Casting creates a 10-minute Conjure Minor Elementals Concentration zone")
 	_assert(zone.get("attack_damage_formula", "") == "4d8" and zone.get("radius_hexes", 0) == 3, "The sixth-level slot adds two d8s to the 15-foot attack rider")
@@ -3936,7 +3936,7 @@ func test_conjure_minor_elementals_spell_flow() -> void:
 	var outside_cost: float = combat._enemy_movement_cost(Vector2i(5, 0))
 	_assert(is_equal_approx(inside_cost, combat.hex_grid.get_hex_cost(Vector2i(2, 0)) + 1.0) and is_equal_approx(outside_cost, combat.hex_grid.get_hex_cost(Vector2i(5, 0))), "Enemy movement pays Difficult Terrain inside the Emanation and normal cost outside")
 	zone["_test_damage_type"] = "acid"
-	var packet: Dictionary = await combat._conjure_minor_elementals_damage_choice(wizard, target)
+	var packet: Dictionary = await combat._attack_rider_damage_choice(wizard, target)
 	var attack_result: Dictionary = {}
 	for _retry in 5:
 		attack_result = CombatAction.resolve_weapon_attack(wizard, target, {"id": "unarmed_strike", "type": "weapon", "damage": "1", "ability": "STR", "range": 1, "attack_distance": 1, "damage_type": "bludgeoning"}, false, false, {}, {"packets": [packet]})

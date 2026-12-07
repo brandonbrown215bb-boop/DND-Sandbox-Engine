@@ -112,7 +112,7 @@ static func _resolve_scorching_ray(caster: Character, target_entity, spell_data:
 	var hits := 0
 	var avoided_packets: Array[Dictionary] = []
 	var bonus_packets: Array[Dictionary] = []
-	var bonus_choices: Array = spell_data.get("_conjure_minor_elementals_bonus_packets", [])
+	var bonus_choices: Array = spell_data.get("_attack_rider_bonus_packets", [])
 	var details := {"formula": damage_dice, "dice_terms": [], "modifiers": [], "final_total": 0}
 	var stroke_of_luck_used := false
 	var shield_used := false

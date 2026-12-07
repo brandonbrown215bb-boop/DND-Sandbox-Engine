@@ -11,7 +11,7 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels", "movement_cost_multiplier", "outlasts_spell",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels", "movement_cost_multiplier", "outlasts_spell", "caster_bonus_disengage", "attack_rider",
 ]
 const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side", "heal", "at_zero_hp"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
@@ -137,7 +137,7 @@ static func zone_error(spell: Dictionary) -> String:
 	if z.has("light"):
 		var light: Variant = z.light
 		if not light is Dictionary or light.keys().any(func(k): return str(k) not in ["bright_feet", "dim_feet"]) or not SharedSpell._integer(light.get("bright_feet"), 0, 1000) or not SharedSpell._integer(light.get("dim_feet"), 1, 1000) or int(light.dim_feet) < int(light.bright_feet): return "zone light needs bright_feet and a dim_feet (total radius) at least as large."
-	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness", "persist_in_room", "save_marker", "aura_follow_caster", "exempt_allies", "airborne_exempt", "halves_speed", "allies_only", "outlasts_spell"]:
+	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness", "persist_in_room", "save_marker", "aura_follow_caster", "exempt_allies", "airborne_exempt", "halves_speed", "allies_only", "outlasts_spell", "caster_bonus_disengage"]:
 		if z.has(flag) and not z[flag] is bool: return "zone %s must be a boolean." % flag
 	if z.has("obscured") and str(z.obscured) != "heavy": return "zone obscured supports only heavy."
 	if z.has("obscurement_kind") and str(z.obscurement_kind) not in OBSCUREMENT_KINDS:
@@ -191,6 +191,12 @@ static func zone_error(spell: Dictionary) -> String:
 		if not side is Dictionary or side.keys().any(func(k): return str(k) not in ["distance", "faces"]) or not SharedSpell._integer(side.get("distance"), 1, 6) or str(side.get("faces", "")) not in ["away_from_caster", "toward_caster"]: return "zone side_hazard needs a distance of 1..6 and faces away_from_caster or toward_caster."
 	for trigger in z.get("triggers", []):
 		if trigger.has("side") and (not trigger.side is bool or not z.has("side_hazard") or trigger.has("near")): return "zone trigger side needs a side_hazard (and no near)."
+	if z.has("attack_rider"):
+		# The caster's hits on creatures inside deal extra damage of a type chosen from damage_type_choices.
+		var ar: Variant = z.attack_rider
+		if not ar is Dictionary or ar.keys().any(func(k): return str(k) not in ["damage", "upcast"]) or not SharedSpell._dice_formula(str(ar.get("damage", ""))): return "zone attack_rider needs a damage die (and an optional upcast)."
+		if ar.has("upcast") and (not ar.upcast is Dictionary or not SharedSpell._dice_formula(str(ar.upcast.get("damage_per_level", "")))): return "zone attack_rider upcast needs a damage_per_level die."
+		if not spell.get("damage_type_choices") is Array: return "zone attack_rider needs damage_type_choices on the spell."
 	if z.has("movement_cost_multiplier") and not SharedSpell._integer(z.movement_cost_multiplier, 2, 8): return "zone movement_cost_multiplier must be 2..8 (each foot costs that many)."
 	if z.has("repels"):
 		# Holds affected creatures back: they can't cross its edge (nor melee across it).
@@ -342,6 +348,10 @@ static func create(cast: SpellCastContext) -> String:
 	var damage_formula := _primary_damage_formula(cast.caster, cast.spell, cast.slot_level_used)
 	if not damage_formula.is_empty():
 		zone["damage_formula"] = damage_formula
+	if z.get("attack_rider") is Dictionary:
+		var ar: Dictionary = z.attack_rider
+		zone["attack_damage_formula"] = SpellDamageRolls.spell_damage_formula(cast.caster, {"damage": ar.damage, "level": cast.spell.get("level", 1), "upcast": ar.get("upcast", {})}, cast.slot_level_used)
+		zone["damage_type_choices"] = cast.spell.get("damage_type_choices", []).duplicate()
 	if cast.spell.get("_zone_exempt_target_ids") is Array:
 		# The caster designated creatures the zone leaves alone (replaces the ally default).
 		zone["exempt_target_ids"] = cast.spell._zone_exempt_target_ids.map(func(id): return str(id))
@@ -461,6 +471,13 @@ static func _unaffected(zones: CombatSpellZones, zone: Dictionary, z: Dictionary
 	if zone.get("exempt_target_ids") is Array:
 		return zones._spell_zone_target_id(target) in zone.exempt_target_ids
 	return bool(zone.get("exempt_allies", z.get("exempt_allies", false))) and _is_ally_of_caster(zones, zone, target)
+
+
+## True when the caster's concentration spell is a zone that lets it take the
+## Disengage action as a Bonus Action (`caster_bonus_disengage`).
+static func grants_bonus_disengage(caster: Character) -> bool:
+	if caster == null or caster.concentrating_on.is_empty(): return false
+	return bool(rule(DataLoader.get_spell(str(caster.concentrating_on.get("spell_id", "")))).get("caster_bonus_disengage", false))
 
 
 ## True when a `halves_speed` zone makes this creature pay double to move at `coord`.

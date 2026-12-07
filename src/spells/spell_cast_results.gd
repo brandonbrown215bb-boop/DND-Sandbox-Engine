@@ -119,7 +119,7 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	cast.interrupted = false
 	cast.damage_dealt = 0
 	var area_spell_id := str(cast.spell.get("id", ""))
-	if area_spell_id in ["entangle", "sleet_storm", "cloudkill", "conjure_animals", "conjure_celestial", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings"]:
+	if area_spell_id in ["entangle", "sleet_storm", "cloudkill", "conjure_animals", "conjure_celestial", "conjure_elemental", "conjure_fey"]:
 		cast.areas._spell_zone_serial += 1
 		cast.area_source_id = "%s:%s:%d" % [area_spell_id, cast.caster.character_id, cast.areas._spell_zone_serial]
 	# Each creature in an area is affected once, even if forced movement during this cast
@@ -127,8 +127,6 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	var resolved_area_creatures: Array = []
 	for target_index in cast.targets.size():
 		var target_hex: Vector2i = cast.targets[target_index]
-		if str(cast.spell.get("id", "")) in ["conjure_woodland_beings"]:
-			continue
 		# Check if player is there
 		var p_target: Character = null
 		var chain_target_id := str(cast.chain_target_ids[target_index]) if target_index < cast.chain_target_ids.size() else ""
@@ -335,7 +333,7 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 		var assigned_count := int(cast.spell.get("_projectile_target_counts", {}).get(target_key, SpellCastTargeting._spell_projectile_total(cast, cast.spell)))
 		target_spell_data["_projectile_count_for_target"] = assigned_count
 	if str(target_spell_data.get("attack_type", "none")) != "none":
-		target_spell_data["_conjure_minor_elementals_bonus_packets"] = await SpellZoneConjurations._conjure_minor_elementals_spell_attack_choices(cast.areas, cast.caster, p_target, target_spell_data)
+		target_spell_data["_attack_rider_bonus_packets"] = await SpellZoneConjurations._attack_rider_spell_attack_choices(cast.areas, cast.caster, p_target, target_spell_data)
 	var res := CombatAction.resolve_spell(cast.caster, p_target, target_spell_data, false, target_spell_decisions, target_observers, cast.slot_level_used, spell_target_distance, cast)
 	res = await _settle_save_exit(cast, p_target, target_spell_data, target_spell_decisions, target_observers, cast.slot_level_used, spell_target_distance, res)
 	if bool(res.get("refused", false)):
@@ -373,7 +371,7 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 		var strike_advantage := not CombatPerception.can_see_target(p_target, cast.caster, target_hex, cast.players[cast.player_index]["hex_position"], cast.grid)
 		var strike_disadvantage := not CombatPerception.can_see_target(cast.caster, p_target, cast.players[cast.player_index]["hex_position"], target_hex, cast.grid)
 		var strike_additional_damage := {"formula": bonus_dice, "type": str(bonus_effect.get("extra_damage", {}).get("type", "radiant")), "label": "%s %s" % [str(cast.spell.get("name", "Spell")), str(bonus_effect.get("extra_damage", {}).get("type", "radiant")).capitalize()]} if not bonus_dice.is_empty() else {}
-		var fey_damage_packet := await SpellZoneConjurations._conjure_minor_elementals_damage_choice(cast.areas, cast.caster, p_target)
+		var fey_damage_packet := await SpellZoneConjurations._attack_rider_damage_choice(cast.areas, cast.caster, p_target)
 		if not fey_damage_packet.is_empty():
 			strike_additional_damage["packets"] = [fey_damage_packet]
 		if cast.settle_weapon_hit.is_valid(): target_spell_decisions["allow_whole_damage_choice"] = true
@@ -435,7 +433,7 @@ static func _resolve_monster_target(cast: SpellCastContext, m_target: Dictionary
 		var assigned_count := int(cast.spell.get("_projectile_target_counts", {}).get(target_key, SpellCastTargeting._spell_projectile_total(cast, cast.spell)))
 		target_spell_data["_projectile_count_for_target"] = assigned_count
 	if str(target_spell_data.get("attack_type", "none")) != "none":
-		target_spell_data["_conjure_minor_elementals_bonus_packets"] = await SpellZoneConjurations._conjure_minor_elementals_spell_attack_choices(cast.areas, cast.caster, m_target, target_spell_data)
+		target_spell_data["_attack_rider_bonus_packets"] = await SpellZoneConjurations._attack_rider_spell_attack_choices(cast.areas, cast.caster, m_target, target_spell_data)
 	var res := CombatAction.resolve_spell(cast.caster, m_target, target_spell_data, false, target_spell_decisions, cast.counterspell_observers if cast.counterspell_pending else [], cast.slot_level_used, spell_target_distance, cast)
 	res = await _settle_save_exit(cast, m_target, target_spell_data, target_spell_decisions, cast.counterspell_observers if cast.counterspell_pending else [], cast.slot_level_used, spell_target_distance, res)
 	if bool(res.get("refused", false)):
@@ -469,7 +467,7 @@ static func _resolve_monster_target(cast: SpellCastContext, m_target: Dictionary
 		var strike_advantage := not CombatPerception.can_see_target(m_target, cast.caster, target_hex, cast.players[cast.player_index]["hex_position"], cast.grid)
 		var strike_disadvantage := not CombatPerception.can_see_target(cast.caster, m_target, cast.players[cast.player_index]["hex_position"], target_hex, cast.grid)
 		var strike_additional_damage := {"formula": bonus_dice, "type": str(bonus_effect.get("extra_damage", {}).get("type", "radiant")), "label": "%s %s" % [str(cast.spell.get("name", "Spell")), str(bonus_effect.get("extra_damage", {}).get("type", "radiant")).capitalize()]} if not bonus_dice.is_empty() else {}
-		var fey_damage_packet := await SpellZoneConjurations._conjure_minor_elementals_damage_choice(cast.areas, cast.caster, m_target)
+		var fey_damage_packet := await SpellZoneConjurations._attack_rider_damage_choice(cast.areas, cast.caster, m_target)
 		if not fey_damage_packet.is_empty():
 			strike_additional_damage["packets"] = [fey_damage_packet]
 		if cast.settle_weapon_hit.is_valid(): strike_reactions["allow_whole_damage_choice"] = true

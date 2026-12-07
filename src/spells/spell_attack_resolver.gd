@@ -338,7 +338,7 @@ static func _finish_attack(cast: SpellResolutionContext, attack_result: Dictiona
 		reaction_msg += "[color=cyan]%s uses Uncanny Dodge as a reaction to halve incoming damage![/color]\n" % cast.target.character_name
 	var attack_critical := bool(attack_result["is_crit"]) or ((CombatAction.is_unconscious(cast.target) or CombatAction.is_paralyzed(cast.target)) and spell_attack_hexes <= 1)
 	cast.decisions["damage_result_multiplier"] = cast.spell.get("damage_result_multiplier", {})
-	var attack_damage_packets := CombatAction._roll_attack_damage_packets(cast.caster, cast.spell.get("_conjure_minor_elementals_bonus_packets", []), [attack_critical])
+	var attack_damage_packets := CombatAction._roll_attack_damage_packets(cast.caster, cast.spell.get("_attack_rider_bonus_packets", []), [attack_critical])
 	cast.decisions["damage_is_critical"] = attack_critical
 	cast.decisions["critical"] = attack_critical
 	var hit_base := {
