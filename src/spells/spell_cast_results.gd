@@ -119,7 +119,7 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	cast.interrupted = false
 	cast.damage_dealt = 0
 	var area_spell_id := str(cast.spell.get("id", ""))
-	if area_spell_id in ["entangle", "black_tentacles", "sleet_storm", "wall_of_fire", "cloudkill", "conjure_animals", "conjure_celestial", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings", "aura_of_life", "antilife_shell"]:
+	if area_spell_id in ["entangle", "sleet_storm", "wall_of_fire", "cloudkill", "conjure_animals", "conjure_celestial", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings", "aura_of_life", "antilife_shell"]:
 		cast.areas._spell_zone_serial += 1
 		cast.area_source_id = "%s:%s:%d" % [area_spell_id, cast.caster.character_id, cast.areas._spell_zone_serial]
 	# Each creature in an area is affected once, even if forced movement during this cast
@@ -328,8 +328,6 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 	var target_spell_data := cast.spell.duplicate(true)
 	if str(cast.spell.get("id", "")) == "entangle":
 		target_spell_data["condition_on_failed_save"] = ""
-	if str(cast.spell.get("id", "")) == "black_tentacles":
-		target_spell_data["condition_on_failed_save"] = ""
 	if not SharedSpell.weapon_attack_effect(cast.spell).is_empty():
 		target_spell_data["range"] = SpellCastTargeting._spell_target_range(cast, cast.spell)
 	if SpellProjectileResolver.is_projectile(cast.spell):
@@ -360,8 +358,6 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 		if p_target.condition_sources.get("restrained", {}).has(cast.area_source_id):
 			cast.restrained_targets.append(p_target)
 			cast.hud.add_log("[color=purple]%s is Restrained by Entangle.[/color]" % p_target.character_name)
-	if str(cast.spell.get("id", "")) == "black_tentacles" and not bool(res.get("saved", true)):
-		SpellZoneTerrain._apply_black_tentacles_restrained(cast.areas, p_target, cast.area_source_id, cast.restrained_targets)
 	if not SharedSpell.weapon_attack_effect(cast.spell).is_empty() and bool(res.get("success", false)):
 		var true_strike_profile: Dictionary = DataLoader.get_item(str(cast.spell.get("_true_strike_weapon_id", ""))).duplicate(true)
 		true_strike_profile["ability"] = SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability())
@@ -432,8 +428,6 @@ static func _resolve_monster_target(cast: SpellCastContext, m_target: Dictionary
 	var target_spell_data := cast.spell.duplicate(true)
 	if str(cast.spell.get("id", "")) == "entangle":
 		target_spell_data["condition_on_failed_save"] = ""
-	if str(cast.spell.get("id", "")) == "black_tentacles":
-		target_spell_data["condition_on_failed_save"] = ""
 	if not SharedSpell.weapon_attack_effect(cast.spell).is_empty():
 		target_spell_data["range"] = SpellCastTargeting._spell_target_range(cast, cast.spell)
 	if SpellProjectileResolver.is_projectile(cast.spell):
@@ -459,8 +453,6 @@ static func _resolve_monster_target(cast: SpellCastContext, m_target: Dictionary
 		if CombatAction.has_condition_source(m_target, cast.area_source_id):
 			cast.restrained_targets.append(m_target)
 			cast.hud.add_log("[color=purple]%s is Restrained by Entangle.[/color]" % str(m_target.get("name", "The creature")))
-	if str(cast.spell.get("id", "")) == "black_tentacles" and not bool(res.get("saved", true)):
-		SpellZoneTerrain._apply_black_tentacles_restrained(cast.areas, m_target, cast.area_source_id, cast.restrained_targets)
 	if not SharedSpell.weapon_attack_effect(cast.spell).is_empty() and bool(res.get("success", false)):
 		var true_strike_profile: Dictionary = DataLoader.get_item(str(cast.spell.get("_true_strike_weapon_id", ""))).duplicate(true)
 		true_strike_profile["ability"] = SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability())

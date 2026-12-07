@@ -594,20 +594,6 @@
       "wizard"
     ],
     "material": "a tentacle",
-    "damage": "3d6",
-    "damage_type": "bludgeoning",
-    "save": "STR",
-    "half_on_save": false,
-    "condition_on_failed_save": "restrained",
-    "duration_upcast": {
-      "starting_level": 5,
-      "concentration": false,
-      "slot_durations": {
-        "5-6": "8 hours",
-        "7-8": "24 hours",
-        "9": "until dispelled"
-      }
-    },
     "effects": [
       {
         "type": "area_selection",
@@ -616,7 +602,63 @@
       }
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "duration_by_slot": [
+      {
+        "min_slot": 5,
+        "duration_seconds": 28800,
+        "concentration": false
+      },
+      {
+        "min_slot": 7,
+        "duration_seconds": 86400,
+        "concentration": false
+      },
+      {
+        "min_slot": 9,
+        "duration_seconds": -1,
+        "concentration": false
+      }
+    ],
+    "zone": {
+      "difficult_terrain": true,
+      "persist_in_room": true,
+      "save_marker": true,
+      "escape_check": {
+        "ability": "STR",
+        "skill": "Athletics"
+      },
+      "triggers": [
+        {
+          "on": [
+            "appear",
+            "enter",
+            "end_turn"
+          ],
+          "save": "STR",
+          "damage": "3d6",
+          "damage_type": "bludgeoning",
+          "condition": "restrained",
+          "condition_lasts": "while_inside"
+        }
+      ],
+      "room_hazard": {
+        "on": [
+          "enter",
+          "end_turn"
+        ],
+        "save": "STR",
+        "damage": "3d6",
+        "damage_type": "bludgeoning",
+        "condition": "restrained",
+        "condition_uses_source": true,
+        "trigger_limit": 100
+      },
+      "room_zone_transfer": {
+        "trigger_limit": 100
+      }
+    }
   },
   {
     "id": "blade_barrier",

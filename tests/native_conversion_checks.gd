@@ -21,7 +21,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"command",
 	"cloudkill",
 	"moonbeam",
-	"spirit_guardians"]
+	"spirit_guardians",
+	"black_tentacles"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -51,6 +52,43 @@ static func run(check: Callable) -> void:
 	await _moonbeam_copy(check)
 	_shared_room_save(check)
 	await _guardians_copy(check)
+	await _tentacles_copy(check)
+
+
+## A renamed Black Tentacles grabs creatures in its square when it appears,
+## leaves those who save alone, and a 5th-level casting needs no Concentration.
+static func _tentacles_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("black_tentacles").duplicate(true)
+	spell["id"] = "renamed_grasp"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Grasp Caster", "human", "wizard", AbilityScores.new())
+	caster.character_id = "grasp_caster"
+	var weak := {"id": "grasp_weak", "name": "Kobold", "hex_position": Vector2i(1, 0), "current_hp": 60, "max_hp": 60, "is_alive": true, "saving_throw_bonuses": {"STR": -40}, "conditions": {}, "condition_sources": {}}
+	var strong := {"id": "grasp_strong", "name": "Ogre", "hex_position": Vector2i(2, 0), "current_hp": 60, "max_hp": 60, "is_alive": true, "saving_throw_bonuses": {"STR": 40}, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-3, 0)}]
+	var monsters: Array[Dictionary] = [weak, strong]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	var cast_spell := spell.duplicate(true)
+	SharedSpell.apply_slot_duration(cast_spell, 5)
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = cast_spell
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = Vector2i(1, 0)
+	cast.slot_level_used = 5
+	var source: String = await SharedZones.create(cast)
+	var zone: Dictionary = zones.active_spell_zones.get(source, {})
+	check.call(int(weak.current_hp) < 60 and CombatAction.has_condition(weak, "restrained") and int(strong.current_hp) == 60 and not CombatAction.has_condition(strong, "restrained"), P + "renamed Black Tentacles grabs and crushes only creatures that fail")
+	check.call(not bool(zone.get("concentration", true)) and int(zone.get("rounds_remaining", 0)) == 4800, P + "renamed Black Tentacles cast at 5th level lasts 8 hours without Concentration")
+	zones._remove_spell_zone(source)
+	check.call(not CombatAction.has_condition(weak, "restrained"), P + "ending the renamed Black Tentacles frees its creatures")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
 
 
 ## A renamed Spirit Guardians follows its caster, spares the creatures it

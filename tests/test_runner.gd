@@ -3123,22 +3123,13 @@ func _test_black_tentacles_spell() -> void:
 	var black_tentacles: Dictionary = DataLoader.get_spell("black_tentacles")
 	var area_effect: Dictionary = black_tentacles.get("effects", [])[0] if not black_tentacles.get("effects", []).is_empty() else {}
 	var area_selection := EventResolver.resolve_area_selection(area_effect)
-	var upcast: Dictionary = black_tentacles.get("duration_upcast", {})
-	_assert(SpellSupport.is_available(black_tentacles) and black_tentacles.get("rules_source", "") == "SRD5.2.1" and black_tentacles.get("save", "") == "STR" and black_tentacles.get("damage", "") == "3d6" and black_tentacles.get("damage_type", "") == "bludgeoning" and black_tentacles.get("condition_on_failed_save", "") == "restrained" and bool(black_tentacles.get("concentration", false)), "Black Tentacles is available with its SRD Strength save, Bludgeoning damage, Restrained condition, and level-4 concentration")
-	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "square" and int(area_selection.get("size_feet", 0)) == 20 and upcast.get("slot_durations", {}).get("5-6", "") == "8 hours" and upcast.get("slot_durations", {}).get("7-8", "") == "24 hours" and upcast.get("slot_durations", {}).get("9", "") == "until dispelled", "Black Tentacles selects a 20-foot square and records each SRD higher-slot duration")
+	var trigger: Dictionary = SharedZones.rule(black_tentacles).triggers[0]
+	var tiers: Array = black_tentacles.get("duration_by_slot", [])
+	_assert(SpellSupport.is_available(black_tentacles) and black_tentacles.get("rules_source", "") == "SRD5.2.1" and trigger.save == "STR" and trigger.damage == "3d6" and trigger.damage_type == "bludgeoning" and trigger.condition == "restrained" and "appear" in trigger.on and bool(black_tentacles.get("concentration", false)), "Black Tentacles is available with its SRD Strength save, Bludgeoning damage, Restrained condition, and level-4 concentration")
+	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "square" and int(area_selection.get("size_feet", 0)) == 20 and tiers.size() == 3 and int(tiers[0].duration_seconds) == 28800 and not bool(tiers[0].concentration) and int(tiers[1].duration_seconds) == 86400 and int(tiers[2].duration_seconds) == -1, "Black Tentacles selects a 20-foot square and records each higher-slot duration")
 	var grid := _build_grid(4)
 	var area := Targeting.get_square_targets(Vector2i.ZERO, 20, grid)
 	_assert(area.size() == 19 and Vector2i.ZERO in area, "The 20-foot square uses the documented radius-two hex approximation")
-	var caster: Character = _fresh_char("Tentacle Wizard", "human", "wizard", {"STR": 8, "DEX": 10, "CON": 10, "INT": 20, "WIS": 10, "CHA": 10})
-	var target: Character = _fresh_char("Tentacle Target", "human", "fighter", {"STR": 3, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 10})
-	target.max_hp = 50
-	target.current_hp = 50
-	target.add_modifier("roll", "save:STR", -1000, 1)
-	var failed_save := CombatAction.resolve_spell(caster, target, black_tentacles, false, {}, [], 4, 0)
-	_assert(not bool(failed_save.get("saved", true)) and int(failed_save.get("damage", 0)) > 0, "A failed Black Tentacles save deals 3d6 Bludgeoning damage")
-	target.add_modifier("roll", "save:STR", 2000, 99)
-	var successful_save := CombatAction.resolve_spell(caster, target, black_tentacles, false, {}, [], 4, 0)
-	_assert(bool(successful_save.get("saved", false)) and int(successful_save.get("damage", -1)) == 0, "A successful Black Tentacles save takes no damage")
 	var source_target: Character = _fresh_char("Overlapping Tentacle Target", "human", "fighter", {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 10})
 	CombatAction.apply_condition(source_target, "restrained", 99, "black_tentacles:test:1")
 	CombatAction.apply_condition(source_target, "restrained", 99, "black_tentacles:test:2")
