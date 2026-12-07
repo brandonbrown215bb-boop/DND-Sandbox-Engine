@@ -535,12 +535,6 @@ static func _resolve_monster_target(cast: SpellCastContext, m_target: Dictionary
 		
 	await cast.offer_power_word_heal_stand.call(m_target, cast.spell)
 	await SpellEffectApplication.apply(cast, null, m_target, cast.spell, cast.players[cast.player_index].get("hex_position", Vector2i.ZERO), target_hex, res)
-	if str(cast.spell.get("id", "")) == "animal_friendship" and not bool(res.get("saved", true)) and str(res.get("condition", "")) == "charmed":
-		var friendship_caster_ids: Array = m_target.get("animal_friendship_caster_ids", [])
-		var friendship_caster_id := str(cast.caster.character_id)
-		if not friendship_caster_id.is_empty() and friendship_caster_id not in friendship_caster_ids:
-			friendship_caster_ids.append(friendship_caster_id)
-			m_target["animal_friendship_caster_ids"] = friendship_caster_ids
 	
 	if int(m_target.get("current_hp", 0)) <= 0:
 		m_target["is_alive"] = false

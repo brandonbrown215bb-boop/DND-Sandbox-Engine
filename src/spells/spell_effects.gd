@@ -315,7 +315,7 @@ static func remove(target, source: String, end_reason: String = "source_removed"
 	if not projection_receipt.is_empty(): event["projection"] = projection_receipt
 	if target is Dictionary:
 		target["spell_effects"] = all_records
-		if not has_spell(target, "animal_friendship"):
+		if not target.get("conditions", {}).has("charmed"):
 			target.erase("animal_friendship_caster_ids")
 	# S-086: the one final end event fires only its reason-matched follow-ups.
 	finish_source_end(target, event)

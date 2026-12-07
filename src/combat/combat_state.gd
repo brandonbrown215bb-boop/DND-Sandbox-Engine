@@ -7436,8 +7436,6 @@ static func tick_monster_condition_durations(monster: Dictionary) -> void:
 
 
 static func _has_animal_friendship_condition_source(monster: Dictionary) -> bool:
-	if SpellEffects.has_spell(monster, "animal_friendship"):
-		return true
 	for source_id in monster.get("condition_sources", {}).get("charmed", {}):
 		if str(source_id).begins_with("animal_friendship:"):
 			return true

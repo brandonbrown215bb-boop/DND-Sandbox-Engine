@@ -170,8 +170,6 @@
       "beast"
     ],
     "requires_target_sight": true,
-    "condition_on_failed_save": "charmed",
-    "condition_duration": 14400,
     "end_on_party_damage": true,
     "upcast": {
       "starting_level": 1,
@@ -192,7 +190,15 @@
     "duration_seconds": 86400,
     "concentration": false,
     "rules_source": "dnd-2024-srd-5.2.1",
-    "rules_status": "2024-supported"
+    "rules_status": "2024-supported",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "charmed",
+        "on_failed_save": true
+      }
+    ]
   },
   {
     "id": "animal_messenger",

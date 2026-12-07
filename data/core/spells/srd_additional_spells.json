@@ -684,7 +684,6 @@
     "duration": "1 hour",
     "duration_seconds": 3600,
     "concentration": false,
-    "end_on_target_damage": true,
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "save_advantage_if_fighting_target": true,
@@ -702,12 +701,20 @@
       "wizard"
     ],
     "save": "WIS",
-    "half_on_save": false,
-    "condition_on_failed_save": "charmed",
     "upcast": {
       "additional_targets_per_level": 1,
       "starting_level": 4
-    }
+    },
+    "execution": "shared",
+    "end_on_party_damage": true,
+    "requires_target_sight": true,
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "charmed",
+        "on_failed_save": true
+      }
+    ]
   },
   {
     "id": "circle_of_death",
