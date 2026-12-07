@@ -1224,7 +1224,8 @@ static func purify_food_and_drink(state: Dictionary, id: String, character: Char
 		return failure("That food or drink is no longer here.")
 	if character == null or not character.is_alive or CombatAction.is_incapacitated(character):
 		return failure("That character cannot cast a spell.")
-	var spell := DataLoader.get_spell("purify_food_and_drink")
+	var spell := LocalRoomSpellEffects.first_known(character, "supply_object")
+	if spell.is_empty(): return failure("You don't know a spell that purifies food and drink.")
 	var caster_error := _room_spell_caster_error(character, spell)
 	if not caster_error.is_empty(): return failure(caster_error)
 	var origin := coord(state.get("party_positions", {}).get(character.character_id, [-999, -999]))
@@ -1280,7 +1281,8 @@ static func create_or_destroy_water(state: Dictionary, id: String, mode: String,
 		return failure("The container must be open.")
 	if character == null or not character.is_alive or CombatAction.is_incapacitated(character):
 		return failure("That character cannot cast a spell.")
-	var spell := DataLoader.get_spell("create_or_destroy_water")
+	var spell := LocalRoomSpellEffects.first_known(character, "water_object")
+	if spell.is_empty(): return failure("You don't know a spell that shapes water.")
 	var caster_error := _room_spell_caster_error(character, spell)
 	if not caster_error.is_empty(): return failure(caster_error.replace("Purify Food and Drink", "Create or Destroy Water"))
 	var origin := coord(state.get("party_positions", {}).get(character.character_id, [-999, -999]))
@@ -1308,7 +1310,8 @@ static func create_or_destroy_water_area(state: Dictionary, mode: String, center
 		return failure("Choose an area inside the local room.")
 	if character == null or not character.is_alive or CombatAction.is_incapacitated(character):
 		return failure("That character cannot cast a spell.")
-	var spell := DataLoader.get_spell("create_or_destroy_water")
+	var spell := LocalRoomSpellEffects.first_known(character, "water_object")
+	if spell.is_empty(): return failure("You don't know a spell that shapes water.")
 	var caster_error := _room_spell_caster_error(character, spell)
 	if not caster_error.is_empty(): return failure(caster_error.replace("Purify Food and Drink", "Create or Destroy Water"))
 	var origin_value: Variant = state.get("party_positions", {}).get(character.character_id, null)

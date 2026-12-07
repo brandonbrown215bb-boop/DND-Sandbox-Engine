@@ -1208,7 +1208,10 @@
     ],
     "material": "a mix of water and sand",
     "duration": "Instantaneous",
-    "concentration": false
+    "concentration": false,
+    "room_effect": {
+      "type": "shape_water"
+    }
   },
   {
     "id": "crown_of_madness",
@@ -4217,7 +4220,10 @@
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "ritual": true
+    "ritual": true,
+    "room_effect": {
+      "type": "purify_supplies"
+    }
   },
   {
     "id": "ray_of_enfeeblement",

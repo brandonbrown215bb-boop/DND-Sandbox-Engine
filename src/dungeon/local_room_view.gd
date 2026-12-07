@@ -929,7 +929,7 @@ func refresh() -> void:
 					if cast.get("success", false) and cast.has("exchange"):
 						var exchange: Dictionary = await hud.request_message_exchange(actor().character_name, chosen.character_name, -1, int(cast.exchange.max_words))
 						if not exchange.get("success", false): hud.add_log("The message was not sent."))
-	if "create_or_destroy_water" in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell("create_or_destroy_water")):
+	if not LocalRoomSpellEffects.first_known(actor(), "water_object").is_empty():
 		_add_button(action_row, "Create Water Rain", func():
 			pending_search.clear()
 			pending_water_area_mode = "rain"
@@ -1071,10 +1071,10 @@ func refresh() -> void:
 				if not LocalRoomSharedSpells.object_spell(object_spell): continue
 				if spell_id not in actor().known_spells and not object_spell.get("object_mark", {}).has("message"): continue
 				_add_object_spell_control(object, object_spell)
-		if bool(object.get("food_or_drink", false)) and not bool(object.get("magical", false)) and not object.get("contamination", []).is_empty() and "purify_food_and_drink" in actor().known_spells:
+		if bool(object.get("food_or_drink", false)) and not bool(object.get("magical", false)) and not object.get("contamination", []).is_empty() and not LocalRoomSpellEffects.first_known(actor(), "supply_object").is_empty():
 			_add_button(action_row, "Purify Food", func():
 				_result(LocalRoomRules.purify_food_and_drink(state, str(object["id"]), actor())))
-		if str(object.get("kind", "")) == "container" and bool(object.get("food_or_drink", false)) and "create_or_destroy_water" in actor().known_spells:
+		if str(object.get("kind", "")) == "container" and bool(object.get("food_or_drink", false)) and not LocalRoomSpellEffects.first_known(actor(), "water_object").is_empty():
 			_add_button(action_row, "Create Water", func():
 				_result(LocalRoomRules.create_or_destroy_water(state, str(object["id"]), "create", actor())))
 			if float(object.get("water_gallons", 0.0)) > 0.0:

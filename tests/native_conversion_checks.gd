@@ -16,7 +16,7 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"beacon_of_hope", "enhance_ability",
 	"misty_step", "aid", "power_word_stun"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
-const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker"}
+const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect"}
 
 
 static func run(check: Callable) -> void:

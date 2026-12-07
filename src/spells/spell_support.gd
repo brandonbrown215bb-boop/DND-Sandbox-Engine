@@ -14,7 +14,7 @@ const AVAILABLE_SLICES := [
 	"meteor_swarm", "wall_of_fire",
 	"moonbeam", "plant_growth",
 	
-	"purify_food_and_drink", "create_or_destroy_water",
+	
 	"regenerate", "resilient_sphere",
 	"shield", 
 	"spirit_guardians", "sunburst",

@@ -10,6 +10,10 @@
 ##   question_remains  {}                     recorded remains in range (see KnowledgeRules)
 ##   sense_traps       {}                     self; reports whether armed traps lie within range
 ##                                            and sight, and the kind of harm, never where
+##   purify_supplies   {}                     food/drink objects within the spell's
+##                                            area_radius_feet lose poison and disease
+##   shape_water       {}                     open water containers (create/destroy) and
+##                                            rain / fog-clearing cubes in range
 ## Room effects are unavailable in combat unless also_in_combat is true
 ## (end_curses only: SpellEffectApplication ends curses on combat targets).
 class_name LocalRoomSpellEffects
@@ -27,6 +31,8 @@ const TARGETS := {
 	"create_objects": "self",
 	"question_remains": "remains",
 	"sense_traps": "self",
+	"purify_supplies": "supply_object",
+	"shape_water": "water_object",
 }
 const OBJECT_KEYS := ["id_prefix", "name", "food_or_drink", "food_servings", "spoils_after_seconds", "water_gallons", "capacity_gallons"]
 
@@ -43,6 +49,10 @@ static func content_error(spell: Dictionary) -> String:
 			if not _int_in(effect.get("max_words"), 1, 1000): return "message_exchange needs max_words (1-1000)."
 		"sense_traps":
 			if effect.keys().any(func(k): return k != "type") or not _int_in(spell.get("range"), 1, 200): return "sense_traps takes no options and needs a spell range."
+		"purify_supplies":
+			if effect.keys().any(func(k): return k != "type") or not _int_in(spell.get("area_radius_feet"), 5, 60): return "purify_supplies takes no options and needs area_radius_feet."
+		"shape_water":
+			if effect.keys().any(func(k): return k != "type") or not _int_in(spell.get("range"), 1, 200): return "shape_water takes no options and needs a spell range."
 		"repair_corrosion":
 			if str(effect.get("slot", "")) != "body": return "repair_corrosion supports slot \"body\" (worn armor) only."
 		"remote_sensor":
@@ -79,6 +89,12 @@ static func content_error(spell: Dictionary) -> String:
 
 static func target_kind(spell: Dictionary) -> String:
 	return str(TARGETS.get(str(spell.get("room_effect", {}).get("type", "")), ""))
+
+
+## The first known spell with a runnable room_effect for this target kind, or {}.
+static func first_known(caster: Character, kind: String) -> Dictionary:
+	var found := known(caster, kind)
+	return found[0] if not found.is_empty() else {}
 
 
 ## Known spells with a runnable room_effect for one kind of target.
