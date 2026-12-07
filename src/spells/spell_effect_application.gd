@@ -10,6 +10,9 @@ static func apply(cast: SpellCastContext, p_target: Character = null, m_target: 
 		return
 	if SharedSpell.uses(spell_data):
 		SharedSpell.apply(cast.caster, p_target if p_target != null else m_target, spell_data, resolution, cast)
+		# A spell that encloses its one target in a sphere ends when the target saves.
+		if bool(resolution.get("saved", false)) and spell_data.get("effects", []).any(func(e): return e is Dictionary and str(e.get("condition", "")) == "resilient_sphere") and cast.end_concentration.is_valid():
+			cast.end_concentration.call(cast.caster)
 		_schedule_delayed_damage(cast, p_target, m_target, spell_data, resolution)
 		await _apply_push(cast, p_target, m_target, spell_data, origin, target_coord, resolution) # shared `push` effect (gated by on_failed_save)
 		if resolution.get("success", false) and not resolution.get("saved", true) and not resolution.get("reaction_move_settled", false) and cast.resolve_reaction_move.is_valid():
@@ -67,11 +70,6 @@ static func _apply_spell_specific(cast: SpellCastContext, p_target: Character = 
 		if not m_target.is_empty() or p_target != null:
 			if SpellEffects.grant_barkskin(barkskin_target, resolution.get("effect_cast", {}), 17):
 				cast.hud.add_log("[color=cyan]%s's AC can't be lower than 17 for 1 hour.[/color]" % (p_target.character_name if p_target != null else str(m_target.get("name", "The target"))))
-	if str(spell_data.get("id", "")) == "resilient_sphere":
-		if bool(resolution.get("saved", false)):
-			cast.end_concentration.call(cast.caster)
-		else:
-			cast.hud.add_log("[color=cyan]%s is enclosed by Resilient Sphere and protected by its barrier.[/color]" % (p_target.character_name if p_target != null else m_target.get("name", "The target")))
 	if str(spell_data.get("room_effect", {}).get("type", "")) == "end_curses" and resolution.get("success", false):
 		if p_target != null and p_target.has_condition("cursed"):
 			p_target.remove_condition("cursed")

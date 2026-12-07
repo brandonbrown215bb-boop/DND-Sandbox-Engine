@@ -15,7 +15,7 @@ const AVAILABLE_SLICES := [
 	
 	
 	
-	"resilient_sphere",
+	
 	"shield", 
 	
 ]

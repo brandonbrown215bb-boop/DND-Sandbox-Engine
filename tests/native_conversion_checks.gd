@@ -27,7 +27,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"wall_of_fire",
 	"aura_of_life",
 	"antilife_shell",
-	"plant_growth"]
+	"plant_growth",
+	"resilient_sphere"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -62,6 +63,7 @@ static func run(check: Callable) -> void:
 	await _life_copy(check)
 	await _shell_copy(check)
 	await _overgrowth_copy(check)
+	_sphere_copy(check)
 
 
 ## A renamed Wall of Fire burns the side away from its caster, spares the
@@ -184,6 +186,23 @@ static func _guardians_copy(check: Callable) -> void:
 	await SharedZones.follow_caster(zones, caster, Vector2i(-3, 0), Vector2i(0, 0))
 	check.call(zone.center == Vector2i(0, 0) and int(far.current_hp) < 60, P + "renamed Spirit Guardians follows its caster onto a creature")
 	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Resilient Sphere encloses a creature that fails its save, and
+## the enclosed creature can't be damaged from outside.
+static func _sphere_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("resilient_sphere").duplicate(true)
+	spell["id"] = "renamed_bubble"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Bubble Caster", "human", "wizard", AbilityScores.new())
+	caster.character_id = "bubble_caster"
+	var foe := {"id": "bubble_foe", "name": "Orc", "size": "medium", "hex_position": Vector2i(2, 0), "current_hp": 30, "max_hp": 30, "is_alive": true, "saving_throw_bonuses": {"DEX": -100}, "conditions": {}, "condition_sources": {}}
+	var result := CombatAction.resolve_spell(caster, foe, spell, false, {}, [], 4, 2)
+	var hp := int(foe.current_hp)
+	CombatAction.resolve_spell_damage_occurrence(foe, 10, "fire", caster)
+	check.call(bool(result.get("success", false)) and CombatAction.has_condition(foe, "resilient_sphere") and int(foe.current_hp) == hp, P + "renamed Resilient Sphere encloses a creature that fails and blocks damage to it")
 	DataLoader.spells.erase(spell.id)
 
 

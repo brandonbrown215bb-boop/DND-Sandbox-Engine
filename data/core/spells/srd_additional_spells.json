@@ -3601,17 +3601,10 @@
       {
         "type": "grant_condition",
         "condition": "resilient_sphere",
-        "duration": 99,
         "on_failed_save": true
       }
     ],
-    "upcast": {
-      "radius_increase_feet_per_level": 5
-    },
-    "unsupported_behaviors": [
-      "Objects cannot be targeted.",
-      "The trapped creature cannot spend an action to roll the sphere; its ordinary movement is blocked."
-    ]
+    "execution": "shared"
   },
   {
     "id": "resurrection",

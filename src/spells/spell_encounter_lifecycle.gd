@@ -202,7 +202,8 @@ static func _end_concentration(cast: SpellCastContext, caster: Character) -> voi
 static func _end_resilient_sphere_for_target(cast: SpellCastContext, target) -> void:
 	for player in cast.players:
 		var caster: Character = player.get("character")
-		if caster == null or str(caster.concentrating_on.get("spell_id", "")) != "resilient_sphere":
+		# The caster concentrating on whatever spell enclosed the target in a sphere.
+		if caster == null or not DataLoader.get_spell(str(caster.concentrating_on.get("spell_id", ""))).get("effects", []).any(func(e): return e is Dictionary and str(e.get("condition", "")) == "resilient_sphere"):
 			continue
 		if target in caster.concentrating_on.get("targets", []):
 			SpellEncounterLifecycle._end_concentration(cast, caster)
