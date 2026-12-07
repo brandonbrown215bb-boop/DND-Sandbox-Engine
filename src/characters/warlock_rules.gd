@@ -2,6 +2,11 @@
 class_name WarlockRules
 extends RefCounted
 
+## Warlock class level (multiclass-safe); 0 when the character has no Warlock levels.
+static func warlock_level(c: Character) -> int:
+	return 0 if c == null else maxi(0, c.get_class_level("warlock"))
+
+
 static func invocation_capacity(at_level: int) -> int:
 	var table: Dictionary = DataLoader.get_character_class("warlock").get("eldritch_invocations_by_level", {})
 	var capacity := 0
@@ -16,7 +21,7 @@ static func invocation_options(c: Character) -> Array:
 
 
 static func has_invocation(c: Character, invocation_id: String) -> bool:
-	if c == null or c.class_id != "warlock":
+	if c == null or warlock_level(c) <= 0:
 		return false
 	for selection_id in c.warlock_invocations:
 		if str(selection_id).split(":")[0] == invocation_id:
@@ -46,7 +51,7 @@ static func _known_damage_cantrips(c: Character, attack_roll_only: bool = false)
 
 static func available_invocation_selections(c: Character, candidate_selections: Array[String] = []) -> Array[String]:
 	var choices: Array[String] = []
-	if c == null or c.class_id != "warlock":
+	if c == null or warlock_level(c) <= 0:
 		return choices
 	for option in invocation_options(c):
 		var option_id := str(option.get("id", ""))
@@ -58,7 +63,7 @@ static func available_invocation_selections(c: Character, candidate_selections: 
 						spells_available = false
 		if not spells_available and option_id not in c.warlock_invocations:
 			continue
-		if c.level < int(option.get("minimum_level", 1)):
+		if warlock_level(c) < int(option.get("minimum_level", 1)):
 			continue
 		var requires: Array = option.get("requires_invocations", [])
 		var has_requirements := true
@@ -90,7 +95,7 @@ static func _invocation_option(c: Character, option_id: String) -> Dictionary:
 
 
 static func choose_invocations(c: Character, selection_ids: Array[String]) -> bool:
-	if c == null or c.class_id != "warlock" or selection_ids.size() != invocation_capacity(c.level):
+	if c == null or warlock_level(c) <= 0 or selection_ids.size() != invocation_capacity(warlock_level(c)):
 		return false
 	var allowed := available_invocation_selections(c, selection_ids)
 	var seen_counts: Dictionary = {}
@@ -136,7 +141,7 @@ static func choose_invocations(c: Character, selection_ids: Array[String]) -> bo
 
 static func selected_invocation_effects(c: Character) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if c == null or c.class_id != "warlock":
+	if c == null or warlock_level(c) <= 0:
 		return result
 	for selection_id in c.warlock_invocations:
 		var parts := str(selection_id).split(":", false, 1)
@@ -156,7 +161,7 @@ static func selected_invocation_effects(c: Character) -> Array[Dictionary]:
 
 static func arcanum_spells(c: Character, spell_level: int) -> Array[String]:
 	var result: Array[String] = []
-	if c == null or c.class_id != "warlock":
+	if c == null or warlock_level(c) <= 0:
 		return result
 	var ids: Array = DataLoader.get_character_class("warlock").get("mystic_arcanum_spell_ids", {}).get(str(spell_level), [])
 	for spell_id in ids:
@@ -167,7 +172,7 @@ static func arcanum_spells(c: Character, spell_level: int) -> Array[String]:
 
 
 static func choose_mystic_arcanum(c: Character, spell_level: int, spell_id: String) -> bool:
-	if c == null or c.class_id != "warlock" or spell_id not in arcanum_spells(c, spell_level):
+	if c == null or warlock_level(c) <= 0 or spell_id not in arcanum_spells(c, spell_level):
 		return false
 	var key := str(spell_level)
 	var is_new_choice := spell_level in c.warlock_arcanum_pending_levels
@@ -188,7 +193,7 @@ static func choose_mystic_arcanum(c: Character, spell_level: int, spell_id: Stri
 
 
 static func arcanum_cast_level(c: Character, spell_id: String) -> int:
-	if c == null or c.class_id != "warlock":
+	if c == null or warlock_level(c) <= 0:
 		return 0
 	for key in c.warlock_mystic_arcanum:
 		if str(c.warlock_mystic_arcanum[key]) == spell_id and int(c.warlock_arcanum_uses.get(str(key), 0)) > 0:
@@ -208,7 +213,7 @@ static func spend_arcanum_cast(c: Character, spell_id: String) -> bool:
 static func dark_ones_blessing_temp_hp(c: Character) -> int:
 	if c == null:
 		return 0
-	return maxi(1, c.level + c.ability_scores.get_ability_modifier("CHA"))
+	return maxi(1, warlock_level(c) + c.ability_scores.get_ability_modifier("CHA"))
 
 
 static func apply_dark_ones_blessing(c: Character) -> int:
@@ -404,7 +409,7 @@ static func resolve_lifedrinker_heal(c: Character) -> Dictionary:
 
 ## Repelling Blast: push target 10 feet (2 hexes) away on hit with cantrip.
 static func has_repelling_blast(c: Character, cantrip_id: String = "") -> bool:
-	if c == null or c.class_id != "warlock" or not has_invocation(c, "repelling_blast"):
+	if c == null or warlock_level(c) <= 0 or not has_invocation(c, "repelling_blast"):
 		return false
 	if cantrip_id.is_empty():
 		return true

@@ -946,7 +946,7 @@ func build_feature_list() -> void:
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, disengage_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "Conjure Woodland Beings lets you take the Disengage action as a Bonus Action.")
 		features_registered.append({"id": "conjure_woodland_beings_disengage", "name": "Disengage", "type": "active", "action_cost": "bonus_action"})
-	if active_character.class_id == "sorcerer" and active_character.has_feature("sorcerer_sorcery_points"):
+	if active_character.has_feature("sorcerer_sorcery_points"):
 		var conversion_levels := SorcererRules.available_slot_conversion_levels(active_character)
 		var conversion_disabled := conversion_levels.is_empty()
 		feature_list.add_item("Font of Magic: Convert Slot to Points (Free)" + (" [Unavailable]" if conversion_disabled else ""))

@@ -169,6 +169,7 @@ static func advance_level(c: Character, target_class_id: String, options: Dictio
 		HitDiceRules.initialize_acquired_levels(c)
 
 	var state := _ensure_state(c)
+	var previous_maxima := c.level_up_snapshot()
 
 	# 1. Advance total level, class allocation, PB, and Hit Dice.
 	c.level += 1
@@ -234,6 +235,9 @@ static func advance_level(c: Character, target_class_id: String, options: Dictio
 		c.spell_choices_pending = true
 	if _has_spellbook_equipment(target_data):
 		c.wizard_spellbook_pending += 6 if new_class_level == 1 else 2
+	# Same per-class bookkeeping as the single-class level_up(): pool top-ups,
+	# sorcery/focus points, Metamagic/invocation picks and swap windows.
+	c.apply_class_level_gain(target_class_id, new_class_level, previous_maxima)
 
 	# 7. Sync total-character-level species grants (including Dwarf +1 HP per total level, level 3/5 spells/traits).
 	SpeciesRules.sync_for_level(c)

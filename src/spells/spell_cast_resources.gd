@@ -89,7 +89,7 @@ static func commit_metamagic(cast: SpellCastContext) -> bool:
 		var permission := SpellPermissionRules.selected_permission(cast.caster, cast.spell)
 		if permission.get("point_payment", {}).get("resource_id", "") == "sorcery_points":
 			spell_points_to_commit = SpellPermissionRules.point_payment_cost(permission, int(cast.spell.get("level", 0)))
-	if cast.caster.class_id == "sorcerer" and cast.caster.get_sorcery_points() < spell_points_to_commit + maxi(0, metamagic_cost_to_commit - metamagic_free_costs):
+	if cast.caster.get_class_level("sorcerer") > 0 and cast.caster.get_sorcery_points() < spell_points_to_commit + maxi(0, metamagic_cost_to_commit - metamagic_free_costs):
 		cast.hud.add_log("You do not have enough Sorcery Points for the selected Metamagic options.")
 		cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 		cast.clear_pending(SpellCastContext.CLEAR_SPELL)

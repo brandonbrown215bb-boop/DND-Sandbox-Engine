@@ -921,7 +921,18 @@ CXM-58 (2026-11-29) puts every core class's prepared-spell replacement cadence i
 spellcasting data (`replacement`, `replacement_count`); Long Rest and the primary chooser read it,
 so Druid re-prepares and Paladin/Ranger swap one spell after a Long Rest. `SpellPreparationChecks`
 covers declarations, Druid/Paladin/Bard windows and legacy-save loading. Core classes still use the
-primary chooser; separate repertoires and multiclass Metamagic wait on multiclassing.
+primary chooser; separate repertoires still wait.
+
+**Level-up parity (2026-12-07).** Seats level through the sheet's picker
+(`MulticlassRules.advance_level`); companions through `Character.level_up()`.
+The picker skipped the per-class bookkeeping, so picker seats got no sorcery or
+focus points, no Metamagic picks, one Warlock invocation instead of five, and
+resource pools (Rage, Lay on Hands, Second Wind) that didn't grow until a rest.
+Both paths now share `Character.apply_class_level_gain()`. Sorcerer Metamagic,
+Warlock invocations/arcanum, Dark One's Blessing and Monk focus read their own
+class level instead of the first class or total level, in play and in save
+validation (a Warlock 1 / Fighter 1 used to fail the save check).
+`LevelUpParityChecks` covers single-class parity 1→5 and the multiclass cases.
 
 CXM-21 (2026-11-29) moves native concentration lifetimes onto the same rule:
 one captured round count from the actual cast, one generic combat tick, the

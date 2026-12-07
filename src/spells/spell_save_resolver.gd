@@ -69,7 +69,7 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	var condition_save_auto_fail := CombatAction.save_auto_fails(cast.target, save_ability)
 	var object_without_ability_scores: bool = cast.target is Dictionary and bool(cast.target.get("is_object", false)) and not cast.target.has("ability_scores")
 	var automatically_fails: bool = not contact_patron_saved and not trait_auto_saved and (target_creature_type in auto_fail_creature_types or condition_save_auto_fail or (save_ability in ["STR", "DEX"] and object_without_ability_scores))
-	var heightened := bool(cached_post_roll_flags.get("heightened", false)) if not cached_save_test.is_empty() else bool(cast.decisions.get("metamagic:heightened", false)) and not automatically_fails and not careful_saved and not contact_patron_saved and cast.caster.class_id == "sorcerer" and "heightened_spell" in cast.caster.sorcerer_metamagic_choices and str(cast.spell.get("target", "")) == "single"
+	var heightened := bool(cached_post_roll_flags.get("heightened", false)) if not cached_save_test.is_empty() else bool(cast.decisions.get("metamagic:heightened", false)) and not automatically_fails and not careful_saved and not contact_patron_saved and cast.caster.get_class_level("sorcerer") > 0 and "heightened_spell" in cast.caster.sorcerer_metamagic_choices and str(cast.spell.get("target", "")) == "single"
 	if cached_save_test.is_empty() and heightened and not bool(cast.decisions.get("metamagic:heightened_paid", false)) and not SorcererRules.spend_metamagic_cost(cast.caster, 2, cast.decisions):
 		heightened = false
 	if not cached_save_test.is_empty():

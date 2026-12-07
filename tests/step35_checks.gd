@@ -139,6 +139,7 @@ static func _check_eldritch_smite_pact_only(check: Callable) -> void:
 	var foe := _foe("Ogre", 300, "giant", "large")
 	# Multiclass scenario: ordinary slots ONLY (0 pact slots) => MUST REFUSE!
 	warlock.class_levels = {"warlock": 5, "wizard": 2}
+	warlock.level = 7  # allocation must sum to total level or get_class_level() refuses it
 	warlock.spell_slots = {"1": 3}
 	warlock.pact_spell_slots = {"3": 0}
 	var ord_only := CombatAction.resolve_eldritch_smite(warlock, foe, -1, {"hit": true, "crit": false, "attacker": warlock, "target": foe, "weapon_data": sword})

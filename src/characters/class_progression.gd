@@ -1230,7 +1230,7 @@ static func cast_ritual(c: Character, spell_id: String, permission_id: String = 
 
 
 static func choose_sorcerer_metamagic(c: Character, option_ids: Array[String]) -> bool:
-	if c == null or c.class_id != "sorcerer" or c.sorcerer_metamagic_pending <= 0 or option_ids.size() != c.sorcerer_metamagic_pending:
+	if c == null or c.get_class_level("sorcerer") <= 0 or c.sorcerer_metamagic_pending <= 0 or option_ids.size() != c.sorcerer_metamagic_pending:
 		return false
 	var seen: Array[String] = []
 	for option_id in option_ids:
@@ -1549,9 +1549,10 @@ static func saved_choices_error(dto: Dictionary) -> String:
 			return "Wizard preparation state is invalid"
 	if bool(dto.get("wizard_mastery_replacement_available", false)) and (class_id != "wizard" or feature_level < 18):
 		return "Wizard Spell Mastery replacement is unearned"
-	if class_id == "sorcerer":
+	var sorcerer_level := int(dto.get("class_levels", {}).get("sorcerer", level if class_id == "sorcerer" else 0)) if dto.get("class_levels", {}) is Dictionary else (level if class_id == "sorcerer" else 0)
+	if sorcerer_level > 0:
 		var metamagic: Variant = dto.get("sorcerer_metamagic_choices", [])
-		var metamagic_capacity := SorcererRules.metamagic_capacity(level)
+		var metamagic_capacity := SorcererRules.metamagic_capacity(sorcerer_level)
 		if not metamagic is Array or metamagic.size() > metamagic_capacity:
 			return "Sorcerer Metamagic choices are invalid"
 		var seen_metamagic: Dictionary = {}
@@ -1564,15 +1565,17 @@ static func saved_choices_error(dto: Dictionary) -> String:
 			return "Sorcerer Metamagic choices are incomplete"
 		if dto.has("sorcerer_metamagic_replacement_available") and not dto["sorcerer_metamagic_replacement_available"] is bool:
 			return "Sorcerer Metamagic replacement state is invalid"
-	if class_id == "warlock":
+	var warlock_level := int(dto.get("class_levels", {}).get("warlock", level if class_id == "warlock" else 0)) if dto.get("class_levels", {}) is Dictionary else (level if class_id == "warlock" else 0)
+	if warlock_level > 0:
+		var warlock_data := DataLoader.get_character_class("warlock")
 		var invocation_ids: Variant = dto.get("warlock_invocations", [])
 		if not invocation_ids is Array:
 			return "Warlock invocations are not an array"
-		var invocation_capacity := _warlock_invocation_capacity(data, level)
+		var invocation_capacity := _warlock_invocation_capacity(warlock_data, warlock_level)
 		var invocation_pending := int(dto.get("warlock_invocation_pending", maxi(0, invocation_capacity - invocation_ids.size())))
 		if invocation_pending < 0 or invocation_ids.size() + invocation_pending != invocation_capacity:
 			return "Warlock invocation choices do not match the class capacity"
-		var invocation_options: Array = data.get("eldritch_invocation_options", [])
+		var invocation_options: Array = warlock_data.get("eldritch_invocation_options", [])
 		var known_spell_ids: Array = dto.get("known_spells", [])
 		var seen_invocations: Dictionary = {}
 		for selection in invocation_ids:
@@ -1581,7 +1584,7 @@ static func saved_choices_error(dto: Dictionary) -> String:
 			seen_invocations[selection] = true
 			var parts := str(selection).split(":", false, 1)
 			var option: Dictionary = invocation_options.filter(func(candidate): return str(candidate.get("id", "")) == parts[0]).front() if not invocation_options.filter(func(candidate): return str(candidate.get("id", "")) == parts[0]).is_empty() else {}
-			if option.is_empty() or level < int(option.get("minimum_level", 1)):
+			if option.is_empty() or warlock_level < int(option.get("minimum_level", 1)):
 				return "Warlock invocation is missing or its level prerequisite is unmet"
 			if bool(option.get("choose_damage_cantrip", false)):
 				var cantrip := DataLoader.get_spell(parts[1]) if parts.size() == 2 else {}
@@ -1605,19 +1608,19 @@ static func saved_choices_error(dto: Dictionary) -> String:
 			return "Warlock Mystic Arcanum uses are not an object"
 		for spell_level_key in arcanum:
 			var arcanum_level := int(spell_level_key)
-			var candidate_spells: Array = data.get("mystic_arcanum_spell_ids", {}).get(str(arcanum_level), [])
-			if str(arcanum_level) != str(spell_level_key) or arcanum_level not in [6, 7, 8, 9] or level < arcanum_level * 2 - 1 or arcanum[spell_level_key] not in candidate_spells or int(arcanum_uses.get(spell_level_key, 1)) not in [0, 1]:
+			var candidate_spells: Array = warlock_data.get("mystic_arcanum_spell_ids", {}).get(str(arcanum_level), [])
+			if str(arcanum_level) != str(spell_level_key) or arcanum_level not in [6, 7, 8, 9] or warlock_level < arcanum_level * 2 - 1 or arcanum[spell_level_key] not in candidate_spells or int(arcanum_uses.get(spell_level_key, 1)) not in [0, 1]:
 				return "Warlock Mystic Arcanum choice or use count is invalid"
 		var pending_arcanum: Variant = dto.get("warlock_arcanum_pending_levels", [])
 		if not dto.has("warlock_arcanum_pending_levels"):
 			pending_arcanum = []
 			for arcanum_level in [6, 7, 8, 9]:
-				if arcanum_level * 2 - 1 <= level and not arcanum.has(str(arcanum_level)):
+				if arcanum_level * 2 - 1 <= warlock_level and not arcanum.has(str(arcanum_level)):
 					pending_arcanum.append(arcanum_level)
-		if not pending_arcanum is Array or pending_arcanum.any(func(value): return int(value) not in [6, 7, 8, 9] or level < int(value) * 2 - 1 or arcanum.has(str(value))):
+		if not pending_arcanum is Array or pending_arcanum.any(func(value): return int(value) not in [6, 7, 8, 9] or warlock_level < int(value) * 2 - 1 or arcanum.has(str(value))):
 			return "Warlock Mystic Arcanum learning choices are invalid"
 		for arcanum_level in [6, 7, 8, 9]:
-			if arcanum_level * 2 - 1 <= level and not arcanum.has(str(arcanum_level)) and arcanum_level not in pending_arcanum:
+			if arcanum_level * 2 - 1 <= warlock_level and not arcanum.has(str(arcanum_level)) and arcanum_level not in pending_arcanum:
 				return "Warlock Mystic Arcanum choice is missing"
 		for field in ["warlock_invocation_replacement_available", "warlock_arcanum_replacement_available"]:
 			if dto.has(field) and not dto[field] is bool:

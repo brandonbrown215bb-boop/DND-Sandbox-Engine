@@ -261,6 +261,7 @@ func _ready() -> void:
 	_run_group("world", func(): Cxm71SeatRouteChecks.run(_assert))
 	_run_group("classes", func(): Step30Checks.run(_assert))
 	_run_group("classes", func(): Step31Checks.run(_assert))
+	_run_group("classes", func(): LevelUpParityChecks.run(_assert))
 	_run_group("world", func(): Step32Checks.run(_assert))
 	_run_group("combat", func(): Step33Checks.run(_assert))
 	_run_group("classes", func(): Step34Checks.run(_assert))

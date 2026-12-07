@@ -959,7 +959,7 @@ func _append_separate_repertoires() -> void:
 
 
 func _append_warlock_arcanum_spells() -> void:
-	if class_id != "warlock":
+	if WarlockRules.warlock_level(self) <= 0:
 		return
 	var spell_ids: Array = warlock_mystic_arcanum.values()
 	for effect in WarlockRules.selected_invocation_effects(self):
@@ -1021,7 +1021,7 @@ func get_skill_check_ability(default_ability: String, skill: String, use_primal_
 func get_skill_proficiency_bonus(skill: String) -> int:
 	if skill.is_empty():
 		return 0
-	var multiplier := 1 if skill in skill_proficiencies or (class_id == "warlock" and WarlockRules.has_invocation(self, "beguiling_influence") and skill in ["Deception", "Persuasion"]) else 0
+	var multiplier := 1 if skill in skill_proficiencies or (WarlockRules.warlock_level(self) > 0 and WarlockRules.has_invocation(self, "beguiling_influence") and skill in ["Deception", "Persuasion"]) else 0
 	for feature_id in ClassProgression.skill_expertise_choice_ids(self):
 		var choice: Variant = feature_choices.get(feature_id, [])
 		if skill in choice:
@@ -1208,7 +1208,8 @@ func get_martial_arts_die() -> String:
 
 
 func get_max_focus_points() -> int:
-	return level if class_id == "monk" and has_feature("monk_monk's_focus") and level >= 2 else 0
+	var monk_level := get_class_level("monk")
+	return monk_level if has_feature("monk_monk's_focus") and monk_level >= 2 else 0
 
 
 func get_focus_points() -> int:
@@ -1419,23 +1420,12 @@ func level_up() -> void:
 	if not class_levels.is_empty():
 		grant_pending_level_up(1)
 		return
-	var previous_focus_maximum := get_max_focus_points()
 	if level >= 20:
 		return
 	if not HitDiceRules.add_class_level(self, class_id):
 		return
-	var previous_maxima := {}
-	for feature in features:
-		if feature.get("type", "") in ["active", "triggered", "resource"]:
-			var pool := str(feature.get("resource_id", feature["id"]))
-			previous_maxima[pool] = maxi(0, get_feature_max_uses(pool))
-		for effect in _feature_effects(feature):
-			if effect.get("type", "") == "spell_free_cast":
-				var free_cast_pool := _free_spell_cast_resource_id(str(feature.get("id", "")))
-				previous_maxima[free_cast_pool] = _spell_free_cast_maximum(effect)
+	var previous_maxima := level_up_snapshot()
 	level += 1
-	if class_id == "cleric":
-		cleric_cantrip_replacement_available = true
 	proficiency_bonus = 2 + int(floor(float(level - 1) / 4.0))
 
 	var class_data := DataLoader.get_character_class(class_id)
@@ -1452,29 +1442,53 @@ func level_up() -> void:
 	_unlock_features_for_level(level)
 	if class_id == "wizard":
 		wizard_spellbook_pending += 2
-	if class_id == "sorcerer" and level == 2:
-		sorcerer_metamagic_pending += 2
-	if class_id == "sorcerer":
-		sorcerer_metamagic_replacement_available = true
-		if level in [10, 17]:
-			sorcerer_metamagic_pending += 2
-	if class_id == "warlock":
-		warlock_invocation_replacement_available = true
-		warlock_arcanum_replacement_available = true
-		warlock_invocation_pending = maxi(0, WarlockRules.invocation_capacity(level) - warlock_invocations.size())
-		if level in [11, 13, 15, 17]:
-			var arcanum_level := int((level + 1) / 2)
-			if str(arcanum_level) not in warlock_mystic_arcanum:
-				warlock_arcanum_pending_levels.append(arcanum_level)
 	_add_spells_for_level(level)
 	_append_always_prepared_spells()
 	spell_choices_pending = not get_spellcasting_feature_id().is_empty()
 
 	# Update spell slots if caster
 	_update_spell_slots()
+	apply_class_level_gain(class_id, level, previous_maxima)
+
+	print("[Character] %s leveled up to %d! (+%d HP, now %d)" % [character_name, level, hp_gain, max_hp])
+
+
+## Pool maxima before a level is gained, so the gain can top them up afterward.
+func level_up_snapshot() -> Dictionary:
+	var previous_maxima := {"_focus_maximum": get_max_focus_points()}
+	for feature in features:
+		if feature.get("type", "") in ["active", "triggered", "resource"]:
+			var pool := str(feature.get("resource_id", feature["id"]))
+			previous_maxima[pool] = maxi(0, get_feature_max_uses(pool))
+		for effect in _feature_effects(feature):
+			if effect.get("type", "") == "spell_free_cast":
+				var free_cast_pool := _free_spell_cast_resource_id(str(feature.get("id", "")))
+				previous_maxima[free_cast_pool] = _spell_free_cast_maximum(effect)
+	return previous_maxima
+
+
+## Per-class bookkeeping after gaining one level in gained_class_id (now at class_level).
+## Shared by level_up() and MulticlassRules.advance_level() so the picker path matches.
+func apply_class_level_gain(gained_class_id: String, class_level: int, previous_maxima: Dictionary) -> void:
+	if gained_class_id == "cleric":
+		cleric_cantrip_replacement_available = true
+	if gained_class_id == "sorcerer":
+		sorcerer_metamagic_replacement_available = true
+		if class_level in [2, 10, 17]:
+			sorcerer_metamagic_pending += 2
+	if gained_class_id == "warlock":
+		warlock_invocation_replacement_available = true
+		warlock_arcanum_replacement_available = true
+		warlock_invocation_pending = maxi(0, WarlockRules.invocation_capacity(class_level) - warlock_invocations.size())
+		if class_level in [11, 13, 15, 17]:
+			var arcanum_level := int((class_level + 1) / 2)
+			if str(arcanum_level) not in warlock_mystic_arcanum:
+				warlock_arcanum_pending_levels.append(arcanum_level)
 	_sync_sorcery_points(true)
-	_sync_focus_points(previous_focus_maximum)
+	_sync_focus_points(int(previous_maxima.get("_focus_maximum", 0)))
 	for id in previous_maxima:
+		if str(id) == "_focus_maximum":
+			continue
 		if str(id).begins_with("free_spell_cast:"):
 			for feature in features:
 				if _free_spell_cast_resource_id(str(feature.get("id", ""))) != str(id):
@@ -1490,11 +1504,9 @@ func level_up() -> void:
 			var maximum := get_feature_max_uses(id)
 			# Newly unlocked pools were initialized by feature acquisition.
 			feature_uses[id] = clampi(int(feature_uses.get(id, 0)) + maxi(0, maximum - int(previous_maxima[id])), 0, maximum)
-	if class_id == "fighter":
+	if gained_class_id == "fighter":
 		fighter_training["style_swap"] = true
 	WardRules.sync_pools_on_level_up(self)
-
-	print("[Character] %s leveled up to %d! (+%d HP, now %d)" % [character_name, level, hp_gain, max_hp])
 
 
 ## Unlock class features for a specific level.
@@ -2450,7 +2462,7 @@ func long_rest(recover_hit_dice: bool = false) -> void:
 		wizard_mastery_replacement_available = has_feature("wizard_spell_mastery")
 		wizard_memorize_spell_pending = false
 		spell_choices_pending = true
-	if class_id == "warlock":
+	if WarlockRules.warlock_level(self) > 0:
 		for spell_level in warlock_mystic_arcanum:
 			warlock_arcanum_uses[str(spell_level)] = 1
 	# Wild Shape lasts no more than half a Druid's level in hours, so an
@@ -3369,7 +3381,7 @@ func from_dict(data: Dictionary) -> void:
 			sorcerer_metamagic_choices.append(option_id)
 	if class_id == "sorcerer" and not data.has("sorcerer_metamagic_choices") and level >= 2:
 		sorcerer_metamagic_choices.append("empowered_spell")
-	var metamagic_total := SorcererRules.metamagic_capacity(level) if class_id == "sorcerer" else 0
+	var metamagic_total := SorcererRules.metamagic_capacity(maxi(0, get_class_level("sorcerer")))
 	sorcerer_metamagic_pending = maxi(0, int(data.get("sorcerer_metamagic_pending", metamagic_total - sorcerer_metamagic_choices.size())))
 	sorcerer_metamagic_replacement_available = bool(data.get("sorcerer_metamagic_replacement_available", false))
 	warlock_invocations.clear()
@@ -3380,8 +3392,8 @@ func from_dict(data: Dictionary) -> void:
 	for value in data.get("warlock_arcanum_pending_levels", []):
 		warlock_arcanum_pending_levels.append(int(value))
 	warlock_arcanum_uses = data.get("warlock_arcanum_uses", {}).duplicate(true)
-	if class_id == "warlock":
-		warlock_invocation_pending = maxi(0, int(data.get("warlock_invocation_pending", WarlockRules.invocation_capacity(level) - warlock_invocations.size())))
+	if get_class_level("warlock") > 0:
+		warlock_invocation_pending = maxi(0, int(data.get("warlock_invocation_pending", WarlockRules.invocation_capacity(get_class_level("warlock")) - warlock_invocations.size())))
 		warlock_invocation_replacement_available = bool(data.get("warlock_invocation_replacement_available", false))
 		warlock_arcanum_replacement_available = bool(data.get("warlock_arcanum_replacement_available", false))
 		for arcanum_level in [6, 7, 8, 9]:

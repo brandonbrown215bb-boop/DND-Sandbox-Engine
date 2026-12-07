@@ -107,6 +107,7 @@ static func _check_thrown_items_and_extra_attack(_assert: Callable) -> void:
 
 
 static func _check_net_binding_and_rescue(_assert: Callable) -> void:
+	seed(7)  # rescue/cut checks roll real d20s ("forced_d20" is not read); pin them so earlier checks can't shift the result
 	var ranger := _make_char("Netter", "fighter", {"STR": 16, "DEX": 16})
 	var rescuer := _make_char("Helper", "fighter", {"STR": 18, "DEX": 12})
 	var net_id := _add_copy(ranger, "net")

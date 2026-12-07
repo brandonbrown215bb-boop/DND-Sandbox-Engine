@@ -46,7 +46,7 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	var is_hit: bool = is_crit or (not attack_result["is_miss"] and attack_result["total"] >= target_ac)
 	var reaction_msg := ""
 	var seeking_spell_used := false
-	if not is_hit and bool(cast.decisions.get("metamagic:seeking", false)) and cast.caster.class_id == "sorcerer" and "seeking_spell" in cast.caster.sorcerer_metamagic_choices:
+	if not is_hit and bool(cast.decisions.get("metamagic:seeking", false)) and cast.caster.get_class_level("sorcerer") > 0 and "seeking_spell" in cast.caster.sorcerer_metamagic_choices:
 		var seeking_cost_decisions := {"metamagic:arcane_apotheosis": bool(cast.decisions.get("metamagic:arcane_apotheosis", false))}
 		if SorcererRules.spend_metamagic_cost(cast.caster, 1, seeking_cost_decisions):
 			seeking_spell_used = true

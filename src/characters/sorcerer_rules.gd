@@ -45,7 +45,7 @@ static func apply_quickened_spell(spell_data: Dictionary, free_cost: bool = fals
 
 
 static func quickened_spell_blocks_cast(c: Character, spell_data: Dictionary) -> bool:
-	return c != null and c.class_id == "sorcerer" and int(spell_data.get("level", 0)) >= 1 and bool(c.feature_uses.get("sorcerer_quickened_spell_cast_this_turn", false))
+	return c != null and c.get_class_level("sorcerer") > 0 and int(spell_data.get("level", 0)) >= 1 and bool(c.feature_uses.get("sorcerer_quickened_spell_cast_this_turn", false))
 
 
 static func careful_spell_target_limit(c: Character) -> int:
@@ -73,7 +73,7 @@ static func can_extend_spell(caster: Character, spell_data: Dictionary) -> bool:
 	# Fixed source-carrier durations have no captured upgrade policy yet.
 	if SharedSpell.has_effect(spell_data, "grant_source_benefits"):
 		return false
-	return caster != null and caster.class_id == "sorcerer" and caster.has_feature("sorcerer_metamagic") and "extended_spell" in caster.sorcerer_metamagic_choices and not bool(spell_data.get("_metamagic_extended", false)) and int(spell_data.get("duration_seconds", 0)) >= 60
+	return caster != null and caster.get_class_level("sorcerer") > 0 and caster.has_feature("sorcerer_metamagic") and "extended_spell" in caster.sorcerer_metamagic_choices and not bool(spell_data.get("_metamagic_extended", false)) and int(spell_data.get("duration_seconds", 0)) >= 60
 
 
 static func apply_extended_spell(spell_data: Dictionary) -> Dictionary:

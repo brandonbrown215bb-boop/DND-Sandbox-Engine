@@ -72,8 +72,9 @@ penalties/base AC · 08 carrying capacity · 09 measured portions/fuel ·
 general crafting wait on their own steps) ·
 19 riders (Hunter's Mark, Hex, Guiding Bolt, Divine Favor, Colossus Slayer,
 Horde Breaker; Sneak Attack stays on its feature effect) · 21 native concentration lifetimes (campaign clock/saving and the
-other owners still open) · 58 class spell-swap cadence from data (Metamagic
-outside single-class Sorcerer and separate repertoires wait on multiclassing) · 23 weapon
+other owners still open) · 58 class spell-swap cadence from data (Metamagic,
+invocations and focus/sorcery points now follow class level, so they work when
+multiclassed; separate repertoires still use the primary chooser) · 23 weapon
 mastery/properties from item data · 60 Magic
 Initiate only · 66/67 event routing and bounties.
 
