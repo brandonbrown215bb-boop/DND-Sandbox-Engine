@@ -313,7 +313,21 @@
     ],
     "duration_seconds": 3600,
     "rules_source": "SRD 5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "area_radius": 2,
+    "effects": [],
+    "zone": {
+      "aura_follow_caster": true,
+      "repels": {
+        "exempt_creature_types": [
+          "construct",
+          "undead"
+        ],
+        "blocks_melee_across": true,
+        "ends_if_forced_through": true
+      }
+    }
   },
   {
     "id": "antimagic_field",
@@ -481,14 +495,31 @@
     ],
     "target": "self",
     "attack_type": "none",
-    "emanation_radius_feet": 30,
-    "emanation_radius_hexes": 6,
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "classes": [
       "cleric",
       "paladin"
-    ]
+    ],
+    "execution": "shared",
+    "area_radius": 6,
+    "effects": [],
+    "zone": {
+      "aura_follow_caster": true,
+      "allies_only": true,
+      "conditions_inside": [
+        "life_warded"
+      ],
+      "triggers": [
+        {
+          "on": [
+            "start_turn"
+          ],
+          "heal": 1,
+          "at_zero_hp": true
+        }
+      ]
+    }
   },
   {
     "id": "awaken",

@@ -131,7 +131,7 @@ static func take_turn(state: CombatState, entity: Dictionary) -> void:
 				return "The creature's attack order is no longer available."
 			if not target.get("is_alive", false) or target not in state.monster_entities or entity["hex_position"] != attack_origin or HexUtils.get_distance(attack_origin, target["hex_position"]) > reach:
 				return "The target is no longer within reach."
-			if not CombatPerception.can_locate_target(creature, target, attack_origin, target["hex_position"], state.hex_grid) or not Targeting.has_line_of_sight(attack_origin, target["hex_position"], state.hex_grid) or state._spell_zones()._antilife_shell_blocks_melee(creature, attack_origin, target["hex_position"], profile):
+			if not CombatPerception.can_locate_target(creature, target, attack_origin, target["hex_position"], state.hex_grid) or not Targeting.has_line_of_sight(attack_origin, target["hex_position"], state.hex_grid) or state._spell_zones()._repel_zone_blocks_melee(creature, attack_origin, target["hex_position"], profile):
 				return "The target is no longer reachable."
 			return "")
 		if bool(created_choice.get("held", false)):

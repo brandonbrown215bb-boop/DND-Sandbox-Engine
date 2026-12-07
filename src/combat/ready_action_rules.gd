@@ -267,7 +267,7 @@ func attack_targets(state: CombatState, record: Dictionary, profile: Dictionary)
 		if not enemy.get("is_alive", false) or CombatAction.is_charmed_by(actor, enemy): continue
 		if HexUtils.get_distance(origin, position) > reach or not Targeting.has_line_of_effect(origin, position, state.hex_grid): continue
 		if not CombatPerception.can_locate_target(actor, enemy, origin, position, state.hex_grid): continue
-		if state._spell_zones()._antilife_shell_blocks_melee(actor, origin, position, profile): continue
+		if state._spell_zones()._repel_zone_blocks_melee(actor, origin, position, profile): continue
 		coords.append(position)
 	return coords
 

@@ -11,9 +11,9 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels",
 ]
-const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side"]
+const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side", "heal", "at_zero_hp"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
 const OBSCUREMENT_KINDS := ["fog", "magical_darkness"]
 const ROOM_HAZARD_KEYS := ["on", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_duration", "condition_uses_source", "trigger_limit", "once_per_turn"]
@@ -137,7 +137,7 @@ static func zone_error(spell: Dictionary) -> String:
 	if z.has("light"):
 		var light: Variant = z.light
 		if not light is Dictionary or light.keys().any(func(k): return str(k) not in ["bright_feet", "dim_feet"]) or not SharedSpell._integer(light.get("bright_feet"), 0, 1000) or not SharedSpell._integer(light.get("dim_feet"), 1, 1000) or int(light.dim_feet) < int(light.bright_feet): return "zone light needs bright_feet and a dim_feet (total radius) at least as large."
-	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness", "persist_in_room", "save_marker", "aura_follow_caster", "exempt_allies", "airborne_exempt", "halves_speed"]:
+	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness", "persist_in_room", "save_marker", "aura_follow_caster", "exempt_allies", "airborne_exempt", "halves_speed", "allies_only"]:
 		if z.has(flag) and not z[flag] is bool: return "zone %s must be a boolean." % flag
 	if z.has("obscured") and str(z.obscured) != "heavy": return "zone obscured supports only heavy."
 	if z.has("obscurement_kind") and str(z.obscurement_kind) not in OBSCUREMENT_KINDS:
@@ -182,13 +182,22 @@ static func zone_error(spell: Dictionary) -> String:
 		if trigger.has("near") and not SharedSpell._integer(trigger.near, 1, 12): return "zone trigger near must be 1..12 hexes."
 		if trigger.has("upcast") and (not trigger.has("damage") or not trigger.upcast is Dictionary or not SharedSpell._dice_formula(str(trigger.upcast.get("damage_per_level", "")))): return "zone trigger upcast needs damage and a damage_per_level die."
 		if trigger.has("locks_shape_shift") and (not trigger.locks_shape_shift is bool or not trigger.has("save")): return "zone trigger locks_shape_shift is a boolean that needs a save."
-		if not (trigger.has("damage") or trigger.has("condition") or trigger.has("push")): return "zone triggers need damage, a condition or a push."
+		if trigger.has("heal") and (not SharedSpell._integer(trigger.heal, 1, 100) or trigger.has("save") or trigger.has("damage")): return "zone trigger heal is 1..100 Hit Points, with no save or damage."
+		if trigger.has("at_zero_hp") and (not trigger.at_zero_hp is bool or not trigger.has("heal")): return "zone trigger at_zero_hp is a boolean that needs heal."
+		if not (trigger.has("damage") or trigger.has("condition") or trigger.has("push") or trigger.has("heal")): return "zone triggers need damage, a condition, a push or heal."
 	if z.has("side_hazard"):
 		# One side of a wall burns: cells within `distance` hexes, facing away from or toward the caster.
 		var side: Variant = z.side_hazard
 		if not side is Dictionary or side.keys().any(func(k): return str(k) not in ["distance", "faces"]) or not SharedSpell._integer(side.get("distance"), 1, 6) or str(side.get("faces", "")) not in ["away_from_caster", "toward_caster"]: return "zone side_hazard needs a distance of 1..6 and faces away_from_caster or toward_caster."
 	for trigger in z.get("triggers", []):
 		if trigger.has("side") and (not trigger.side is bool or not z.has("side_hazard") or trigger.has("near")): return "zone trigger side needs a side_hazard (and no near)."
+	if z.has("repels"):
+		# Holds affected creatures back: they can't cross its edge (nor melee across it).
+		var rp: Variant = z.repels
+		if not rp is Dictionary or rp.keys().any(func(k): return str(k) not in ["exempt_creature_types", "blocks_melee_across", "ends_if_forced_through"]): return "zone repels accepts only exempt_creature_types, blocks_melee_across and ends_if_forced_through."
+		if not rp.get("exempt_creature_types", []) is Array or rp.get("exempt_creature_types", []).any(func(t): return not t is String): return "zone repels exempt_creature_types must list creature types."
+		for flag in ["blocks_melee_across", "ends_if_forced_through"]:
+			if rp.has(flag) and not rp[flag] is bool: return "zone repels %s must be a boolean." % flag
 	if z.has("drift"):
 		# Moves `distance` hexes directly away from the caster at the start of each caster turn.
 		if not z.drift is Dictionary or z.drift.keys().any(func(k): return str(k) != "distance") or not SharedSpell._integer(z.drift.get("distance"), 1, 12): return "zone drift needs only a distance of 1..12 hexes."
@@ -443,6 +452,8 @@ static func light_hexes(zone: Dictionary) -> Dictionary:
 ## Creatures the zone leaves alone: the caster's designations when it made them,
 ## otherwise its allies for an exempt_allies zone.
 static func _unaffected(zones: CombatSpellZones, zone: Dictionary, z: Dictionary, target) -> bool:
+	if bool(z.get("allies_only", false)) and not _is_ally_of_caster(zones, zone, target):
+		return true
 	if zone.get("exempt_target_ids") is Array:
 		return zones._spell_zone_target_id(target) in zone.exempt_target_ids
 	return bool(zone.get("exempt_allies", z.get("exempt_allies", false))) and _is_ally_of_caster(zones, zone, target)
@@ -525,6 +536,11 @@ static func follow_caster(zones: CombatSpellZones, target, from_hex: Vector2i, t
 		if not bool(zone.get("shared_zone", false)) or not bool(zone.get("aura_follow_caster", false)): continue
 		var caster := zones._spell_zone_caster(zone)
 		if caster != target: continue
+		if zones._repel_forced_through(zone, caster, from_hex, to_hex):
+			# Moving would shove a held-back creature through the edge: the spell ends.
+			zones.hud.add_log("[color=yellow]%s collapses as %s pushes it into a creature.[/color]" % [str(DataLoader.get_spell(str(zone.spell_id)).get("name", "The zone")), caster.character_name])
+			zones.end_concentration.call(caster)
+			continue
 		var old_coords: Array = zone.get("coords", []).duplicate()
 		var radius := maxi(1, int(zone.get("radius_hexes", 3)))
 		var new_coords := Targeting.get_sphere_targets(to_hex, radius, zones.hex_grid)
@@ -627,6 +643,23 @@ static func _resolve(zones: CombatSpellZones, zone: Dictionary, spell: Dictionar
 	var spell_name := str(spell.get("name", "the zone"))
 	var dc := int(zone.save_dc)
 	var result := {"success": true, "saved": false, "spell_id": str(zone.spell_id)}
+	if t.has("heal"):
+		# Healing triggers: a living creature regains Hit Points (at_zero_hp: only at 0 HP).
+		var current: int = target.current_hp if target is Character else int(target.get("current_hp", 0))
+		var living: bool = (target.is_alive or target.death_save_failures < 3) if target is Character else bool(target.get("is_alive", true))
+		if not living or (bool(t.get("at_zero_hp", false)) and current > 0): return {}
+		var restored: int = 0
+		if target is Character:
+			restored = target.heal(int(t.heal))
+		else:
+			var before := int(target.get("current_hp", 0))
+			target["current_hp"] = mini(int(target.get("max_hp", before)), before + int(t.heal))
+			restored = int(target.current_hp) - before
+		if restored > 0:
+			zones.hud.add_log("[color=green]%s restores %d Hit Point%s to %s.[/color]" % [spell_name, restored, "" if restored == 1 else "s", target_name])
+		result["healing"] = restored
+		zones.refresh_grid.call()
+		return result
 	if t.has("save"):
 		var ability := str(t.save)
 		var total := 0

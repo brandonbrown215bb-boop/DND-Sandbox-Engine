@@ -5,7 +5,7 @@ extends RefCounted
 const AVAILABLE_SLICES := [
 	"animate_dead",
 	"animate_objects",
-	"antilife_shell", "aura_of_life", 
+	
 	"counterspell",
 	"conjure_animals", "conjure_celestial", 
 	"find_steed", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",

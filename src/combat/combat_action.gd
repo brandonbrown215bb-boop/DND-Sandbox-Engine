@@ -189,6 +189,9 @@ const MARKER_RULES := {
 	"guiding_bolt": {"next_attack_against_advantage": true},
 	# Divine Favor-style: the holder's own record carries holder_weapon_rider.
 	"empowered_weapons": {},
+	# Aura of Life-style: resist_<type> grants Resistance to that damage type;
+	# max_hp_protected stops Hit Point maximum reductions.
+	"life_warded": {"resist_necrotic": true, "max_hp_protected": true},
 }
 
 ## Numeric marker consequences: AC, a save bonus per ability and a Speed multiplier.
@@ -447,7 +450,8 @@ static func check_has_marker_advantage(entity, ability: String) -> bool:
 
 ## Batch 009: Bludgeoning/Piercing/Slashing Resistance from a marker.
 static func marker_resists(entity, damage_type: String) -> bool:
-	return damage_type in ["bludgeoning", "piercing", "slashing"] and has_marker(entity, "resist_physical")
+	if damage_type in ["bludgeoning", "piercing", "slashing"] and has_marker(entity, "resist_physical"): return true
+	return not damage_type.is_empty() and has_marker(entity, "resist_" + damage_type)
 
 
 static func save_has_disadvantage(entity, ability: String) -> bool:
@@ -3264,7 +3268,7 @@ static func resolve_monster_attack_effects(monster: Dictionary, target: Characte
 				var reduction := int(attack_result.get("damage", 0))
 				if str(effect.get("value", "")) != "damage_dealt":
 					reduction = int(effect.get("value", reduction))
-				if not target.aura_of_life_sources.is_empty():
+				if MaxHpSourceRules.is_protected(target):
 					results.append({"type": effect_type, "success": true, "value": 0, "message": "%s's Aura of Life prevents its Hit Point maximum from being reduced." % target.character_name})
 				else:
 					target.max_hp = maxi(1, target.max_hp - maxi(0, reduction))

@@ -2555,7 +2555,7 @@ func _execute_monster_action_sequence(monster: Dictionary, target_name: String, 
 			for candidate_name in candidates:
 				var intent := AICommand.new(kind, {"target_id": candidate_name, "attack_idx": index, "action_idx": index})
 				var position: Variant = AICommand._target_position(candidate_name, player_entities)
-				var blocked := kind == "attack" and position is Vector2i and _spell_zones()._antilife_shell_blocks_melee(monster, monster.get("hex_position", Vector2i.ZERO), position, attacks[index])
+				var blocked := kind == "attack" and position is Vector2i and _spell_zones()._repel_zone_blocks_melee(monster, monster.get("hex_position", Vector2i.ZERO), position, attacks[index])
 				if position is Vector2i and intent.is_valid(monster, player_entities, hex_grid, _all_live_combat_entities()) and not blocked:
 					chosen_target = candidate_name
 					break
@@ -2594,7 +2594,7 @@ func _execute_monster_attack(monster: Dictionary, target_player_name: String, at
 	if CombatAction.avoids_attacking(monster, target_char) or not CombatAction.can_locate_target(monster, target_char, monster_origin, target_pos, hex_grid) or HexUtils.get_distance(monster_origin, target_pos) > CombatAction.weapon_range_hexes(attack_data):
 		hud.add_log("%s's attack target is no longer legal." % str(monster.get("name", "The creature")))
 		return
-	if _spell_zones()._antilife_shell_blocks_melee(monster, monster_origin, target_pos, attack_data):
+	if _spell_zones()._repel_zone_blocks_melee(monster, monster_origin, target_pos, attack_data):
 		hud.add_log("Antilife Shell prevents %s's melee attack from reaching through its barrier." % str(monster.get("name", "The creature")))
 		return
 	if not Targeting.has_line_of_effect(monster_origin, target_pos, hex_grid):
@@ -3968,7 +3968,7 @@ func _player_jump_route(origin: Vector2i, destination: Vector2i) -> Dictionary:
 
 
 func _jump_can_cross(actor: Character, from_hex: Vector2i, to_hex: Vector2i, floor: int, high_jump: bool, landing: bool) -> bool:
-	if not hex_grid.has_tile(to_hex) or _spell_zones()._antilife_shell_blocks_crossing(actor, from_hex, to_hex):
+	if not hex_grid.has_tile(to_hex) or _spell_zones()._repel_zone_blocks_crossing(actor, from_hex, to_hex):
 		return false
 	if landing and not _player_can_enter(to_hex, actor, "walk"):
 		return false
@@ -5211,7 +5211,7 @@ func _attack_choice_target_error(actor: Character, turn: int, target: Dictionary
 		return "The target is no longer there."
 	var origin: Vector2i = player_entities[current_player_idx].get("hex_position", Vector2i.ZERO)
 	var destination: Vector2i = target.get("hex_position", Vector2i.ZERO)
-	if not CombatPerception.can_locate_target(actor, target, origin, destination, hex_grid) or not Targeting.is_in_range(origin, destination, CombatAction.weapon_range_hexes(weapon)) or not Targeting.has_line_of_effect(origin, destination, hex_grid) or _spell_zones()._antilife_shell_blocks_melee(actor, origin, destination, weapon):
+	if not CombatPerception.can_locate_target(actor, target, origin, destination, hex_grid) or not Targeting.is_in_range(origin, destination, CombatAction.weapon_range_hexes(weapon)) or not Targeting.has_line_of_effect(origin, destination, hex_grid) or _spell_zones()._repel_zone_blocks_melee(actor, origin, destination, weapon):
 		return "The target is no longer within the weapon's reach."
 	return AmmunitionRules.attack_error(actor, weapon)
 
@@ -6198,7 +6198,7 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			var w_name: String = str(weapon.get("name", weapon.get("id", "unarmed"))) if not weapon.is_empty() else "unarmed"
 			hud.add_log("[color=red]%s is out of range of %s (distance %d, range %d).[/color]" % [clicked_monster["name"], w_name, atk_dist, max_range])
 			return # out of range — do not resolve the attack
-		if _spell_zones()._antilife_shell_blocks_melee(active_character, attacker_position, coord, weapon):
+		if _spell_zones()._repel_zone_blocks_melee(active_character, attacker_position, coord, weapon):
 			hud.add_log("Antilife Shell prevents this melee attack from reaching through its barrier.")
 			return
 
@@ -8130,7 +8130,7 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 						return "Cleave was already used this turn."
 					if not other.get("is_alive", false) or other not in monster_entities or HexUtils.get_distance(cleave_target["hex_position"], other["hex_position"]) > 1 or not Targeting.is_in_range(live["hex_position"], other["hex_position"], CombatAction.weapon_range_hexes(weapon)):
 						return "The second creature is no longer within reach."
-					if not Targeting.has_line_of_effect(live["hex_position"], other["hex_position"], hex_grid) or _spell_zones()._antilife_shell_blocks_melee(actor, live["hex_position"], other["hex_position"], cleave_weapon):
+					if not Targeting.has_line_of_effect(live["hex_position"], other["hex_position"], hex_grid) or _spell_zones()._repel_zone_blocks_melee(actor, live["hex_position"], other["hex_position"], cleave_weapon):
 						return "The second creature is no longer reachable."
 					return "")
 				if bool(cleave_choice.get("held", false)):
@@ -8187,7 +8187,7 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 					continue
 				if not CombatPerception.can_locate_target(actor, other, hb_origin, other["hex_position"], hex_grid) or not Targeting.has_line_of_effect(hb_origin, other["hex_position"], hex_grid):
 					continue
-				if _spell_zones()._antilife_shell_blocks_melee(actor, hb_origin, other["hex_position"], weapon):
+				if _spell_zones()._repel_zone_blocks_melee(actor, hb_origin, other["hex_position"], weapon):
 					continue
 				hb_candidates.append(other)
 			if hb_candidates.is_empty():
@@ -8227,7 +8227,7 @@ func _finish_fighter_attack(target: Dictionary, weapon: Dictionary, result: Dict
 					return "The %s target is no longer eligible." % hb_name
 				if HexUtils.get_distance(hb_orig_target["hex_position"], chosen_other["hex_position"]) > adj_hexes or not Targeting.is_in_range(live["hex_position"], chosen_other["hex_position"], weapon_hex_range):
 					return "The %s target is no longer within range." % hb_name
-				if not Targeting.has_line_of_effect(live["hex_position"], chosen_other["hex_position"], hex_grid) or _spell_zones()._antilife_shell_blocks_melee(actor, live["hex_position"], chosen_other["hex_position"], hb_weapon):
+				if not Targeting.has_line_of_effect(live["hex_position"], chosen_other["hex_position"], hex_grid) or _spell_zones()._repel_zone_blocks_melee(actor, live["hex_position"], chosen_other["hex_position"], hb_weapon):
 					return "The %s target is no longer reachable." % hb_name
 				return "")
 			if bool(hb_choice.get("held", false)):
@@ -8290,7 +8290,7 @@ func _push_combat_target(target, origin: Vector2i, distance: int = 2, size_limit
 	for step in range(1, path.size()):
 		var from_hex: Vector2i = path[step - 1]
 		var to_hex: Vector2i = path[step]
-		if _spell_zones()._antilife_shell_blocks_crossing(target, from_hex, to_hex):
+		if _spell_zones()._repel_zone_blocks_crossing(target, from_hex, to_hex):
 			hud.add_log("Antilife Shell prevents crossing its barrier.")
 			break
 		# Batch 066 (S-121/S-122): forced movement stops before a step whose full
@@ -9228,7 +9228,7 @@ func _movement_surface_at(coord: Vector2i) -> String:
 
 func _player_step_movement_cost(from_hex: Vector2i, to_hex: Vector2i, character: Character, movement_mode: String = "") -> float:
 	var mode := active_movement_mode if movement_mode.is_empty() else movement_mode
-	if _spell_zones()._antilife_shell_blocks_crossing(character, from_hex, to_hex):
+	if _spell_zones()._repel_zone_blocks_crossing(character, from_hex, to_hex):
 		return INF
 	var drag := _grip_drag_step(character, from_hex, to_hex)
 	if drag.get("blocked", false):
@@ -9433,7 +9433,7 @@ func _movement_mode_extra(actor, mode: String) -> float:
 
 
 func _enemy_step_movement_cost(from_hex: Vector2i, to_hex: Vector2i, mover: Dictionary) -> float:
-	if not hex_grid.has_tile(to_hex) or CombatAction.is_speed_zero(mover) or _spell_zones()._antilife_shell_blocks_crossing(mover, from_hex, to_hex):
+	if not hex_grid.has_tile(to_hex) or CombatAction.is_speed_zero(mover) or _spell_zones()._repel_zone_blocks_crossing(mover, from_hex, to_hex):
 		return INF
 	if to_hex != mover.get("hex_position") and _spell_zones()._is_occupied_hex(null, to_hex): return INF
 	var room := LocalRoomCombat.room()
@@ -9900,7 +9900,7 @@ func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: 
 				var weapon := DataLoader.get_item(char_data.inventory.get_weapon()).duplicate(true)
 				if "ranged" in weapon.get("properties", []) or weapon.is_empty():
 					weapon = {"id": "unarmed", "type": "weapon", "damage": "1+STR", "ability": "STR", "range": 1, "damage_type": "bludgeoning"}
-				if _spell_zones()._antilife_shell_blocks_melee(char_data, p.get("hex_position", Vector2i.ZERO), from_hex, weapon):
+				if _spell_zones()._repel_zone_blocks_melee(char_data, p.get("hex_position", Vector2i.ZERO), from_hex, weapon):
 					continue
 				var reach := 2 if "reach" in weapon.get("properties", []) else 1
 				var dist_from := HexUtils.get_distance(p["hex_position"], from_hex)
@@ -9921,7 +9921,7 @@ func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: 
 						if not entity_dict.get("is_alive", false) or entity_dict not in monster_entities or HexUtils.get_distance(p["hex_position"], from_hex) > reach:
 							return "The target is no longer within reach."
 						if entity_dict.get("hex_position") not in [from_hex, to_hex]: return "The target has moved elsewhere."
-						if CombatAction.is_charmed_by(char_data, entity_dict) or not CombatPerception.can_see_target(char_data, entity_dict, p["hex_position"], from_hex, hex_grid) or _spell_zones()._antilife_shell_blocks_melee(char_data, p["hex_position"], from_hex, weapon): return "The target is no longer visible and reachable."
+						if CombatAction.is_charmed_by(char_data, entity_dict) or not CombatPerception.can_see_target(char_data, entity_dict, p["hex_position"], from_hex, hex_grid) or _spell_zones()._repel_zone_blocks_melee(char_data, p["hex_position"], from_hex, weapon): return "The target is no longer visible and reachable."
 						return ""
 					var oa_choice := await _route_damage_choice(char_data, weapon, "Opportunity Attack", false, oa_error)
 					if bool(oa_choice.get("held", false)):
@@ -9982,14 +9982,14 @@ func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: 
 				if dist_from == 1 and dist_to > 1 and CombatPerception.can_see_target(m, entity, m["hex_position"], from_hex, hex_grid):
 					var original_attack: Dictionary = m["attacks"][0].duplicate(true)
 					var attack_data := _monster_attack_profile(original_attack)
-					if _spell_zones()._antilife_shell_blocks_melee(m, m["hex_position"], from_hex, attack_data):
+					if _spell_zones()._repel_zone_blocks_melee(m, m["hex_position"], from_hex, attack_data):
 						continue
 					var oa_turn := CombatAction.active_turn_serial
 					var reaction_decisions := await _collect_reaction_decisions(entity)
 					var monster_attacker := _make_temp_monster_character(m)
 					reaction_decisions.merge(await _collect_roll_token_decision(monster_attacker, "attack", "%s Opportunity Attack roll against %s" % [str(m.get("name", "Monster")), entity.character_name], reaction_decisions), true)
 					if oa_turn != CombatAction.active_turn_serial or _battle_ending or m not in monster_entities or not m.get("is_alive", false) or CombatAction.is_incapacitated(m) or CombatAction.blocks_opportunity_attack(m) or CombatAction.avoids_attacking(m, entity) or not m.get("reaction_available", true) or not entity.is_alive or m.get("attacks", []).is_empty() or m.attacks[0] != original_attack: continue
-					if HexUtils.get_distance(m["hex_position"], from_hex) > 1 or entity_dict.get("hex_position") != to_hex or not CombatPerception.can_see_target(m, entity, m["hex_position"], from_hex, hex_grid) or _spell_zones()._antilife_shell_blocks_melee(m, m["hex_position"], from_hex, attack_data): continue
+					if HexUtils.get_distance(m["hex_position"], from_hex) > 1 or entity_dict.get("hex_position") != to_hex or not CombatPerception.can_see_target(m, entity, m["hex_position"], from_hex, hex_grid) or _spell_zones()._repel_zone_blocks_melee(m, m["hex_position"], from_hex, attack_data): continue
 					if attack_data.has("resource_pool_id"):
 						var owner := _monster_action_actor(m)
 						var source := SharedActorAction.resource_source(owner, attack_data)
@@ -10430,7 +10430,7 @@ func _grip_drag_step(actor, from_hex: Vector2i, to_hex: Vector2i) -> Dictionary:
 	var context := {"room": room, "plane": PhysicalFactsRules.get_plane(room, GameManager.transition_context),
 		"players": player_entities, "monsters": monster_entities, "ignore_entity": actor, "ignore_occupants": true}
 	var space := PhysicalFactsRules.is_space_available(hex_grid, from_hex, PhysicalFactsRules.get_size(drag.actor), PhysicalFactsRules.get_plane(drag.actor, context), context)
-	if not space.available or _spell_zones()._antilife_shell_blocks_crossing(drag.actor, drag.from, from_hex): return {"blocked": true}
+	if not space.available or _spell_zones()._repel_zone_blocks_crossing(drag.actor, drag.from, from_hex): return {"blocked": true}
 	return drag
 
 

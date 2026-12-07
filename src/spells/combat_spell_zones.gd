@@ -303,7 +303,8 @@ func _refresh_aura_of_life_protection() -> void:
 	for source_id_value in active_spell_zones:
 		var source_id := str(source_id_value)
 		var zone: Dictionary = active_spell_zones[source_id]
-		if str(zone.get("spell_id", "")) != "aura_of_life":
+		# Legacy native Aura of Life zones from older saves.
+		if bool(zone.get("shared_zone", false)) or str(zone.get("spell_id", "")) != "aura_of_life":
 			continue
 		var caster := _spell_zone_caster(zone)
 		if caster == null:
@@ -630,7 +631,23 @@ func _spell_zone_caster(zone: Dictionary) -> Character:
 	return null
 
 
+## The `repels` rule of a zone that holds creatures back: a shared zone's data,
+## or the fixed rule of a legacy native Antilife Shell zone from an older save.
+func _repel_rule(zone) -> Dictionary:
+	if typeof(zone) != TYPE_DICTIONARY: return {}
+	if bool(zone.get("shared_zone", false)):
+		var r: Variant = SharedZones.rule(DataLoader.get_spell(str(zone.get("spell_id", "")))).get("repels", {})
+		return r if r is Dictionary else {}
+	if str(zone.get("spell_id", "")) == "antilife_shell":
+		return {"exempt_creature_types": ["construct", "undead"], "blocks_melee_across": true, "ends_if_forced_through": true}
+	return {}
+
+
 func _antilife_shell_affects(target) -> bool:
+	return _repel_affects({"exempt_creature_types": ["construct", "undead"]}, target)
+
+
+func _repel_affects(repel: Dictionary, target) -> bool:
 	if target == null:
 		return false
 	var target_type := ""
@@ -638,16 +655,15 @@ func _antilife_shell_affects(target) -> bool:
 		target_type = target.get_creature_type()
 	else:
 		target_type = str(target.get("creature_type", ""))
-	return target_type not in ["construct", "undead"]
+	return target_type not in repel.get("exempt_creature_types", [])
 
 
-func _antilife_shell_blocks_crossing(target, from_hex: Vector2i, to_hex: Vector2i) -> bool:
-	if from_hex == to_hex or not _antilife_shell_affects(target):
+func _repel_zone_blocks_crossing(target, from_hex: Vector2i, to_hex: Vector2i) -> bool:
+	if from_hex == to_hex:
 		return false
 	for zone in active_spell_zones.values():
-		if typeof(zone) != TYPE_DICTIONARY:
-			continue
-		if str(zone.get("spell_id", "")) != "antilife_shell":
+		var repel := _repel_rule(zone)
+		if repel.is_empty() or not _repel_affects(repel, target):
 			continue
 		var caster := _spell_zone_caster(zone)
 		if caster == null:
@@ -663,14 +679,13 @@ func _antilife_shell_blocks_crossing(target, from_hex: Vector2i, to_hex: Vector2
 	return false
 
 
-func _antilife_shell_blocks_melee(attacker, from_hex: Vector2i, target_hex: Vector2i, weapon_data: Dictionary) -> bool:
-	if not _antilife_shell_affects(attacker):
-		return false
+func _repel_zone_blocks_melee(attacker, from_hex: Vector2i, target_hex: Vector2i, weapon_data: Dictionary) -> bool:
 	var properties: Array = weapon_data.get("properties", [])
 	if int(weapon_data.get("range", 1)) > 1 or "reach" in properties:
 		return false
 	for zone in active_spell_zones.values():
-		if typeof(zone) != TYPE_DICTIONARY or str(zone.get("spell_id", "")) != "antilife_shell":
+		var repel := _repel_rule(zone)
+		if repel.is_empty() or not bool(repel.get("blocks_melee_across", false)) or not _repel_affects(repel, attacker):
 			continue
 		var caster := _spell_zone_caster(zone)
 		if caster == null:
@@ -678,6 +693,27 @@ func _antilife_shell_blocks_melee(attacker, from_hex: Vector2i, target_hex: Vect
 		var center := _character_combat_hex(caster)
 		var radius := int(zone.get("radius_hexes", 2))
 		if (HexUtils.get_distance(from_hex, center) <= radius) != (HexUtils.get_distance(target_hex, center) <= radius):
+			return true
+	return false
+
+
+## True when moving a repelling zone from old_center to new_center would force
+## an affected creature through its edge (the zone then ends instead).
+func _repel_forced_through(zone: Dictionary, caster, old_center: Vector2i, new_center: Vector2i) -> bool:
+	var repel := _repel_rule(zone)
+	if not bool(repel.get("ends_if_forced_through", false)):
+		return false
+	var radius := int(zone.get("radius_hexes", 2))
+	for entry in player_entities + monster_entities:
+		var affected = entry.get("character") if entry.has("character") else entry
+		if affected == null or (affected is Character and affected == caster) or not _repel_affects(repel, affected):
+			continue
+		if affected is Character and not affected.is_alive:
+			continue
+		if affected is Dictionary and not bool(affected.get("is_alive", false)):
+			continue
+		var hex: Vector2i = entry.get("hex_position", Vector2i.ZERO)
+		if (HexUtils.get_distance(hex, old_center) <= radius) != (HexUtils.get_distance(hex, new_center) <= radius):
 			return true
 	return false
 

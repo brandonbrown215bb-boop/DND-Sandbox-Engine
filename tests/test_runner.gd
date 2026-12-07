@@ -3264,11 +3264,14 @@ func _test_spirit_guardians_spell() -> void:
 func _test_aura_of_life_spell() -> void:
 	var spell: Dictionary = DataLoader.get_spell("aura_of_life")
 	_assert(SpellSupport.is_available(spell) and spell.get("rules_source", "") == "SRD5.2.1" and spell.get("target", "") == "self" and bool(spell.get("concentration", false)), "Aura of Life is an available SRD concentration Emanation")
-	_assert(int(spell.get("emanation_radius_feet", 0)) == 30 and int(spell.get("emanation_radius_hexes", 0)) == 6 and int(spell.get("duration_seconds", 0)) == 600, "Aura of Life records its 30-foot range and 10-minute duration")
+	_assert(int(spell.get("area_radius", 0)) == 6 and bool(SharedZones.rule(spell).get("aura_follow_caster", false)) and bool(SharedZones.rule(spell).get("allies_only", false)) and int(spell.get("duration_seconds", 0)) == 600, "Aura of Life is a 30-foot ally Emanation lasting 10 minutes")
 	_assert(str(spell.get("description", "")).contains("Resistance to Necrotic") and str(spell.get("description", "")).contains("Hit Point maximums can't be reduced") and str(spell.get("description", "")).contains("regains 1 Hit Point"), "Aura of Life records its three core protection and healing effects")
 	var protected: Character = _fresh_char("Life Aura Protected", "human", "cleric", {"WIS": 16})
 	protected.aura_of_life_sources.append("aura_of_life:test")
-	_assert(protected.resist_damage(11, "necrotic") == 5 and protected.resist_damage(11, "fire") == 11, "Aura of Life halves Necrotic damage without affecting other damage types")
+	_assert(protected.resist_damage(11, "necrotic") == 5 and protected.resist_damage(11, "fire") == 11, "Legacy Aura of Life halves Necrotic damage without affecting other damage types")
+	var warded: Character = _fresh_char("Life Aura Warded", "human", "cleric", {"WIS": 16})
+	CombatAction.apply_condition(warded, "life_warded", -1, "aura:test")
+	_assert(warded.resist_damage(11, "necrotic") == 5 and warded.resist_damage(11, "fire") == 11, "The life_warded marker halves Necrotic damage only")
 	print("AURA_OF_LIFE_DATA_CHECKS_COMPLETE")
 
 

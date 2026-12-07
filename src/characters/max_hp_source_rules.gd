@@ -58,7 +58,7 @@ static func apply(actor, rule: Dictionary, source_instance_id: String, amount: i
 	if not (actor is Character or actor is Dictionary) or source_instance_id.is_empty() or not validate_rule(rule, true).is_empty(): return {"applied": false, "reason": "invalid"}
 	if actor is Dictionary and not bool(actor.get("is_alive", true)): return {"applied": false, "reason": "target_dead", "source_instance_id": source_instance_id}
 	var requested := amount if amount >= 0 else (int(rule.amount) if not rule.amount is String else 0)
-	if str(rule.kind) == "reduction" and not _aura(actor).is_empty():
+	if str(rule.kind) == "reduction" and is_protected(actor):
 		return {"applied": false, "reason": "maximum_protected", "source_instance_id": source_instance_id}
 	var entry: Dictionary = sources(actor).get(source_instance_id, {})
 	var total := requested
@@ -97,6 +97,11 @@ static func sources(actor) -> Dictionary:
 	if actor is Character: return actor.max_hp_sources
 	if not actor.get("max_hp_sources", null) is Dictionary: actor["max_hp_sources"] = {}
 	return actor["max_hp_sources"]
+
+## True when something (an Aura of Life-style marker, or the legacy native aura)
+## stops this creature's Hit Point maximum from being reduced.
+static func is_protected(actor) -> bool:
+	return not _aura(actor).is_empty() or CombatAction.has_marker(actor, "max_hp_protected")
 
 static func _aura(actor) -> Array:
 	if actor is Character: return actor.aura_of_life_sources
@@ -265,7 +270,7 @@ static func on_event(actor, event: String) -> Array:
 		var entry: Dictionary = sources(actor)[id]
 		if event in entry.cure_on:
 			receipts.append(remove(actor, id, event))
-		elif str(entry.periodic.get("event", "")) == event and _aura(actor).is_empty():
+		elif str(entry.periodic.get("event", "")) == event and not is_protected(actor):
 			receipts.append(_settle(actor, id, entry, int(entry.requested) + int(entry.periodic.amount)))
 	return receipts
 
@@ -320,5 +325,5 @@ static func cast_error(target, spell: Dictionary) -> String:
 		if not (effect is Dictionary and str(effect.get("type", "")) == "max_hp_source"): continue
 		var alive: bool = target.is_alive if target is Character else bool(target.get("is_alive", true)) and not target.has("zero_hp_aftermath")
 		if not alive or _max(target) <= 0: return "%s is dead; its Hit Point maximum cannot change." % str(target.get("name") if target is Dictionary else target.character_name)
-		if str(effect.get("rule", {}).get("kind", "")) == "reduction" and not _aura(target).is_empty(): return "That creature's Hit Point maximum is protected."
+		if str(effect.get("rule", {}).get("kind", "")) == "reduction" and is_protected(target): return "That creature's Hit Point maximum is protected."
 	return ""

@@ -24,7 +24,9 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"spirit_guardians",
 	"black_tentacles",
 	"meteor_swarm", "flame_strike", "ice_storm",
-	"wall_of_fire"]
+	"wall_of_fire",
+	"aura_of_life",
+	"antilife_shell"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -56,6 +58,8 @@ static func run(check: Callable) -> void:
 	await _guardians_copy(check)
 	await _tentacles_copy(check)
 	await _wall_copy(check)
+	await _life_copy(check)
+	await _shell_copy(check)
 
 
 ## A renamed Wall of Fire burns the side away from its caster, spares the
@@ -177,6 +181,90 @@ static func _guardians_copy(check: Callable) -> void:
 	players[0]["hex_position"] = Vector2i(0, 0)
 	await SharedZones.follow_caster(zones, caster, Vector2i(-3, 0), Vector2i(0, 0))
 	check.call(zone.center == Vector2i(0, 0) and int(far.current_hp) < 60, P + "renamed Spirit Guardians follows its caster onto a creature")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Antilife Shell holds living creatures back (not undead), blocks
+## melee across its edge, and collapses when its caster shoves it into one.
+static func _shell_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("antilife_shell").duplicate(true)
+	spell["id"] = "renamed_lifeshell"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Shell Caster", "human", "druid", AbilityScores.new())
+	caster.character_id = "shell_caster"
+	var ogre := {"id": "shell_ogre", "name": "Ogre", "creature_type": "giant", "hex_position": Vector2i(3, 0), "current_hp": 60, "max_hp": 60, "is_alive": true, "conditions": {}, "condition_sources": {}}
+	var zombie := {"id": "shell_zombie", "name": "Zombie", "creature_type": "undead", "hex_position": Vector2i(-3, 0), "current_hp": 20, "max_hp": 20, "is_alive": true, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(0, 0)}]
+	var monsters: Array[Dictionary] = [ogre, zombie]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	caster.concentrating_on = {"spell_id": spell.id}
+	var ended := [false]
+	zones.end_concentration = func(_c): ended[0] = true
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = spell.duplicate(true)
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = Vector2i(0, 0)
+	cast.slot_level_used = 5
+	var source: String = await SharedZones.create(cast)
+	var claw := {"range": 1, "properties": []}
+	check.call(not source.is_empty() and zones._repel_zone_blocks_crossing(ogre, Vector2i(3, 0), Vector2i(2, 0)) and not zones._repel_zone_blocks_crossing(zombie, Vector2i(-3, 0), Vector2i(-2, 0)), P + "renamed Antilife Shell keeps out a living creature but not an undead one")
+	check.call(zones._repel_zone_blocks_melee(ogre, Vector2i(3, 0), Vector2i(2, 0), claw) and not zones._repel_zone_blocks_melee(ogre, Vector2i(3, 0), Vector2i(2, 0), {"range": 1, "properties": ["reach"]}), P + "renamed Antilife Shell blocks melee across its edge but not reach")
+	players[0]["hex_position"] = Vector2i(-1, 0)
+	await SharedZones.follow_caster(zones, caster, Vector2i(0, 0), Vector2i(-1, 0))
+	var moved_ok: bool = not ended[0] and zones.active_spell_zones.get(source, {}).get("center", Vector2i(9, 9)) == Vector2i(-1, 0)
+	players[0]["hex_position"] = Vector2i(1, 0)
+	await SharedZones.follow_caster(zones, caster, Vector2i(-1, 0), Vector2i(1, 0))
+	check.call(moved_ok and ended[0], P + "renamed Antilife Shell moves with its caster and collapses when pushed onto a living creature")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Aura of Life wards only the caster's side: necrotic Resistance,
+## a protected Hit Point maximum and 1 HP at the start of a turn at 0 HP.
+static func _life_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("aura_of_life").duplicate(true)
+	spell["id"] = "renamed_lifeward"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Life Caster", "human", "paladin", AbilityScores.new())
+	caster.character_id = "life_caster"
+	var friend := Character.new()
+	friend.initialize("Life Friend", "human", "fighter", AbilityScores.new())
+	friend.character_id = "life_friend"
+	var foe := {"id": "life_foe", "name": "Wight", "hex_position": Vector2i(-1, 0), "current_hp": 60, "max_hp": 60, "is_alive": true, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-3, 0)}, {"character": friend, "hex_position": Vector2i(-2, 0)}]
+	var monsters: Array[Dictionary] = [foe]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	caster.concentrating_on = {"spell_id": spell.id}
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = spell.duplicate(true)
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = Vector2i(-3, 0)
+	cast.slot_level_used = 4
+	var source: String = await SharedZones.create(cast)
+	check.call(not source.is_empty() and CombatAction.marker_resists(friend, "necrotic") and CombatAction.marker_resists(caster, "necrotic") and not CombatAction.marker_resists(foe, "necrotic"), P + "renamed Aura of Life gives necrotic Resistance to allies only")
+	check.call(MaxHpSourceRules.is_protected(friend) and not MaxHpSourceRules.is_protected(foe), P + "renamed Aura of Life protects allies' Hit Point maximum")
+	friend.current_hp = 0
+	await SharedZones.trigger(zones, friend, Vector2i(-2, 0), "start_turn")
+	var healed_once := friend.current_hp == 1
+	await SharedZones.trigger(zones, friend, Vector2i(-2, 0), "start_turn")
+	foe["current_hp"] = 0
+	await SharedZones.trigger(zones, foe, Vector2i(-1, 0), "start_turn")
+	check.call(healed_once and friend.current_hp == 1 and int(foe.current_hp) == 0, P + "renamed Aura of Life lifts an ally at 0 HP to 1 HP, once a turn, not a foe")
+	zones._remove_spell_zone(source)
+	check.call(not CombatAction.marker_resists(friend, "necrotic") and not MaxHpSourceRules.is_protected(friend), P + "renamed Aura of Life wards end with the zone")
 	SharedZonesUnificationChecks.teardown(zones, grid)
 	DataLoader.spells.erase(spell.id)
 
