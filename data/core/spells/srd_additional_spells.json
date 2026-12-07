@@ -1903,6 +1903,14 @@
         "damage": "5d6",
         "damage_type": "radiant"
       }
+    ],
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 2
+      }
     ]
   },
   {
@@ -2516,7 +2524,16 @@
       },
       {
         "damage": "4d6",
-        "damage_type": "cold"
+        "damage_type": "cold",
+        "upcast": {}
+      }
+    ],
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 4
       }
     ]
   },
@@ -2931,7 +2948,15 @@
     "save": "DEX",
     "half_on_save": true,
     "targets_objects": true,
-    "ignites_objects": true
+    "ignites_objects": true,
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 8
+      }
+    ]
   },
   {
     "id": "mind_blank",

@@ -22,7 +22,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"cloudkill",
 	"moonbeam",
 	"spirit_guardians",
-	"black_tentacles"]
+	"black_tentacles",
+	"meteor_swarm", "flame_strike", "ice_storm"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
