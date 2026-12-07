@@ -11,20 +11,46 @@
     "attack_type": "none",
     "requires_target_sight": true,
     "save": "WIS",
-    "components": ["V", "S", "M"],
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
     "material": "a tart and a feather",
     "duration": "Concentration, up to 1 minute",
     "duration_seconds": 60,
     "concentration": true,
     "repeat_save": "WIS",
-    "repeat_save_on_damage": {"advantage": true},
-    "on_damage_repeat_save": {"ability": "WIS", "advantage": true, "prevent_self_end_prone": true},
+    "repeat_save_on_damage": {
+      "advantage": true
+    },
+    "on_damage_repeat_save": {
+      "ability": "WIS",
+      "advantage": true,
+      "prevent_self_end_prone": true
+    },
     "effects": [
-      {"type": "grant_condition", "condition": "prone", "on_failed_save": true, "remains_after_end": true},
-      {"type": "grant_condition", "condition": "incapacitated", "on_failed_save": true}
+      {
+        "type": "grant_condition",
+        "condition": "prone",
+        "on_failed_save": true,
+        "remains_after_end": true
+      },
+      {
+        "type": "grant_condition",
+        "condition": "incapacitated",
+        "on_failed_save": true
+      }
     ],
-    "upcast": {"starting_level": 1, "additional_targets_per_level": 1},
-    "classes": ["bard", "warlock", "wizard"],
+    "upcast": {
+      "starting_level": 1,
+      "additional_targets_per_level": 1
+    },
+    "classes": [
+      "bard",
+      "warlock",
+      "wizard"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -36,7 +62,11 @@
     "level": 1,
     "school": "evocation",
     "casting_time": "reaction",
-    "reaction_trigger": {"event": "on_damaged_by_creature", "range_feet": 60, "requires_sight": true},
+    "reaction_trigger": {
+      "event": "on_damaged_by_creature",
+      "range_feet": 60,
+      "requires_sight": true
+    },
     "range": 12,
     "target": "single",
     "attack_type": "none",
@@ -44,11 +74,19 @@
     "half_on_save": true,
     "damage": "2d10",
     "damage_type": "fire",
-    "upcast": {"starting_level": 1, "damage_per_level": "1d10"},
-    "components": ["V", "S"],
+    "upcast": {
+      "starting_level": 1,
+      "damage_per_level": "1d10"
+    },
+    "components": [
+      "V",
+      "S"
+    ],
     "duration": "Instantaneous",
     "concentration": false,
-    "classes": ["warlock"],
+    "classes": [
+      "warlock"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -60,22 +98,43 @@
     "level": 1,
     "school": "evocation",
     "casting_time": "bonus_action",
-    "after_hit": {"attack": "melee_or_unarmed"},
-    "post_hit_cast": {"attack": "melee_or_unarmed", "joins_hit": true},
+    "after_hit": {
+      "attack": "melee_or_unarmed"
+    },
+    "post_hit_cast": {
+      "attack": "melee_or_unarmed",
+      "joins_hit": true
+    },
     "range": 0,
     "target": "single",
     "attack_type": "none",
     "damage": "1d6",
     "damage_type": "fire",
-    "upcast": {"starting_level": 1, "damage_per_level": "1d6"},
-    "components": ["V"],
+    "upcast": {
+      "starting_level": 1,
+      "damage_per_level": "1d6"
+    },
+    "components": [
+      "V"
+    ],
     "duration": "1 minute",
     "duration_seconds": 60,
     "concentration": false,
     "effects": [
-      {"type": "grant_condition", "condition": "ignited", "turn_start_damage": {"damage": "1d6", "damage_type": "fire", "per_level": "1d6", "then_save": "CON"}}
+      {
+        "type": "grant_condition",
+        "condition": "ignited",
+        "turn_start_damage": {
+          "damage": "1d6",
+          "damage_type": "fire",
+          "per_level": "1d6",
+          "then_save": "CON"
+        }
+      }
     ],
-    "classes": ["paladin"],
+    "classes": [
+      "paladin"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -87,22 +146,37 @@
     "level": 2,
     "school": "transmutation",
     "casting_time": "bonus_action",
-    "after_hit": {"attack": "melee_or_unarmed"},
-    "post_hit_cast": {"attack": "melee_or_unarmed", "joins_hit": true},
+    "after_hit": {
+      "attack": "melee_or_unarmed"
+    },
+    "post_hit_cast": {
+      "attack": "melee_or_unarmed",
+      "joins_hit": true
+    },
     "range": 0,
     "target": "single",
     "attack_type": "none",
     "damage": "2d6",
     "damage_type": "radiant",
-    "upcast": {"starting_level": 2, "damage_per_level": "1d6"},
-    "components": ["V"],
+    "upcast": {
+      "starting_level": 2,
+      "damage_per_level": "1d6"
+    },
+    "components": [
+      "V"
+    ],
     "duration": "Concentration, up to 1 minute",
     "duration_seconds": 60,
     "concentration": true,
     "effects": [
-      {"type": "grant_condition", "condition": "outlined"}
+      {
+        "type": "grant_condition",
+        "condition": "outlined"
+      }
     ],
-    "classes": ["paladin"],
+    "classes": [
+      "paladin"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -114,21 +188,47 @@
     "level": 1,
     "school": "conjuration",
     "casting_time": "bonus_action",
-    "after_hit": {"attack": "weapon"},
-    "post_hit_cast": {"attack": "weapon", "joins_hit": true},
+    "after_hit": {
+      "attack": "weapon"
+    },
+    "post_hit_cast": {
+      "attack": "weapon",
+      "joins_hit": true
+    },
     "range": 0,
     "target": "single",
     "attack_type": "none",
     "save": "STR",
-    "save_advantage_sizes": ["large", "huge", "gargantuan"],
-    "components": ["V"],
+    "save_advantage_sizes": [
+      "large",
+      "huge",
+      "gargantuan"
+    ],
+    "components": [
+      "V"
+    ],
     "duration": "Concentration, up to 1 minute",
     "duration_seconds": 60,
     "concentration": true,
     "effects": [
-      {"type": "grant_condition", "condition": "restrained", "on_failed_save": true, "turn_start_damage": {"damage": "1d6", "damage_type": "piercing", "per_level": "1d6"}, "escape_check": {"ability": "STR", "skill": "Athletics"}}
+      {
+        "type": "grant_condition",
+        "condition": "restrained",
+        "on_failed_save": true,
+        "turn_start_damage": {
+          "damage": "1d6",
+          "damage_type": "piercing",
+          "per_level": "1d6"
+        },
+        "escape_check": {
+          "ability": "STR",
+          "skill": "Athletics"
+        }
+      }
     ],
-    "classes": ["ranger"],
+    "classes": [
+      "ranger"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -143,14 +243,26 @@
     "range": 0,
     "target": "self",
     "attack_type": "none",
-    "components": ["V", "S"],
+    "components": [
+      "V",
+      "S"
+    ],
     "duration": "1 minute",
     "duration_seconds": 60,
     "concentration": false,
     "effects": [
-      {"type": "grant_condition", "condition": "mirror_images", "decoys": 3}
+      {
+        "type": "grant_condition",
+        "condition": "mirror_images",
+        "decoys": 3
+      }
     ],
-    "classes": ["bard", "sorcerer", "warlock", "wizard"],
+    "classes": [
+      "bard",
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"

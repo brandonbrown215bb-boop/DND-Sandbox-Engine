@@ -304,7 +304,7 @@ static func run(check: Callable) -> void:
 	var fog_cloud_attacker := _character("effects-fog-cloud-attacker")
 	var fog_cloud_target := {"id": "effects-fog-cloud-target", "name": "Fog Cloud Target", "current_hp": 50, "max_hp": 50, "temp_hp": 0, "armor_class": -100, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_slots": {}}
 	var fog_cloud_weapon := DataLoader.get_item("longsword")
-	check.call(SpellSupport.is_available(fog_cloud_spell) and fog_cloud_spell.get("area_radius", 0) == 4 and fog_cloud_spell.get("upcast", {}).get("area_radius_increase", 0) == 4 and fog_cloud_spell.get("area_heavily_obscured", false), "Fog Cloud is a 20-foot Heavily Obscured Sphere that grows 20 feet per slot level")
+	check.call(SpellSupport.is_available(fog_cloud_spell) and fog_cloud_spell.get("area_radius", 0) == 4 and fog_cloud_spell.get("upcast", {}).get("area_radius_increase", 0) == 4 and SharedZones.is_heavily_obscured(fog_cloud_spell), "Fog Cloud is a 20-foot Heavily Obscured Sphere that grows 20 feet per slot level")
 	CombatAction.apply_condition(fog_cloud_target, "fog_cloud_obscured", 70000, "fog_cloud:focused")
 	seed(6611)
 	var fog_weapon_baseline := fog_cloud_attacker.make_attack_roll("STR", false, false, fog_cloud_weapon)
@@ -323,7 +323,7 @@ static func run(check: Callable) -> void:
 	var darkness_spell := DataLoader.get_spell("darkness")
 	var darkness_attacker := _character("effects-darkness-attacker")
 	var darkness_target := {"id": "effects-darkness-target", "name": "Darkness Target", "current_hp": 50, "max_hp": 50, "temp_hp": 0, "armor_class": -100, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_slots": {}}
-	check.call(SpellSupport.is_available(darkness_spell) and darkness_spell.get("area_shape", "") == "sphere" and int(darkness_spell.get("area_radius_feet", 0)) == 15 and int(darkness_spell.get("duration_seconds", 0)) == 600 and bool(darkness_spell.get("concentration", false)), "Darkness is a 15-foot Sphere with ten-minute Concentration")
+	check.call(SpellSupport.is_available(darkness_spell) and SharedZones._spell_radius_hexes(darkness_spell, 2) == 3 and int(darkness_spell.get("duration_seconds", 0)) == 600 and bool(darkness_spell.get("concentration", false)), "Darkness is a 15-foot Sphere with ten-minute Concentration")
 	CombatAction.apply_condition(darkness_attacker, "darkness_obscured", 70000, "darkness:focused")
 	CombatAction.apply_condition(darkness_target, "darkness_obscured", 70000, "darkness:focused")
 	seed(6613)

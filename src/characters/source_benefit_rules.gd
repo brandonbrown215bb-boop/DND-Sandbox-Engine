@@ -3,7 +3,9 @@ class_name SourceBenefitRules
 extends RefCounted
 
 const MOVEMENT_SPEED_KEYS := ["fly_feet", "climb_feet", "swim_feet", "burrow_feet"]
-const MOVEMENT_FLAG_KEYS := ["climb_equal_speed", "swim_equal_speed", "fly_equal_speed", "water_walk", "levitate"]
+const MOVEMENT_FLAG_KEYS := ["climb_equal_speed", "swim_equal_speed", "fly_equal_speed", "water_walk", "levitate", "climb_ceilings"]
+## Single true-valued benefit flags, queried with has_flag().
+const FLAG_BENEFITS := ["ignore_difficult_terrain", "escape_nonmagical_restraints"]
 
 static func _is_int_in_range(value: Variant, low: int, high: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value) == floorf(float(value)) and float(value) >= low and float(value) <= high
@@ -75,11 +77,12 @@ static func benefits_error(value: Variant) -> String:
 			var imm_key := "condition_immunities:" + ("magical" if bool(benefit.get("magical_only", false)) else "all")
 			if seen.has(imm_key): return "Duplicate source benefit condition_immunities."
 			seen[imm_key] = true
-		elif benefit.has("ignore_difficult_terrain"):
-			if benefit.size() != 1 or not benefit.get("ignore_difficult_terrain") is bool or not bool(benefit.get("ignore_difficult_terrain")):
-				return "Source benefit ignore_difficult_terrain must be true."
-			if seen.has("ignore_difficult_terrain"): return "Duplicate source benefit ignore_difficult_terrain."
-			seen["ignore_difficult_terrain"] = true
+		elif benefit.size() == 1 and str(benefit.keys()[0]) in FLAG_BENEFITS:
+			var flag := str(benefit.keys()[0])
+			if not benefit[flag] is bool or not bool(benefit[flag]):
+				return "Source benefit %s must be true." % flag
+			if seen.has(flag): return "Duplicate source benefit %s." % flag
+			seen[flag] = true
 		else:
 			return "Source benefit contains an unsupported field."
 	return ""
@@ -114,8 +117,8 @@ static func resolved_benefits(benefits: Variant, slot_level: int, spell_level: i
 			if bool(benefit.get("magical_only", false)):
 				entry["magical_only"] = true
 			out.append(entry)
-		elif benefit.has("ignore_difficult_terrain"):
-			out.append({"ignore_difficult_terrain": bool(benefit.get("ignore_difficult_terrain", false))})
+		elif benefit.size() == 1 and str(benefit.keys()[0]) in FLAG_BENEFITS:
+			out.append({str(benefit.keys()[0]): bool(benefit.values()[0])})
 	return out
 
 static func _normalize_benefits(benefits: Variant) -> Array:
@@ -147,8 +150,8 @@ static func _normalize_benefits(benefits: Variant) -> Array:
 			if bool(benefit.get("magical_only", false)):
 				entry["magical_only"] = true
 			out.append(entry)
-		elif benefit.has("ignore_difficult_terrain"):
-			out.append({"ignore_difficult_terrain": bool(benefit.get("ignore_difficult_terrain", false))})
+		elif benefit.size() == 1 and str(benefit.keys()[0]) in FLAG_BENEFITS:
+			out.append({str(benefit.keys()[0]): bool(benefit.values()[0])})
 	return out
 
 static func query(actor: Character) -> Array[Dictionary]:
@@ -249,11 +252,15 @@ static func has_movement_mode(actor: Character, mode: String) -> bool:
 				return true
 	return false
 
-static func ignores_difficult_terrain(actor: Character) -> bool:
-	if actor == null: return false
+static func ignores_difficult_terrain(actor) -> bool:
+	return has_flag(actor, "ignore_difficult_terrain")
+
+## A single-flag benefit (FLAG_BENEFITS) from any active carrier.
+static func has_flag(actor, flag: String) -> bool:
+	if not actor is Character: return false
 	for carrier in query(actor):
 		for benefit in carrier.benefits:
-			if bool(benefit.get("ignore_difficult_terrain", false)):
+			if bool(benefit.get(flag, false)):
 				return true
 	return false
 

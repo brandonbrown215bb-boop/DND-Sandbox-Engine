@@ -13,15 +13,32 @@
     "damage": "8d6",
     "damage_type": "lightning",
     "half_on_save": true,
-    "upcast": {"starting_level": 3, "damage_per_level": "1d6"},
-    "classes": ["sorcerer", "wizard"],
-    "components": ["V", "S", "M"],
+    "upcast": {
+      "starting_level": 3,
+      "damage_per_level": "1d6"
+    },
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ],
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
     "material": "a bit of fur and a crystal rod",
     "duration": "Instantaneous",
     "concentration": false,
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "execution": "shared",
-    "effects": [{"type": "area_selection", "shape": "line", "origin": "self", "size": 20}]
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "line",
+        "origin": "self",
+        "size": 20
+      }
+    ]
   }
 ]

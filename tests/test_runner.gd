@@ -165,6 +165,7 @@ func _ready() -> void:
 	_run_group("spells", func(): PhantasmalForceChecks.run(_assert))
 	_run_group("world", func(): CampShelterChecks.run(_assert))
 	_run_group("world", func(): FindTrapsChecks.run(_assert))
+	_run_group("spells", func(): NativeConversionChecks.run(_assert))
 	_run_group("spells", func(): ConversionBatch009Checks.run(_assert)) # Feather Fall, Enlarge/Reduce, Fear, Blink, Gaseous Form
 	_run_group("spells", _test_moonbeam_spell)
 	_run_group("spells", _test_plant_growth_spell)
@@ -3064,7 +3065,7 @@ func _test_grease_spell() -> void:
 	var grease: Dictionary = DataLoader.get_spell("grease")
 	var area_effect: Dictionary = grease.get("effects", [])[0] if not grease.get("effects", []).is_empty() else {}
 	var area_selection := EventResolver.resolve_area_selection(area_effect)
-	_assert(SpellSupport.is_available(grease) and grease.get("rules_source", "") == "SRD5.2.1" and grease.get("save", "") == "DEX" and grease.get("condition_on_failed_save", "") == "prone", "Grease is an available SRD spell with its Dexterity save and Prone consequence")
+	_assert(SpellSupport.is_available(grease) and grease.get("rules_source", "") == "SRD5.2.1" and grease.get("save", "") == "DEX" and grease.effects.any(func(e): return str(e.get("type", "")) == "grant_condition" and str(e.get("condition", "")) == "prone" and bool(e.get("on_failed_save", false))), "Grease is an available SRD spell with its Dexterity save and Prone consequence")
 	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "square" and int(area_selection.get("size_feet", 0)) == 10, "Grease resolves a validated 10-foot square area selection")
 	var grid := _build_grid(3)
 	var square := Targeting.get_square_targets(Vector2i.ZERO, 10, grid)
@@ -3085,7 +3086,7 @@ func _test_spike_growth_spell() -> void:
 	var spike_growth: Dictionary = DataLoader.get_spell("spike_growth")
 	var area_effect: Dictionary = spike_growth.get("effects", [])[0] if not spike_growth.get("effects", []).is_empty() else {}
 	var area_selection := EventResolver.resolve_area_selection(area_effect)
-	_assert(SpellSupport.is_available(spike_growth) and spike_growth.get("rules_source", "") == "SRD5.2.1" and spike_growth.get("damage_type", "") == "piercing" and spike_growth.get("damage", "") == "2d4" and bool(spike_growth.get("concentration", false)), "Spike Growth is an available SRD concentration spell with 2d4 piercing damage")
+	_assert(SpellSupport.is_available(spike_growth) and spike_growth.get("rules_source", "") == "SRD5.2.1" and str(SharedZones.rule(spike_growth).triggers[0].get("damage_type", "")) == "piercing" and str(SharedZones.rule(spike_growth).triggers[0].get("damage", "")) == "2d4" and bool(spike_growth.get("concentration", false)), "Spike Growth is an available SRD concentration spell with 2d4 piercing damage")
 	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 4 and CombatAction.spell_damage_formula(_fresh_char("Spike Formula", "human", "druid", {"WIS": 16}), spike_growth, 3) == "2d4", "Spike Growth selects a 20-foot Sphere and does not add damage when upcast")
 	var grid := _build_grid(7)
 	var sphere := Targeting.get_sphere_targets(Vector2i.ZERO, 4, grid)
@@ -3101,7 +3102,7 @@ func _test_entangle_spell() -> void:
 	var entangle: Dictionary = DataLoader.get_spell("entangle")
 	var area_effect: Dictionary = entangle.get("effects", [])[0] if not entangle.get("effects", []).is_empty() else {}
 	var area_selection := EventResolver.resolve_area_selection(area_effect)
-	_assert(SpellSupport.is_available(entangle) and entangle.get("rules_source", "") == "SRD5.2.1" and entangle.get("save", "") == "STR" and entangle.get("condition_on_failed_save", "") == "restrained" and bool(entangle.get("concentration", false)), "Entangle is available with its Strength save, Restrained consequence and concentration")
+	_assert(SpellSupport.is_available(entangle) and entangle.get("rules_source", "") == "SRD5.2.1" and entangle.get("save", "") == "STR" and entangle.effects.any(func(e): return str(e.get("type", "")) == "grant_condition" and str(e.get("condition", "")) == "restrained" and bool(e.get("on_failed_save", false))) and bool(entangle.get("concentration", false)), "Entangle is available with its Strength save, Restrained consequence and concentration")
 	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "square" and int(area_selection.get("size_feet", 0)) == 20, "Entangle validates its 20-foot square selection")
 	var grid := _build_grid(4)
 	var area := Targeting.get_square_targets(Vector2i.ZERO, 20, grid)
@@ -3162,8 +3163,8 @@ func _test_sleet_storm_spell() -> void:
 	var saved_target: Character = _fresh_char("Sleet Storm Dodger", "human", "fighter", {"STR": 10, "DEX": 30, "CON": 10, "INT": 10, "WIS": 10, "CHA": 10})
 	saved_target.add_modifier("roll", "save:DEX", 1000, 1)
 	var successful_save := CombatAction.resolve_spell(caster, saved_target, sleet_storm, false, {}, [], 3, 0)
-	_assert(SpellSupport.is_available(sleet_storm) and sleet_storm.get("rules_source", "") == "SRD5.2.1" and int(sleet_storm.get("range", 0)) == 30 and sleet_storm.get("save", "") == "DEX" and sleet_storm.get("condition_on_failed_save", "") == "prone" and bool(sleet_storm.get("concentration", false)), "Sleet Storm is an available 150-foot SRD Concentration spell with Dexterity saves and Prone on a failed save")
-	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 4 and int(sleet_storm.get("area_height_feet", 0)) == 40 and bool(sleet_storm.get("area_heavily_obscured", false)) and bool(sleet_storm.get("douses_exposed_flames", false)), "Sleet Storm records a 20-foot-radius, 40-foot-high Cylinder with Heavily Obscured and flame-dousing properties")
+	_assert(SpellSupport.is_available(sleet_storm) and sleet_storm.get("rules_source", "") == "SRD5.2.1" and int(sleet_storm.get("range", 0)) == 30 and sleet_storm.get("save", "") == "DEX" and sleet_storm.effects.any(func(e): return str(e.get("type", "")) == "grant_condition" and str(e.get("condition", "")) == "prone" and bool(e.get("on_failed_save", false))) and bool(sleet_storm.get("concentration", false)), "Sleet Storm is an available 150-foot SRD Concentration spell with Dexterity saves and Prone on a failed save")
+	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 4 and int(SharedZones.rule(sleet_storm).room_zone_transfer.get("height_feet", 0)) == 40 and SharedZones.is_heavily_obscured(sleet_storm) and bool(SharedZones.rule(sleet_storm).room_zone_transfer.get("douses_exposed_flames", false)), "Sleet Storm records a 20-foot-radius, 40-foot-high Cylinder with Heavily Obscured and flame-dousing properties")
 	_assert(area.size() == 61 and Vector2i.ZERO in area, "The 20-foot-radius Cylinder uses its documented radius-four ground projection on the hex map")
 	_assert(not bool(failed_save.get("saved", true)) and failed_target.has_condition("prone") and int(failed_save.get("damage", 0)) == 0, "A failed Sleet Storm save causes Prone without damage")
 	_assert(bool(successful_save.get("saved", false)) and not saved_target.has_condition("prone"), "A successful Sleet Storm save avoids Prone")
@@ -3179,7 +3180,7 @@ func _test_cloud_of_daggers_spell() -> void:
 	var target: Character = _fresh_char("Daggers Target", "human", "fighter", {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 10})
 	var damage_formula := CombatAction.spell_damage_formula(caster, cloud, 4)
 	_assert(SpellSupport.is_available(cloud) and cloud.get("rules_source", "") == "PHB2024" and cloud.get("damage_type", "") == "slashing" and bool(cloud.get("concentration", false)), "Cloud of Daggers loads as an available 2024 Concentration spell with Slashing damage")
-	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "point" and damage_formula == "4d4 + 4d4", "Cloud of Daggers targets one 5-foot point and increases damage by 2d4 per slot level above 2")
+	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "square" and damage_formula == "4d4 + 4d4", "Cloud of Daggers targets one 5-foot point and increases damage by 2d4 per slot level above 2")
 	_assert(int(cloud.get("duration_seconds", 0)) == 60 and str(cloud.get("material", "")) == "a sliver of glass", "Cloud of Daggers records its one-minute duration and glass material")
 	print("CLOUD_OF_DAGGERS_AREA_CHECKS_COMPLETE")
 

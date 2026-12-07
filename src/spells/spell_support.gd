@@ -6,18 +6,18 @@ const AVAILABLE_SLICES := [
 	"animate_dead",
 	"animate_objects",
 	"aid", "alter_self", "animal_friendship", "animal_messenger", "antilife_shell", "aura_of_life", "beacon_of_hope", "blade_ward", "detect_magic", "detect_evil_and_good", "detect_poison_and_disease", "goodberry",
-	"barkskin", "black_tentacles", "blight", "charm_monster", "cloud_of_daggers", "cloudkill", "command", "counterspell",
+	"barkskin", "black_tentacles", "blight", "charm_monster", "cloudkill", "command", "counterspell",
 	"conjure_animals", "conjure_celestial", "dancing_lights", "disintegrate",
-	"entangle", "find_steed", "fog_cloud", "darkness", "darkvision", "see_invisibility", "true_seeing", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
-	"grease", "guidance", "heal", "heroism",
+	"find_steed", "darkvision", "see_invisibility", "true_seeing", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
+	"guidance", "heroism",
 	"enhance_ability", "light", "mass_cure_wounds",
-	"jump", "longstrider", "mage_armor", "mage_hand", "meteor_swarm", "chain_lightning", "fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk", "wall_of_fire",
+	"jump", "longstrider", "mage_armor", "mage_hand", "meteor_swarm", "levitate", "wall_of_fire",
 	"misty_step", "moonbeam", "plant_growth",
 	"power_word_stun", "prestidigitation", "produce_flame", "protection_from_energy",
 	"protection_from_evil_and_good", "protection_from_poison", "purify_food_and_drink", "create_or_destroy_water",
 	"regenerate", "resilient_sphere",
 	"resistance", "shield", "shillelagh", "starry_wisp",
-	"sleet_storm", "spike_growth", "spirit_guardians", "sunburst",
+	"spirit_guardians", "sunburst",
 ]
 
 static func _combat_block_reason(spell: Dictionary) -> String:

@@ -6,19 +6,33 @@
     "level": 1,
     "school": "transmutation",
     "casting_time": "reaction",
-    "reaction_trigger": {"event": "on_creature_falls", "range_feet": 60, "requires_sight": true},
+    "reaction_trigger": {
+      "event": "on_creature_falls",
+      "range_feet": 60,
+      "requires_sight": true
+    },
     "range": 12,
     "target": "single",
     "attack_type": "none",
-    "components": ["V", "M"],
+    "components": [
+      "V",
+      "M"
+    ],
     "material": "a small feather or piece of down",
     "duration": "1 minute",
     "duration_seconds": 60,
     "concentration": false,
     "effects": [
-      {"type": "grant_condition", "condition": "feather_falling"}
+      {
+        "type": "grant_condition",
+        "condition": "feather_falling"
+      }
     ],
-    "classes": ["bard", "sorcerer", "wizard"],
+    "classes": [
+      "bard",
+      "sorcerer",
+      "wizard"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -36,15 +50,31 @@
     "requires_target_sight": true,
     "save": "CON",
     "willing_target_skips_save": true,
-    "components": ["V", "S", "M"],
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
     "material": "a pinch of powdered iron",
     "duration": "Concentration, up to 1 minute",
     "duration_seconds": 60,
     "concentration": true,
     "effects": [
-      {"type": "grant_condition", "condition_options": ["enlarge", "reduce"], "on_failed_save": true}
+      {
+        "type": "grant_condition",
+        "condition_options": [
+          "enlarge",
+          "reduce"
+        ],
+        "on_failed_save": true
+      }
     ],
-    "classes": ["bard", "druid", "sorcerer", "wizard"],
+    "classes": [
+      "bard",
+      "druid",
+      "sorcerer",
+      "wizard"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -63,17 +93,39 @@
     "save": "WIS",
     "repeat_save": "WIS",
     "repeat_save_out_of_sight": true,
-    "components": ["V", "S", "M"],
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
     "material": "a white feather",
     "duration": "Concentration, up to 1 minute",
     "duration_seconds": 60,
     "concentration": true,
     "effects": [
-      {"type": "area_selection", "shape": "cone", "size": 6},
-      {"type": "grant_condition", "condition": "frightened", "on_failed_save": true, "drops_held_items": true},
-      {"type": "grant_condition", "condition": "fleeing", "on_failed_save": true}
+      {
+        "type": "area_selection",
+        "shape": "cone",
+        "size": 6
+      },
+      {
+        "type": "grant_condition",
+        "condition": "frightened",
+        "on_failed_save": true,
+        "drops_held_items": true
+      },
+      {
+        "type": "grant_condition",
+        "condition": "fleeing",
+        "on_failed_save": true
+      }
     ],
-    "classes": ["bard", "sorcerer", "warlock", "wizard"],
+    "classes": [
+      "bard",
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -88,14 +140,28 @@
     "range": 0,
     "target": "self",
     "attack_type": "none",
-    "components": ["V", "S"],
+    "components": [
+      "V",
+      "S"
+    ],
     "duration": "1 minute",
     "duration_seconds": 60,
     "concentration": false,
     "effects": [
-      {"type": "grant_condition", "condition": "blinking", "turn_end_roll": {"die": 6, "min": 4, "condition": "ethereal"}}
+      {
+        "type": "grant_condition",
+        "condition": "blinking",
+        "turn_end_roll": {
+          "die": 6,
+          "min": 4,
+          "condition": "ethereal"
+        }
+      }
     ],
-    "classes": ["sorcerer", "wizard"],
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"
@@ -111,17 +177,31 @@
     "range": 1,
     "target": "single_ally",
     "attack_type": "none",
-    "components": ["V", "S", "M"],
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
     "material": "a bit of gauze",
     "duration": "Concentration, up to 1 hour",
     "duration_seconds": 3600,
     "concentration": true,
     "end_at_zero_hp": true,
     "effects": [
-      {"type": "grant_condition", "condition": "gaseous"}
+      {
+        "type": "grant_condition",
+        "condition": "gaseous"
+      }
     ],
-    "upcast": {"starting_level": 3, "additional_targets_per_level": 1},
-    "classes": ["sorcerer", "warlock", "wizard"],
+    "upcast": {
+      "starting_level": 3,
+      "additional_targets_per_level": 1
+    },
+    "classes": [
+      "sorcerer",
+      "warlock",
+      "wizard"
+    ],
     "execution": "shared",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial"

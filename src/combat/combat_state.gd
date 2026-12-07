@@ -9204,7 +9204,7 @@ func _conjure_minor_elementals_spell_attack_choices(caster: Character, target, s
 
 func _player_movement_cost(coord: Vector2i, character: Character, movement_mode: String = "") -> float:
 	var mode := active_movement_mode if movement_mode.is_empty() else movement_mode
-	var ignores_difficult_terrain := (character != null and SpellEffects.has_spell(character, "freedom_of_movement")) or (mode == "fly")
+	var ignores_difficult_terrain := SourceBenefitRules.ignores_difficult_terrain(character) or (mode == "fly")
 	var cost := hex_grid.get_hex_cost(coord, ignores_difficult_terrain)
 	var room := LocalRoomCombat.room()
 	var surface := _movement_surface_at(coord)
@@ -9351,7 +9351,7 @@ func _player_can_enter(coord: Vector2i, character: Character, movement_mode: Str
 			return false
 	if room.is_empty():
 		if bool(hex_grid.tiles[coord].custom_properties.get("blocks_movement", false)): return false
-		if surface == "water": return mode in ["fly", "swim"] or SpellEffects.has_spell(character, "water_walk") or character.has_condition("water_walk")
+		if surface == "water": return mode in ["fly", "swim"] or SourceBenefitRules.has_movement_mode(character, "water_walk") or character.has_condition("water_walk")
 		return hex_grid.is_hex_passable(coord)
 	var movement_entity := ready_actions.owner_entity(self, character)
 	if movement_entity.is_empty(): return false
@@ -9360,7 +9360,7 @@ func _player_can_enter(coord: Vector2i, character: Character, movement_mode: Str
 	if mode != "fly" and current_altitude > LocalRoomRules.elevation_feet(room, current_position):
 		return false
 	if LocalRoomRules.requires_surface_traversal(surface):
-		var can_surface_traverse := mode == "fly" or (surface == "water" and mode == "swim") or SpellEffects.has_spell(character, "water_walk")
+		var can_surface_traverse := mode == "fly" or (surface == "water" and mode == "swim") or SourceBenefitRules.has_movement_mode(character, "water_walk")
 		if not can_surface_traverse: return false
 	if LocalRoomRules.has_wall(room, coord):
 		if mode == "fly":
@@ -9759,7 +9759,7 @@ func _try_escape_restrained_zone(character: Character) -> bool:
 
 
 func _try_freedom_of_movement_escape(character: Character) -> bool:
-	if character == null or not SpellEffects.has_spell(character, "freedom_of_movement"):
+	if not SourceBenefitRules.has_flag(character, "escape_nonmagical_restraints"):
 		return false
 	if CombatAction.nonmagical_restraint_sources(character).is_empty():
 		return false

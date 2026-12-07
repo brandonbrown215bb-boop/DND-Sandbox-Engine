@@ -141,17 +141,13 @@ static func _has_levitate(actor) -> bool:
 static func _has_water_walk(character: Character) -> bool:
 	if character == null:
 		return false
-	if SourceBenefitRules.has_movement_mode(character, "water_walk"):
-		return true
-	return (character.character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("water_walk")) and SpellEffects.has_spell(character, "water_walk")
+	return SourceBenefitRules.has_movement_mode(character, "water_walk")
 
 
 static func _ignores_difficult_terrain(character: Character) -> bool:
 	if character == null:
 		return false
-	if SourceBenefitRules.ignores_difficult_terrain(character):
-		return true
-	return (character.character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("freedom_of_movement")) and SpellEffects.has_spell(character, "freedom_of_movement")
+	return SourceBenefitRules.ignores_difficult_terrain(character)
 
 
 static func movement_speed_feet(character: Character, mode: String) -> int:
@@ -862,7 +858,7 @@ static func escape_entangle(state: Dictionary, character: Character) -> Dictiona
 
 
 static func escape_nonmagical_restraint(character: Character) -> Dictionary:
-	if character == null or not character.is_alive or not SpellEffects.has_spell(character, "freedom_of_movement"):
+	if character == null or not character.is_alive or not SourceBenefitRules.has_flag(character, "escape_nonmagical_restraints"):
 		return failure("Freedom of Movement is required to escape a nonmagical restraint this way.")
 	if not CombatAction.escape_nonmagical_restraint(character):
 		return failure("No nonmagical restraint is holding this character.")
@@ -1541,13 +1537,13 @@ static func prestidigitation(state: Dictionary, id: String, mode: String, charac
 static func cast_movement_spell(state: Dictionary, spell_id: String, character: Character, party: Array) -> Dictionary:
 	var spell := DataLoader.get_spell(spell_id)
 	var declared_modes := SourceBenefitRules.spell_movement_modes(spell)
-	if declared_modes.is_empty() and spell_id not in ["fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk"]:
+	if declared_modes.is_empty():
 		return failure("That movement spell is not supported in local rooms.")
 	var caster_error := _room_spell_caster_error(character, spell)
 	if not caster_error.is_empty(): return failure(caster_error)
 	_ensure_party_altitudes(state)
-	var is_levitate := bool(declared_modes.get("levitate", false)) or (declared_modes.is_empty() and spell_id == "levitate")
-	var is_fly := int(declared_modes.get("fly_feet", 0)) > 0 or bool(declared_modes.get("fly_equal_speed", false)) or (declared_modes.is_empty() and spell_id == "fly")
+	var is_levitate := bool(declared_modes.get("levitate", false))
+	var is_fly := int(declared_modes.get("fly_feet", 0)) > 0 or bool(declared_modes.get("fly_equal_speed", false))
 	if is_levitate:
 		var position_value: Variant = state.get("party_positions", {}).get(character.character_id, null)
 		if not position_value is Array: return failure("The character must be in the local room to Levitate.")
@@ -1586,7 +1582,7 @@ static func cast_movement_spell(state: Dictionary, spell_id: String, character: 
 		state["party_altitude_modes"][character.character_id] = "levitate"
 		return {"success": true, "seconds": 6, "message": "%s rises to %d feet and floats under Levitate." % [character.character_name, target_altitude], "altitude_feet": target_altitude}
 	var fly_feet := int(declared_modes.get("fly_feet", 60))
-	var movement_benefit := "a %d-foot flying speed" % fly_feet if is_fly else "a climbing speed equal to its walking speed" if bool(declared_modes.get("climb_equal_speed", false)) or spell_id == "spider_climb" else "a swimming speed equal to its walking speed" if bool(declared_modes.get("swim_equal_speed", false)) or spell_id == "freedom_of_movement" else "the ability to move across water, acid, mud, snow, quicksand, and lava surfaces"
+	var movement_benefit := "a %d-foot flying speed" % fly_feet if is_fly else "a climbing speed equal to its walking speed" if bool(declared_modes.get("climb_equal_speed", false)) else "a swimming speed equal to its walking speed" if bool(declared_modes.get("swim_equal_speed", false)) else "the ability to move across water, acid, mud, snow, quicksand, and lava surfaces"
 	return {"success": true, "seconds": 6, "message": "%s gains %s for the spell's duration." % [character.character_name, movement_benefit]}
 
 

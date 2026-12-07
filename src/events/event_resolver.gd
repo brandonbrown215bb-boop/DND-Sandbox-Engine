@@ -771,7 +771,7 @@ static func _apply_single_effect(character: Character, effect: Dictionary, rolle
 			return {"type": "reveal_map", "radius": radius, "message": "The surrounding area is revealed!"}
 
 		"reduce_speed":
-			if SpellEffects.has_spell(character, "freedom_of_movement"):
+			if SourceBenefitRules.ignores_difficult_terrain(character):
 				return {"type": "reduce_speed", "value": 0, "duration": int(effect.get("duration", 1)), "message": "%s is unaffected by the movement reduction." % character.character_name}
 			var speed_reduction := int(effect.get("value", 2))
 			var speed_duration := int(effect.get("duration", 1))

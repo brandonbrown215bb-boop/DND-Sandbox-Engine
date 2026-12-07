@@ -230,7 +230,8 @@
       "cleric",
       "druid"
     ],
-    "allows_downed_target": true
+    "allows_downed_target": true,
+    "execution": "shared"
   },
   {
     "id": "animal_shapes",
@@ -664,7 +665,8 @@
       "starting_level": 6,
       "additional_targets_per_level": 1
     },
-    "chain_targeting": true
+    "chain_targeting": true,
+    "execution": "shared"
   },
   {
     "id": "charm_monster",
@@ -1970,10 +1972,14 @@
           },
           {
             "ignore_difficult_terrain": true
+          },
+          {
+            "escape_nonmagical_restraints": true
           }
         ]
       }
-    ]
+    ],
+    "execution": "shared"
   },
   {
     "id": "freezing_sphere",
@@ -4481,8 +4487,6 @@
     "area_radius": 1,
     "attack_type": "none",
     "save": "DEX",
-    "condition_on_failed_save": "prone",
-    "condition_duration": 99,
     "duration": "1 minute",
     "duration_seconds": 60,
     "concentration": false,
@@ -4498,6 +4502,12 @@
         "type": "area_selection",
         "shape": "square",
         "size_feet": 10
+      },
+      {
+        "type": "grant_condition",
+        "condition": "prone",
+        "on_failed_save": true,
+        "remains_after_end": true
       }
     ],
     "zone": {
@@ -4532,7 +4542,8 @@
       "wizard"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "spike_growth",
@@ -4545,8 +4556,6 @@
     "target": "area",
     "area_radius": 4,
     "attack_type": "none",
-    "damage": "2d4",
-    "damage_type": "piercing",
     "duration": "Concentration, up to 10 minutes",
     "duration_seconds": 600,
     "concentration": true,
@@ -4596,7 +4605,8 @@
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "cast_targets_clear_on_cast": true
+    "cast_targets_clear_on_cast": true,
+    "execution": "shared"
   },
   {
     "id": "entangle",
@@ -4610,8 +4620,6 @@
     "area_radius": 2,
     "attack_type": "none",
     "save": "STR",
-    "condition_on_failed_save": "restrained",
-    "condition_duration": 99,
     "duration": "Concentration, up to 1 minute",
     "duration_seconds": 60,
     "concentration": true,
@@ -4624,6 +4632,15 @@
         "type": "area_selection",
         "shape": "square",
         "size_feet": 20
+      },
+      {
+        "type": "grant_condition",
+        "condition": "restrained",
+        "on_failed_save": true,
+        "escape_check": {
+          "ability": "STR",
+          "skill": "Athletics"
+        }
       }
     ],
     "zone": {
@@ -4643,7 +4660,8 @@
       "ranger"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "moonbeam",
@@ -4769,8 +4787,6 @@
     "target": "area",
     "attack_type": "none",
     "save": "DEX",
-    "condition_on_failed_save": "prone",
-    "condition_duration": 99,
     "duration": "Concentration, up to 1 minute",
     "duration_seconds": 60,
     "concentration": true,
@@ -4781,14 +4797,17 @@
     ],
     "material": "a miniature umbrella",
     "area_radius": 4,
-    "area_height_feet": 40,
-    "area_heavily_obscured": true,
-    "douses_exposed_flames": true,
     "effects": [
       {
         "type": "area_selection",
         "shape": "sphere",
         "radius": 4
+      },
+      {
+        "type": "grant_condition",
+        "condition": "prone",
+        "on_failed_save": true,
+        "remains_after_end": true
       }
     ],
     "zone": {
@@ -4831,7 +4850,8 @@
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "cast_targets_clear_on_cast": true
+    "cast_targets_clear_on_cast": true,
+    "execution": "shared"
   },
   {
     "id": "cloud_of_daggers",
@@ -4857,7 +4877,8 @@
     "effects": [
       {
         "type": "area_selection",
-        "shape": "point"
+        "shape": "square",
+        "size_feet": 5
       }
     ],
     "upcast": {
@@ -4909,7 +4930,8 @@
       "wizard"
     ],
     "rules_source": "PHB2024",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "conjure_animals",
@@ -5259,7 +5281,6 @@
       "wizard"
     ],
     "area_radius": 4,
-    "area_heavily_obscured": true,
     "effects": [
       {
         "type": "area_selection",
@@ -5284,7 +5305,8 @@
       }
     },
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "invisibility",
@@ -5367,10 +5389,7 @@
     "duration": "Concentration, up to 10 minutes",
     "duration_seconds": 600,
     "concentration": true,
-    "area_shape": "sphere",
     "area_radius": 3,
-    "area_radius_feet": 15,
-    "area_obscures": true,
     "zone": {
       "obscured": "heavy",
       "obscurement_kind": "magical_darkness",
@@ -5384,7 +5403,15 @@
       }
     },
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 3
+      }
+    ]
   },
   {
     "id": "darkvision",

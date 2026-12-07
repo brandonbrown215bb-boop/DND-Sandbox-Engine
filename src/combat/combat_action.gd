@@ -900,8 +900,6 @@ static func apply_condition(target, condition: String, duration: int, source: St
 	if target is Character:
 		if SourceBenefitRules.is_immune_to_condition(target, condition, source):
 			return
-		if condition in ["paralyzed", "restrained"] and (target.character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("freedom_of_movement")) and SpellEffects.has_spell(target, "freedom_of_movement") and SpellEffects.is_spell_source(source):
-			return
 		if is_immune_to_condition(target, condition):
 			return
 		target.add_condition(condition, duration, source)

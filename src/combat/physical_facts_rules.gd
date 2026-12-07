@@ -653,9 +653,9 @@ static func check_surface_and_hand_requirements(actor, mode: String, surface: St
 
 	# 1. Walk requirements
 	if clean_mode == "walk":
-		if clean_surface in ["water", "acid", "liquid", "lava"] and not (actor is Character and (SpellEffects.has_spell(actor, "water_walk") or actor.has_condition("water_walk"))):
+		if clean_surface in ["water", "acid", "liquid", "lava"] and not (actor is Character and (SourceBenefitRules.has_movement_mode(actor, "water_walk") or actor.has_condition("water_walk"))):
 			return {"allowed": false, "reason": "Walking is impossible on liquid surface '%s' without Water Walk." % surface}
-		if clean_surface in ["ceiling", "inverted"] and not (actor is Character and (SpellEffects.has_spell(actor, "spider_climb") or actor.has_condition("spider_climb"))):
+		if clean_surface in ["ceiling", "inverted"] and not (actor is Character and (SourceBenefitRules.has_movement_mode(actor, "climb_ceilings") or actor.has_condition("spider_climb"))):
 			return {"allowed": false, "reason": "Walking on an inverted ceiling requires Spider Climb or specialized adhesion."}
 		return {"allowed": true, "reason": ""}
 
@@ -678,7 +678,7 @@ static func check_surface_and_hand_requirements(actor, mode: String, surface: St
 
 	# 4. Climb requirements
 	if clean_mode == "climb":
-		var has_spider_climb: bool = actor is Character and (SpellEffects.has_spell(actor, "spider_climb") or actor.has_condition("spider_climb"))
+		var has_spider_climb: bool = actor is Character and (SourceBenefitRules.has_movement_mode(actor, "climb_ceilings") or actor.has_condition("spider_climb"))
 		if clean_surface in ["ceiling", "inverted"]:
 			if not has_spider_climb:
 				return {"allowed": false, "reason": "Inverted ceiling climbing requires spider climb or specialized ceiling adhesion."}
@@ -707,11 +707,11 @@ static func calculate_movement_step_cost(actor, mode: String, terrain_type: Stri
 	var terrain_extra_feet := 0
 
 	if clean_mode == "climb":
-		var has_climb_speed: bool = get_speed_for_mode(actor, "climb") > 0 or (actor is Character and (SpellEffects.has_spell(actor, "spider_climb") or actor.has_condition("spider_climb")))
+		var has_climb_speed: bool = get_speed_for_mode(actor, "climb") > 0 or (actor is Character and (SourceBenefitRules.movement_mode_equals_walk(actor, "climb") or actor.has_condition("spider_climb")))
 		if not has_climb_speed:
 			mode_mult = 2.0
 	elif clean_mode == "swim":
-		var has_swim_speed: bool = get_speed_for_mode(actor, "swim") > 0 or (actor is Character and (SpellEffects.has_spell(actor, "freedom_of_movement") or actor.has_condition("freedom_of_movement")))
+		var has_swim_speed: bool = get_speed_for_mode(actor, "swim") > 0 or (actor is Character and (SourceBenefitRules.movement_mode_equals_walk(actor, "swim") or actor.has_condition("freedom_of_movement")))
 		if not has_swim_speed:
 			mode_mult = 2.0
 	elif clean_mode == "fly":

@@ -24,13 +24,8 @@ static func apply(cast: SpellCastContext, p_target: Character = null, m_target: 
 
 
 static func _apply_spell_specific(cast: SpellCastContext, p_target: Character = null, m_target: Dictionary = {}, spell_data: Dictionary = {}, origin: Vector2i = Vector2i.ZERO, resolution: Dictionary = {}) -> void:
-	if str(spell_data.get("id", "")) in ["heal", "lesser_restoration"] and bool(resolution.get("success", false)) and p_target != null and cure_sight_rot(p_target):
+	if str(spell_data.get("id", "")) == "lesser_restoration" and bool(resolution.get("success", false)) and p_target != null and cure_sight_rot(p_target):
 		cast.hud.add_log("[color=cyan]%s's Sight Rot contagion ends.[/color]" % p_target.character_name)
-	if str(spell_data.get("id", "")) in ["fly", "spider_climb", "freedom_of_movement", "water_walk"] and bool(resolution.get("success", false)) and p_target != null:
-		var movement_spell := str(spell_data["id"])
-		SpellEffects.grant(p_target, resolution.get("effect_cast", spell_data.get("_effect_cast", {})), movement_spell)
-		var movement_benefit := "a 60-foot flying speed" if movement_spell == "fly" else "a climbing speed equal to its walking speed" if movement_spell == "spider_climb" else "a swimming speed equal to its walking speed" if movement_spell == "freedom_of_movement" else "the ability to move across liquid surfaces"
-		cast.hud.add_log("[color=cyan]%s gains %s while the spell lasts.[/color]" % [p_target.character_name, movement_benefit])
 	if str(spell_data.get("id", "")) == "goodberry" and bool(resolution.get("success", false)):
 		var berry_cast: Dictionary = resolution.get("effect_cast", spell_data.get("_effect_cast", {}))
 		if SpellEffects.grant_goodberries(cast.caster, berry_cast, int(spell_data.get("berry_count", 10))):

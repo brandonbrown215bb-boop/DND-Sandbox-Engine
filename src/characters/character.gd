@@ -657,15 +657,12 @@ func movement_speed_feet(mode: String = "walk", ignore_restrained: bool = false)
 	var benefit_feet := SourceBenefitRules.movement_mode_feet(self, mode)
 	if benefit_feet > 0: return _cap_load_speed(maxi(0, benefit_feet - armor_speed_penalty() * 5), 5)
 	if SourceBenefitRules.movement_mode_equals_walk(self, mode): return movement_speed_feet("walk", ignore_restrained)
-	if mode == "fly" and (character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("fly")) and SpellEffects.has_spell(self, "fly"): return _cap_load_speed(maxi(0, 60 - armor_speed_penalty() * 5), 5)
-	if mode == "climb" and (character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("spider_climb")) and SpellEffects.has_spell(self, "spider_climb"): return movement_speed_feet("walk", ignore_restrained)
 	# Generic `speed_equals`: this mode's speed is another mode's current speed.
 	var equal_speed := 0
 	for effect in get_feature_effects("speed_equals"):
 		if str(effect.get("mode", "")) == mode and str(effect.get("equals", "")) != mode:
 			equal_speed = maxi(equal_speed, movement_speed_feet(str(effect.get("equals", "walk")), ignore_restrained))
 	if equal_speed > 0: return equal_speed
-	if mode == "swim" and (character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("freedom_of_movement")) and SpellEffects.has_spell(self, "freedom_of_movement"): return movement_speed_feet("walk", ignore_restrained)
 	var form_movement := ActorProjectionRules.movement_form(self)
 	var feet := int(movement_speeds_feet.get(mode, 0)) if form_movement.is_empty() else int(form_movement.get(mode, 0))
 	return _cap_load_speed(maxi(0, feet - exhaustion_level * 5 - armor_speed_penalty() * 5), 5)

@@ -8,8 +8,15 @@
     "school": "evocation",
     "casting_time": "action",
     "range": 18,
-    "classes": ["sorcerer", "wizard"],
-    "components": ["V", "S", "M"],
+    "classes": [
+      "sorcerer",
+      "wizard"
+    ],
+    "components": [
+      "V",
+      "S",
+      "M"
+    ],
     "material": "a diamond worth 50+ GP",
     "material_component_cost": 50,
     "material_component_item_id": "diamond_50gp",
@@ -21,8 +28,21 @@
     "attack_type": "ranged_spell",
     "damage": "3d8",
     "damage_type": "acid",
-    "damage_type_options": ["acid", "cold", "fire", "lightning", "poison", "thunder"],
-    "upcast": {"starting_level": 1, "damage_per_level": "1d8"},
-    "leap_on_matching_dice": {"range": 6, "max_leaps": "slot_level"}
+    "damage_type_options": [
+      "acid",
+      "cold",
+      "fire",
+      "lightning",
+      "poison",
+      "thunder"
+    ],
+    "upcast": {
+      "starting_level": 1,
+      "damage_per_level": "1d8"
+    },
+    "leap_on_matching_dice": {
+      "range": 6,
+      "max_leaps": "slot_level"
+    }
   }
 ]

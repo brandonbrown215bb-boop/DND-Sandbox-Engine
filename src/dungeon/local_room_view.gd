@@ -869,8 +869,8 @@ func refresh() -> void:
 		grid.queue_redraw()
 		return
 	if _refresh_timed_cast(): return
-	for movement_spell in ["fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk"]:
-		if movement_spell in actor().known_spells and SpellSupport.is_available(DataLoader.get_spell(movement_spell)):
+	for movement_spell in actor().known_spells:
+		if not SourceBenefitRules.spell_movement_modes(DataLoader.get_spell(movement_spell)).is_empty() and SpellSupport.is_available(DataLoader.get_spell(movement_spell)):
 			var selected_movement_spell: String = movement_spell
 			_add_button(action_row, "Cast %s" % str(DataLoader.get_spell(selected_movement_spell).get("name", selected_movement_spell)), func():
 				_result(LocalRoomRules.cast_movement_spell(state, selected_movement_spell, actor(), characters)))
@@ -1040,7 +1040,7 @@ func refresh() -> void:
 			_add_button(action_row, "Escape (Athletics)", func(): _result(LocalRoomRules.escape_black_tentacles(state, actor())))
 		if has_entangle_source:
 			_add_button(action_row, "Escape Entangle (Athletics)", func(): _result(LocalRoomRules.escape_entangle(state, actor())))
-		if SpellEffects.has_spell(actor(), "freedom_of_movement") and not CombatAction.nonmagical_restraint_sources(actor()).is_empty():
+		if SourceBenefitRules.has_flag(actor(), "escape_nonmagical_restraints") and not CombatAction.nonmagical_restraint_sources(actor()).is_empty():
 			_add_button(action_row, "Escape restraint (5 ft)", func(): _result(LocalRoomRules.escape_nonmagical_restraint(actor())))
 	var object := LocalRoomRules.get_object(state, _selected(objects))
 	object_verbs_start = action_row.get_child_count()

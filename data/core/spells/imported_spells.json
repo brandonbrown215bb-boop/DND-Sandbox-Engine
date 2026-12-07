@@ -2053,7 +2053,9 @@
     ],
     "duration": "Instantaneous",
     "concentration": false,
-    "room_effect": {"type": "sense_traps"}
+    "room_effect": {
+      "type": "sense_traps"
+    }
   },
   {
     "id": "fire_bolt",
@@ -2203,7 +2205,8 @@
           }
         ]
       }
-    ]
+    ],
+    "execution": "shared"
   },
   {
     "id": "fog_cloud",
@@ -5005,12 +5008,14 @@
         "benefits": [
           {
             "movement_modes": {
-              "climb_equal_speed": true
+              "climb_equal_speed": true,
+              "climb_ceilings": true
             }
           }
         ]
       }
-    ]
+    ],
+    "execution": "shared"
   },
   {
     "id": "spike_growth",
@@ -5568,7 +5573,8 @@
         ]
       }
     ],
-    "ritual": true
+    "ritual": true,
+    "execution": "shared"
   },
   {
     "id": "web",

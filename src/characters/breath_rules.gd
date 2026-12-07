@@ -4,7 +4,7 @@ extends RefCounted
 static func medium(room: Dictionary, actor: Character, cell: Vector2i, altitude: int) -> String:
 	if room.is_empty() or PhysicalFactsRules.get_plane(actor, room) != PhysicalFactsRules.get_plane(room) or not room.get("cells", []).any(func(raw): return LocalRoomRules.coord(raw) == cell):
 		return ""
-	if LocalRoomRules.surface_at(room, cell) == "water" and altitude < LocalRoomRules.elevation_feet(room, cell) + 5 and not SpellEffects.has_spell(actor, "water_walk"):
+	if LocalRoomRules.surface_at(room, cell) == "water" and altitude < LocalRoomRules.elevation_feet(room, cell) + 5 and not SourceBenefitRules.has_movement_mode(actor, "water_walk"):
 		return "water"
 	return "air"
 

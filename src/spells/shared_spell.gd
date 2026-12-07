@@ -712,7 +712,7 @@ static func content_error(spell: Dictionary) -> String:
 	for key in spell.get("upcast", {}):
 		if key in ["damage_per_level", "healing_dice_per_level"]:
 			if not spell["upcast"][key] is String or not _dice_formula(spell["upcast"][key]): return "Shared upcast dice must be a plain dice expression."
-		elif key in ["starting_level", "levels_per_increment", "additional_targets_per_level", "temporary_hp_per_level", "healing_per_level"]:
+		elif key in ["starting_level", "levels_per_increment", "additional_targets_per_level", "temporary_hp_per_level", "healing_per_level", "area_radius_increase"]:
 			if not _integer(spell["upcast"][key], 0, 100): return "Invalid shared upcast amount."
 		elif key == "bonus_by_slot_level":
 			var bonus_map: Variant = spell["upcast"][key]
