@@ -78,7 +78,9 @@ static func _native_concentration_lifetimes(check: Callable) -> void:
 	caster.concentrating_on = {"spell_id": "bless", "targets": []}
 	SpellEncounterLifecycle.capture_concentration_lifetime(cast)
 	check.call(not caster.concentrating_on.has("duration_rounds_remaining") and int(caster.concentrating_on.get("cast_level", 0)) == 2, "CXM-21 managed spell records keep their own timer but still record the paid level")
+	# A native (non-shared) 1-minute concentration spell record.
 	cast.spell = DataLoader.get_spell("resilient_sphere").duplicate(true)
+	cast.spell.erase("execution")
 	cast.slot_level_used = 4
 	caster.concentrating_on = {"spell_id": "resilient_sphere", "targets": []}
 	tracker.current_round = 1
