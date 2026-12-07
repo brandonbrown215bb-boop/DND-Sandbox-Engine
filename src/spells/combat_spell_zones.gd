@@ -323,7 +323,8 @@ func _aura_of_life_allows_hp_maximum(target: Character) -> bool:
 func _spirit_guardians_movement_slowed(target, coord: Vector2i) -> bool:
 	var target_id := _spell_zone_target_id(target)
 	for zone in active_spell_zones.values():
-		if str(zone.get("spell_id", "")) != "spirit_guardians" or not SpellZoneConjurations._spirit_guardians_zone_affects_target(self, zone, target_id):
+		# Legacy native Spirit Guardians zones from older saves.
+		if bool(zone.get("shared_zone", false)) or str(zone.get("spell_id", "")) != "spirit_guardians" or not SpellZoneConjurations._spirit_guardians_zone_affects_target(self, zone, target_id):
 			continue
 		var caster := _spell_zone_caster(zone)
 		if caster != null and HexUtils.get_distance(coord, _character_combat_hex(caster)) <= int(zone.get("radius_hexes", 3)):
@@ -1121,8 +1122,12 @@ func _enemy_movement_cost(coord: Vector2i, mover_id: String = "") -> float:
 			var caster := _spell_zone_caster(zone)
 			if caster != null and HexUtils.get_distance(coord, _character_combat_hex(caster)) <= int(zone.get("radius_hexes", 3)):
 				cost += 1.0
+	var mover = _conjure_fey_target_by_id(mover_id)
+	if mover != null and SharedZones.halves_speed_at(self, mover, coord):
+		cost *= 2.0
+		return cost
 	for zone in active_spell_zones.values():
-		if str(zone.get("spell_id", "")) != "spirit_guardians" or not SpellZoneConjurations._spirit_guardians_zone_affects_target(self, zone, mover_id):
+		if bool(zone.get("shared_zone", false)) or str(zone.get("spell_id", "")) != "spirit_guardians" or not SpellZoneConjurations._spirit_guardians_zone_affects_target(self, zone, mover_id):
 			continue
 		var caster := _spell_zone_caster(zone)
 		if caster != null and HexUtils.get_distance(coord, _character_combat_hex(caster)) <= int(zone.get("radius_hexes", 3)):

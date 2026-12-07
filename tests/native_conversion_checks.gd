@@ -20,7 +20,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"regenerate", "alter_self",
 	"command",
 	"cloudkill",
-	"moonbeam"]
+	"moonbeam",
+	"spirit_guardians"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -49,6 +50,53 @@ static func run(check: Callable) -> void:
 	_command_copy(check)
 	await _moonbeam_copy(check)
 	_shared_room_save(check)
+	await _guardians_copy(check)
+
+
+## A renamed Spirit Guardians follows its caster, spares the creatures it
+## designated, deals the chosen damage type and halves enemies' speed.
+static func _guardians_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("spirit_guardians").duplicate(true)
+	spell["id"] = "renamed_wardens"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Warden Caster", "human", "cleric", AbilityScores.new())
+	caster.character_id = "warden_caster"
+	var friend := Character.new()
+	friend.initialize("Warden Friend", "human", "fighter", AbilityScores.new())
+	friend.character_id = "warden_friend"
+	friend.add_modifier("roll", "save:WIS", -100, 10)
+	var foe := {"id": "warden_foe", "name": "Ghoul", "hex_position": Vector2i(-1, 0), "current_hp": 60, "max_hp": 60, "is_alive": true, "saving_throw_bonuses": {"WIS": -20}, "conditions": {}, "condition_sources": {}}
+	var far := {"id": "warden_far", "name": "Ghast", "hex_position": Vector2i(3, 0), "current_hp": 60, "max_hp": 60, "is_alive": true, "saving_throw_bonuses": {"WIS": -20}, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-3, 0)}, {"character": friend, "hex_position": Vector2i(-2, 0)}]
+	var monsters: Array[Dictionary] = [foe, far]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	caster.concentrating_on = {"spell_id": spell.id}
+	var cast_spell := spell.duplicate(true)
+	cast_spell["_zone_exempt_target_ids"] = [caster.character_id, foe.id]
+	cast_spell["_chosen_damage_type"] = "necrotic"
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = cast_spell
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = Vector2i(-3, 0)
+	cast.slot_level_used = 3
+	var source: String = await SharedZones.create(cast)
+	var zone: Dictionary = zones.active_spell_zones.get(source, {})
+	var friend_hp := friend.current_hp
+	await SharedZones.trigger(zones, friend, Vector2i(-2, 0), "end_turn")
+	await SharedZones.trigger(zones, foe, Vector2i(-1, 0), "end_turn")
+	check.call(not zone.is_empty() and str(zone.get("damage_type", "")) == "necrotic" and friend.current_hp < friend_hp and int(foe.current_hp) == 60, P + "renamed Spirit Guardians spares only the creatures it designated")
+	check.call(SharedZones.halves_speed_at(zones, friend, Vector2i(-2, 0)) and not SharedZones.halves_speed_at(zones, foe, Vector2i(-1, 0)), P + "renamed Spirit Guardians halves speed for undesignated creatures only")
+	players[0]["hex_position"] = Vector2i(0, 0)
+	await SharedZones.follow_caster(zones, caster, Vector2i(-3, 0), Vector2i(0, 0))
+	check.call(zone.center == Vector2i(0, 0) and int(far.current_hp) < 60, P + "renamed Spirit Guardians follows its caster onto a creature")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
 
 
 ## A shared zone carried into a room saves by its data, not a per-spell

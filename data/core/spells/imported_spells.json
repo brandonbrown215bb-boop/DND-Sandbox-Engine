@@ -5067,10 +5067,6 @@
     "range": 3,
     "target": "single",
     "attack_type": "none",
-    "damage": "3d8",
-    "damage_type": "radiant",
-    "save": "WIS",
-    "half_on_save": true,
     "classes": [
       "cleric"
     ],

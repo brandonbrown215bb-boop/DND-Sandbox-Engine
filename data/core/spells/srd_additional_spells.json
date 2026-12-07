@@ -5117,27 +5117,41 @@
     "material": "a prayer scroll",
     "target": "self",
     "attack_type": "none",
-    "emanation_radius_feet": 15,
-    "emanation_radius_hexes": 3,
-    "damage": "3d8",
-    "damage_type": "radiant",
     "damage_type_choices": [
       "radiant",
       "necrotic"
     ],
-    "save": "WIS",
-    "half_on_save": true,
-    "upcast": {
-      "starting_level": 3,
-      "damage_per_level": "1d8"
-    },
     "classes": [
       "cleric"
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "choice_schema": {
-      "kind": "spirit_guardians"
+      "kind": "zone_designations"
+    },
+    "execution": "shared",
+    "area_radius": 3,
+    "effects": [],
+    "zone": {
+      "aura_follow_caster": true,
+      "exempt_allies": true,
+      "halves_speed": true,
+      "triggers": [
+        {
+          "on": [
+            "enter",
+            "end_turn"
+          ],
+          "save": "WIS",
+          "damage": "3d8",
+          "damage_type": "radiant",
+          "half_on_save": true,
+          "upcast": {
+            "starting_level": 3,
+            "damage_per_level": "1d8"
+          }
+        }
+      ]
     }
   },
   {

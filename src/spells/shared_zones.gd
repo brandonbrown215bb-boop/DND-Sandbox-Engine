@@ -11,7 +11,7 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed",
 ]
 const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
@@ -137,7 +137,7 @@ static func zone_error(spell: Dictionary) -> String:
 	if z.has("light"):
 		var light: Variant = z.light
 		if not light is Dictionary or light.keys().any(func(k): return str(k) not in ["bright_feet", "dim_feet"]) or not SharedSpell._integer(light.get("bright_feet"), 0, 1000) or not SharedSpell._integer(light.get("dim_feet"), 1, 1000) or int(light.dim_feet) < int(light.bright_feet): return "zone light needs bright_feet and a dim_feet (total radius) at least as large."
-	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness", "persist_in_room", "save_marker", "aura_follow_caster", "exempt_allies", "airborne_exempt"]:
+	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness", "persist_in_room", "save_marker", "aura_follow_caster", "exempt_allies", "airborne_exempt", "halves_speed"]:
 		if z.has(flag) and not z[flag] is bool: return "zone %s must be a boolean." % flag
 	if z.has("obscured") and str(z.obscured) != "heavy": return "zone obscured supports only heavy."
 	if z.has("obscurement_kind") and str(z.obscurement_kind) not in OBSCUREMENT_KINDS:
@@ -326,6 +326,11 @@ static func create(cast: SpellCastContext) -> String:
 	var damage_formula := _primary_damage_formula(cast.caster, cast.spell, cast.slot_level_used)
 	if not damage_formula.is_empty():
 		zone["damage_formula"] = damage_formula
+	if cast.spell.get("_zone_exempt_target_ids") is Array:
+		# The caster designated creatures the zone leaves alone (replaces the ally default).
+		zone["exempt_target_ids"] = cast.spell._zone_exempt_target_ids.map(func(id): return str(id))
+	if str(cast.spell.get("_chosen_damage_type", "")) in cast.spell.get("damage_type_choices", []):
+		zone["damage_type"] = str(cast.spell._chosen_damage_type)
 	if is_heavily_obscured(cast.spell):
 		zone["heavily_obscured"] = true
 		zone["obscurement_kind"] = obscurement_kind(cast.spell)
@@ -411,6 +416,24 @@ static func light_hexes(zone: Dictionary) -> Dictionary:
 	return {"bright": int(ceil(int(light.bright_feet) / 5.0)), "dim": int(ceil(int(light.dim_feet) / 5.0))}
 
 
+## Creatures the zone leaves alone: the caster's designations when it made them,
+## otherwise its allies for an exempt_allies zone.
+static func _unaffected(zones: CombatSpellZones, zone: Dictionary, z: Dictionary, target) -> bool:
+	if zone.get("exempt_target_ids") is Array:
+		return zones._spell_zone_target_id(target) in zone.exempt_target_ids
+	return bool(zone.get("exempt_allies", z.get("exempt_allies", false))) and _is_ally_of_caster(zones, zone, target)
+
+
+## True when a `halves_speed` zone makes this creature pay double to move at `coord`.
+static func halves_speed_at(zones: CombatSpellZones, target, coord: Vector2i) -> bool:
+	if zones == null or target == null: return false
+	for zone in zones.active_spell_zones.values():
+		if not bool(zone.get("shared_zone", false)) or coord not in zone.get("coords", []): continue
+		var z := rule(DataLoader.get_spell(str(zone.get("spell_id", ""))))
+		if bool(z.get("halves_speed", false)) and not _unaffected(zones, zone, z, target): return true
+	return false
+
+
 static func _is_ally_of_caster(zones: CombatSpellZones, zone: Dictionary, target) -> bool:
 	if target == null: return false
 	var caster := zones._spell_zone_caster(zone) if zones != null else null
@@ -450,7 +473,6 @@ static func refresh_inside(zones: CombatSpellZones) -> void:
 	for zone in zones.active_spell_zones.values():
 		if not bool(zone.get("shared_zone", false)): continue
 		var z := rule(DataLoader.get_spell(str(zone.spell_id)))
-		var exempt_allies := bool(zone.get("exempt_allies", z.get("exempt_allies", false)))
 		var inside_conditions: Array = z.get("conditions_inside", []).duplicate()
 		var area_cond := _zone_area_condition(z)
 		if not area_cond.is_empty() and area_cond not in inside_conditions:
@@ -461,7 +483,7 @@ static func refresh_inside(zones: CombatSpellZones) -> void:
 			if bool(trigger.get("locks_shape_shift", false)): lasting.append("shape_shift_locked")
 		for target in zones._spell_effect_targets():
 			var inside: bool = zones._spell_zone_target_hex(target) in zone.coords
-			var exempt := exempt_allies and _is_ally_of_caster(zones, zone, target)
+			var exempt := _unaffected(zones, zone, z, target)
 			for condition in inside_conditions:
 				if inside and not exempt:
 					CombatAction.apply_condition(target, str(condition), -1, str(zone.source_id))
@@ -488,11 +510,10 @@ static func follow_caster(zones: CombatSpellZones, target, from_hex: Vector2i, t
 		_apply_area_flags(zones, zone)
 		var spell := DataLoader.get_spell(str(zone.spell_id))
 		var z := rule(spell)
-		var exempt_allies := bool(zone.get("exempt_allies", z.get("exempt_allies", false)))
 		for coord in new_coords:
 			if coord in old_coords: continue
 			var occupant = zones._spell_target_at_hex(coord)
-			if occupant == null or (exempt_allies and _is_ally_of_caster(zones, zone, occupant)): continue
+			if occupant == null or _unaffected(zones, zone, z, occupant): continue
 			var occupant_id := zones._spell_zone_target_id(occupant)
 			for index in z.get("triggers", []).size():
 				var t: Dictionary = z.triggers[index]
@@ -520,7 +541,7 @@ static func _trigger_zone(zones: CombatSpellZones, zone: Dictionary, target, coo
 	var z := rule(spell)
 	if airborne and event == "enter" and bool(zone.get("airborne_exempt", z.get("airborne_exempt", false))):
 		return results
-	if bool(zone.get("exempt_allies", z.get("exempt_allies", false))) and _is_ally_of_caster(zones, zone, target):
+	if _unaffected(zones, zone, z, target):
 		return results
 	var target_id := zones._spell_zone_target_id(target)
 	if event == "end_turn":
@@ -599,10 +620,11 @@ static func _resolve(zones: CombatSpellZones, zone: Dictionary, spell: Dictionar
 		var formula := SpellDamageRolls.spell_damage_formula(caster, {"damage": t.damage, "level": spell.get("level", 1), "upcast": t.get("upcast", spell.get("upcast", {}))}, int(zone.slot_level))
 		var amount := int(Dice.parse_dice_details(formula, {}, caster).get("final_total", 0))
 		if saved: amount = int(floor(amount / 2.0))
-		var damage_result := CombatAction.resolve_spell_damage_occurrence(target, amount, str(t.damage_type), caster)
+		var damage_type := str(zone.get("damage_type", t.damage_type))
+		var damage_result := CombatAction.resolve_spell_damage_occurrence(target, amount, damage_type, caster)
 		var dealt := int(damage_result.get("resolved", 0))
 		result["damage"] = dealt
-		zones.hud.add_log("[color=red]%s takes %d %s damage from %s.[/color]" % [target_name, dealt, str(t.damage_type).capitalize(), spell_name])
+		zones.hud.add_log("[color=red]%s takes %d %s damage from %s.[/color]" % [target_name, dealt, damage_type.capitalize(), spell_name])
 		if target is Character:
 			if dealt > 0: await zones.check_concentration.call(target, dealt)
 			if not target.is_alive: zones.end_concentration.call(target)
@@ -698,6 +720,7 @@ static func enemy_extra_movement_cost(zones: CombatSpellZones, coord: Vector2i, 
 			if ch != null and ch.character_id == mover_id:
 				is_ally = true
 				break
+		if zone.get("exempt_target_ids") is Array: is_ally = mover_id in zone.exempt_target_ids
 		if not is_ally:
 			return 1.0
 	return 0.0

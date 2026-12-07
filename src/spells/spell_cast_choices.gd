@@ -63,7 +63,8 @@ static func choose_dancing_lights(cast: SpellCastContext) -> bool:
 
 
 static func choose_spirit_guardians(cast: SpellCastContext) -> bool:
-	if str(_choice_schema(cast.spell).get("kind", "")) == "spirit_guardians":
+	# Designate creatures a zone leaves alone, then choose its damage type.
+	if str(_choice_schema(cast.spell).get("kind", "")) in ["zone_designations", "spirit_guardians"]:
 		var exempt_candidates: Array[Dictionary] = []
 		for player_entity in cast.players:
 			var candidate: Character = player_entity.get("character")
@@ -77,13 +78,14 @@ static func choose_spirit_guardians(cast: SpellCastContext) -> bool:
 		if GameManager.test_mode:
 			chosen_damage_type = str(cast.spell.get("_test_spirit_guardians_damage_type", "radiant"))
 		else:
-			chosen_damage_type = await cast.hud.request_damage_type_choice(cast.spell.get("damage_type_choices", ["radiant", "necrotic"]), "Spirit Guardians alignment damage")
+			chosen_damage_type = await cast.hud.request_damage_type_choice(cast.spell.get("damage_type_choices", ["radiant", "necrotic"]), "%s damage" % str(cast.spell.get("name", "Spell")))
 		if chosen_damage_type not in cast.spell.get("damage_type_choices", ["radiant", "necrotic"]):
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)
 			cast.clear_pending(SpellCastContext.CLEAR_SPELL)
 			cast.highlight_reachable.call()
 			return false
-		cast.spell["_spirit_guardians_damage_type"] = chosen_damage_type
+		cast.spell["_zone_exempt_target_ids"] = cast.spell["_spirit_guardians_exempt_target_ids"]
+		cast.spell["_chosen_damage_type"] = chosen_damage_type
 	return true
 
 

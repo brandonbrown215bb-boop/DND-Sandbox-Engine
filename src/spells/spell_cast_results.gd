@@ -119,7 +119,7 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	cast.interrupted = false
 	cast.damage_dealt = 0
 	var area_spell_id := str(cast.spell.get("id", ""))
-	if area_spell_id in ["entangle", "black_tentacles", "sleet_storm", "wall_of_fire", "cloudkill", "conjure_animals", "conjure_celestial", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings", "spirit_guardians", "aura_of_life", "antilife_shell", "moonbeam"]:
+	if area_spell_id in ["entangle", "black_tentacles", "sleet_storm", "wall_of_fire", "cloudkill", "conjure_animals", "conjure_celestial", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings", "aura_of_life", "antilife_shell"]:
 		cast.areas._spell_zone_serial += 1
 		cast.area_source_id = "%s:%s:%d" % [area_spell_id, cast.caster.character_id, cast.areas._spell_zone_serial]
 	# Each creature in an area is affected once, even if forced movement during this cast
@@ -127,7 +127,7 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	var resolved_area_creatures: Array = []
 	for target_index in cast.targets.size():
 		var target_hex: Vector2i = cast.targets[target_index]
-		if str(cast.spell.get("id", "")) in ["conjure_woodland_beings", "spirit_guardians", "aura_of_life", "antilife_shell"]:
+		if str(cast.spell.get("id", "")) in ["conjure_woodland_beings", "aura_of_life", "antilife_shell"]:
 			continue
 		# Check if player is there
 		var p_target: Character = null

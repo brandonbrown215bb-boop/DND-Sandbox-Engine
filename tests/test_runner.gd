@@ -3263,9 +3263,9 @@ func _test_conjure_woodland_beings_spell() -> void:
 func _test_spirit_guardians_spell() -> void:
 	var spell: Dictionary = DataLoader.get_spell("spirit_guardians")
 	var caster: Character = _fresh_char("Spirit Guardians Cleric", "human", "cleric", {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 16, "CHA": 10})
-	_assert(SpellSupport.is_available(spell) and spell.get("rules_source", "") == "SRD5.2.1" and spell.get("target", "") == "self" and spell.get("save", "") == "WIS" and bool(spell.get("concentration", false)), "Spirit Guardians is an available SRD self Emanation with a Wisdom save and Concentration")
-	_assert(int(spell.get("emanation_radius_feet", 0)) == 15 and int(spell.get("emanation_radius_hexes", 0)) == 3 and int(spell.get("duration_seconds", 0)) == 600, "Spirit Guardians records its 15-foot Emanation and 10-minute duration")
-	_assert(spell.get("damage", "") == "3d8" and spell.get("damage_type_choices", []) == ["radiant", "necrotic"] and bool(spell.get("half_on_save", false)) and CombatAction.spell_damage_formula(caster, spell, 5) == "3d8 + 2d8", "Spirit Guardians selects alignment damage, halves damage on a success, and adds 1d8 per slot above three")
+	_assert(SpellSupport.is_available(spell) and spell.get("rules_source", "") == "SRD5.2.1" and spell.get("target", "") == "self" and SharedZones.rule(spell).triggers[0].save == "WIS" and bool(spell.get("concentration", false)), "Spirit Guardians is an available SRD self Emanation with a Wisdom save and Concentration")
+	_assert(int(spell.get("area_radius", 0)) == 3 and bool(SharedZones.rule(spell).get("aura_follow_caster", false)) and int(spell.get("duration_seconds", 0)) == 600, "Spirit Guardians records its 15-foot Emanation and 10-minute duration")
+	_assert(SharedZones.rule(spell).triggers[0].damage == "3d8" and spell.get("damage_type_choices", []) == ["radiant", "necrotic"] and bool(SharedZones.rule(spell).triggers[0].half_on_save) and SharedZones._primary_damage_formula(caster, spell, 5) == "3d8 + 2d8", "Spirit Guardians selects alignment damage, halves damage on a success, and adds 1d8 per slot above three")
 	_assert(spell.get("classes", []) == ["cleric"] and str(spell.get("description", "")).contains("Speed is halved") and str(spell.get("description", "")).contains("designate creatures"), "The SRD entry includes its Speed reduction and unaffected-creature designation")
 	print("SPIRIT_GUARDIANS_DATA_CHECKS_COMPLETE")
 

@@ -17,7 +17,7 @@ const AVAILABLE_SLICES := [
 	
 	"resilient_sphere",
 	"shield", 
-	"spirit_guardians", 
+	
 ]
 
 static func _combat_block_reason(spell: Dictionary) -> String:

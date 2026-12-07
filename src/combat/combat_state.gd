@@ -9214,7 +9214,7 @@ func _player_movement_cost(coord: Vector2i, character: Character, movement_mode:
 	if mode == "climb" and LocalRoomRules.has_wall(room, coord):
 		cost += float(LocalRoomRules.wall_height_feet(room, coord)) / 5.0 * (1.0 + mode_extra)
 	cost += mode_extra
-	if not ignores_difficult_terrain and _spirit_guardians_movement_slowed(character, coord):
+	if not ignores_difficult_terrain and (_spirit_guardians_movement_slowed(character, coord) or SharedZones.halves_speed_at(_spell_zones(), character, coord)):
 		cost *= 2.0
 	return cost
 
