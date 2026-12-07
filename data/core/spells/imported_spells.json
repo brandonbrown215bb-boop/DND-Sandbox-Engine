@@ -144,21 +144,15 @@
     "rules_status": "2024-gameplay-partial",
     "effects": [
       {
-        "type": "alter_self_natural_weapons",
-        "duration_seconds": 3600
+        "type": "grant_condition",
+        "condition_options": [
+          "alter_self_natural_slashing",
+          "alter_self_natural_piercing",
+          "alter_self_natural_bludgeoning"
+        ]
       }
     ],
-    "choice_schema": {
-      "kind": "damage_type",
-      "stage": "utility",
-      "options": [
-        "slashing",
-        "piercing",
-        "bludgeoning"
-      ],
-      "store_key": "_alter_self_natural_damage_type",
-      "prompt": "Alter Self — Natural Weapons (supported option)"
-    }
+    "execution": "shared"
   },
   {
     "id": "animal_friendship",

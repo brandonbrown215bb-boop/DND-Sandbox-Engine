@@ -3379,9 +3379,6 @@
     ],
     "target": "single",
     "attack_type": "none",
-    "healing_per_turn": 1,
-    "healing_duration_turns": 600,
-    "restores_body_parts_after_seconds": 120,
     "classes": [
       "bard",
       "cleric",
@@ -3392,9 +3389,14 @@
       {
         "type": "heal",
         "value": "4d8+15"
+      },
+      {
+        "type": "grant_condition",
+        "condition": "regenerate"
       }
     ],
-    "allows_downed_target": true
+    "allows_downed_target": true,
+    "execution": "shared"
   },
   {
     "id": "reincarnate",
