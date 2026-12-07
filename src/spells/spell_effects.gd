@@ -881,7 +881,7 @@ static func prune(target) -> void:
 		var record: Dictionary = records(target)[source]
 		if record.has("remote_sensor") or record.has("damage_budget_total") or record.has("source_benefits") or record.has("damage_link") or record.has("damage_response") or record.has("created_actors") or record.has("projection") or record.has("magic_suppression") or record.has("max_hp_source"):
 			continue # These exact source records own non-condition behavior.
-		if str(record.get("spell_id", "")) in ["beacon_of_hope", "divine_favor", "death_ward", "sanctuary", "heroism", "magic_weapon", "enhance_ability"]:
+		if record.has("temporary_hp_per_turn") or str(record.get("spell_id", "")) in ["beacon_of_hope", "divine_favor", "death_ward", "sanctuary", "heroism", "magic_weapon", "enhance_ability"]:
 			continue # This benefit is represented by the source record, not a condition.
 		if str(record.get("spell_id", "")) == "identify" and record.has("identify_target"):
 			continue # This record tracks concentration during its one-minute casting.

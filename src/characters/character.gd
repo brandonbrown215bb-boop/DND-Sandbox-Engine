@@ -2595,7 +2595,7 @@ func add_condition(condition_name: String, duration: int, source: String = "") -
 		return
 	if SourceBenefitRules.is_immune_to_condition(self, condition_name, source):
 		return
-	if condition_name == "frightened" and (character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("heroism")) and SpellEffects.has_spell(self, "heroism"):
+	if condition_name == "frightened" and SpellEffectBenefits.has_heroism_ward(self):
 		return
 	if condition_name.is_empty():
 		return

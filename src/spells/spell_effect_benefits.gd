@@ -112,10 +112,10 @@ static func grant_heroism(target: Character, cast: Dictionary, temporary_hp: int
 	if source.is_empty():
 		return false
 	for existing_source in target.spell_effects.keys().duplicate():
-		if str(target.spell_effects[existing_source].get("spell_id", "")) == "heroism":
+		if target.spell_effects[existing_source].has("temporary_hp_per_turn"):
 			SpellEffects.remove(target, str(existing_source))
 	var record: Dictionary = cast.duplicate(true)
-	record["spell_id"] = "heroism"
+	record["spell_id"] = str(cast.get("spell_id", "heroism"))
 	record["conditions"] = []
 	record["temporary_hp_per_turn"] = maxi(0, temporary_hp)
 	target.spell_effects[source] = record
@@ -200,11 +200,19 @@ static func consume_goodberry_from_party(casters: Array) -> bool:
 	return true
 
 
+## A Heroism-style ward (frightened immunity, temp HP each turn) on the target.
+static func has_heroism_ward(target) -> bool:
+	for record in SpellEffects.records(target).values():
+		if record is Dictionary and record.has("temporary_hp_per_turn"):
+			return true
+	return false
+
+
 static func apply_turn_start(target) -> void:
 	if target is not Character:
 		return
 	for record in SpellEffects.records(target).values():
-		if str(record.get("spell_id", "")) == "heroism":
+		if record.has("temporary_hp_per_turn"):
 			target.temp_hp = maxi(target.temp_hp, maxi(0, int(record.get("temporary_hp_per_turn", 0))))
 
 

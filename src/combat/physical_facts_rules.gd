@@ -630,7 +630,7 @@ static func has_hover(actor) -> bool:
 	if actor == null:
 		return false
 	if actor is Character:
-		return actor.has_feature("hover") or actor.has_condition("hover") or SpellEffects.has_spell(actor, "levitate") or CombatAction.has_marker(actor, "gaseous_movement")
+		return actor.has_feature("hover") or actor.has_condition("hover") or (actor is Character and SourceBenefitRules.has_movement_mode(actor, "levitate")) or CombatAction.has_marker(actor, "gaseous_movement")
 	if actor is Dictionary:
 		return bool(actor.get("hover", false))
 	return false

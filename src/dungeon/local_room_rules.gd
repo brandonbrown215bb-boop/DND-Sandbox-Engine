@@ -131,11 +131,7 @@ static func altitude_feet(state: Dictionary, character_id: String) -> int:
 
 
 static func _has_levitate(actor) -> bool:
-	if actor is Character:
-		if SourceBenefitRules.has_movement_mode(actor, "levitate"):
-			return true
-		return (actor.character_id.is_empty() or not SourceBenefitRules.spell_has_declared_benefits("levitate")) and SpellEffects.has_spell(actor, "levitate")
-	return SpellEffects.has_spell(actor, "levitate")
+	return actor is Character and SourceBenefitRules.has_movement_mode(actor, "levitate")
 
 
 static func _has_water_walk(character: Character) -> bool:

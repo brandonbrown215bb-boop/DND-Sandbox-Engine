@@ -905,7 +905,7 @@ static func apply_condition(target, condition: String, duration: int, source: St
 		target.add_condition(condition, duration, source)
 	elif target is Dictionary and SourceBenefitRules.is_immune_to_condition(target, condition, source):
 		return
-	elif target is Dictionary and condition == "frightened" and not SourceBenefitRules.spell_has_declared_benefits("heroism") and SpellEffects.has_spell(target, "heroism"):
+	elif target is Dictionary and condition == "frightened" and SpellEffectBenefits.has_heroism_ward(target):
 		return
 	elif target is Dictionary and not is_immune_to_condition(target, condition):
 		if condition == "hidden": target["concealment_revision"] = int(target.get("concealment_revision", 0)) + 1

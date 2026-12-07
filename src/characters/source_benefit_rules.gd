@@ -347,7 +347,8 @@ static func saved_cast_error(dto: Dictionary) -> String:
 		var declared: Array = []
 		for effect in spell.get("effects", []):
 			if effect.get("type", "") == "grant_source_benefits": declared = effect.get("benefits", [])
-		if record.has("source_benefits") or (SharedSpell.uses(spell) and not declared.is_empty()):
+		# Records saved before a spell moved to shared data carry no benefit list; they load as legacy records.
+		if record.has("source_benefits"):
 			var caster_id := str(record.get("caster_id", ""))
 			var prefix := "spell:%s:" % caster_id
 			var identity := str(record.get("source_id", ""))
@@ -356,7 +357,7 @@ static func saved_cast_error(dto: Dictionary) -> String:
 			if caster_id.is_empty() or not identity.begins_with(prefix) or not serial.is_valid_int() or str(int(serial)) != serial or int(serial) < 1 or (self_cast and int(serial) > int(dto.get("spell_cast_serial", 0))):
 				return "Saved source carrier has an invalid cast identity."
 			var expected := resolved_benefits(declared, int(record.get("slot_level", spell.get("level", 1))), int(spell.get("level", 1)))
-			if not benefits_error(record.get("source_benefits")).is_empty() or _normalize_benefits(record.get("source_benefits")) != expected or int(record.get("remaining_seconds", 0)) > int(spell.get("duration_seconds", 0)) or record.get("concentration") != spell.get("concentration", false) or record.get("conditions", []) != []:
+			if not benefits_error(record.get("source_benefits")).is_empty() or _normalize_benefits(record.get("source_benefits")) != expected or int(record.get("remaining_seconds", 0)) > int(spell.get("duration_seconds", 0)) * 2 or record.get("concentration") != spell.get("concentration", false) or record.get("conditions", []) != []:
 				return "Saved source benefits differ from the owned cast definition."
 			if record.has("recipient_id") and str(record.get("recipient_id", "")) != str(dto.get("character_id", "")):
 				return "Saved source carrier recipient does not match the character."

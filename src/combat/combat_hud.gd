@@ -471,7 +471,7 @@ func set_movement_modes(character: Character, selected_mode: String, speed_overr
 		movement_mode_picker.select(0)
 	var room := LocalRoomCombat.room()
 	var has_local_flight := character != null and not room.is_empty() and int(speed_overrides.get("fly", character.movement_speed_feet("fly"))) > 0
-	var has_local_levitation := character != null and not room.is_empty() and SpellEffects.has_spell(character, "levitate")
+	var has_local_levitation := character != null and not room.is_empty() and SourceBenefitRules.has_movement_mode(character, "levitate")
 	if flight_altitude_label != null:
 		flight_altitude_label.visible = has_local_flight or has_local_levitation
 		flight_up_button.visible = has_local_flight or has_local_levitation

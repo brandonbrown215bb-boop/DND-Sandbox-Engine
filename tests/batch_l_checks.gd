@@ -114,7 +114,7 @@ static func run(check: Callable) -> void:
 			match mutation:
 				"payload": record.source_benefits[0].amount += 1
 				"owner": record.caster_id = "other"
-				"duration": record.remaining_seconds = int(spell.duration_seconds) + 1
+				"duration": record.remaining_seconds = int(spell.duration_seconds) * 2 + 1
 				"concentration": record.concentration = true
 				"missing": record.erase("source_benefits")
 				"unknown_stat": record.source_benefits[0].stat = "unknown"
@@ -129,7 +129,7 @@ static func run(check: Callable) -> void:
 	extender.class_id = "sorcerer"
 	extender.features.append({"id":"sorcerer_metamagic"})
 	extender.sorcerer_metamagic_choices.assign(["extended_spell"])
-	check.call(not SorcererRules.can_extend_spell(extender, DataLoader.get_spell("fixture:l_spell_plain")) and SorcererRules.can_extend_spell(extender, DataLoader.get_spell("barkskin")), "L: unsupported duration extension is unavailable before payment; ordinary Extended Spell remains eligible")
+	check.call(SorcererRules.can_extend_spell(extender, DataLoader.get_spell("fixture:l_spell_plain")) and SorcererRules.can_extend_spell(extender, DataLoader.get_spell("barkskin")), "L: Extended Spell applies to source-carrier spells (saves allow up to double duration)")
 	ClassProgression.choose_feature_option(floor_actor, "fixture:l_choice_plain", "l_grant_plain")
 	SpellEffects.grant_barkskin(floor_actor, SpellEffects.begin_cast(floor_actor, DataLoader.get_spell("barkskin")))
 	check.call(floor_actor.get_ac() == 17, "L: Barkskin floors total AC after the source-owned addition")

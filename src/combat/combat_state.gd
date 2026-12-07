@@ -3748,7 +3748,7 @@ func _on_flight_altitude_delta(delta_feet: int) -> void:
 	var room := LocalRoomCombat.room()
 	if room.is_empty() or active_character == null or current_player_idx < 0:
 		return
-	if SpellEffects.has_spell(active_character, "levitate"):
+	if SourceBenefitRules.has_movement_mode(active_character, "levitate"):
 		if active_movement_mode != "walk" or abs(delta_feet) != 5 or remaining_speed < 1.0:
 			hud.add_log("Spend 5 feet of movement to change Levitate altitude.")
 			return

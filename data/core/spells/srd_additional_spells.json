@@ -4762,10 +4762,6 @@
     "concentration": false,
     "effects": [
       {
-        "type": "ac_floor",
-        "value": 17
-      },
-      {
         "type": "grant_source_benefits",
         "benefits": [
           {
@@ -4779,7 +4775,8 @@
       "ranger"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared"
   },
   {
     "id": "sleet_storm",
@@ -5132,19 +5129,13 @@
     },
     "effects": [
       {
-        "type": "grant_source_benefits",
-        "benefits": [
-          {
-            "condition_immunities": [
-              "frightened"
-            ]
-          }
-        ]
+        "type": "grant_ward",
+        "ward": "heroism"
       }
     ],
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "ward_kind": "heroism"
+    "execution": "shared"
   },
   {
     "id": "magic_weapon",

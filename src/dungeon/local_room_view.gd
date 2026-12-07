@@ -1019,7 +1019,7 @@ func refresh() -> void:
 			rise_button.disabled = actor_altitude + 10 > LocalRoomRules.ceiling_feet(state, LocalRoomRules.coord(state["party_positions"][actor().character_id]))
 			var descend_button := _add_button(action_row, "Fly down 5 ft", func(): _result(LocalRoomRules.change_flight_altitude(state, actor(), -5)))
 			descend_button.disabled = actor_altitude <= actor_floor
-		if SpellEffects.has_spell(actor(), "levitate"):
+		if SourceBenefitRules.has_movement_mode(actor(), "levitate"):
 			var rise_button := _add_button(action_row, "Levitate up 5 ft", func(): _result(LocalRoomRules.change_levitation_altitude(state, actor(), 5)))
 			rise_button.disabled = actor_altitude + 10 > LocalRoomRules.ceiling_feet(state, LocalRoomRules.coord(state["party_positions"][actor().character_id]))
 			var descend_button := _add_button(action_row, "Levitate down 5 ft", func(): _result(LocalRoomRules.change_levitation_altitude(state, actor(), -5)))

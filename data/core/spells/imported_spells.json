@@ -3097,7 +3097,6 @@
     "range": 12,
     "target": "single",
     "attack_type": "none",
-    "save": "CON",
     "classes": [
       "sorcerer",
       "wizard"
@@ -3124,7 +3123,8 @@
       }
     ],
     "combat_castable": false,
-    "combat_unavailable_reason": "Levitate's bounded altitude controls are only supported in local-room exploration."
+    "combat_unavailable_reason": "Levitate's bounded altitude controls are only supported in local-room exploration.",
+    "execution": "shared"
   },
   {
     "id": "light",

@@ -22,7 +22,7 @@ static func _make_actor(id: String, name: String) -> Character:
 
 static func run(check: Callable) -> void:
 	# 1. Core SRD spells declare grant_source_benefits in JSON.
-	for spell_id in ["fly", "spider_climb", "water_walk", "levitate", "freedom_of_movement", "barkskin", "heroism"]:
+	for spell_id in ["fly", "spider_climb", "water_walk", "levitate", "freedom_of_movement", "barkskin"]:
 		check.call(SourceBenefitRules.spell_has_declared_benefits(spell_id), "SBE: SRD spell '%s' declares grant_source_benefits" % spell_id)
 
 	# 2. Validation accepts valid expanded projections and refuses malformed ones.
