@@ -3774,7 +3774,17 @@
     "material_component_cost": 25,
     "material_component_consumed": true,
     "duration": "8 hours",
-    "concentration": false
+    "concentration": false,
+    "execution": "shared",
+    "duration_seconds": 28800,
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "nondetected"
+      }
+    ]
   },
   {
     "id": "nystuls_magic_aura",
@@ -5644,7 +5654,26 @@
     ],
     "material": "a fan and a feather",
     "duration": "Concentration, up to 1 minute",
-    "concentration": true
+    "concentration": true,
+    "execution": "shared",
+    "duration_seconds": 60,
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay-partial",
+    "zone": {
+      "disperses_gas": true,
+      "barrier": {
+        "mode": "wall",
+        "blocks_flying_sizes": [
+          "tiny",
+          "small"
+        ],
+        "deflects_projectile_kinds": [
+          "arrow",
+          "bolt"
+        ],
+        "disperses_gas": true
+      }
+    }
   },
   {
     "id": "witch_bolt",

@@ -5,7 +5,7 @@ class_name NativeConversionChecks
 extends RefCounted
 
 const P := "NativeConversion: "
-const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "entangle", "darkness", "sleet_storm",
+const CONVERTED := ["nondetection", "wind_wall", "grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "entangle", "darkness", "sleet_storm",
 	"chain_lightning", "fly", "freedom_of_movement", "heal", "spider_climb", "water_walk",
 	"blade_ward", "guidance", "jump", "longstrider", "see_invisibility", "shillelagh", "starry_wisp",
 	"detect_magic", "darkvision", "true_seeing", "mage_armor",
@@ -74,6 +74,7 @@ static func run(check: Callable) -> void:
 	await _pack_copy(check)
 	await _pillar_copy(check)
 	await _spirit_copy(check)
+	_hidden_copy(check)
 
 
 ## A renamed Wall of Fire burns the side away from its caster, spares the
@@ -370,6 +371,26 @@ static func _spirit_copy(check: Callable) -> void:
 	zones._remove_spell_zone(source)
 	check.call(not CombatAction.has_condition(second, "restrained"), P + "renamed Conjure Elemental's hold ends with the spell")
 	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Nondetection hides its target from divination-style detection.
+static func _hidden_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("nondetection").duplicate(true)
+	spell["id"] = "renamed_veilward"
+	spell.erase("material_component_item_id")
+	spell.erase("material_component_cost")
+	spell.erase("material_component_consumed")
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Ward Caster", "human", "wizard", AbilityScores.new())
+	caster.character_id = "ward_caster"
+	var friend := Character.new()
+	friend.initialize("Ward Friend", "human", "rogue", AbilityScores.new())
+	friend.character_id = "ward_friend"
+	var before := DetectionRules.is_nondetected(friend)
+	var result := CombatAction.resolve_spell(caster, friend, spell, false, {}, [], 3, 1)
+	check.call(not before and bool(result.get("success", false)) and DetectionRules.is_nondetected(friend), P + "renamed Nondetection hides its target from detection")
 	DataLoader.spells.erase(spell.id)
 
 

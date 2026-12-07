@@ -4923,6 +4923,13 @@ Wind Wall and Zone of Truth.
   trap's damage type), never their position, and changes no trap. Fired traps
   and traps behind sight-blocking walls or closed doors don't register. Limits:
   room only, not combat. `FindTrapsChecks`.
+- **Nondetection** is shared data granting a `nondetected` condition for 8
+  hours that the detection owners already read. **Wind Wall** is a shared
+  placed line (two points): a STR save for 4d8 bludgeoning when it appears and
+  a zone that disperses gas, with a wall barrier policy for Small-or-smaller
+  fliers and arrows/bolts. Limits: barrier crossing and projectile deflection
+  aren't enforced in combat movement or ranged attacks yet; Nondetection
+  covers creatures only.
 - Still open: Magic Circle needs a zone that survives from a room into combat
   (stage-1 zones end with the encounter). Suggestion, Zone of Truth and the
   Speak with Animals/Plants spells need authored NPC tasks, questions or facts
