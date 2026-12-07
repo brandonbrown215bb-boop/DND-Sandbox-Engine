@@ -361,22 +361,7 @@ static func eldritch_smite_spec(c: Character) -> Dictionary:
 	for effect in c.get_feature_effects("post_hit_rider"):
 		if str(effect.get("slot_pool", "")) == "pact" or str(effect.get("attack", "")) == "pact_weapon":
 			return effect.duplicate(true)
-	var legacy := granted(c, "eldritch_smite")
-	if legacy.is_empty():
-		return {}
-	var spec := {
-		"name": str(legacy.get("name", "Eldritch Smite")),
-		"attack": str(legacy.get("attack", "pact_weapon")),
-		"slot_pool": str(legacy.get("slot_pool", "pact")),
-		"base_dice": int(legacy.get("base_dice", 1)),
-		"dice_per_slot_level": int(legacy.get("dice_per_slot_level", 1)),
-		"die_sides": int(legacy.get("die_sides", 8)),
-		"damage_type": str(legacy.get("damage_type", "force")),
-		"joins_hit": bool(legacy.get("joins_hit", true)),
-		"condition": str(legacy.get("condition", "prone")),
-		"max_target_size": str(legacy.get("max_target_size", "huge")),
-	}
-	return spec
+	return {}
 
 
 ## Eldritch Smite: expend Pact Magic slot on pact weapon hit for (1 + slot_level)d8 force damage and prone.

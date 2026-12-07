@@ -53,6 +53,9 @@ via DataLoader to `data/core/subclasses/fiend_patron.json`.
     and 2 extra attacks (3 attacks total) at level 12.
   - **Eldritch Smite:** Expends a Pact Magic slot on a pact weapon hit to deal
     `(1 + slot_level)d8` force damage and knock the target Prone (unless Gargantuan).
+    It is a plain `post_hit_rider` effect in `warlock.json`; combat offers every
+    owned `post_hit_rider` after a qualifying hit (`CombatState.post_hit_rider_offers`),
+    once per turn when `once_per_turn` is set. `PostHitRiderChecks` covers a renamed copy.
   - **Lifedrinker:** Expends one Hit Die on hit to heal `1d8 + CON` modifier, and deals
     necrotic/psychic/radiant weapon damage.
   - **Repelling Blast:** Pushes targets 10 feet (2 hexes) away on a hit with the chosen

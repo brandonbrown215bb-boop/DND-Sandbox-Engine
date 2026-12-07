@@ -48,7 +48,9 @@ static func cast_find_familiar(state: Dictionary, owner: Character, party: Array
 	if not (DruidRules.form_data(form_id).get("wild_companion", false) or chain_form) or creature_type not in ["celestial", "fey", "fiend", "dragon", "undead"] or (not chain_form and creature_type not in ["celestial", "fey", "fiend"]): return LocalRoomRules.failure("Choose a supported familiar form and creature type.")
 	var granted_spell := str(pact.get("grants_spell", ""))
 	if not granted_spell.is_empty() and granted_spell not in owner.known_spells: owner.known_spells.append(granted_spell) # the pact teaches the spell
-	var spell := DataLoader.get_spell("find_familiar")
+	var spell_id := FamiliarRules.familiar_spell_id(owner)
+	var spell := DataLoader.get_spell(spell_id)
+	if spell_id.is_empty(): return LocalRoomRules.failure("That character doesn't know a familiar spell.")
 	var caster_error := LocalRoomRules._room_spell_caster_error(owner, spell)
 	if not caster_error.is_empty(): return LocalRoomRules.failure(caster_error)
 	if ritual and not bool(spell.get("ritual", false)): return LocalRoomRules.failure("This spell cannot be cast as a ritual.")
@@ -60,7 +62,7 @@ static func cast_find_familiar(state: Dictionary, owner: Character, party: Array
 		var spent := CombatAction.spend_spell_slot(owner, spell)
 		if not bool(spent.get("success", false)): return LocalRoomRules.failure(str(spent.get("message", "No spell slot remains.")))
 	owner.inventory.destroy_instance(component_id)
-	FamiliarRules.create(owner, form_id, "find_familiar", creature_type)
+	FamiliarRules.create(owner, form_id, spell_id, creature_type)
 	FamiliarRules.set_position(owner, str(state["id"]), destination)
 	return {"success": true, "seconds": 4200 if ritual else 3600, "message": "%s summons a %s %s%s, consuming 10 GP of incense. This familiar remains through Long Rests." % [owner.character_name, creature_type, FamiliarRules.form_data(form_id).get("name", form_id), " as a ritual" if ritual else ""]}
 

@@ -234,6 +234,28 @@ static func run_chain(check: Callable) -> void:
 	var spent := {"reaction_available": false, "character": FamiliarRules.character(warlock), "familiar_form_id": "imp"}
 	check.call(FamiliarChainRules.error(warlock, ready, 1).is_empty() and not FamiliarChainRules.error(warlock, ready, 0).is_empty() and not FamiliarChainRules.error(warlock, spent, 1).is_empty() and not FamiliarChainRules.error(plain, ready, 1).is_empty(), "CXM-54 the borrowed attack needs the Attack action, an unspent Reaction and the pact")
 
+## ADR-0018: the familiar spell is found by its remote_link (sensor_kind familiar), not its ID.
+static func run_familiar_rename(check: Callable) -> void:
+	var copy := DataLoader.get_spell("find_familiar").duplicate(true)
+	copy["id"] = "bound_spirit"
+	copy["name"] = "Bound Spirit"
+	DataLoader.spells["bound_spirit"] = copy
+	var wizard := _hero("wizard", 1, "bound_spirit")
+	wizard.spell_slots = {"1": 1}
+	Batch041Checks.add_copy(wizard, "incense_10gp")
+	wizard.inventory.add_item("component_pouch")
+	var room := _room(wizard)
+	room["party_positions"][wizard.character_id] = [0, 0]
+	var form_id := str(DruidRules.wild_companion_forms()[0]["id"])
+	var cast := LocalRoomFamiliars.cast_find_familiar(room, wizard, [wizard], form_id, "fey", false)
+	var record := FamiliarRules.state(wizard)
+	check.call(FamiliarRules.familiar_spell_id(wizard) == "bound_spirit" and cast.get("success", false) and str(record.get("origin", "")) == "bound_spirit", "ADR-0018 a renamed Find Familiar copy summons a familiar (%s)" % str(cast.get("message", "")))
+	check.call(FamiliarRules.saved_error(wizard.to_dict()).is_empty() and not FamiliarRules.remote_policy(wizard).is_empty(), "ADR-0018 the renamed familiar saves and keeps its senses link")
+	var stranger := _hero("wizard", 1, "magic_missile")
+	check.call(FamiliarRules.familiar_spell_id(stranger).is_empty(), "ADR-0018 without a familiar spell there is nothing to cast")
+	DataLoader.spells.erase("bound_spirit")
+
+
 ## ADR-0018: the combat whisper comes from message_exchange data, not the spell ID.
 static func run_message_rename(check: Callable) -> void:
 	var copy := DataLoader.get_spell("message").duplicate(true)

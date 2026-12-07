@@ -26,8 +26,8 @@ static func choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 
 
 static func _choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
-	if str(spell_info.get("id", "")) == "find_familiar":
-		cast.hud.add_log("Find Familiar takes an hour. Cast it while exploring a room; combat does not support that casting time.")
+	if str(spell_info.get("casting_time", "action")) in ["minute", "hour"]:
+		cast.hud.add_log("%s takes longer than a turn to cast. Cast it while exploring a room." % str(spell_info.get("name", "That spell")))
 		return false
 	if str(spell_info.get("casting_time", "action")) == "reaction":
 		cast.hud.add_log("That spell is reaction-only and is offered when its trigger occurs.")

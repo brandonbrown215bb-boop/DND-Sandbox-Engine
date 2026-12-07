@@ -623,7 +623,18 @@
       ],
       "effects": [
         {
-          "type": "eldritch_smite"
+          "type": "post_hit_rider",
+          "name": "Eldritch Smite",
+          "attack": "pact_weapon",
+          "slot_pool": "pact",
+          "base_dice": 1,
+          "dice_per_slot_level": 1,
+          "die_sides": 8,
+          "damage_type": "force",
+          "joins_hit": true,
+          "condition": "prone",
+          "max_target_size": "huge",
+          "once_per_turn": true
         }
       ]
     },

@@ -8,7 +8,7 @@ const AVAILABLE_SLICES := [
 	"aid", "alter_self", "animal_friendship", "animal_messenger", "antilife_shell", "aura_of_life", "beacon_of_hope", "blade_ward", "detect_magic", "detect_evil_and_good", "detect_poison_and_disease", "goodberry",
 	"barkskin", "black_tentacles", "blight", "charm_monster", "cloud_of_daggers", "cloudkill", "command", "counterspell",
 	"conjure_animals", "conjure_celestial", "dancing_lights", "disintegrate",
-	"entangle", "find_steed", "find_familiar", "fog_cloud", "darkness", "darkvision", "see_invisibility", "true_seeing", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
+	"entangle", "find_steed", "fog_cloud", "darkness", "darkvision", "see_invisibility", "true_seeing", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
 	"grease", "guidance", "heal", "heroism",
 	"enhance_ability", "light", "mass_cure_wounds",
 	"jump", "longstrider", "mage_armor", "mage_hand", "meteor_swarm", "chain_lightning", "fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk", "wall_of_fire",
@@ -42,6 +42,10 @@ static func availability(spell: Dictionary) -> Dictionary:
 	if spell.has("message_exchange") and not spell.has("execution"):
 		var exchange_error := MessageRules.exchange_error(spell)
 		return {"available": exchange_error.is_empty(), "reason": exchange_error}
+	if FamiliarRules.is_familiar_spell(spell) and not spell.has("execution"):
+		# Familiar spells are cast through the local-room familiar hook.
+		var familiar_combat_block := _combat_block_reason(spell)
+		return {"available": familiar_combat_block.is_empty(), "reason": familiar_combat_block}
 	if spell.has("illusion") and not spell.has("execution"):
 		var illusion_error := MinorIllusionRules.content_error(spell)
 		return {"available": illusion_error.is_empty(), "reason": illusion_error}

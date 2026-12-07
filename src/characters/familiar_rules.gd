@@ -95,9 +95,36 @@ static func set_pocket(owner: Character, pocket: bool) -> bool:
 
 ## These controls are derived from an existing bond, not permanent class grants.
 ## Canonical data also prevents HUD payloads from supplying a cheaper action cost.
-static func remote_policy() -> Dictionary:
-	var policy: Dictionary = DataLoader.get_spell("find_familiar").get("remote_link", {})
+static func remote_policy(owner: Character = null) -> Dictionary:
+	var spell_id := str(state(owner).get("origin", "")) if owner != null else ""
+	if not is_familiar_spell(DataLoader.get_spell(spell_id)): spell_id = catalog_familiar_spell_id()
+	var policy: Dictionary = DataLoader.get_spell(spell_id).get("remote_link", {})
 	return policy if BorrowedSenses.valid_actor_policy(policy) else {}
+
+
+## A familiar-summoning spell is any spell whose remote link senses through a familiar.
+static func is_familiar_spell(spell: Dictionary) -> bool:
+	var link: Variant = spell.get("remote_link", {})
+	return link is Dictionary and str(link.get("sensor_kind", "")) == "familiar"
+
+
+## The familiar spell this character can cast: taught by a familiar pact, else known.
+static func familiar_spell_id(owner: Character) -> String:
+	if owner == null: return ""
+	var taught := str(WarlockRules.granted(owner, "familiar_pact").get("grants_spell", ""))
+	if not taught.is_empty() and is_familiar_spell(DataLoader.get_spell(taught)): return taught
+	for id in owner.known_spells:
+		if is_familiar_spell(DataLoader.get_spell(str(id))): return str(id)
+	return ""
+
+
+## First familiar spell in the catalog (Wild Companion summons through it).
+static func catalog_familiar_spell_id() -> String:
+	var ids: Array = DataLoader.spells.keys()
+	ids.sort()
+	for id in ids:
+		if is_familiar_spell(DataLoader.spells[id]): return str(id)
+	return ""
 
 
 static func command_feature(owner: Character, id: String) -> Dictionary:
@@ -197,7 +224,7 @@ static func saved_error(data: Dictionary) -> String:
 	if str(form_value).is_empty() or record.get("form_id") != form_value: return "familiar form does not match its owner record"
 	var origin := str(record.get("origin", "wild_companion"))
 	if origin == "wild_companion" and not DruidRules.form_data(str(form_value)).get("wild_companion", false): return "Wild Companion form is unsupported"
-	if origin not in ["wild_companion", "find_familiar"] or (origin == "wild_companion" and str(data.get("class_id", "")) != "druid"): return "familiar origin is invalid"
+	if (origin != "wild_companion" and not is_familiar_spell(DataLoader.get_spell(origin))) or (origin == "wild_companion" and str(data.get("class_id", "")) != "druid"): return "familiar origin is invalid"
 	if str(record.get("creature_type", "fey")) not in ["celestial", "fey", "fiend", "dragon", "undead"] or (origin == "wild_companion" and str(record.get("creature_type", "fey")) != "fey"): return "familiar creature type is invalid"
 	if record.has("movement_form") and (not record.movement_form is String or not form_data(str(form_value)).get("movement_forms", {}).has(record.movement_form)): return "familiar movement form is invalid"
 	var lifetime := "until_owner_long_rest" if origin == "wild_companion" else "until_dismissed"

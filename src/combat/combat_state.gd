@@ -8616,6 +8616,64 @@ func _offer_divine_smite(target, weapon: Dictionary, result: Dictionary, actor: 
 	# Only suspend when a post-hit spell is actually on offer.
 	if not after_hit_spell_offers(active_character if actor == null else actor, target, weapon, result).is_empty():
 		await _offer_after_hit_spells(target, weapon, result, actor)
+	if not post_hit_rider_offers(active_character if actor == null else actor, target, weapon, result).is_empty():
+		await _offer_post_hit_riders(target, weapon, result, actor)
+
+
+## Feature `post_hit_rider` effects (Eldritch Smite, or any renamed copy) offered
+## after a qualifying hit. They cost no action; `once_per_turn` riders are marked
+## with the turn serial. Declining or a stale turn spends nothing.
+static func post_hit_rider_offers(actor: Character, target, weapon: Dictionary, result: Dictionary) -> Array[Dictionary]:
+	var offers: Array[Dictionary] = []
+	if actor == null or not bool(result.get("hit", false)) or result.has("post_hit_rider") or not CombatAction.is_alive_entity(target) or CombatAction.is_incapacitated(actor): return offers
+	for effect in actor.get_feature_effects("post_hit_rider"):
+		var kind := str(effect.get("attack", ""))
+		if not kind.is_empty() and not CombatAction.post_hit_attack_qualifies(actor, weapon, kind): continue
+		if bool(effect.get("once_per_turn", false)) and int(actor.feature_uses.get(_post_hit_rider_marker(effect), -1)) == CombatAction.active_turn_serial: continue
+		var pool := str(effect.get("slot_pool", "pact"))
+		var has_slot := false
+		for lvl in range(1, 10):
+			if (pool == "pact" and SpellSlotRules.remaining(actor, "pact", lvl) > 0) or (pool != "pact" and int(actor.spell_slots.get(str(lvl), 0)) > 0):
+				has_slot = true
+				break
+		if has_slot: offers.append(effect)
+	return offers
+
+
+static func _post_hit_rider_marker(effect: Dictionary) -> String:
+	return "post_hit_rider_turn:%s" % str(effect.get("name", "rider")).to_snake_case()
+
+
+func _offer_post_hit_riders(target, weapon: Dictionary, result: Dictionary, actor: Character = null) -> void:
+	if actor == null: actor = active_character
+	if actor != active_character or _battle_ending: return
+	var offers := post_hit_rider_offers(actor, target, weapon, result)
+	if offers.is_empty(): return
+	var turn := CombatAction.active_turn_serial
+	var target_name: String = target.character_name if target is Character else str(target.get("name", "the target"))
+	var label := _owner_label_for_character(actor)
+	for effect in offers:
+		var rider_name := str(effect.get("name", "Rider"))
+		var accepted := await hud.request_reaction(label, _post_hit_rider_marker(effect), "You hit %s. Spend a spell slot on %s?" % [target_name, rider_name], "Use %s?" % rider_name, "Use", "%s — %s" % [rider_name, label])
+		if not accepted: continue
+		if turn != CombatAction.active_turn_serial or actor != active_character or _battle_ending or not CombatAction.is_alive_entity(target) or effect not in post_hit_rider_offers(actor, target, weapon, result): return
+		var hit_context := {"hit": true, "crit": bool(result.get("crit", false)), "attacker": actor, "target": target, "weapon_data": weapon}
+		var rider := CombatAction.resolve_post_hit_rider(actor, target, effect, hit_context, {"slot_pool": str(effect.get("slot_pool", "pact"))})
+		if not bool(rider.get("success", false)):
+			hud.add_log(str(rider.get("message", "")))
+			continue
+		if bool(effect.get("once_per_turn", false)): actor.feature_uses[_post_hit_rider_marker(effect)] = turn
+		result["post_hit_rider"] = rider
+		var added := int(rider.get("damage", 0))
+		if added > 0:
+			result["damage"] = int(result.get("damage", 0)) + added
+			result.get_or_add("damage_components", []).append({"label": rider_name, "value": added, "type": str(rider.get("damage_type", "")), "formula": str(rider.get("damage_formula", ""))})
+			ClericRules.clear_turning_after_damage(target)
+		result["message"] = str(result.get("message", "")) + " " + str(rider.get("message", ""))
+		hud.add_log("[color=cyan]%s[/color]" % str(rider.get("message", "")))
+		hud.update_hud(actor, tracker)
+		_update_grid_entities()
+		return
 
 
 ## Batch 008: shared spells with `after_hit` (Searing/Shining Smite, Ensnaring

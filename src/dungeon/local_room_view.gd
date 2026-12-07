@@ -943,7 +943,8 @@ func refresh() -> void:
 			row.remove_child(child)
 			child.queue_free()
 	var chain_pact := not WarlockRules.granted(actor(), "familiar_pact").is_empty()
-	familiar_summon_row.visible = actor().has_feature("druid_wild_companion") or "find_familiar" in actor().known_spells or chain_pact
+	var familiar_spell_id := FamiliarRules.familiar_spell_id(actor())
+	familiar_summon_row.visible = actor().has_feature("druid_wild_companion") or not familiar_spell_id.is_empty() or chain_pact
 	familiar_presence_row.visible = not FamiliarRules.state(actor()).is_empty()
 	if actor().has_feature("druid_wild_companion"):
 		var familiar_forms := OptionButton.new()
@@ -957,7 +958,7 @@ func refresh() -> void:
 		var slot_summon := _add_button(familiar_summon_row, "Familiar: spell slot", func():
 			_result(LocalRoomFamiliars.summon(state, actor(), characters, _selected(familiar_forms), "spell_slot")))
 		slot_summon.disabled = not actor().spell_slots.values().any(func(value): return int(value) > 0)
-	if "find_familiar" in actor().known_spells or chain_pact:
+	if not familiar_spell_id.is_empty() or chain_pact:
 		var spell_forms := OptionButton.new()
 		for form in DruidRules.wild_companion_forms():
 			spell_forms.add_item(str(form.get("name", form["id"])))
@@ -972,9 +973,9 @@ func refresh() -> void:
 			creature_types.add_item(type.capitalize())
 			creature_types.set_item_metadata(creature_types.item_count - 1, type)
 		familiar_summon_row.add_child(creature_types)
-		_add_button(familiar_summon_row, "Find Familiar (1 hour)", func():
+		_add_button(familiar_summon_row, "%s (1 hour)" % str(DataLoader.get_spell(familiar_spell_id if not familiar_spell_id.is_empty() else FamiliarRules.catalog_familiar_spell_id()).get("name", "Find Familiar")), func():
 			_result(LocalRoomFamiliars.cast_find_familiar(state, actor(), characters, _selected(spell_forms), _selected(creature_types))))
-		_add_button(familiar_summon_row, "Find Familiar ritual (70 min)", func():
+		_add_button(familiar_summon_row, "%s ritual (70 min)" % str(DataLoader.get_spell(familiar_spell_id if not familiar_spell_id.is_empty() else FamiliarRules.catalog_familiar_spell_id()).get("name", "Find Familiar")), func():
 			_result(LocalRoomFamiliars.cast_find_familiar(state, actor(), characters, _selected(spell_forms), _selected(creature_types), true)))
 	var familiar_state := FamiliarRules.state(actor())
 	_refresh_bodies()

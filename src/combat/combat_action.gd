@@ -3089,23 +3089,6 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 			result["post_hit_rider"] = rider_res
 			if bool(rider_res.get("success", false)):
 				_merge_post_hit_damage(result, target_entity, rider_res, str(rider_spec.get("name", "Post-Hit Rider")))
-	elif reaction_decisions.has("eldritch_smite") and reaction_decisions["eldritch_smite"] != null:
-		var es_decision = reaction_decisions["eldritch_smite"]
-		if es_decision is Callable:
-			es_decision = es_decision.call(attacker, target_entity, result)
-		var es_slot := -1
-		var want_es := false
-		if es_decision is bool and es_decision:
-			want_es = true
-		elif es_decision is Dictionary and not es_decision.is_empty():
-			want_es = true
-			es_slot = int(es_decision.get("slot_level", -1))
-		if want_es:
-			var es_res := WarlockRules.resolve_eldritch_smite(attacker, target_entity, es_slot, post_hit_ctx)
-			result["eldritch_smite"] = es_res
-			result["post_hit_rider"] = es_res
-			if bool(es_res.get("success", false)):
-				_merge_post_hit_damage(result, target_entity, es_res, str(es_res.get("name", "Eldritch Smite")))
 	_record_attack_history(reaction_decisions, attacker, target_entity)
 	var attack_event := {"type": "attack", "actor_id": SpellEffects.caster_id(attacker), "recipient_id": SpellEffects.caster_id(target_entity) if target_entity is Character else str(target_entity.get("id", "")) if target_entity is Dictionary else "", "action": "attack", "weapon_id": str(weapon_data.get("id", "")), "hit": bool(result.get("hit", false))}
 	SpellEffects.publish_event(attacker, attack_event)
