@@ -5718,7 +5718,6 @@
     "school": "conjuration",
     "casting_time": "action",
     "range": 0,
-    "range_feet": 0,
     "target": "self",
     "attack_type": "none",
     "classes": [
@@ -5734,11 +5733,14 @@
     "duration": "24 hours",
     "duration_seconds": 86400,
     "concentration": false,
-    "effects": [],
+    "effects": [
+      {
+        "type": "create_berries",
+        "count": 10
+      }
+    ],
     "rules_source": "dnd-2024-srd-5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "berry_count": 10,
-    "berry_healing": 1,
-    "berry_action_cost": "bonus_action"
+    "execution": "shared"
   }
 ]

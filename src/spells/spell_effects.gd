@@ -889,7 +889,7 @@ static func prune(target) -> void:
 			continue # The saved source marker owns a transferred area zone.
 		if bool(record.get("concentration", false)) and DataLoader.get_spell(str(record.get("spell_id", ""))).has("retarget"):
 			continue # A dropped `retarget` target keeps its record until the mark moves or ends.
-		if str(record.get("spell_id", "")) == "goodberry" and int(record.get("berries_remaining", 0)) > 0:
+		if int(record.get("berries_remaining", 0)) > 0:
 			continue # Remaining berries are tracked on their owning spell record.
 		if str(record.get("spell_id", "")) == "aid" and int(record.get("aid_hp_bonus", 0)) > 0:
 			continue

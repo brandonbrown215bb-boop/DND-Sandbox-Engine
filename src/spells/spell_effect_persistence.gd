@@ -147,8 +147,8 @@ static func saved_state_error(dto: Dictionary) -> String:
 		var valid_aid_record: bool = str(record.get("spell_id", "")) == "aid" and valid_aid_bonus
 		var valid_barkskin_floor: bool = (barkskin_floor is int or barkskin_floor is float) and is_finite(float(barkskin_floor)) and float(barkskin_floor) == floor(float(barkskin_floor)) and int(barkskin_floor) == 17 and str(record.get("spell_id", "")) == "barkskin"
 		var valid_barkskin_record: bool = str(record.get("spell_id", "")) == "barkskin" and valid_barkskin_floor and record["conditions"].is_empty()
-		var valid_goodberry_count: bool = (berry_count is int or berry_count is float) and is_finite(float(berry_count)) and float(berry_count) == floor(float(berry_count)) and int(berry_count) > 0 and int(berry_count) <= 10
-		var valid_goodberry_record: bool = str(record.get("spell_id", "")) == "goodberry" and valid_goodberry_count and record["conditions"].is_empty() and not bool(record.get("concentration", true))
+		var valid_goodberry_count: bool = (berry_count is int or berry_count is float) and is_finite(float(berry_count)) and float(berry_count) == floor(float(berry_count)) and int(berry_count) > 0 and int(berry_count) <= 20
+		var valid_goodberry_record: bool = record.has("berries_remaining") and valid_goodberry_count and record["conditions"].is_empty() and not bool(record.get("concentration", true))
 		var identify_target: Variant = record.get("identify_target", null)
 		var identify_kind := str(identify_target.get("kind", "")) if identify_target is Dictionary else ""
 		var valid_identify_target := identify_target is Dictionary and ((identify_kind == "item" and not str(identify_target.get("item_id", "")).is_empty()) or (identify_kind == "creature" and not str(identify_target.get("target_id", "")).is_empty()))

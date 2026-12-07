@@ -74,7 +74,6 @@ static func grant_goodberries(caster: Character, cast: Dictionary, count: int) -
 	if source.is_empty():
 		return false
 	var record: Dictionary = cast.duplicate(true)
-	record["spell_id"] = "goodberry"
 	record["conditions"] = []
 	record["berries_remaining"] = count
 	caster.spell_effects[source] = record
@@ -156,7 +155,7 @@ static func goodberry_count(caster: Character) -> int:
 		return 0
 	var count := 0
 	for record in caster.spell_effects.values():
-		if record is Dictionary and str(record.get("spell_id", "")) == "goodberry":
+		if record is Dictionary and record.has("berries_remaining"):
 			count += maxi(0, int(record.get("berries_remaining", 0)))
 	return count
 
@@ -178,7 +177,7 @@ static func consume_goodberry_from_party(casters: Array) -> bool:
 		for source_value in candidate.spell_effects.keys():
 			var source := str(source_value)
 			var record: Dictionary = candidate.spell_effects[source]
-			if str(record.get("spell_id", "")) != "goodberry" or int(record.get("berries_remaining", 0)) <= 0:
+			if not record.has("berries_remaining") or int(record.get("berries_remaining", 0)) <= 0:
 				continue
 			var expiry := int(record.get("remaining_seconds", 0))
 			if expiry < soonest_expiry:
