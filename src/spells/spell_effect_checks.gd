@@ -99,16 +99,20 @@ static func run(check: Callable) -> void:
 	var sunburst_source := str(sunburst_cast["source_id"])
 	check.call(SpellSupport.is_available(sunburst_spell) and SpellEffects.manages(sunburst_spell) and sunburst_result.get("success", false) and SpellEffects.has_grant(sunburst_target, sunburst_source, "blinded"), "Sunburst is castable and applies its failed-save Blinded condition through a source-owned record")
 	var sunburst_repeat := CombatAction.resolve_condition_spell_repeat_save(sunburst_target, sunburst_source)
-	check.call(sunburst_repeat.get("success", false) and not sunburst_repeat.get("saved", true) and int(SpellEffects.records(sunburst_target)[sunburst_source]["remaining_seconds"]) == 54, "Sunburst asks for a Constitution save at the blinded creature's turn end and retains its remaining minute")
+	check.call(sunburst_repeat.get("success", false) and not sunburst_repeat.get("saved", true) and SpellEffects.has_grant(sunburst_target, sunburst_source, "blinded"), "Sunburst asks for a Constitution save at the blinded creature's turn end and keeps it Blinded on a failure")
 	sunburst_target["saving_throw_bonuses"]["CON"] = 1000
 	sunburst_repeat = CombatAction.resolve_condition_spell_repeat_save(sunburst_target, sunburst_source)
 	check.call(sunburst_repeat.get("saved", false) and not SpellEffects.has_spell(sunburst_target, "sunburst") and not CombatAction.has_condition(sunburst_target, "blinded"), "A successful Sunburst repeat save removes only that spell's Blinded source")
 	var sunburst_expiring_target := {"id": "sunburst-expiring-target", "name": "Sunburst expiring target", "is_alive": true, "current_hp": 500, "max_hp": 500, "armor_class": 10, "creature_type": "humanoid", "conditions": {}, "condition_sources": {}, "spell_effects": {}, "saving_throw_bonuses": {"CON": -100}}
-	var expiring_sunburst_cast := SpellEffects.begin_cast(first, DataLoader.get_spell("sunburst"))
-	SpellEffects.grant(sunburst_expiring_target, expiring_sunburst_cast, "blinded")
+	var expiring_result := CombatAction.resolve_spell(first, sunburst_expiring_target, DataLoader.get_spell("sunburst"), false, {}, [], 8, 5)
+	var expiring_source := str(expiring_result.get("effect_cast", {}).get("source_id", ""))
+	var blinded_after_nine := false
 	for turn_end in range(10):
-		CombatAction.resolve_condition_spell_repeat_save(sunburst_expiring_target, str(expiring_sunburst_cast["source_id"]))
-	check.call(not SpellEffects.has_spell(sunburst_expiring_target, "sunburst") and not CombatAction.has_condition(sunburst_expiring_target, "blinded"), "A failed Sunburst repeat save expires after ten affected creature turns")
+		CombatAction.resolve_condition_spell_repeat_save(sunburst_expiring_target, expiring_source)
+		SpellEffects.tick_boundary([sunburst_expiring_target], "sunburst-expiring-target", "end")
+		CombatAction.tick_condition_sources(sunburst_expiring_target)
+		if turn_end == 8: blinded_after_nine = CombatAction.has_condition(sunburst_expiring_target, "blinded")
+	check.call(blinded_after_nine and not SpellEffects.has_spell(sunburst_expiring_target, "sunburst") and not CombatAction.has_condition(sunburst_expiring_target, "blinded"), "A failed Sunburst repeat save expires after ten affected creature turns")
 	var one := _hold(first, monster)
 	var two := _hold(second, monster, "hold_person")
 	var source_one := str(one["effect_cast"]["source_id"])

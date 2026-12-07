@@ -79,7 +79,7 @@ static func begin_cast(caster: Character, spell: Dictionary, cast_facts: Diction
 	var duration := parse_duration_seconds(spell)
 	if spell_id == "identify":
 		duration = int(spell.get("cast_time_seconds", 60))
-	var expiry_phase := "target_end" if spell_id == "sunburst" else "start"
+	var expiry_phase := "start"
 	var record := {"source_id": "spell:%s:%d" % [owner, caster.spell_cast_serial], "caster_id": owner, "spell_id": spell_id, "remaining_seconds": duration, "expiry_phase": expiry_phase, "save_dc": SpellPermissionRules.save_dc(caster, spell), "concentration": bool(spell.get("concentration", false)), "end_on_target_damage": bool(spell.get("end_on_target_damage", spell.get("end_on_party_damage", false))), "end_on_any_damage": bool(spell.get("end_on_any_damage", false)), "conditions": []}
 	if SharedSpell.uses(spell) and spell.has("repeat_save"):
 		var schedule := str(spell.get("repeat_save_schedule", "target_turn_end"))

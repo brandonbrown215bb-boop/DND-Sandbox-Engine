@@ -3664,7 +3664,7 @@ static func validate_spell_target(caster: Character, target_entity, spell_data: 
 	if not target_is_caster and attacks_or_damages and is_charmed_by(caster, target_entity):
 		return {"success": false, "charmed_blocked": true, "message": "%s cannot attack or damage their charmer." % caster.character_name}
 	var damage_prevention_bypass := SharedSpell.allows_damage_prevention_bypass(spell_data)
-	if ((has_condition(target_entity, "resilient_sphere") and not target_is_caster and spell_id != "disintegrate") or (has_condition(caster, "resilient_sphere") and not target_is_caster)) and not damage_prevention_bypass:
+	if ((has_condition(target_entity, "resilient_sphere") and not target_is_caster and not bool(spell_data.get("bypasses_resilient_sphere", false))) or (has_condition(caster, "resilient_sphere") and not target_is_caster)) and not damage_prevention_bypass:
 		return {"success": false, "message": "Resilient Sphere blocks the spell's effect across its barrier."}
 	var required_weapon_kinds: Array = spell_data.get("required_weapon_kinds", [])
 	if not required_weapon_kinds.is_empty() and FighterRules.weapon_kind(DataLoader.get_item(caster.inventory.get_weapon())) not in required_weapon_kinds:

@@ -2,13 +2,6 @@
 class_name SpellControlResolver
 extends RefCounted
 
-static func disintegrate(cast: SpellResolutionContext) -> Dictionary:
-	if str(cast.spell.get("id", "")) == "disintegrate" and CombatAction.has_condition(cast.target, "resilient_sphere"):
-		return {"success": true, "hit": true, "damage": 0, "sphere_destroyed": true, "slot_level": cast.slot_level, "message": "Disintegrate destroys the Resilient Sphere without harming the creature inside."}
-
-	return {}
-
-
 static func power_word_stun(cast: SpellResolutionContext) -> Dictionary:
 	var current_hp := int(cast.target.current_hp) if cast.target is Character else int(cast.target.get("current_hp", 0))
 	var target_name: String = cast.target.character_name if cast.target is Character else str(cast.target.get("name", "Target"))

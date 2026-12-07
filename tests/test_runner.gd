@@ -813,8 +813,8 @@ func _test_data_loader() -> void:
 	print("THUNDERWAVE_CUBE_PUSH_CHECKS_COMPLETE")
 
 	var sunburst_spell: Dictionary = DataLoader.get_spell("sunburst")
-	_assert(sunburst_spell.get("rules_status", "") == "2024-gameplay-partial" and sunburst_spell.get("area_selection", {}).get("radius", 0) == 12 and sunburst_spell.get("condition_on_failed_save", "") == "blinded", "Sunburst records its 60-foot Sphere and failed-save Blinded effect")
-	_assert(SpellSupport.is_available(sunburst_spell) and sunburst_spell.get("duration_seconds", 0) == 60 and sunburst_spell.get("repeat_save_ability", "") == "CON", "Sunburst exposes its playable area, failed-save Blinded effect, one-minute duration, and Constitution repeat save")
+	_assert(sunburst_spell.get("rules_status", "") == "2024-gameplay-partial" and sunburst_spell.get("effects", [{}])[0].get("radius", 0) == 12 and sunburst_spell.get("effects", [{}, {}])[1].get("condition", "") == "blinded", "Sunburst records its 60-foot Sphere and failed-save Blinded effect")
+	_assert(SpellSupport.is_available(sunburst_spell) and sunburst_spell.get("duration_seconds", 0) == 60 and sunburst_spell.get("repeat_save", "") == "CON", "Sunburst exposes its playable area, failed-save Blinded effect, one-minute duration, and Constitution repeat save")
 
 	var meteor_spell: Dictionary = DataLoader.get_spell("meteor_swarm")
 	_assert(meteor_spell.get("rules_status", "") == "2024-gameplay-partial" and meteor_spell.get("area_point_count", 0) == 4 and meteor_spell.get("area_radius", 0) == 8 and meteor_spell.get("damage_components", []).size() == 2 and meteor_spell.get("damage_components", [])[1].get("damage_type", "") == "bludgeoning", "Meteor Swarm records four 40-foot spheres and split Fire/Bludgeoning damage")

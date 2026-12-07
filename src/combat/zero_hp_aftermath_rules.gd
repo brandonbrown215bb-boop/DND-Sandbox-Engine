@@ -139,6 +139,7 @@ static func _apply(target, policy: Dictionary, cause_source: Dictionary, decisio
 		var gear: Array = []
 		for record in target.inventory.owned_instances(): gear.append(record.duplicate(true))
 		CorpseRules.mark_dead(target, str(policy.cause), str(policy.remains))
+		if str(policy.remains) == "dust": target.disintegrated = true
 		# Same-occurrence massive-damage death is replaced by the declared cause.
 		target.corpse_state["cause"] = str(policy.cause)
 		target.corpse_state["remains"] = str(policy.remains)
@@ -154,6 +155,7 @@ static func _apply(target, policy: Dictionary, cause_source: Dictionary, decisio
 		target["current_hp"] = 0
 		target["temp_hp"] = 0 # Batch 073 review: a dead record keeps no temporary HP (matches 071 zero-limit death).
 		target["is_alive"] = false
+		if str(policy.remains) == "dust": target["disintegrated"] = true
 		var consequence: Variant = target.get("_condition_consequence_handler")
 		if consequence is Callable and consequence.is_valid(): consequence.call(target, "incapacitated")
 		target["zero_hp_aftermath"] = {"outcome": str(policy.outcome), "remains": str(policy.remains), "cause": str(policy.cause), "cause_source": cause_source.duplicate(true)}

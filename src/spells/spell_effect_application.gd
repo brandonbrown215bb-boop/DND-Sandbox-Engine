@@ -4,6 +4,10 @@ extends RefCounted
 
 static func apply(cast: SpellCastContext, p_target: Character = null, m_target: Dictionary = {}, spell_data: Dictionary = {}, origin: Vector2i = Vector2i.ZERO, target_coord: Vector2i = Vector2i.ZERO, resolution: Dictionary = {}) -> void:
 	if bool(resolution.get("recipient_negated", false)): return
+	if bool(resolution.get("sphere_destroyed", false)):
+		# A destroys_resilient_sphere spell only breaks the sphere (resolver result).
+		cast.end_resilient_sphere.call(p_target if p_target != null else m_target)
+		return
 	if SharedSpell.uses(spell_data):
 		SharedSpell.apply(cast.caster, p_target if p_target != null else m_target, spell_data, resolution, cast)
 		_schedule_delayed_damage(cast, p_target, m_target, spell_data, resolution)
@@ -68,8 +72,6 @@ static func _apply_spell_specific(cast: SpellCastContext, p_target: Character = 
 			cast.end_concentration.call(cast.caster)
 		else:
 			cast.hud.add_log("[color=cyan]%s is enclosed by Resilient Sphere and protected by its barrier.[/color]" % (p_target.character_name if p_target != null else m_target.get("name", "The target")))
-	if str(spell_data.get("id", "")) == "disintegrate" and bool(resolution.get("sphere_destroyed", false)):
-		cast.end_resilient_sphere.call(p_target if p_target != null else m_target)
 	if str(spell_data.get("room_effect", {}).get("type", "")) == "end_curses" and resolution.get("success", false):
 		if p_target != null and p_target.has_condition("cursed"):
 			p_target.remove_condition("cursed")

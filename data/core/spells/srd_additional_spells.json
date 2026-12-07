@@ -66,17 +66,22 @@
       "starting_level": 6,
       "damage_per_level": "3d6"
     },
-    "effects": [
-      {
-        "type": "disintegrate_on_zero"
-      }
-    ],
     "classes": [
       "sorcerer",
       "wizard"
     ],
     "bypasses_resilient_sphere": true,
-    "destroys_resilient_sphere": true
+    "destroys_resilient_sphere": true,
+    "execution": "shared",
+    "zero_hp_aftermath": {
+      "id": "disintegrate_dust",
+      "trigger": "reduced_to_zero",
+      "outcome": "death",
+      "remains": "dust",
+      "gear": "destroyed_except_magic",
+      "cause": "disintegrate",
+      "precedes_zero_hp_replacement": true
+    }
   },
   {
     "id": "ice_knife",
@@ -3844,10 +3849,6 @@
       "M"
     ],
     "target": "area",
-    "area_selection": {
-      "shape": "sphere",
-      "radius": 12
-    },
     "attack_type": "none",
     "classes": [
       "cleric",
@@ -3860,9 +3861,26 @@
     "damage_type": "radiant",
     "save": "CON",
     "half_on_save": true,
-    "condition_on_failed_save": "blinded",
     "duration_seconds": 60,
-    "repeat_save_ability": "CON"
+    "execution": "shared",
+    "repeat_save": "CON",
+    "dispels_darkness_in_area": true,
+    "effects": [
+      {
+        "type": "area_selection",
+        "shape": "sphere",
+        "radius": 12
+      },
+      {
+        "type": "grant_condition",
+        "condition": "blinded",
+        "on_failed_save": true,
+        "expiry": {
+          "boundary": "target_turn_end",
+          "turns": 10
+        }
+      }
+    ]
   },
   {
     "id": "symbol",

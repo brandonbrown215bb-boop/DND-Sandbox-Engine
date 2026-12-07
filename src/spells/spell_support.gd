@@ -7,7 +7,7 @@ const AVAILABLE_SLICES := [
 	"animate_objects",
 	"alter_self", "animal_messenger", "antilife_shell", "aura_of_life", 
 	"black_tentacles", "cloudkill", "command", "counterspell",
-	"conjure_animals", "conjure_celestial", "disintegrate",
+	"conjure_animals", "conjure_celestial", 
 	"find_steed", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
 	
 	
@@ -17,7 +17,7 @@ const AVAILABLE_SLICES := [
 	
 	"regenerate", "resilient_sphere",
 	"shield", 
-	"spirit_guardians", "sunburst",
+	"spirit_guardians", 
 ]
 
 static func _combat_block_reason(spell: Dictionary) -> String:

@@ -15,7 +15,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"blight", "mass_cure_wounds", "protection_from_energy", "protection_from_evil_and_good",
 	"beacon_of_hope", "enhance_ability",
 	"misty_step", "aid", "power_word_stun",
-	"goodberry"]
+	"goodberry",
+	"disintegrate", "sunburst"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect"}
 

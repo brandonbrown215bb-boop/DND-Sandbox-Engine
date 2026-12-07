@@ -4,14 +4,14 @@ extends RefCounted
 
 static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 	var prior_zones: Array = cast.areas.active_spell_zones.keys()
-	if str(cast.spell.get("id", "")) == "sunburst":
+	if bool(cast.spell.get("dispels_darkness_in_area", false)):
 		# The burst still resolves if its sphere contains no creatures; it can
 		# independently dispel overlapping magical Darkness.
 		cast.successful = not cast.interrupted
 		if cast.successful:
 			var dispelled := SpellZoneTerrain.dispel_darkness_in_area(cast.areas, cast.targets)
 			if dispelled > 0:
-				cast.hud.add_log("Sunburst dispels %d magical Darkness area%s." % [dispelled, "" if dispelled == 1 else "s"])
+				cast.hud.add_log("%s dispels %d magical Darkness area%s." % [str(cast.spell.get("name", "The spell")), dispelled, "" if dispelled == 1 else "s"])
 	if str(cast.spell.get("id", "")) in ["grease", "spike_growth", "moonbeam", "plant_growth", "black_tentacles", "sleet_storm", "wall_of_fire", "cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "conjure_animals", "conjure_celestial", "conjure_woodland_beings", "spirit_guardians", "aura_of_life", "antilife_shell", "beacon_of_hope"] and cast.targets.is_empty():
 		# A zone remains a valid cast even when no creature starts in it.
 		cast.successful = true
