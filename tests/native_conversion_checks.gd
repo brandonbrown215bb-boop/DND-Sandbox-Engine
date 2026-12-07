@@ -26,7 +26,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"meteor_swarm", "flame_strike", "ice_storm",
 	"wall_of_fire",
 	"aura_of_life",
-	"antilife_shell"]
+	"antilife_shell",
+	"plant_growth"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -60,6 +61,7 @@ static func run(check: Callable) -> void:
 	await _wall_copy(check)
 	await _life_copy(check)
 	await _shell_copy(check)
+	await _overgrowth_copy(check)
 
 
 ## A renamed Wall of Fire burns the side away from its caster, spares the
@@ -181,6 +183,36 @@ static func _guardians_copy(check: Callable) -> void:
 	players[0]["hex_position"] = Vector2i(0, 0)
 	await SharedZones.follow_caster(zones, caster, Vector2i(-3, 0), Vector2i(0, 0))
 	check.call(zone.center == Vector2i(0, 0) and int(far.current_hp) < 60, P + "renamed Spirit Guardians follows its caster onto a creature")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Plant Growth makes every foot cost 4 and outlasts its casting.
+static func _overgrowth_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("plant_growth").duplicate(true)
+	spell["id"] = "renamed_overgrowth"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Grow Caster", "human", "druid", AbilityScores.new())
+	caster.character_id = "grow_caster"
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-3, 0)}]
+	var monsters: Array[Dictionary] = []
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = spell.duplicate(true)
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = Vector2i(0, 0)
+	cast.slot_level_used = 3
+	var source: String = await SharedZones.create(cast)
+	var zone: Dictionary = zones.active_spell_zones.get(source, {})
+	check.call(not zone.is_empty() and int(zone.get("rounds_remaining", 0)) == -1 and is_equal_approx(grid._movement_cost_override_for(Vector2i(1, 0)), 4.0), P + "renamed Plant Growth costs 4 feet per foot and lasts after the cast")
+	zones._remove_spell_zone(source)
+	check.call(is_zero_approx(grid._movement_cost_override_for(Vector2i(1, 0))), P + "renamed Plant Growth overgrowth clears with its zone")
 	SharedZonesUnificationChecks.teardown(zones, grid)
 	DataLoader.spells.erase(spell.id)
 

@@ -5011,7 +5011,12 @@
       "ranger"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "zone": {
+      "movement_cost_multiplier": 4,
+      "outlasts_spell": true
+    }
   },
   {
     "id": "barkskin",

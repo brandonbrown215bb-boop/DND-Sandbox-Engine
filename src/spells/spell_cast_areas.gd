@@ -12,7 +12,7 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 			var dispelled := SpellZoneTerrain.dispel_darkness_in_area(cast.areas, cast.targets)
 			if dispelled > 0:
 				cast.hud.add_log("%s dispels %d magical Darkness area%s." % [str(cast.spell.get("name", "The spell")), dispelled, "" if dispelled == 1 else "s"])
-	if str(cast.spell.get("id", "")) in ["grease", "spike_growth", "moonbeam", "plant_growth", "sleet_storm", "cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "conjure_animals", "conjure_celestial", "conjure_woodland_beings", "beacon_of_hope"] and cast.targets.is_empty():
+	if str(cast.spell.get("id", "")) in ["grease", "spike_growth", "moonbeam", "sleet_storm", "cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "conjure_animals", "conjure_celestial", "conjure_woodland_beings", "beacon_of_hope"] and cast.targets.is_empty():
 		# A zone remains a valid cast even when no creature starts in it.
 		cast.successful = true
 	if str(cast.spell.get("id", "")) == "entangle":
@@ -77,8 +77,6 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 				var initial_target = cast.areas._conjure_fey_target_by_id(initial_target_id)
 				if initial_target != null:
 					await SpellZoneConjurations._resolve_conjure_fey_attack(cast.areas, fey_zone, initial_target)
-	if str(cast.spell.get("id", "")) == "plant_growth" and cast.successful:
-		SpellZoneTerrain._create_plant_growth_zone(cast.areas, cast.caster, cast.target_coord)
 	# Shared step definitions own their burst; only the legacy splash shape uses this resolver.
 	if str(cast.spell.get("id", "")) == "ice_knife" and cast.successful and not SharedSpell.uses(cast.spell):
 		SpellCastResults._resolve_ice_knife_splash(cast, cast.target_coord, cast.spell, cast.slot_level_used, cast.counterspell_decisions)

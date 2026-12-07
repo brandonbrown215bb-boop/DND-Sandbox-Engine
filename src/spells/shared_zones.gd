@@ -11,7 +11,7 @@ const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
-	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels",
+	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift", "halves_speed", "side_hazard", "allies_only", "repels", "movement_cost_multiplier", "outlasts_spell",
 ]
 const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift", "side", "heal", "at_zero_hp"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
@@ -133,11 +133,11 @@ static func zone_error(spell: Dictionary) -> String:
 		var has_area_shape := _has_area_selection(spell) or (not SharedSpell.uses(spell) and (spell.has("area_radius") or spell.has("area_shape")))
 		if target_kind not in ["area", "cone"] or not has_area_shape:
 			return "A zone needs an area spell with area_selection."
-	if not bool(spell.get("concentration", false)) and not spell.has("duration_seconds"): return "A zone needs Concentration or duration_seconds."
+	if not bool(spell.get("concentration", false)) and not spell.has("duration_seconds") and not bool(z.get("outlasts_spell", false)): return "A zone needs Concentration or duration_seconds."
 	if z.has("light"):
 		var light: Variant = z.light
 		if not light is Dictionary or light.keys().any(func(k): return str(k) not in ["bright_feet", "dim_feet"]) or not SharedSpell._integer(light.get("bright_feet"), 0, 1000) or not SharedSpell._integer(light.get("dim_feet"), 1, 1000) or int(light.dim_feet) < int(light.bright_feet): return "zone light needs bright_feet and a dim_feet (total radius) at least as large."
-	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness", "persist_in_room", "save_marker", "aura_follow_caster", "exempt_allies", "airborne_exempt", "halves_speed", "allies_only"]:
+	for flag in ["difficult_terrain", "blocks_verbal", "gas", "disperses_gas", "dispels_darkness", "persist_in_room", "save_marker", "aura_follow_caster", "exempt_allies", "airborne_exempt", "halves_speed", "allies_only", "outlasts_spell"]:
 		if z.has(flag) and not z[flag] is bool: return "zone %s must be a boolean." % flag
 	if z.has("obscured") and str(z.obscured) != "heavy": return "zone obscured supports only heavy."
 	if z.has("obscurement_kind") and str(z.obscurement_kind) not in OBSCUREMENT_KINDS:
@@ -191,6 +191,7 @@ static func zone_error(spell: Dictionary) -> String:
 		if not side is Dictionary or side.keys().any(func(k): return str(k) not in ["distance", "faces"]) or not SharedSpell._integer(side.get("distance"), 1, 6) or str(side.get("faces", "")) not in ["away_from_caster", "toward_caster"]: return "zone side_hazard needs a distance of 1..6 and faces away_from_caster or toward_caster."
 	for trigger in z.get("triggers", []):
 		if trigger.has("side") and (not trigger.side is bool or not z.has("side_hazard") or trigger.has("near")): return "zone trigger side needs a side_hazard (and no near)."
+	if z.has("movement_cost_multiplier") and not SharedSpell._integer(z.movement_cost_multiplier, 2, 8): return "zone movement_cost_multiplier must be 2..8 (each foot costs that many)."
 	if z.has("repels"):
 		# Holds affected creatures back: they can't cross its edge (nor melee across it).
 		var rp: Variant = z.repels
@@ -323,7 +324,7 @@ static func create(cast: SpellCastContext) -> String:
 	var seconds := SpellEffects.parse_duration_seconds(cast.spell)
 	if bool(cast.spell.get("_metamagic_extended", false)) and seconds > 0:
 		seconds = mini(seconds * 2, 86400)
-	var rounds := -1 if seconds < 0 else maxi(1, int(ceil(seconds / 6.0)))
+	var rounds := -1 if seconds < 0 or bool(z.get("outlasts_spell", false)) else maxi(1, int(ceil(seconds / 6.0)))
 	if bool(cast.spell.get("concentration", false)):
 		rounds = SpellEncounterLifecycle.captured_rounds(cast.caster, spell_id, rounds)
 	var transfer: Dictionary = z.get("room_zone_transfer", {}) if z.get("room_zone_transfer") is Dictionary else {}
@@ -421,6 +422,9 @@ static func _apply_area_flags(zones: CombatSpellZones, zone: Dictionary) -> void
 	zones.hex_grid.remove_difficult_terrain(source_id)
 	if bool(z.get("difficult_terrain", false)) and not bool(z.get("exempt_allies", false)):
 		zones.hex_grid.add_difficult_terrain(source_id, cells)
+	zones.hex_grid.remove_movement_cost_override(source_id)
+	if z.has("movement_cost_multiplier"):
+		zones.hex_grid.add_movement_cost_override(source_id, cells, float(z.movement_cost_multiplier))
 	var obs_kind := str(zone.get("obscurement_kind", obscurement_kind(spell)))
 	if not obs_kind.is_empty():
 		zone["obscurement_kind"] = obs_kind

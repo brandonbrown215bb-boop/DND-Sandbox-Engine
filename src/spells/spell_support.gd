@@ -12,7 +12,7 @@ const AVAILABLE_SLICES := [
 	
 	
 	
-	"plant_growth",
+	
 	
 	
 	"resilient_sphere",
