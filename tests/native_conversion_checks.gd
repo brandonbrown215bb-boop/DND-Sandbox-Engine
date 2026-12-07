@@ -17,9 +17,10 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"misty_step", "aid", "power_word_stun",
 	"goodberry",
 	"disintegrate", "sunburst",
-	"regenerate", "alter_self"]
+	"regenerate", "alter_self",
+	"command"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
-const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect"}
+const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
 
 static func run(check: Callable) -> void:
@@ -43,6 +44,20 @@ static func run(check: Callable) -> void:
 	check.call(SharedZones._spell_radius_hexes(fog, 3) == SharedZones._spell_radius_hexes(fog, 1) + 8, P + "renamed Fog Cloud grows 20 feet per slot level")
 	_movement_copies(check)
 	_protection_copies(check)
+	_command_copy(check)
+
+
+## A renamed Command still gives its one-word order on a failed save.
+static func _command_copy(check: Callable) -> void:
+	var order := DataLoader.get_spell("command").duplicate(true)
+	order["id"] = "renamed_bark_order"
+	order["_command_choice"] = "grovel"
+	var c := Character.new()
+	c.initialize("Orderer", "human", "cleric", AbilityScores.new(), "gold", {})
+	c.character_id = "renamed_orderer"
+	var foe := {"id": "renamed_order_foe", "name": "Foe", "is_alive": true, "current_hp": 10, "max_hp": 10, "creature_type": "humanoid", "conditions": {}, "condition_sources": {}, "spell_effects": {}, "saving_throw_bonuses": {"WIS": -100}}
+	var result := CombatAction.resolve_spell(c, foe, order, false, {}, [], 1, 2)
+	check.call(result.get("success", false) and str(foe.get("combat_command", {}).get("action", "")) == "grovel", P + "renamed Command orders a creature that fails its save")
 
 
 ## Renamed Protection spells protect while granted and stop when the source ends.

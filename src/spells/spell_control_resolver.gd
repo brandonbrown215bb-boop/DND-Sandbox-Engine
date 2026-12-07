@@ -13,18 +13,3 @@ static func power_word_stun(cast: SpellResolutionContext) -> Dictionary:
 		return {"success": true, "hit": true, "damage": 0, "slot_level": cast.slot_level, "condition": "stunned", "effect_cast": source_cast, "message": "%s is Stunned by Power Word Stun and repeats a Constitution save at the end of each of its turns." % target_name}
 	SpellEffects.grant(cast.target, source_cast, "power_word_stun_speed_zero", "start", 6)
 	return {"success": true, "hit": true, "damage": 0, "slot_level": cast.slot_level, "speed_zero": true, "effect_cast": source_cast, "message": "%s has Speed 0 until the start of %s's next turn." % [target_name, cast.caster.character_name]}
-
-
-static func animal_messenger(cast: SpellResolutionContext) -> Dictionary:
-	if str(cast.spell.get("id", "")) == "animal_messenger" and cast.target is Dictionary and not is_zero_approx(float(cast.target.get("challenge_rating", 0.0))):
-		return {
-			"success": true,
-			"saved": true,
-			"automatic_save": true,
-			"slot_level": cast.slot_level,
-			"message": "%s automatically succeeds on its Charisma save and does not carry the message." % str(cast.target.get("name", "The Beast")),
-		}
-
-	return {}
-
-

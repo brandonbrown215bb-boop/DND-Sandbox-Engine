@@ -5,8 +5,8 @@ extends RefCounted
 const AVAILABLE_SLICES := [
 	"animate_dead",
 	"animate_objects",
-	"animal_messenger", "antilife_shell", "aura_of_life", 
-	"black_tentacles", "cloudkill", "command", "counterspell",
+	"antilife_shell", "aura_of_life", 
+	"black_tentacles", "cloudkill", "counterspell",
 	"conjure_animals", "conjure_celestial", 
 	"find_steed", "conjure_elemental", "conjure_fey", "conjure_minor_elementals", "conjure_woodland_beings",
 	
@@ -51,6 +51,9 @@ static func availability(spell: Dictionary) -> Dictionary:
 		# Familiar spells are cast through the local-room familiar hook.
 		var familiar_combat_block := _combat_block_reason(spell)
 		return {"available": familiar_combat_block.is_empty(), "reason": familiar_combat_block}
+	if AnimalMessengerRules.is_messenger(spell) and not spell.has("execution"):
+		var messenger_block := _combat_block_reason(spell)
+		return {"available": messenger_block.is_empty(), "reason": messenger_block}
 	if spell.has("marker") and not spell.has("execution"):
 		var marker_error := SpellCastMarkers.marker_error(spell)
 		if marker_error.is_empty(): marker_error = _combat_block_reason(spell)

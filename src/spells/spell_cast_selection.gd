@@ -51,8 +51,6 @@ static func _choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 	if spell_lvl > 0 and cast.caster != null:
 		var slot_key := str(CombatAction.get_spell_slot_level(cast.caster, spell_info))
 		var has_required_slot := SpellSlotRules.available(cast.caster, spell_lvl, selected_pool)
-		if str(spell_info.get("id", "")) == "animal_messenger":
-			has_required_slot = SpellSlotRules.available(cast.caster, spell_lvl, selected_pool)
 		var selected_payment := str(spell_info.get("_spell_payment_kind", ""))
 		var selected_payment_source := str(spell_info.get("_spell_payment_source_id", ""))
 		var selected_free := selected_payment == "free_cast" and not cast.caster.free_spell_cast_feature(str(spell_info.get("id", "")), selected_payment_source).is_empty()
@@ -118,7 +116,7 @@ static func _choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 			cast.spell["scaling"] = {"5": "2d8", "11": "3d8", "17": "4d8"}
 		else:
 			cast.spell["_produce_flame_create"] = true
-	if bool(cast.spell.get("_force_spell_slot", false)) or str(cast.spell.get("id", "")) in ["command", "animal_messenger"]:
+	if bool(cast.spell.get("_force_spell_slot", false)) or int(cast.spell.get("upcast", {}).get("additional_duration_seconds_per_level", 0)) > 0:
 		var requested_slot_level := await cast.hud.request_spell_slot(cast.caster, spell_lvl, selected_pool, "Cast %s with which slot?" % str(cast.spell.get("name", "this spell")))
 		if requested_slot_level <= 0:
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)

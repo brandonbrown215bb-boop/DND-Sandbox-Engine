@@ -981,7 +981,8 @@
     "accepts_extra_targets": true,
     "choice_schema": {
       "kind": "command"
-    }
+    },
+    "execution": "shared"
   },
   {
     "id": "compelled_duel",

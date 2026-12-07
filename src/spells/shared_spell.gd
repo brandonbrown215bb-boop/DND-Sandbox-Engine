@@ -18,7 +18,7 @@ static func condition_expiry_error(expiry) -> String:
 	if not _integer(expiry["turns"], 1, 10): return "Condition expiry turns must be an integer from 1 to 10."
 	return ""
 
-const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "reaction_move", "end_spells", "ordinary_action", "stabilize", "corpse_action", "grant_ward", "full_heal", "teleport", "create_berries"]
+const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "reaction_move", "end_spells", "ordinary_action", "stabilize", "corpse_action", "grant_ward", "full_heal", "teleport", "create_berries", "command"]
 const STEP_FIELDS := ["id", "type", "gate", "gate_step", "target", "shape", "radius", "size", "attack_type", "damage", "damage_type", "damage_components", "component_id", "scaling", "upcast", "save", "half_on_save", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "effects", "incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"]
 const STEP_TYPES := ["attack", "save", "damage", "effect"]
 const STEP_GATES := ["always", "hit", "miss", "failed_save", "successful_save"]
@@ -255,6 +255,8 @@ static func _validate_single_effect(effect: Variant) -> String:
 		allowed.append("ward")
 		if str(effect.get("ward", "")) not in ["death_ward", "sanctuary", "heroism", "magic_weapon"]:
 			return "grant_ward must be death_ward, sanctuary, heroism or magic_weapon."
+	elif kind == "command":
+		pass # The caster's one-word order comes from the cast (spell._command_choice).
 	elif kind == "create_berries":
 		# Goodberry: the caster carries edible berries on this cast's record.
 		allowed.append("count")
@@ -1549,6 +1551,11 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 				elif corpse_kind == "preserve":
 					CorpseRules.preserve(target, int(GameManager.campaign_elapsed_seconds))
 					messages.append("%s’s remains are preserved for 10 days." % target_name)
+			"command":
+				var order := {"action": str(spell.get("_command_choice", "halt")), "caster_id": str(caster.character_id), "spell_id": str(spell.get("id", ""))}
+				if target is Character: target.combat_command = order
+				elif target is Dictionary: target["combat_command"] = order
+				messages.append("%s must %s on its next turn." % [target_name, str(order["action"]).capitalize()])
 			"create_berries":
 				if SpellEffects.grant_goodberries(caster, result.get("effect_cast", {}), int(effect["count"])):
 					messages.append("%d berries appear in %s's hand. Eating one is a Bonus Action and restores 1 Hit Point." % [int(effect["count"]), caster.character_name])

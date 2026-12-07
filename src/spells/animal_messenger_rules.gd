@@ -118,3 +118,9 @@ static func _coordinate_array_is_valid(value: Variant) -> bool:
 
 static func _normalize_message(value: String) -> String:
 	return " ".join(value.replace("\r", " ").replace("\n", " ").replace("\t", " ").split(" ", false))
+
+
+## A spell that sends a Tiny Beast with a message (it declares the message
+## and travel fields); the cast flow keys on this, never on a spell ID.
+static func is_messenger(spell: Dictionary) -> bool:
+	return spell.has("max_message_words") and spell.has("travel_miles_per_24_hours")

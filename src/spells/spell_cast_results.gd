@@ -508,7 +508,7 @@ static func _resolve_monster_target(cast: SpellCastContext, m_target: Dictionary
 	cast.successful = true
 	if str(cast.spell.get("id", "")) == "conjure_celestial":
 		cast.initial_targets[cast.areas._spell_zone_target_id(m_target)] = cast.areas._current_spell_trigger_turn()
-	if str(cast.spell.get("id", "")) == "animal_messenger" and not bool(res.get("saved", true)):
+	if AnimalMessengerRules.is_messenger(cast.spell) and not bool(res.get("saved", true)):
 		var messenger_order: Dictionary = cast.spell.get("_animal_messenger_order", {})
 		var messenger_result := GameManager.register_animal_messenger(
 			cast.caster,
