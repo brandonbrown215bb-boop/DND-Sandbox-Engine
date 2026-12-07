@@ -4758,10 +4758,6 @@
     "target": "area",
     "area_radius": 1,
     "attack_type": "none",
-    "damage": "2d10",
-    "damage_type": "radiant",
-    "save": "CON",
-    "half_on_save": true,
     "duration": "Concentration, up to 1 minute",
     "duration_seconds": 60,
     "concentration": true,
@@ -4771,10 +4767,6 @@
       "M"
     ],
     "material": "a moonseed leaf",
-    "upcast": {
-      "starting_level": 2,
-      "damage_per_level": "1d10"
-    },
     "effects": [
       {
         "type": "area_selection",
@@ -4786,7 +4778,58 @@
       "druid"
     ],
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial"
+    "rules_status": "2024-gameplay-partial",
+    "execution": "shared",
+    "zone": {
+      "light": {
+        "bright_feet": 0,
+        "dim_feet": 5
+      },
+      "persist_in_room": true,
+      "save_marker": true,
+      "triggers": [
+        {
+          "on": [
+            "appear",
+            "enter",
+            "end_turn"
+          ],
+          "save": "CON",
+          "damage": "2d10",
+          "damage_type": "radiant",
+          "half_on_save": true,
+          "upcast": {
+            "starting_level": 2,
+            "damage_per_level": "1d10"
+          },
+          "locks_shape_shift": true
+        }
+      ],
+      "room_hazard": {
+        "on": [
+          "enter",
+          "end_turn"
+        ],
+        "save": "CON",
+        "damage": "2d10",
+        "damage_type": "radiant",
+        "half_on_save": true,
+        "upcast": {
+          "starting_level": 2,
+          "damage_per_level": "1d10"
+        },
+        "trigger_limit": 100
+      },
+      "move": {
+        "action_cost": "magic_action",
+        "distance": 12
+      },
+      "room_zone_transfer": {
+        "trigger_limit": 100,
+        "height_feet": 40,
+        "dim_light": true
+      }
+    }
   },
   {
     "id": "plant_growth",

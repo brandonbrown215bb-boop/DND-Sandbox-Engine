@@ -27,7 +27,7 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 	var bespoke_legacy_creator := not SharedSpell.uses(cast.spell) and spell_id in ["entangle", "black_tentacles", "wall_of_fire", "moonbeam", "darkness", "sleet_storm"]
 	var handled_by_shared_zone := false
 	if SharedZones.has_zone(cast.spell) and cast.successful and not bespoke_legacy_creator:
-		handled_by_shared_zone = not SharedZones.create(cast).is_empty()
+		handled_by_shared_zone = not (await SharedZones.create(cast)).is_empty()
 	if not handled_by_shared_zone and spell_id == "grease" and cast.successful:
 		SpellZoneTerrain._create_grease_zone(cast.areas, cast.caster, cast.target_coord)
 	if not handled_by_shared_zone and spell_id == "spike_growth" and cast.successful:
@@ -92,8 +92,6 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 				var initial_target = cast.areas._conjure_fey_target_by_id(initial_target_id)
 				if initial_target != null:
 					await SpellZoneConjurations._resolve_conjure_fey_attack(cast.areas, fey_zone, initial_target)
-	if str(cast.spell.get("id", "")) == "moonbeam" and cast.successful:
-		SpellZoneTerrain._create_moonbeam_zone(cast.areas, cast.caster, cast.target_coord, cast.slot_level_used, cast.targets, cast.area_source_id, cast.shape_locked_targets)
 	if str(cast.spell.get("id", "")) == "plant_growth" and cast.successful:
 		SpellZoneTerrain._create_plant_growth_zone(cast.areas, cast.caster, cast.target_coord)
 	# Shared step definitions own their burst; only the legacy splash shape uses this resolver.

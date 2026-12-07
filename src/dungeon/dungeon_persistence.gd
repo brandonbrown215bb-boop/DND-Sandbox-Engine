@@ -216,6 +216,21 @@ static func local_error(state: Variant) -> String:
 				var turn_index: Variant = checked_turns[character_id]
 				if not character_id is String or str(character_id).is_empty() or (not turn_index is int and not turn_index is float): return "local area turn ledger is invalid"
 				if not is_finite(float(turn_index)) or float(turn_index) != floorf(float(turn_index)) or int(turn_index) < 0 or int(turn_index) > 200000000: return "local area turn ledger is invalid"
+		if area.get("shared_zone") == true:
+			# Shared zones carry their rules in spell data, so the saved record is
+			# validated generically instead of by spell ID (renamed copies included).
+			var shared_error := SharedZones.saved_state_error(area)
+			if not shared_error.is_empty(): return shared_error
+			for cell in area.get("footprint", []):
+				if not cells.has(LocalRoomRules.coord(cell)): return "saved shared zone footprint is outside the room"
+			var hazard_turns: Variant = area.get("shared_hazard_turns", {})
+			if not hazard_turns is Dictionary or hazard_turns.size() > 100: return "saved shared zone turn ledger is invalid"
+			if area.has("concentration_source_id"):
+				if not area.concentration_source_id is String or str(area.concentration_source_id).is_empty(): return "saved area zone source is invalid"
+				var shared_source := "%s:%s" % [str(area["caster_id"]), str(area["concentration_source_id"])]
+				if zone_area_sources.has(shared_source): return "saved area zone source is duplicated"
+				zone_area_sources[shared_source] = true
+			continue
 		if area.has("object_alarm") and (area.object_alarm != true or not area.get("plane") is String or str(area.plane).is_empty()): return "saved object Alarm is invalid"
 		if LocalRoomAreas.is_alarm(area):
 			if not area.get("alert_mode") is String or str(area["alert_mode"]) not in ["audible", "mental"] or not area.get("caster_name") is String or str(area["caster_name"]).is_empty() or not area.get("warded_object_id") is String or str(area["warded_object_id"]).is_empty(): return "saved Alarm details are invalid"

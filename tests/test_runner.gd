@@ -165,7 +165,7 @@ func _ready() -> void:
 	_run_group("spells", func(): PhantasmalForceChecks.run(_assert))
 	_run_group("world", func(): CampShelterChecks.run(_assert))
 	_run_group("world", func(): FindTrapsChecks.run(_assert))
-	_run_group("spells", func(): NativeConversionChecks.run(_assert))
+	_run_group("spells", func(): await NativeConversionChecks.run(_assert))
 	_run_group("spells", func(): ConversionBatch009Checks.run(_assert)) # Feather Fall, Enlarge/Reduce, Fear, Blink, Gaseous Form
 	_run_group("spells", _test_moonbeam_spell)
 	_run_group("spells", _test_plant_growth_spell)
@@ -175,7 +175,7 @@ func _ready() -> void:
 	_run_group("effects", func(): SourceBenefitExpansionChecks.run(_assert))
 	_run_group("effects", func(): Batch026Checks.run(_assert))
 	_run_group("effects", func(): SpellZoneChecks.run(_assert))
-	_run_group("effects", func(): SharedZonesUnificationChecks.run(_assert))
+	_run_group("effects", func(): await SharedZonesUnificationChecks.run(_assert))
 	_run_group("barbarian", func(): BarbarianChecks.run(_assert))
 	_run_group("bard", func(): BardChecks.run(_assert))
 	_run_group("classes", func(): ClassToolProficiencyChecks.run(_assert))
@@ -3285,8 +3285,8 @@ func _test_moonbeam_spell() -> void:
 	var moonbeam: Dictionary = DataLoader.get_spell("moonbeam")
 	var area_effect: Dictionary = moonbeam.get("effects", [])[0] if not moonbeam.get("effects", []).is_empty() else {}
 	var area_selection := EventResolver.resolve_area_selection(area_effect)
-	_assert(SpellSupport.is_available(moonbeam) and moonbeam.get("rules_source", "") == "SRD5.2.1" and moonbeam.get("save", "") == "CON" and moonbeam.get("damage_type", "") == "radiant" and bool(moonbeam.get("concentration", false)), "Moonbeam is an available SRD concentration spell with a Constitution save and Radiant damage")
-	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 1 and CombatAction.spell_damage_formula(_fresh_char("Moonbeam Formula", "human", "druid", {"WIS": 16}), moonbeam, 3) == "2d10 + 1d10", "Moonbeam selects its 5-foot-radius Cylinder approximation and upcasts by 1d10")
+	_assert(SpellSupport.is_available(moonbeam) and moonbeam.get("rules_source", "") == "SRD5.2.1" and SharedZones.rule(moonbeam).triggers[0].save == "CON" and SharedZones.rule(moonbeam).triggers[0].damage_type == "radiant" and bool(moonbeam.get("concentration", false)), "Moonbeam is an available SRD concentration spell with a Constitution save and Radiant damage")
+	_assert(area_selection.get("success", false) and area_selection.get("shape", "") == "sphere" and int(area_selection.get("radius", 0)) == 1 and SharedZones._primary_damage_formula(_fresh_char("Moonbeam Formula", "human", "druid", {"WIS": 16}), moonbeam, 3) == "2d10 + 1d10", "Moonbeam selects its 5-foot-radius Cylinder approximation and upcasts by 1d10")
 	var shifter: Character = _fresh_char("Moonbeam Shifter", "human", "druid", {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 16, "CHA": 10})
 	shifter.level = 2
 	shifter.features.append({"id": "druid_wild_shape", "name": "Wild Shape"})
@@ -3295,6 +3295,9 @@ func _test_moonbeam_spell() -> void:
 	shifter.add_condition("moonbeam_shape_lock", 99, "moonbeam:test:shape_lock")
 	var blocked_shape := DruidRules.transform(shifter, "wolf")
 	_assert(not blocked_shape.get("success", false) and not DruidRules.is_shaped(shifter), "Moonbeam's shape-shift lock prevents Wild Shape while the target remains in the Cylinder")
+	CombatAction.remove_condition_source(shifter, "moonbeam:test:shape_lock", ["moonbeam_shape_lock"])
+	CombatAction.apply_condition(shifter, "shape_shift_locked", -1, "zone:moonbeam:test")
+	_assert(not ActorProjectionRules.shape_change_error(shifter).is_empty(), "A shared zone's shape_shift_locked condition also blocks shape changes")
 	print("MOONBEAM_AREA_CHECKS_COMPLETE")
 
 

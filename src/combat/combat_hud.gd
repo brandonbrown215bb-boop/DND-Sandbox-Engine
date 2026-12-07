@@ -910,13 +910,14 @@ func build_feature_list() -> void:
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, move_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "Move the linked lights up to 60 feet. They must remain within 120 feet of you.")
 		features_registered.append({"id": "dancing_lights_move", "name": "Move Dancing Lights", "type": "active", "action_cost": "bonus_action"})
-	if str(active_character.concentrating_on.get("spell_id", "")) == "moonbeam":
+	# Legacy native Moonbeam / Cloud of Daggers zones from older saves; shared zones use shared_zone_move.
+	if str(active_character.concentrating_on.get("spell_id", "")) == "moonbeam" and not SharedZones.concentration_is_shared(active_character):
 		var moonbeam_move_disabled := turn_budget != null and not turn_budget.can_spend("magic_action")
 		feature_list.add_item("Move Moonbeam (Magic Action)" + (" [Unavailable]" if moonbeam_move_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, moonbeam_move_disabled)
 		feature_list.set_item_tooltip(feature_list.get_item_count() - 1, "Move the Moonbeam Cylinder up to 60 feet. Available on later turns while you concentrate.")
 		features_registered.append({"id": "moonbeam_move", "name": "Move Moonbeam", "type": "active", "action_cost": "magic_action"})
-	if str(active_character.concentrating_on.get("spell_id", "")) == "cloud_of_daggers":
+	if str(active_character.concentrating_on.get("spell_id", "")) == "cloud_of_daggers" and not SharedZones.concentration_is_shared(active_character):
 		var daggers_move_disabled := turn_budget != null and not turn_budget.can_spend("magic_action")
 		feature_list.add_item("Move Cloud of Daggers (Magic Action)" + (" [Unavailable]" if daggers_move_disabled else ""))
 		feature_list.set_item_disabled(feature_list.get_item_count() - 1, daggers_move_disabled)

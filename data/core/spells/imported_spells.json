@@ -3737,10 +3737,6 @@
     "range": 24,
     "target": "area",
     "attack_type": "none",
-    "damage": "2d10",
-    "damage_type": "radiant",
-    "save": "CON",
-    "half_on_save": true,
     "classes": [
       "druid"
     ],

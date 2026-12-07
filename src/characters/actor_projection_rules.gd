@@ -89,7 +89,8 @@ static func retains(actor, what: String) -> bool:
 	return a.is_empty() or what in a.effect.get("retain", [])
 
 static func shape_change_error(actor: Character) -> String:
-	return "You can't shape-shift until you leave the Moonbeam Cylinder." if actor.has_condition("moonbeam_shape_lock") else ""
+	# moonbeam_shape_lock is the legacy native condition from older saves.
+	return "You can't shape-shift until you leave the area that reverted you." if actor.has_condition("shape_shift_locked") or actor.has_condition("moonbeam_shape_lock") else ""
 
 
 static func movement_form(actor: Character) -> Dictionary:

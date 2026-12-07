@@ -325,7 +325,6 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 	if cast.collect_projected_ward_decision.is_valid():
 		target_spell_decisions.merge(await cast.collect_projected_ward_decision.call(p_target), true)
 	var target_temp_hp_before := p_target.temp_hp
-	var p_target_was_shape_shifted := ActorProjectionRules.is_shape_shifted(p_target)
 	var target_spell_data := cast.spell.duplicate(true)
 	if str(cast.spell.get("id", "")) == "entangle":
 		target_spell_data["condition_on_failed_save"] = ""
@@ -356,8 +355,6 @@ static func _resolve_player_target(cast: SpellCastContext, p_target: Character, 
 		cast.counterspell_pending = false
 		cast.hud.add_log(str(res.get("message", "Spell effect negated.")))
 		return
-	if str(cast.spell.get("id", "")) == "moonbeam" and not bool(res.get("saved", true)) and p_target_was_shape_shifted:
-		SpellZoneTerrain._apply_moonbeam_shape_change(cast.areas, p_target, cast.area_source_id, cast.shape_locked_targets, true)
 	if str(cast.spell.get("id", "")) == "entangle" and not bool(res.get("saved", true)):
 		CombatAction.apply_condition(p_target, "restrained", 99, cast.area_source_id)
 		if p_target.condition_sources.get("restrained", {}).has(cast.area_source_id):

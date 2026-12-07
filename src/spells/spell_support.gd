@@ -12,7 +12,7 @@ const AVAILABLE_SLICES := [
 	
 	
 	"meteor_swarm", "wall_of_fire",
-	"moonbeam", "plant_growth",
+	"plant_growth",
 	
 	
 	"resilient_sphere",

@@ -5,14 +5,15 @@
 class_name SharedZones
 extends RefCounted
 
-const EVENTS := ["enter", "start_turn", "end_turn", "move"]
+## appear: creatures in the area when the zone is created.
+const EVENTS := ["appear", "enter", "start_turn", "end_turn", "move"]
 const KEYS := [
 	"light", "dispels_darkness", "difficult_terrain", "obscured", "obscurement_kind",
 	"conditions_inside", "damage_immunities_inside", "blocks_verbal", "gas", "disperses_gas",
 	"escape_check", "triggers", "move", "persist_in_room", "save_marker", "room_hazard",
 	"aura_follow_caster", "exempt_allies", "airborne_exempt", "room_zone_transfer", "barrier", "drift",
 ]
-const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push"]
+const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_lasts", "push", "locks_shape_shift"]
 const LASTS := ["while_inside", "turn_end", "persistent"]
 const OBSCUREMENT_KINDS := ["fog", "magical_darkness"]
 const ROOM_HAZARD_KEYS := ["on", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_duration", "condition_uses_source", "trigger_limit", "once_per_turn"]
@@ -88,7 +89,7 @@ static func _room_hazard_error(hazard: Variant) -> String:
 	if hazard.keys().any(func(k): return str(k) not in ROOM_HAZARD_KEYS):
 		return "zone room_hazard accepts only %s." % ", ".join(ROOM_HAZARD_KEYS)
 	if hazard.has("on"):
-		if not hazard.on is Array or hazard.on.is_empty() or hazard.on.any(func(e): return str(e) not in EVENTS):
+		if not hazard.on is Array or hazard.on.is_empty() or hazard.on.any(func(e): return str(e) not in EVENTS or str(e) == "appear"):
 			return "zone room_hazard on lists enter, start_turn, end_turn or move."
 	if hazard.has("save") and str(hazard.save) not in ["STR", "DEX", "CON", "INT", "WIS", "CHA"]:
 		return "zone room_hazard save must be an ability."
@@ -180,6 +181,7 @@ static func zone_error(spell: Dictionary) -> String:
 		if trigger.has("push") and (not trigger.has("save") or not SharedSpell._integer(trigger.push, 1, 24)): return "zone trigger push needs a save and 1..24 hexes."
 		if trigger.has("near") and not SharedSpell._integer(trigger.near, 1, 12): return "zone trigger near must be 1..12 hexes."
 		if trigger.has("upcast") and (not trigger.has("damage") or not trigger.upcast is Dictionary or not SharedSpell._dice_formula(str(trigger.upcast.get("damage_per_level", "")))): return "zone trigger upcast needs damage and a damage_per_level die."
+		if trigger.has("locks_shape_shift") and (not trigger.locks_shape_shift is bool or not trigger.has("save")): return "zone trigger locks_shape_shift is a boolean that needs a save."
 		if not (trigger.has("damage") or trigger.has("condition") or trigger.has("push")): return "zone triggers need damage, a condition or a push."
 	if z.has("drift"):
 		# Moves `distance` hexes directly away from the caster at the start of each caster turn.
@@ -359,6 +361,11 @@ static func create(cast: SpellCastContext) -> String:
 		if dispelled > 0: zones.hud.add_log("%s dispels %d magical Darkness area%s." % [str(cast.spell.get("name", "The light")), dispelled, "" if dispelled == 1 else "s"])
 	refresh_inside(zones)
 	zones.hud.add_log("[color=olive]%s fills its area.[/color]" % str(cast.spell.get("name", "The spell")))
+	if z.get("triggers", []).any(func(t): return "appear" in t.get("on", [])):
+		for coord in coords:
+			var occupant = zones._spell_target_at_hex(coord)
+			if occupant != null: await _trigger_zone(zones, zone, occupant, coord, "appear")
+		refresh_inside(zones)
 	zones.refresh_grid.call()
 	if zones.highlight_reachable.is_valid():
 		zones.highlight_reachable.call()
@@ -431,6 +438,7 @@ static func on_removed(zones: CombatSpellZones, zone: Dictionary) -> void:
 	for trigger in z.get("triggers", []):
 		if str(trigger.get("condition_lasts", "")) != "persistent":
 			conditions.append_array(_conditions(trigger))
+		if bool(trigger.get("locks_shape_shift", false)): conditions.append("shape_shift_locked")
 	for target in zones._spell_effect_targets():
 		if not conditions.is_empty():
 			CombatAction.remove_condition_source(target, str(zone.source_id), conditions)
@@ -450,6 +458,7 @@ static func refresh_inside(zones: CombatSpellZones) -> void:
 		var lasting: Array = []
 		for trigger in z.get("triggers", []):
 			if str(trigger.get("condition_lasts", "")) == "while_inside": lasting.append_array(_conditions(trigger))
+			if bool(trigger.get("locks_shape_shift", false)): lasting.append("shape_shift_locked")
 		for target in zones._spell_effect_targets():
 			var inside: bool = zones._spell_zone_target_hex(target) in zone.coords
 			var exempt := exempt_allies and _is_ally_of_caster(zones, zone, target)
@@ -585,6 +594,7 @@ static func _resolve(zones: CombatSpellZones, zone: Dictionary, spell: Dictionar
 		result["save_total"] = total
 		zones.hud.add_log("%s %s the %s %s save (%d vs DC %d)." % [target_name, "succeeds on" if result.saved else "fails", spell_name, ability, total, dc])
 	var saved := bool(result.saved)
+	var was_shape_shifted := target is Character and ActorProjectionRules.is_shape_shifted(target)
 	if t.has("damage") and not (saved and not bool(t.get("half_on_save", false))):
 		var formula := SpellDamageRolls.spell_damage_formula(caster, {"damage": t.damage, "level": spell.get("level", 1), "upcast": t.get("upcast", spell.get("upcast", {}))}, int(zone.slot_level))
 		var amount := int(Dice.parse_dice_details(formula, {}, caster).get("final_total", 0))
@@ -615,6 +625,11 @@ static func _resolve(zones: CombatSpellZones, zone: Dictionary, spell: Dictionar
 		zones.hud.add_log("%s is %s." % [target_name, " and ".join(_conditions(t))])
 	if not saved and t.has("push"):
 		_push(zones, zone, target, int(t.push))
+	if not saved and bool(t.get("locks_shape_shift", false)) and was_shape_shifted:
+		# A shape-shifted creature reverts and can't shape-shift again until it leaves.
+		ActorProjectionRules.end_shape(target)
+		CombatAction.apply_condition(target, "shape_shift_locked", -1, str(zone.source_id))
+		zones.hud.add_log("[color=yellow]%s reverts to its true form and can't shape-shift until it leaves %s.[/color]" % [target_name, spell_name])
 	zones.refresh_grid.call()
 	return result
 
@@ -702,6 +717,14 @@ static func movable_for(zones: CombatSpellZones, caster: Character) -> Dictionar
 	return zone
 
 
+## True when the caster concentrates on a shared zone (legacy native zone UI stays hidden).
+static func concentration_is_shared(caster: Character) -> bool:
+	var zones := host()
+	if zones == null or caster == null: return false
+	var spell_id := str(caster.concentrating_on.get("spell_id", ""))
+	return bool(zones.active_spell_zones.get(str(caster.concentrating_on.get("%s_source_id" % spell_id, "")), {}).get("shared_zone", false))
+
+
 static func move_cost(zone: Dictionary) -> String:
 	var cost := str(rule(DataLoader.get_spell(str(zone.spell_id))).get("move", {}).get("action_cost", "bonus_action"))
 	return "magic_action" if cost == "magic_action" else cost
@@ -738,8 +761,15 @@ static func move(zones: CombatSpellZones, zone: Dictionary, destination: Vector2
 					break
 				stop = cell
 		var shift: Vector2i = stop - center
+		var old_coords: Array = zone.coords.duplicate()
 		zone["center"] = stop
 		zone["coords"] = zone.coords.map(func(c): return c + shift)
+		if not bool(m.get("ram", false)):
+			# The area moving into a creature's space counts as the creature entering it.
+			for coord in zone.coords:
+				if coord in old_coords: continue
+				var occupant = zones._spell_target_at_hex(coord)
+				if occupant != null: await _trigger_zone(zones, zone, occupant, coord, "enter")
 	zone["moved_turn"] = CombatAction.active_turn_serial
 	_apply_area_flags(zones, zone)
 	if bool(rule(spell).get("disperses_gas", false)): _disperse_gas(zones, zone)

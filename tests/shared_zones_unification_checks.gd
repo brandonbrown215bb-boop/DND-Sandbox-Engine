@@ -64,6 +64,25 @@ static func _make_zones(grid: HexGrid, players: Array[Dictionary], monsters: Arr
 	return zones
 
 
+## Break the fixture's callable/node cycles so nothing leaks at exit.
+static func teardown(zones: CombatSpellZones, grid: HexGrid) -> void:
+	var hud_node := zones.hud
+	for field in ["collect_save_decisions", "collect_attack_decision", "collect_shield_decision", "check_concentration", "end_concentration", "enemy_defeated", "refresh_grid", "highlight_reachable"]:
+		zones.set(field, Callable())
+	zones.hex_grid = null
+	zones.hud = null
+	zones.tracker = null
+	zones.player_entities.clear()
+	zones.monster_entities.clear()
+	zones.active_spell_zones.clear()
+	SharedZones.bind(null)
+	if hud_node != null: hud_node.free()
+	for tile in grid.tiles.values():
+		if tile is Object and not tile is RefCounted: tile.free()
+	grid.tiles.clear()
+	grid.free()
+
+
 static func run(_assert: Callable) -> void:
 	# 1. Schema validation for unified SharedZones fields & saved_state_error.
 	var custom_id := "fixture_mire_veil_zone"
@@ -200,6 +219,8 @@ static func run(_assert: Callable) -> void:
 	ally_scores.dexterity = 1
 	ally.initialize("Test Ally", "human", "fighter", ally_scores)
 	ally.character_id = "sz_ally"
+	# A natural 20 would otherwise just meet the fixture DC.
+	ally.add_modifier("roll", "save:DEX", -100, 10)
 	ally.level = 5
 	ally.max_hp = 50
 	ally.current_hp = 50
@@ -308,7 +329,7 @@ static func run(_assert: Callable) -> void:
 	aura_cast.target_coord = Vector2i(-2, 0)
 	aura_cast.slot_level_used = 3
 	aura_cast.interrupted = false
-	var aura_source := SharedZones.create(aura_cast)
+	var aura_source: String = await SharedZones.create(aura_cast)
 	_assert.call(not aura_source.is_empty() and not grid.is_difficult_terrain(Vector2i(-2, 0)), P + "exempt_allies aura does not slow allies via global difficult terrain")
 	_assert.call(SharedZones.enemy_extra_movement_cost(zones, Vector2i(-2, 0), "sz_enemy_0") == 1.0 and SharedZones.enemy_extra_movement_cost(zones, Vector2i(-2, 0), ally.character_id) == 0.0, P + "exempt_allies aura adds extra movement cost only for enemies")
 

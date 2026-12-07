@@ -19,7 +19,8 @@ const CONVERTED := ["grease", "spike_growth", "cloud_of_daggers", "fog_cloud", "
 	"disintegrate", "sunburst",
 	"regenerate", "alter_self",
 	"command",
-	"cloudkill"]
+	"cloudkill",
+	"moonbeam"]
 ## Spells moved off the allowlist onto a world-hook data block (not shared execution).
 const HOOKED := {"light": "marker", "dancing_lights": "marker", "mage_hand": "marker", "prestidigitation": "marker", "produce_flame": "marker", "purify_food_and_drink": "room_effect", "create_or_destroy_water": "room_effect", "animal_messenger": "max_message_words"}
 
@@ -46,6 +47,79 @@ static func run(check: Callable) -> void:
 	_movement_copies(check)
 	_protection_copies(check)
 	_command_copy(check)
+	await _moonbeam_copy(check)
+	_shared_room_save(check)
+
+
+## A shared zone carried into a room saves by its data, not a per-spell
+## validator: a renamed Moonbeam upcast to 3rd level reloads cleanly.
+static func _shared_room_save(check: Callable) -> void:
+	var spell := DataLoader.get_spell("moonbeam").duplicate(true)
+	spell["id"] = "renamed_room_beam"
+	DataLoader.spells[spell.id] = spell
+	var definition: Dictionary = DataLoader.get_campaign("the_lost_crown")["dungeons"]["ruins_of_ashvale"]["tactical_rooms"]["1"]
+	var prior_context := GameManager.transition_context.duplicate()
+	var caster := Character.new()
+	caster.initialize("Room Beam", "human", "druid", AbilityScores.new())
+	caster.character_id = "room_beam_caster"
+	var source_id := "zone:%s:%s:1" % [spell.id, caster.character_id]
+	caster.concentrating_on = {"spell_id": spell.id, "%s_source_id" % spell.id: source_id, "targets": []}
+	var room_state := LocalRoomRules.create(definition, [caster])
+	GameManager.transition_context = {"local_room": room_state}
+	var zone := {"spell_id": spell.id, "source_id": source_id, "caster_id": caster.character_id, "shared_zone": true, "center": Vector2i.ZERO, "coords": [Vector2i.ZERO], "radius_hexes": 1, "rounds_remaining": 8, "concentration": true, "slot_level": 3, "save_dc": 13, "damage_formula": "2d10 + 1d10"}
+	LocalRoomCombat.capture_spell_zones([{"character": caster}], {source_id: zone})
+	var room_dto: Dictionary = JSON.parse_string(JSON.stringify(room_state))
+	var error := DungeonPersistence.local_error(room_dto)
+	check.call(room_dto.get("areas", []).size() == 1 and error.is_empty(), P + "a room holding a renamed upcast Moonbeam saves and reloads (%s)" % error)
+	GameManager.transition_context = prior_context
+	DataLoader.spells.erase(spell.id)
+
+
+## A renamed Moonbeam burns creatures when it appears and when it moves onto
+## them, and a failed save reverts a shape-shifter until it leaves.
+static func _moonbeam_copy(check: Callable) -> void:
+	var spell := DataLoader.get_spell("moonbeam").duplicate(true)
+	spell["id"] = "renamed_beam"
+	DataLoader.spells[spell.id] = spell
+	var caster := Character.new()
+	caster.initialize("Beam Caster", "human", "druid", AbilityScores.new(), "gold", {})
+	caster.character_id = "beam_caster"
+	var shifter := Character.new()
+	shifter.initialize("Beam Shifter", "human", "druid", AbilityScores.new())
+	shifter.character_id = "beam_shifter"
+	while shifter.level < 2: shifter.level_up()
+	DruidRules.learn_form(shifter, "wolf")
+	var first := {"id": "beam_goblin", "name": "Goblin", "hex_position": Vector2i(1, 0), "current_hp": 60, "max_hp": 60, "is_alive": true, "saving_throw_bonuses": {"CON": -20}, "conditions": {}, "condition_sources": {}}
+	var second := {"id": "beam_orc", "name": "Orc", "hex_position": Vector2i(3, 0), "current_hp": 60, "max_hp": 60, "is_alive": true, "saving_throw_bonuses": {"CON": -20}, "conditions": {}, "condition_sources": {}}
+	var grid := SharedZonesUnificationChecks._make_grid()
+	var players: Array[Dictionary] = [{"character": caster, "hex_position": Vector2i(-3, 0)}, {"character": shifter, "hex_position": Vector2i(-1, -1)}]
+	var monsters: Array[Dictionary] = [first, second]
+	var zones := SharedZonesUnificationChecks._make_zones(grid, players, monsters)
+	caster.concentrating_on = {"spell_id": spell.id}
+	var cast := SpellCastContext.new()
+	cast.caster = caster
+	cast.spell = spell
+	cast.areas = zones
+	cast.hud = zones.hud
+	cast.players = players
+	cast.player_index = 0
+	cast.target_coord = Vector2i(1, 0)
+	cast.slot_level_used = 2
+	var source: String = await SharedZones.create(cast)
+	var zone: Dictionary = zones.active_spell_zones.get(source, {})
+	check.call(not zone.is_empty() and int(first.current_hp) < 60 and int(second.current_hp) == 60, P + "renamed Moonbeam burns a creature inside when it appears")
+	await SharedZones.move(zones, zone, Vector2i(3, 0), Vector2i(-3, 0))
+	check.call(int(second.current_hp) < 60, P + "renamed Moonbeam burns a creature its Cylinder moves onto")
+	var shaped := bool(DruidRules.transform(shifter, "wolf").get("success", false))
+	zone["save_dc"] = 99
+	players[1]["hex_position"] = Vector2i(3, 1)
+	await SharedZones.trigger(zones, shifter, Vector2i(3, 1), "enter")
+	check.call(shaped and not DruidRules.is_shaped(shifter) and shifter.has_condition("shape_shift_locked") and not ActorProjectionRules.shape_change_error(shifter).is_empty(), P + "renamed Moonbeam reverts a shape-shifter and locks its shape inside")
+	players[1]["hex_position"] = Vector2i(-3, 1)
+	SharedZones.refresh_inside(zones)
+	check.call(not shifter.has_condition("shape_shift_locked"), P + "leaving the renamed Moonbeam lifts the shape lock")
+	SharedZonesUnificationChecks.teardown(zones, grid)
+	DataLoader.spells.erase(spell.id)
 
 
 ## A renamed Command still gives its one-word order on a failed save.
