@@ -16,6 +16,10 @@ static func run(check: Callable) -> void:
 	_saved(check)
 	_room_dead(check)
 	_room_spell_rename(check)
+	_augury_spell_data(check)
+	_forecast_and_plants_data(check)
+	_suggestion_spell_data(check)
+	_attitudes_and_charm_aftermath(check)
 
 
 static func _augury(check: Callable) -> void:
@@ -177,3 +181,260 @@ static func _room_spell_rename(check: Callable) -> void:
 	check.call(curse_in_combat, "ADR-0018 a renamed Remove Curse (also_in_combat) stays castable in combat")
 	check.call(not in_combat and SpellSupport.is_available(DataLoader.get_spell("renamed_sending")) and SpellSupport.is_available(DataLoader.get_spell("magic_mouth")), "Room spells and one-minute casts are unavailable in combat but available while exploring")
 	for id in added: DataLoader.spells.erase(id)
+
+
+static func _augury_spell_data(check: Callable) -> void:
+	GameManager.campaign_elapsed_seconds = 0
+	var augury_spell := DataLoader.get_spell("augury")
+	check.call(not augury_spell.is_empty() and LocalRoomSpellEffects.content_error(augury_spell).is_empty() and SpellSupport.is_available(augury_spell), "CXM-41 Augury loads with a valid divine_omen room_effect and is available while exploring")
+	var prev_state = GameManager.current_state
+	GameManager.current_state = GameManager.GameState.COMBAT
+	var combat_avail := SpellSupport.is_available(augury_spell)
+	GameManager.current_state = prev_state
+	check.call(not combat_avail, "CXM-41 Augury is unavailable in combat")
+	var seer := _caster()
+	seer.level = 3
+	seer.class_levels = {"cleric": 3}
+	seer.character_id = "cxm41:augur"
+	seer.known_spells.assign(["augury"])
+	seer.feature_choices[seer.get_spellcasting_feature_id()] = ["augury"]
+	seer.spell_slots = {"2": 2}
+	seer.inventory.unequip(Inventory.Slot.SHIELD)
+	seer.inventory.add_item("divinatory_tokens_25gp")
+	var room := {
+		"id": "cxm41:augury_room",
+		"cells": [[0, 0], [1, 0]],
+		"walls": [],
+		"party_positions": {seer.character_id: [0, 0]},
+		"objects": [],
+		"courses": [
+			{"id": "enter_crypt", "minutes": 15, "omen": "woe"},
+			{"id": "long_journey", "minutes": 60, "omen": "weal"},
+		],
+	}
+	var unk := LocalRoomSpellEffects.cast(room, seer, "augury", {"id": "unauthored", "minutes": 10}, [seer])
+	check.call(unk.get("unknown", false) and seer.spell_slots["2"] == 2 and seer.divination_history.is_empty(), "CXM-41 casting Augury on an unauthored course stays unknown and spends no slot or history")
+	var too_long := LocalRoomSpellEffects.cast(room, seer, "augury", "long_journey", [seer])
+	check.call(not too_long.get("success", true) and seer.spell_slots["2"] == 2 and seer.divination_history.is_empty(), "CXM-41 casting Augury on a >30 min course is refused without spending a slot")
+	var first := LocalRoomSpellEffects.cast(room, seer, "augury", {"course_id": "enter_crypt", "cast_id": "aug-1"}, [seer])
+	check.call(first.get("success", false) and first.get("omen") == "woe" and seer.spell_slots["2"] == 1 and int(first.get("seconds", 0)) == 60, "CXM-41 casting Augury through room_effect spends a slot, advances 60s and returns the authored omen")
+	var replay := LocalRoomSpellEffects.cast(room, seer, "augury", {"course_id": "enter_crypt", "cast_id": "aug-1", "rolls": {"chance": 1, "omen": 0}}, [seer])
+	check.call(replay.get("remembered", false) and replay.get("omen") == "woe" and seer.spell_slots["2"] == 1, "CXM-41 replaying an Augury cast_id returns the saved omen without spending a slot or rerolling")
+	var second := LocalRoomSpellEffects.cast(room, seer, "augury", {"course_id": "enter_crypt", "cast_id": "aug-2", "rolls": {"chance": 25, "omen": 0}}, [seer])
+	check.call(second.get("success", false) and second.get("omen") == "weal" and seer.spell_slots["2"] == 0, "CXM-41 second Augury cast applies the cumulative 25% random omen chance")
+	# Ritual cast spends no slot and adds 10 minutes (660s total).
+	var ritual_cast := LocalRoomSpellEffects.cast(room, seer, "augury", {"course_id": "enter_crypt", "cast_id": "aug-3", "ritual": true, "rolls": {"chance": 90, "omen": 0}}, [seer])
+	check.call(ritual_cast.get("success", false) and ritual_cast.get("omen") == "woe" and seer.spell_slots["2"] == 0 and int(ritual_cast.get("seconds", 0)) == 660, "CXM-41 ritual Augury spends no slot and adds 10 minutes to casting time")
+	# ADR-0018 renamed copy works identically without spell-ID branches.
+	var renamed := augury_spell.duplicate(true)
+	renamed["id"] = "cxm41:renamed_augury"
+	renamed["name"] = "Bone Casting"
+	DataLoader.spells[renamed.id] = renamed
+	seer.long_rest()
+	seer.known_spells.assign([renamed.id])
+	seer.spell_slots = {"2": 1}
+	var ren_res := LocalRoomSpellEffects.cast(room, seer, renamed.id, {"course_id": "enter_crypt", "cast_id": "ren-1"}, [seer])
+	check.call(SpellSupport.is_available(renamed) and ren_res.get("success", false) and ren_res.get("omen") == "woe" and seer.spell_slots["2"] == 0, "ADR-0018 renamed Augury copy casts from room_effect data without ID branches")
+	var bad := renamed.duplicate(true)
+	bad["room_effect"] = {"type": "divine_omen", "max_minutes": 0}
+	check.call(not LocalRoomSpellEffects.content_error(bad).is_empty() and not SpellSupport.is_available(bad), "ADR-0018 invalid divine_omen max_minutes fails validation")
+	DataLoader.spells.erase(renamed.id)
+
+
+static func _forecast_and_plants_data(check: Callable) -> void:
+	GameManager.campaign_elapsed_seconds = 1000
+	var druid := Character.new()
+	druid.initialize("CXM41 Druid", "human", "druid", AbilityScores.new(), "gold", {})
+	druid.character_id = "cxm41:druid"
+	druid.inventory.unequip(Inventory.Slot.SHIELD)
+	druid.inventory.add_item("component_pouch")
+	var dc_spell := DataLoader.get_spell("druidcraft").duplicate(true)
+	check.call(SharedSpell.content_error(dc_spell).is_empty() and SpellSupport.is_available(dc_spell), "CXM-41 Druidcraft passes validation with forecast data")
+	var place := {"forecast": [{"from_seconds": 5000, "text": "Storm front by dusk."}]}
+	dc_spell["_utility_mode"] = "predict_weather"
+	dc_spell["_forecast_place"] = place
+	var res := CombatAction.resolve_spell(druid, druid, dc_spell, false, {}, [], 0, 1)
+	check.call(res.get("success", false) and res.get("forecast", {}).get("success", false) and res.get("forecast", {}).get("message") == "Storm front by dusk.", "CXM-41 Druidcraft predict_weather reads authored 24-hour forecast through data")
+	var dc_unk := DataLoader.get_spell("druidcraft").duplicate(true)
+	dc_unk["_utility_mode"] = "predict_weather"
+	dc_unk["_forecast_place"] = {}
+	var res_unk := CombatAction.resolve_spell(druid, druid, dc_unk, false, {}, [], 0, 1)
+	check.call(res_unk.get("success", false) and res_unk.get("forecast", {}).get("unknown", false), "CXM-41 Druidcraft predict_weather returns explicit unknown when place has no authored forecast")
+	var dc_blossom := DataLoader.get_spell("druidcraft").duplicate(true)
+	dc_blossom["_utility_mode"] = "blossom"
+	dc_blossom["_forecast_place"] = place
+	var res_blossom := CombatAction.resolve_spell(druid, druid, dc_blossom, false, {}, [], 0, 1)
+	check.call(res_blossom.get("success", false) and not res_blossom.has("forecast"), "CXM-41 non-forecast utility mode does not run forecast")
+	# Renamed copy of Druidcraft.
+	var ren_dc := DataLoader.get_spell("druidcraft").duplicate(true)
+	ren_dc["id"] = "cxm41:renamed_weather_cantrip"
+	ren_dc["name"] = "Sky Whisper"
+	ren_dc["_utility_mode"] = "predict_weather"
+	ren_dc["_forecast_place"] = place
+	var ren_dc_res := CombatAction.resolve_spell(druid, druid, ren_dc, false, {}, [], 0, 1)
+	check.call(SharedSpell.content_error(ren_dc).is_empty() and ren_dc_res.get("forecast", {}).get("message") == "Storm front by dusk.", "ADR-0018 renamed forecast cantrip resolves through utility_effect.forecast without ID branches")
+	var bad_fc := ren_dc.duplicate(true)
+	bad_fc["utility_effect"]["forecast"] = {"mode": "predict_weather", "hours": 999}
+	check.call(not SharedSpell.content_error(bad_fc).is_empty(), "ADR-0018 invalid utility_effect.forecast hours fails validation")
+	# Speak with Plants (past_day_facts room_effect) + renamed copy.
+	var plants_spell := DataLoader.get_spell("speak_with_plants")
+	check.call(not plants_spell.is_empty() and LocalRoomSpellEffects.content_error(plants_spell).is_empty() and SpellSupport.is_available(plants_spell), "CXM-41 Speak with Plants loads with past_day_facts room_effect")
+	GameManager.campaign_elapsed_seconds = 250000
+	druid.known_spells.assign(["speak_with_plants"])
+	druid.spell_slots = {"3": 2}
+	var grove := {
+		"id": "cxm41:grove",
+		"cells": [[0, 0]],
+		"walls": [],
+		"party_positions": {druid.character_id: [0, 0]},
+		"objects": [],
+		"facts": [
+			{"at_seconds": 1000, "text": "Ancient march."},
+			{"at_seconds": 200000, "text": "Goblins passed at dawn."},
+		],
+	}
+	var plant_res := LocalRoomSpellEffects.cast(grove, druid, "speak_with_plants", null, [druid])
+	check.call(plant_res.get("success", false) and plant_res.get("facts") == ["Goblins passed at dawn."] and druid.spell_slots["3"] == 1, "CXM-41 Speak with Plants returns only past-24h authored facts and spends a slot")
+	var empty_grove := grove.duplicate(true)
+	empty_grove["facts"] = []
+	var plant_unk := LocalRoomSpellEffects.cast(empty_grove, druid, "speak_with_plants", null, [druid])
+	check.call(plant_unk.get("unknown", false) and druid.spell_slots["3"] == 1, "CXM-41 Speak with Plants stays unknown and spends no slot when unauthored")
+	var ren_plants := plants_spell.duplicate(true)
+	ren_plants["id"] = "cxm41:renamed_plant_speech"
+	ren_plants["name"] = "Root Whisper"
+	DataLoader.spells[ren_plants.id] = ren_plants
+	druid.known_spells.assign([ren_plants.id])
+	var ren_plant_res := LocalRoomSpellEffects.cast(grove, druid, ren_plants.id, null, [druid])
+	check.call(ren_plant_res.get("success", false) and ren_plant_res.get("facts") == ["Goblins passed at dawn."] and druid.spell_slots["3"] == 0, "ADR-0018 renamed Speak with Plants copy casts from room_effect data")
+	DataLoader.spells.erase(ren_plants.id)
+	GameManager.campaign_elapsed_seconds = 0
+
+
+static func _suggestion_spell_data(check: Callable) -> void:
+	var caster := Character.new()
+	caster.initialize("CXM41 Enchanter", "human", "wizard", AbilityScores.new(), "gold", {})
+	caster.ability_scores.intelligence = 30
+	caster.character_id = "cxm41:enchanter"
+	var ally := Character.new()
+	ally.initialize("CXM41 Ally", "human", "fighter", AbilityScores.new(), "gold", {})
+	ally.character_id = "cxm41:ally"
+	var sug_spell := DataLoader.get_spell("suggestion")
+	check.call(not sug_spell.is_empty() and SharedSpell.uses(sug_spell) and SharedSpell.content_error(sug_spell).is_empty() and SpellSupport.is_available(sug_spell), "CXM-41 Suggestion loads as shared data and passes validation")
+	# Failed save on a monster applies Charmed + Suggestion linked to source_id.
+	var guard := {"id": "cxm41:guard", "name": "Guard", "creature_type": "humanoid", "current_hp": 30, "max_hp": 30, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_effects": {}, "saving_throw_bonuses": {"WIS": -100}}
+	var cast_spell := sug_spell.duplicate(true)
+	cast_spell["_suggestion_text"] = "Unlock the north gate and step aside."
+	cast_spell["_suggestion_task"] = {"id": "unlock_north_gate"}
+	var res := CombatAction.resolve_spell(caster, guard, cast_spell, false, {}, [], 2, 30)
+	var sug_rec: Dictionary = res.get("suggestion", {})
+	check.call(not res.get("saved", true) and guard.get("conditions", {}).has("charmed") and sug_rec.get("success", false) and guard.get("suggestions", []).size() == 1 and not str(sug_rec.get("source_id", "")).is_empty(), "CXM-41 Suggestion applies Charmed and stores a source-linked suggestion on a failed save")
+	# Party damage ends Suggestion and transitions the suggestion record to "damaged".
+	CombatAction.resolve_damage(guard, 1, "slashing", {}, false, false, ally)
+	check.call(not guard.get("conditions", {}).has("charmed") and guard.suggestions[0].ended == "damaged" and not KnowledgeRules.suggestion_award(guard.suggestions[0], "cxm41:guard", "unlock_north_gate", true), "CXM-41 party damage ends Suggestion and marks its linked suggestion damaged")
+	# Charmed-immune creature is immune to Suggestion.
+	var construct := {"id": "cxm41:golem", "name": "Golem", "creature_type": "construct", "current_hp": 40, "max_hp": 40, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_effects": {}, "condition_immunities": ["charmed"], "saving_throw_bonuses": {"WIS": -100}}
+	var immune_res := CombatAction.resolve_spell(caster, construct, cast_spell.duplicate(true), false, {}, [], 2, 30)
+	check.call(immune_res.get("suggestion", {}).get("immune", false) and construct.get("suggestions", []).is_empty(), "CXM-41 a creature immune to Charmed is immune to Suggestion")
+	# Harmful / >25-word suggestion is refused and stores nothing.
+	var bad_guard := {"id": "cxm41:bad_guard", "name": "Guard", "creature_type": "humanoid", "current_hp": 30, "max_hp": 30, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_effects": {}, "saving_throw_bonuses": {"WIS": -100}}
+	var harmful_spell := sug_spell.duplicate(true)
+	harmful_spell["_suggestion_text"] = "Walk off the cliff."
+	harmful_spell["_suggestion_task"] = {"id": "cliff", "harmful": true}
+	var harmful_res := CombatAction.resolve_spell(caster, bad_guard, harmful_spell, false, {}, [], 2, 30)
+	check.call(harmful_res.get("suggestion", {}).get("refused", false) and bad_guard.get("suggestions", []).is_empty(), "CXM-41 harmful Suggestion is refused and stores no suggestion")
+	# Dispel / expiry transitions suggestion on a Character target to "expired".
+	var target_char := _caster()
+	target_char.character_id = "cxm41:suggested_char"
+	target_char.ability_scores.wisdom = 1
+	var char_res := CombatAction.resolve_spell(caster, target_char, cast_spell.duplicate(true), false, {}, [], 2, 30)
+	var char_source := str(char_res.get("suggestion", {}).get("source_id", ""))
+	check.call(target_char.suggestions.size() == 1 and not char_source.is_empty(), "CXM-41 Suggestion stores its source-linked record on a Character target")
+	SpellEffects.remove(target_char, char_source, "dispelled")
+	check.call(target_char.suggestions[0].ended == "expired", "CXM-41 dispelling Suggestion marks its linked suggestion expired")
+	# ADR-0018 renamed copy of Suggestion works identically.
+	var ren_sug := sug_spell.duplicate(true)
+	ren_sug["id"] = "cxm41:renamed_suggestion"
+	ren_sug["name"] = "Compelling Whisper"
+	DataLoader.spells[ren_sug.id] = ren_sug
+	var ren_target := {"id": "cxm41:ren_guard", "name": "Guard", "creature_type": "humanoid", "current_hp": 30, "max_hp": 30, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_effects": {}, "saving_throw_bonuses": {"WIS": -100}}
+	ren_sug["_suggestion_text"] = "Open the vault."
+	ren_sug["_suggestion_task"] = {"id": "open_vault"}
+	var ren_res := CombatAction.resolve_spell(caster, ren_target, ren_sug, false, {}, [], 2, 30)
+	check.call(SharedSpell.content_error(ren_sug).is_empty() and ren_res.get("suggestion", {}).get("success", false) and ren_target.get("suggestions", []).size() == 1, "ADR-0018 renamed Suggestion copy applies grant_suggestion without ID branches")
+	CombatAction.resolve_damage(ren_target, 1, "slashing", {}, false, false, ally)
+	check.call(ren_target.suggestions[0].ended == "damaged", "ADR-0018 damage ends renamed Suggestion copy and marks its record damaged")
+	var broken_sug := sug_spell.duplicate(true)
+	broken_sug["effects"] = [{"type": "grant_suggestion", "max_words": 0, "on_failed_save": true}]
+	check.call(not SharedSpell.content_error(broken_sug).is_empty(), "ADR-0018 invalid grant_suggestion max_words fails validation")
+	DataLoader.spells.erase(ren_sug.id)
+
+
+static func _attitudes_and_charm_aftermath(check: Callable) -> void:
+	GameManager.campaign_elapsed_seconds = 500
+	var caster := Character.new()
+	caster.initialize("CXM41 Charmer", "human", "bard", AbilityScores.new(), "gold", {})
+	caster.ability_scores.charisma = 30
+	caster.character_id = "cxm41:charmer"
+	var ally := Character.new()
+	ally.initialize("CXM41 Bystander", "human", "fighter", AbilityScores.new(), "gold", {})
+	ally.character_id = "cxm41:bystander"
+	var cp := DataLoader.get_spell("charm_person")
+	var cm := DataLoader.get_spell("charm_monster")
+	check.call(SharedSpell.content_error(cp).is_empty() and cp.get("attitude_toward_caster") == "friendly" and SharedSpell.content_error(cm).is_empty() and cm.get("attitude_toward_caster") == "friendly", "CXM-41 Charm Person and Charm Monster declare data-driven Friendly attitude and end_aftermath")
+	var guard := {"id": "cxm41:hostile_guard", "name": "Hostile Guard", "creature_type": "humanoid", "current_hp": 30, "max_hp": 30, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_effects": {}, "saving_throw_bonuses": {"WIS": -100}, "influence": {"attitude": "hostile"}}
+	var res := CombatAction.resolve_spell(caster, guard, cp.duplicate(true), false, {}, [], 1, 30)
+	check.call(not res.get("saved", true) and InfluenceRules.effective_attitude(guard, caster.character_id) == "friendly" and InfluenceRules.effective_attitude(guard, ally.character_id) == "hostile" and guard.influence.attitude == "hostile", "CXM-41 Charm Person makes a Hostile creature Friendly toward the caster only without mutating its base profile")
+	# Suppressing Charmed (Calm Emotions) suppresses the Charm's Friendly attitude.
+	CombatAction.apply_condition(guard, "calmed", 10, "test:calm")
+	check.call(InfluenceRules.effective_attitude(guard, caster.character_id) == "hostile", "CXM-41 suppressing Charmed suppresses Charm Person's Friendly attitude")
+	CombatAction.remove_condition_source(guard, "test:calm", ["calmed"])
+	check.call(InfluenceRules.effective_attitude(guard, caster.character_id) == "friendly", "CXM-41 removing suppression restores Friendly attitude while Charm Person lasts")
+	# Ending Charm Person by party damage restores Hostile attitude and records Charm awareness.
+	check.call(not KnowledgeRules.knows_was_charmed_by(guard, caster.character_id), "CXM-41 target does not have Charm aftermath awareness before the spell ends")
+	CombatAction.resolve_damage(guard, 1, "slashing", {}, false, false, ally)
+	check.call(InfluenceRules.effective_attitude(guard, caster.character_id) == "hostile" and KnowledgeRules.knows_was_charmed_by(guard, caster.character_id) and not KnowledgeRules.knows_was_charmed_by(guard, ally.character_id), "CXM-41 when Charm Person ends on damage, attitude reverts and target knows it was Charmed by the caster")
+	# Ending Charm Monster by expiry also records Charm awareness.
+	var ogre := {"id": "cxm41:ogre", "name": "Ogre", "creature_type": "giant", "current_hp": 50, "max_hp": 50, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_effects": {}, "saving_throw_bonuses": {"WIS": -100}, "influence": {"attitude": "hostile"}}
+	CombatAction.resolve_spell(caster, ogre, cm.duplicate(true), false, {}, [], 4, 30)
+	check.call(InfluenceRules.effective_attitude(ogre, caster.character_id) == "friendly", "CXM-41 Charm Monster makes a non-Humanoid Friendly toward the caster")
+	for sid in SpellEffects.records(ogre).keys():
+		SpellEffects.remove(ogre, str(sid), "expired")
+	check.call(InfluenceRules.effective_attitude(ogre, caster.character_id) == "hostile" and KnowledgeRules.knows_was_charmed_by(ogre, caster.character_id), "CXM-41 when Charm Monster expires, attitude reverts and target knows it was Charmed")
+	# ADR-0018 renamed Charm copy with both aware_of_charm and set_attitude: hostile aftermath.
+	var ren_charm := cp.duplicate(true)
+	ren_charm["id"] = "cxm41:renamed_charm_hostile"
+	ren_charm["name"] = "Beguiling Glamour"
+	ren_charm["end_aftermath"] = [{"id": "glamour_aftermath", "reasons": ["expired", "damage", "dispelled", "source_removed"], "effects": [{"type": "aware_of_charm"}, {"type": "set_attitude", "attitude": "hostile"}]}]
+	DataLoader.spells[ren_charm.id] = ren_charm
+	check.call(SharedSpell.content_error(ren_charm).is_empty(), "ADR-0018 renamed charm with aware_of_charm and set_attitude aftermath passes validation")
+	var merchant := {"id": "cxm41:merchant", "name": "Merchant", "creature_type": "humanoid", "current_hp": 20, "max_hp": 20, "is_alive": true, "conditions": {}, "condition_sources": {}, "spell_effects": {}, "saving_throw_bonuses": {"WIS": -100}, "influence": {"attitude": "indifferent"}}
+	CombatAction.resolve_spell(caster, merchant, ren_charm.duplicate(true), false, {}, [], 1, 30)
+	check.call(InfluenceRules.effective_attitude(merchant, caster.character_id) == "friendly" and InfluenceRules.effective_attitude(merchant, ally.character_id) == "indifferent", "ADR-0018 renamed charm grants Friendly attitude toward caster only")
+	for sid in SpellEffects.records(merchant).keys():
+		SpellEffects.remove(merchant, str(sid), "expired")
+	check.call(KnowledgeRules.knows_was_charmed_by(merchant, caster.character_id) and InfluenceRules.effective_attitude(merchant, caster.character_id) == "hostile" and InfluenceRules.effective_attitude(merchant, ally.character_id) == "indifferent", "ADR-0018 renamed charm aftermath records awareness and shifts attitude toward caster to Hostile while leaving others Indifferent")
+	# Character persistence + malformed save preflight for charm_aftermath and attitude_overrides.
+	var pc := _caster()
+	pc.character_id = "cxm41:charmed_pc"
+	pc.ability_scores.wisdom = 1
+	CombatAction.resolve_spell(caster, pc, ren_charm.duplicate(true), false, {}, [], 1, 30)
+	for sid in SpellEffects.records(pc).keys():
+		SpellEffects.remove(pc, str(sid), "dispelled")
+	var restored := _caster()
+	restored.from_dict(pc.to_dict())
+	check.call(KnowledgeRules.knows_was_charmed_by(restored, caster.character_id) and InfluenceRules.effective_attitude(restored, caster.character_id) == "hostile", "CXM-41 Character charm_aftermath and attitude_overrides survive save and load")
+	var bad_save := pc.to_dict()
+	bad_save["feature_uses"]["attitude_overrides"] = {caster.character_id: "furious"}
+	check.call(not KnowledgeRules.saved_error(bad_save).is_empty(), "CXM-41 malformed saved attitude_overrides fails save preflight")
+	var bad_aftermath_save := pc.to_dict()
+	bad_aftermath_save["feature_uses"]["charm_aftermath"] = [{"caster_id": ""}]
+	check.call(not KnowledgeRules.saved_error(bad_aftermath_save).is_empty(), "CXM-41 malformed saved charm_aftermath fails save preflight")
+	# Validation rejects invalid attitude_toward_caster and set_attitude.
+	var bad_att := ren_charm.duplicate(true)
+	bad_att["attitude_toward_caster"] = "adoring"
+	check.call(not SharedSpell.content_error(bad_att).is_empty(), "ADR-0018 invalid attitude_toward_caster fails validation")
+	var bad_end := ren_charm.duplicate(true)
+	bad_end["end_aftermath"] = [{"id": "bad", "reasons": ["expired"], "effects": [{"type": "set_attitude", "attitude": "enraged"}]}]
+	check.call(not SharedSpell.content_error(bad_end).is_empty(), "ADR-0018 invalid end_aftermath set_attitude fails validation")
+	DataLoader.spells.erase(ren_charm.id)
+	GameManager.campaign_elapsed_seconds = 0

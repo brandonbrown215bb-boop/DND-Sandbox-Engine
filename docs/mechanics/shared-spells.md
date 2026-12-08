@@ -302,6 +302,9 @@ spend their slot/action once. A new ordinary spell does not need a new button.
 | `grant_condition` | `condition`; uses the spell's required `duration_seconds`, source ownership and optional Concentration. Conditions with world readers: `nondetected` (detection and Detect Magic/Poison skip the holder), `aura_masked` (Detect Magic reads nonmagical), `resilient_sphere` (a saved enclosure ends the spell; the sphere blocks outside damage); `disguised` is a marker only. |
 | `remove_condition` | `condition`; removes the modeled condition and its sources |
 | `area_selection` | `shape` and positive `radius`/`size`; geometry, not an ongoing hazard |
+| `grant_suggestion` | optional `max_words` (1–100, default 25) and `requires_charmed` (default true); validates a safe, achievable authored task through `KnowledgeRules.suggest_to_entity`, links it to the spell's `source_id`, and ends it automatically on damage, expiry, or dispel |
+
+Shared spells may also declare `attitude_toward_caster` (`friendly`, `indifferent`, or `hostile`), which `InfluenceRules.effective_attitude(entity, toward_id)` overlays toward the caster without mutating the creature's base profile (suppressed while `charmed` is suppressed), and `end_aftermath` effects `{"type": "aware_of_charm"}` (records charm awareness on `KnowledgeRules.knows_was_charmed_by`) and `{"type": "set_attitude", "attitude": "friendly|indifferent|hostile"}` (sets a per-actor attitude override toward the caster). `utility_effect` may declare `"forecast": {"mode": "predict_weather", "hours": 24}` to query `KnowledgeRules.forecast` when that mode runs.
 
 Effects can be combined in their listed order. Use `on_spell_hit: true` for a
 payload that requires a hit, or `on_failed_save: true` for a failed-save
@@ -333,6 +336,9 @@ checks pass; cantrips spend nothing. The room clock advances by the spell's
 | `create_objects` | self; objects go on the nearest free cells in `range` | `objects`: each needs `id_prefix` and `name`, optional `food_or_drink`, `food_servings`, `water_gallons`, `capacity_gallons`, `spoils_after_seconds` |
 | `question_remains` | recorded remains within `range` | none; answers come from the remains' `knowledge` (see KnowledgeRules) |
 | `sense_traps` | self | none; reports armed, sighted traps within `range` and their damage type, never their position |
+| `divine_omen` | self | optional `max_minutes` (1–1440, default 30) and `cumulative_random_percent` (0–100, default 25); reads an authored course omen through `KnowledgeRules.augury`, supports ritual casting and cast-ID replay without rerolling |
+| `past_day_facts` | self | optional `hours` (1–168, default 24); reads authored past-day facts through `KnowledgeRules.past_day_facts`, returning explicit unknown when unauthored |
+| `weather_forecast` | self | optional `hours` (1–168, default 24); reads authored place forecasts through `KnowledgeRules.forecast`, returning explicit unknown when unauthored |
 
 ```json
 "room_effect": {"type": "message_exchange", "max_words": 25}

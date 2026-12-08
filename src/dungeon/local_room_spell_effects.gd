@@ -33,6 +33,9 @@ const TARGETS := {
 	"sense_traps": "self",
 	"purify_supplies": "supply_object",
 	"shape_water": "water_object",
+	"divine_omen": "self",
+	"past_day_facts": "self",
+	"weather_forecast": "self",
 }
 const OBJECT_KEYS := ["id_prefix", "name", "food_or_drink", "food_servings", "spoils_after_seconds", "water_gallons", "capacity_gallons"]
 
@@ -53,6 +56,13 @@ static func content_error(spell: Dictionary) -> String:
 			if effect.keys().any(func(k): return k != "type") or not _int_in(spell.get("area_radius_feet"), 5, 60): return "purify_supplies takes no options and needs area_radius_feet."
 		"shape_water":
 			if effect.keys().any(func(k): return k != "type") or not _int_in(spell.get("range"), 1, 200): return "shape_water takes no options and needs a spell range."
+		"divine_omen":
+			if effect.keys().any(func(k): return str(k) not in ["type", "max_minutes", "cumulative_random_percent"]): return "divine_omen accepts only max_minutes and cumulative_random_percent."
+			if effect.has("max_minutes") and not _int_in(effect.get("max_minutes"), 1, 1440): return "divine_omen max_minutes must be 1-1440."
+			if effect.has("cumulative_random_percent") and not _int_in(effect.get("cumulative_random_percent"), 0, 100): return "divine_omen cumulative_random_percent must be 0-100."
+		"past_day_facts", "weather_forecast":
+			if effect.keys().any(func(k): return str(k) not in ["type", "hours"]): return "%s accepts only hours." % str(effect.type)
+			if effect.has("hours") and not _int_in(effect.get("hours"), 1, 168): return "%s hours must be 1-168." % str(effect.type)
 		"repair_corrosion":
 			if str(effect.get("slot", "")) != "body": return "repair_corrosion supports slot \"body\" (worn armor) only."
 		"remote_sensor":
@@ -207,7 +217,9 @@ static func cast(state: Dictionary, caster: Character, spell_id: String, target,
 	var data_error := content_error(spell)
 	if target_kind(spell) in ["participants", "identify"]: return LocalRoomRules.failure("Choose recipients and start the timed cast.")
 	if not data_error.is_empty(): return LocalRoomRules.failure(data_error)
-	var caster_error := LocalRoomRules._room_spell_caster_error(caster, spell)
+	var ritual := target is Dictionary and bool(target.get("ritual", false))
+	if ritual and not bool(spell.get("ritual", false)): return LocalRoomRules.failure("%s cannot be cast as a ritual." % str(spell.get("name", spell_id)))
+	var caster_error := LocalRoomRules._room_spell_caster_error(caster, spell, ritual)
 	if not caster_error.is_empty(): return LocalRoomRules.failure(caster_error)
 	var spell_name := str(spell.get("name", spell_id))
 	var effect: Dictionary = spell.room_effect
@@ -216,7 +228,12 @@ static func cast(state: Dictionary, caster: Character, spell_id: String, target,
 		"remains":
 			return LocalRoomDead.cast(state, caster, spell, str(target))
 		"self":
-			result = _sense_traps(state, caster, spell) if str(effect.type) == "sense_traps" else _create_objects(state, caster, spell, effect)
+			match str(effect.type):
+				"sense_traps": result = _sense_traps(state, caster, spell)
+				"divine_omen": result = _divine_omen(state, caster, spell, target, effect)
+				"past_day_facts": result = _past_day_facts(state, caster, spell, target, effect)
+				"weather_forecast": result = _weather_forecast(state, caster, spell, target, effect)
+				_: result = _create_objects(state, caster, spell, effect)
 		_:
 			var reach := _reach_error(state, caster, target, spell, party)
 			if not reach.is_empty(): return LocalRoomRules.failure(reach)
@@ -225,7 +242,10 @@ static func cast(state: Dictionary, caster: Character, spell_id: String, target,
 				"end_curses": result = _end_curses(caster, target, spell)
 				"repair_corrosion": result = _repair(caster, target, spell)
 	if not result.get("success", false): return result
-	var spent := CombatAction.spend_spell_slot(caster, spell) if int(spell.get("level", 0)) > 0 else {"success": true, "slot_level": 0}
+	if bool(result.get("remembered", false)):
+		result["seconds"] = 0
+		return result
+	var spent := {"success": true, "slot_level": int(spell.get("level", 0))} if ritual or int(spell.get("level", 0)) <= 0 else CombatAction.spend_spell_slot(caster, spell)
 	if not spent.get("success", false):
 		return LocalRoomRules.failure(str(spent.get("message", "No spell slot remains.")))
 	var commit: Callable = result.get("_commit", Callable())
@@ -233,7 +253,7 @@ static func cast(state: Dictionary, caster: Character, spell_id: String, target,
 		var committed: Dictionary = commit.call(int(spent.get("slot_level", spell.get("level", 0))))
 		result.merge(committed, true)
 		result.erase("_commit")
-	result["seconds"] = ClassProgression._spell_casting_time_seconds(spell)
+	result["seconds"] = ClassProgression._spell_casting_time_seconds(spell) + (600 if ritual else 0)
 	return result
 
 
@@ -355,6 +375,66 @@ static func _sense_traps(state: Dictionary, caster: Character, spell: Dictionary
 	var spell_name := str(spell.get("name", ""))
 	var message := "%s casts %s: no trap in sight." % [caster.character_name, spell_name] if natures.is_empty() else "%s casts %s and senses a trap nearby (%s), but not where." % [caster.character_name, spell_name, ", ".join(natures)]
 	return {"success": true, "message": message, "traps_sensed": natures.size(), "natures": natures}
+
+
+static func _divine_omen(state: Dictionary, caster: Character, spell: Dictionary, target, effect: Dictionary) -> Dictionary:
+	var max_minutes := int(effect.get("max_minutes", KnowledgeRules.AUGURY_MAX_MINUTES))
+	var random_step := int(effect.get("cumulative_random_percent", 25))
+	var course: Dictionary = {}
+	var cast_id := ""
+	var rolls: Dictionary = {}
+	if target is Dictionary:
+		cast_id = str(target.get("cast_id", ""))
+		if target.get("rolls") is Dictionary: rolls = target.rolls
+		if target.get("course") is Dictionary: course = target.course
+		elif target.has("course_id"):
+			for entry in state.get("courses", []):
+				if entry is Dictionary and str(entry.get("id", "")) == str(target.course_id):
+					course = entry
+					break
+		else:
+			course = target
+	elif target is String and not target.is_empty():
+		for entry in state.get("courses", []):
+			if entry is Dictionary and str(entry.get("id", "")) == target:
+				course = entry
+				break
+	if not cast_id.is_empty():
+		for entry in caster.divination_history.get("augury", []):
+			if entry is Dictionary and str(entry.get("cast_id", "")) == cast_id:
+				return KnowledgeRules.augury(caster, cast_id, course, rolls, max_minutes, random_step)
+	if course.is_empty() or str(course.get("omen", "")) not in KnowledgeRules.OMENS:
+		return KnowledgeRules.unknown("that course of action has no authored omen.")
+	if int(course.get("minutes", 0)) < 1 or int(course.minutes) > max_minutes:
+		return LocalRoomRules.failure("%s covers a course of action within the next %d minutes." % [str(spell.get("name", "Augury")), max_minutes])
+	var auto_id := cast_id.is_empty()
+	return {"success": true, "_commit": func(_slot_level: int) -> Dictionary:
+		var final_id := cast_id
+		if auto_id:
+			caster.spell_cast_serial += 1
+			final_id = "omen:%s:%d" % [SpellEffects.caster_id(caster), caster.spell_cast_serial]
+		return KnowledgeRules.augury(caster, final_id, course, rolls, max_minutes, random_step)}
+
+
+static func _past_day_facts(state: Dictionary, caster: Character, spell: Dictionary, target, effect: Dictionary) -> Dictionary:
+	var hours := int(effect.get("hours", 24))
+	var source: Dictionary = state
+	if target is Dictionary and target.has("facts"):
+		source = target
+	elif target is String and not target.is_empty():
+		source = LocalRoomRules.get_object(state, target)
+	var res := KnowledgeRules.past_day_facts(source, int(GameManager.campaign_elapsed_seconds), hours * 3600)
+	if not res.get("success", false): return res
+	var facts: Array = res.get("facts", [])
+	return {"success": true, "facts": facts, "message": "%s casts %s: %s" % [caster.character_name, str(spell.get("name", "")), " ".join(facts)]}
+
+
+static func _weather_forecast(state: Dictionary, caster: Character, spell: Dictionary, target, effect: Dictionary) -> Dictionary:
+	var hours := int(effect.get("hours", 24))
+	var place: Dictionary = target if target is Dictionary and target.has("forecast") else state
+	var res := KnowledgeRules.forecast(place, int(GameManager.campaign_elapsed_seconds), hours * 3600)
+	if not res.get("success", false): return res
+	return {"success": true, "forecast": res, "message": "%s casts %s: %s" % [caster.character_name, str(spell.get("name", "")), str(res.get("message", ""))]}
 
 
 static func _int_in(value: Variant, low: int, high: int) -> bool:

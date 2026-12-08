@@ -61,6 +61,8 @@ static func saved_state_error(dto: Dictionary) -> String:
 		# Legacy records captured before the field existed may omit it.
 		if record.has("end_aftermath") and (record["end_aftermath"] != DataLoader.get_spell(spell_id).get("end_aftermath", null) or not SourceEndAftermathRules.validate(record["end_aftermath"]).is_empty()):
 			return "invalid saved spell end aftermath"
+		if record.has("attitude_toward_caster") and (str(record["attitude_toward_caster"]) not in KnowledgeRules.ATTITUDES or str(record["attitude_toward_caster"]) != str(DataLoader.get_spell(spell_id).get("attitude_toward_caster", ""))):
+			return "invalid saved spell attitude_toward_caster"
 		var remaining: Variant = record.get("remaining_seconds", null)
 		# Legacy native Power Word Stun records, or a spell that lasts until its repeat save.
 		var indefinite_power_word_stun := (str(record.get("spell_id", "")) == "power_word_stun" or int(DataLoader.get_spell(spell_id).get("duration_seconds", 0)) == -1) and (remaining is int or remaining is float) and float(remaining) == -1.0

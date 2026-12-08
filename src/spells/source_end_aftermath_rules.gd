@@ -8,7 +8,7 @@
 class_name SourceEndAftermathRules
 extends RefCounted
 
-const EFFECT_TYPES := ["damage", "condition"]
+const EFFECT_TYPES := ["damage", "condition", "aware_of_charm", "set_attitude"]
 
 static func validate(value: Variant) -> String:
 	if not value is Array or value.is_empty() or value.size() > 8: return "end_aftermath must be an array of 1-8 entries"
@@ -30,6 +30,8 @@ static func validate(value: Variant) -> String:
 			if not effect is Dictionary or str(effect.get("type", "")) not in EFFECT_TYPES: return "end_aftermath effect type is invalid"
 			if effect.type == "damage" and (not _int(effect.get("amount", null), 1, 1000) or str(effect.get("damage_type", "")) not in DataLoader.VALID_DAMAGE_TYPES): return "end_aftermath damage is invalid"
 			if effect.type == "condition" and (str(effect.get("condition", "")).is_empty() or not _int(effect.get("rounds", null), 1, 100)): return "end_aftermath condition is invalid"
+			if effect.type == "aware_of_charm" and effect.keys().any(func(k): return str(k) != "type"): return "end_aftermath aware_of_charm takes no extra fields"
+			if effect.type == "set_attitude" and (effect.keys().any(func(k): return str(k) not in ["type", "attitude"]) or str(effect.get("attitude", "")) not in KnowledgeRules.ATTITUDES): return "end_aftermath set_attitude needs friendly, indifferent or hostile"
 	return ""
 
 ## Fire matching follow-ups for one final end event. Returns receipts.
@@ -52,6 +54,15 @@ static func fire(target, record: Dictionary, event: Dictionary) -> Array:
 				"condition":
 					_add_condition(target, str(effect.condition), int(effect.rounds))
 					receipt.effects.append({"type": "condition", "condition": str(effect.condition), "rounds": int(effect.rounds)})
+				"aware_of_charm":
+					var charmer_id := str(record.get("caster_id", ""))
+					KnowledgeRules.record_charm_awareness(target, charmer_id, str(event.get("source_id", "")), str(record.get("spell_id", "")), reason)
+					receipt.effects.append({"type": "aware_of_charm", "caster_id": charmer_id})
+				"set_attitude":
+					var charmer_id := str(record.get("caster_id", ""))
+					var new_attitude := str(effect.attitude)
+					KnowledgeRules.set_attitude_override(target, charmer_id, new_attitude)
+					receipt.effects.append({"type": "set_attitude", "caster_id": charmer_id, "attitude": new_attitude})
 		receipts.append(receipt)
 	return receipts
 

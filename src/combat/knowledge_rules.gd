@@ -11,6 +11,7 @@ const DEAD_SECONDS := 600
 const DEAD_REUSE_SECONDS := 864000
 const DAY_SECONDS := 86400
 const SUGGESTION_WORDS := 25
+const ATTITUDES := ["friendly", "indifferent", "hostile"]
 
 
 static func unknown(reason: String = "") -> Dictionary:
@@ -28,7 +29,7 @@ static func _refuse(reason: String) -> Dictionary:
 ## rerolls. Each cast after the first before a Long Rest has a cumulative 25%
 ## chance (25, 50, 75...) of a random reading instead of the real one.
 ## `rolls` may hold "chance" (1-100) and "omen" (index) for fixed results.
-static func augury(actor: Character, cast_id: String, course: Dictionary, rolls: Dictionary = {}) -> Dictionary:
+static func augury(actor: Character, cast_id: String, course: Dictionary, rolls: Dictionary = {}, max_minutes: int = AUGURY_MAX_MINUTES, random_step_percent: int = 25) -> Dictionary:
 	if actor == null or cast_id.is_empty(): return _refuse("Augury needs a caster and a cast.")
 	var history: Array = actor.divination_history.get("augury", [])
 	for entry in history:
@@ -36,13 +37,14 @@ static func augury(actor: Character, cast_id: String, course: Dictionary, rolls:
 			return {"success": true, "omen": str(entry.omen), "remembered": true, "message": "Omen: %s" % str(entry.omen).replace("_", " ")}
 	if course.is_empty() or str(course.get("omen", "")) not in OMENS:
 		return unknown("that course of action has no authored omen.")
-	if int(course.get("minutes", 0)) < 1 or int(course.minutes) > AUGURY_MAX_MINUTES:
-		return _refuse("Augury covers a course of action within the next 30 minutes.")
+	var limit := maxi(1, max_minutes)
+	if int(course.get("minutes", 0)) < 1 or int(course.minutes) > limit:
+		return _refuse("Augury covers a course of action within the next %d minutes." % limit)
 	var prior := history.size()
 	var random_reading := false
-	if prior > 0:
+	if prior > 0 and random_step_percent > 0:
 		var chance := int(rolls.get("chance", randi_range(1, 100)))
-		random_reading = chance <= mini(100, 25 * prior)
+		random_reading = chance <= mini(100, random_step_percent * prior)
 	var omen := str(course.omen)
 	if random_reading:
 		omen = OMENS[int(rolls.get("omen", randi() % OMENS.size())) % OMENS.size()]
@@ -78,7 +80,30 @@ static func suggestions_error(data: Dictionary) -> String:
 
 static func saved_error(data: Dictionary) -> String:
 	var reason := history_error(data)
-	return reason if not reason.is_empty() else suggestions_error(data)
+	if not reason.is_empty(): return reason
+	reason = suggestions_error(data)
+	if not reason.is_empty(): return reason
+	return social_aftermath_error(data)
+
+
+static func social_aftermath_error(data: Dictionary) -> String:
+	var uses: Variant = data.get("feature_uses", {})
+	if not uses is Dictionary: return ""
+	if uses.has("charm_aftermath"):
+		var records: Variant = uses.get("charm_aftermath")
+		if not records is Array or records.size() > 100: return "Saved charm aftermath is malformed."
+		for entry in records:
+			if not entry is Dictionary or str(entry.get("caster_id", "")).strip_edges().is_empty():
+				return "A saved charm aftermath record needs a caster."
+			if entry.has("at_seconds") and not ResourcePoolRules._integer(entry.at_seconds, 0, 2000000000):
+				return "A saved charm aftermath timestamp is invalid."
+	if uses.has("attitude_overrides"):
+		var overrides: Variant = uses.get("attitude_overrides")
+		if not overrides is Dictionary or overrides.size() > 100: return "Saved attitude overrides are malformed."
+		for actor_id in overrides:
+			if not actor_id is String or str(actor_id).strip_edges().is_empty() or str(overrides[actor_id]) not in ATTITUDES:
+				return "Saved attitude overrides must map actor IDs to friendly, indifferent or hostile."
+	return ""
 
 
 ## The 10-day mark is saved on the corpse object itself.
@@ -133,22 +158,24 @@ static func dead_questions(corpse: Dictionary) -> Array[Dictionary]:
 
 # --- Plants and forecasts ---------------------------------------------------
 
-## source: {facts:[{at_seconds, text}]}. Only facts from the last 24 hours.
-static func past_day_facts(source: Dictionary, now_seconds: int) -> Dictionary:
+## source: {facts:[{at_seconds, text}]}. Only facts from the last window (default 24 hours).
+static func past_day_facts(source: Dictionary, now_seconds: int, window_seconds: int = DAY_SECONDS) -> Dictionary:
 	var texts: Array[String] = []
+	var limit := maxi(1, window_seconds)
 	for fact in source.get("facts", []):
 		if not fact is Dictionary: continue
-		var age := now_seconds - int(fact.get("at_seconds", -DAY_SECONDS * 100))
-		if age >= 0 and age <= DAY_SECONDS: texts.append(str(fact.get("text", "")))
+		var age := now_seconds - int(fact.get("at_seconds", -limit * 100))
+		if age >= 0 and age <= limit: texts.append(str(fact.get("text", "")))
 	return {"success": true, "facts": texts} if not texts.is_empty() else unknown("nothing happened here that it noticed.")
 
 
-## place: {forecast:[{from_seconds, text}]}. Looks 24 hours ahead from now.
-static func forecast(place: Dictionary, now_seconds: int) -> Dictionary:
+## place: {forecast:[{from_seconds, text}]}. Looks ahead from now (default 24 hours).
+static func forecast(place: Dictionary, now_seconds: int, horizon_seconds: int = DAY_SECONDS) -> Dictionary:
+	var limit := maxi(1, horizon_seconds)
 	for entry in place.get("forecast", []):
 		if not entry is Dictionary: continue
 		var ahead := int(entry.get("from_seconds", -1)) - now_seconds
-		if ahead >= 0 and ahead <= DAY_SECONDS: return {"success": true, "message": str(entry.text)}
+		if ahead >= 0 and ahead <= limit: return {"success": true, "message": str(entry.text)}
 	return unknown("no authored forecast for this place.")
 
 
@@ -156,20 +183,110 @@ static func forecast(place: Dictionary, now_seconds: int) -> Dictionary:
 
 ## task: {id, harmful?, achievable?}. A sentence or two (25 words), safe and
 ## achievable. Returns the record the caster keeps until it ends.
-static func suggest(caster_id: String, recipient_id: String, text: String, task: Dictionary) -> Dictionary:
+static func suggest(caster_id: String, recipient_id: String, text: String, task: Dictionary, max_words: int = SUGGESTION_WORDS) -> Dictionary:
+	var limit := maxi(1, max_words)
 	var words := text.strip_edges().split(" ", false)
-	if words.is_empty() or words.size() > SUGGESTION_WORDS: return _refuse("A suggestion is at most 25 words.")
-	if task.is_empty(): return unknown("that suggestion isn't a task the creature can act on.")
+	if words.is_empty() or words.size() > limit: return _refuse("A suggestion is at most %d words." % limit)
+	if task.is_empty() or str(task.get("id", "")).strip_edges().is_empty(): return unknown("that suggestion isn't a task the creature can act on.")
 	if bool(task.get("harmful", false)): return _refuse("A suggestion that would harm the creature fails.")
 	if not bool(task.get("achievable", true)): return _refuse("The creature can't actually do that.")
 	return {"success": true, "caster_id": caster_id, "recipient_id": recipient_id, "task_id": str(task.id), "ended": ""}
 
 
 ## Keep the record on the creature that was told, so it survives saving.
-static func suggest_to(recipient: Character, caster_id: String, text: String, task: Dictionary) -> Dictionary:
-	var record := suggest(caster_id, recipient.character_id, text, task)
-	if record.get("success", false): recipient.suggestions.append(record)
+static func suggest_to(recipient: Character, caster_id: String, text: String, task: Dictionary, max_words: int = SUGGESTION_WORDS) -> Dictionary:
+	return suggest_to_entity(recipient, caster_id, text, task, "", max_words)
+
+
+## Store a validated suggestion on a Character or monster Dictionary, optionally
+## linked to a SpellEffects source_id so damage/expiry/dispel ends it.
+static func suggest_to_entity(recipient, caster_id: String, text: String, task: Dictionary, source_id: String = "", max_words: int = SUGGESTION_WORDS) -> Dictionary:
+	if recipient == null: return _refuse("Suggestion needs a recipient.")
+	var recipient_id: String = str(recipient.character_id) if recipient is Character else (str(recipient.get("id", "")) if recipient is Dictionary else "")
+	var record := suggest(caster_id, recipient_id, text, task, max_words)
+	if not record.get("success", false): return record
+	if not source_id.is_empty(): record["source_id"] = source_id
+	if recipient is Character:
+		recipient.suggestions.append(record)
+	elif recipient is Dictionary:
+		var list: Array = recipient.get("suggestions", [])
+		list.append(record)
+		recipient["suggestions"] = list
 	return record
+
+
+## End any active suggestions on target bound to this spell source_id.
+static func end_suggestions_for_source(target, source_id: String, end_reason: String) -> Array:
+	var ended: Array = []
+	if target == null or source_id.is_empty(): return ended
+	var records: Variant = target.suggestions if target is Character else target.get("suggestions", []) if target is Dictionary else []
+	if not records is Array: return ended
+	var event := "damaged" if end_reason == "damage" else ("completed" if end_reason == "completed" else "expired")
+	for record in records:
+		if record is Dictionary and str(record.get("source_id", "")) == source_id and str(record.get("ended", "")).is_empty():
+			suggestion_event(record, event)
+			ended.append(record)
+	return ended
+
+
+# --- Charm aftermath and per-actor attitudes --------------------------------
+
+static func charm_aftermath_records(target) -> Array:
+	if target is Character:
+		var list: Variant = target.feature_uses.get("charm_aftermath", [])
+		return list if list is Array else []
+	if target is Dictionary:
+		var list: Variant = target.get("charm_aftermath", [])
+		return list if list is Array else []
+	return []
+
+
+static func record_charm_awareness(target, caster_id: String, source_id: String = "", spell_id: String = "", end_reason: String = "", at_seconds: int = -1) -> Dictionary:
+	if target == null or caster_id.strip_edges().is_empty(): return {}
+	var entry := {
+		"caster_id": caster_id,
+		"source_id": source_id,
+		"spell_id": spell_id,
+		"end_reason": end_reason,
+		"at_seconds": at_seconds if at_seconds >= 0 else int(GameManager.campaign_elapsed_seconds),
+	}
+	var list := charm_aftermath_records(target).duplicate(true)
+	list.append(entry)
+	while list.size() > 100: list.pop_front()
+	if target is Character:
+		target.feature_uses["charm_aftermath"] = list
+	elif target is Dictionary:
+		target["charm_aftermath"] = list
+	return entry
+
+
+static func knows_was_charmed_by(target, caster_id: String) -> bool:
+	if target == null or caster_id.strip_edges().is_empty(): return false
+	for entry in charm_aftermath_records(target):
+		if entry is Dictionary and str(entry.get("caster_id", "")) == caster_id:
+			return true
+	return false
+
+
+static func attitude_overrides(target) -> Dictionary:
+	if target is Character:
+		var map: Variant = target.feature_uses.get("attitude_overrides", {})
+		return map if map is Dictionary else {}
+	if target is Dictionary:
+		var map: Variant = target.get("attitude_overrides", {})
+		return map if map is Dictionary else {}
+	return {}
+
+
+static func set_attitude_override(target, toward_id: String, attitude: String) -> bool:
+	if target == null or toward_id.strip_edges().is_empty() or attitude not in ATTITUDES: return false
+	var map := attitude_overrides(target).duplicate(true)
+	map[toward_id] = attitude
+	if target is Character:
+		target.feature_uses["attitude_overrides"] = map
+	elif target is Dictionary:
+		target["attitude_overrides"] = map
+	return true
 
 
 ## The suggestion ends on completion, on damage to the recipient, or on expiry.

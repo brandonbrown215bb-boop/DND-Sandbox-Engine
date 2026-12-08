@@ -18,11 +18,11 @@ static func condition_expiry_error(expiry) -> String:
 	if not _integer(expiry["turns"], 1, 10): return "Condition expiry turns must be an integer from 1 to 10."
 	return ""
 
-const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "reaction_move", "end_spells", "ordinary_action", "stabilize", "corpse_action", "grant_ward", "full_heal", "teleport", "create_berries", "command"]
+const EFFECTS := ["heal", "temporary_hp", "grant_condition", "remove_condition", "area_selection", "grant_source_benefits", "grant_damage_link", "grant_damage_response", "create_actor", "actor_projection", "suppress_item_magic", "bind_tether", "max_hp_source", "settle_death", "destroy_object", "weapon_attack", "push", "reaction_move", "end_spells", "ordinary_action", "stabilize", "corpse_action", "grant_ward", "full_heal", "teleport", "create_berries", "command", "grant_suggestion"]
 const STEP_FIELDS := ["id", "type", "gate", "gate_step", "target", "shape", "radius", "size", "attack_type", "damage", "damage_type", "damage_components", "component_id", "scaling", "upcast", "save", "half_on_save", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "effects", "incoming_negation", "incoming_negation_rule", "physical_requirements", "spatial_requirements"]
 const STEP_TYPES := ["attack", "save", "damage", "effect"]
 const STEP_GATES := ["always", "hit", "miss", "failed_save", "successful_save"]
-const FIELDS := ["shape_shift", "containment_targeting", "object_mark", "requires_target_see_or_hear", "outlines_objects", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "bonus_damage_creature_types", "bonus_damage_dice", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "required_weapon_kinds", "ritual", "rules_source", "rules_status", "rules_completeness", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "on_damage_repeat_save", "after_hit", "post_hit_cast", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp", "combat_castable", "combat_unavailable_reason", "allows_downed_target", "corpse_action", "target_must_have_zero_hp", "revival_window_seconds", "preserves_caster_invisibility", "requires_living_target", "requires_willing_party_target", "requires_unarmored_target", "requires_nonmagical_weapon_target", "bypasses_resilient_sphere", "destroys_resilient_sphere", "cast_targets_clear_on_cast", "area_target_limit", "target_selection_mode", "chain_targeting", "accepts_extra_targets", "requires_unoccupied_space", "choice_schema", "utility_effect", "grants_senses", "auto_fail_save_creature_types", "protected_creature_types", "dispels_darkness_in_area", "damage_type_choices", "damage_components", "area_point_count", "area_height_feet"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
+const FIELDS := ["shape_shift", "containment_targeting", "object_mark", "requires_target_see_or_hear", "outlines_objects", "id", "name", "description", "execution", "level", "casting_time", "range", "range_kind", "range_by_character_level_feet", "target", "base_targets", "attack_type", "damage", "damage_type", "bonus_damage_creature_types", "bonus_damage_dice", "component_id", "scaling", "upcast", "save", "half_on_save", "save_exit_placement", "save_context", "damage_scale_by_outcome", "damage_dice_policy", "damage_result_multiplier", "damage_reductions", "damage_bypasses", "recipient_exemption_choice", "attack_unit_substitution", "requires_target_sight", "target_creature_types", "target_creature_type_exclusions", "target_sizes", "ignore_cover_on_save", "ignore_cover", "effects", "concentration", "duration", "duration_seconds", "repeat_save", "repeat_save_schedule", "repeat_save_interval_seconds", "repeat_save_stages", "repeat_save_dc_progression", "targets_objects", "ignites_objects", "area_radius", "cone_size", "end_on_target_damage", "end_on_any_damage", "end_on_party_damage", "source_end_rules", "components", "material", "material_component_item_id", "material_component_cost", "material_component_consumed", "consumed_material_item_id", "material_component_item_ids", "material_component_exact", "material_component_role", "required_weapon_kinds", "ritual", "rules_source", "rules_status", "rules_completeness", "school", "classes", "source", "trigger", "steps", "formula_inputs", "interruption_policy", "failure_policy", "empty_effect_policy", "cast_settlement", "cancellation_rule", "stopping_cost_policy", "incoming_negation_rule", "physical_requirements", "spatial_requirements", "zero_hp_aftermath", "end_aftermath", "attitude_toward_caster", "reaction_trigger", "effect_noise", "projectiles", "delayed_damage", "damage_type_options", "exploding_dice", "save_disadvantage_creature_types", "area_object_push", "leap_on_matching_dice", "save_advantage_if_fighting_target", "area_creature_choice", "save_auto_success_traits", "end_on_shake_action", "area_save_requires_sight", "duration_by_slot", "retarget", "damage_ability_bonus", "granted_action", "zone", "repeat_save_on_damage", "on_damage_repeat_save", "after_hit", "post_hit_cast", "save_advantage_sizes", "willing_target_skips_save", "repeat_save_out_of_sight", "end_at_zero_hp", "combat_castable", "combat_unavailable_reason", "allows_downed_target", "corpse_action", "target_must_have_zero_hp", "revival_window_seconds", "preserves_caster_invisibility", "requires_living_target", "requires_willing_party_target", "requires_unarmored_target", "requires_nonmagical_weapon_target", "bypasses_resilient_sphere", "destroys_resilient_sphere", "cast_targets_clear_on_cast", "area_target_limit", "target_selection_mode", "chain_targeting", "accepts_extra_targets", "requires_unoccupied_space", "choice_schema", "utility_effect", "grants_senses", "auto_fail_save_creature_types", "protected_creature_types", "dispels_darkness_in_area", "damage_type_choices", "damage_components", "area_point_count", "area_height_feet"] # Batch 065: reaction_trigger is validated by ReactionTriggers.spell_trigger_error.
 
 static func damage_dice_policy_error(value: Variant) -> String:
 	if not value is Dictionary or value.is_empty():
@@ -257,6 +257,12 @@ static func _validate_single_effect(effect: Variant) -> String:
 			return "grant_ward must be death_ward, sanctuary, heroism or magic_weapon."
 	elif kind == "command":
 		pass # The caster's one-word order comes from the cast (spell._command_choice).
+	elif kind == "grant_suggestion":
+		allowed.append_array(["max_words", "requires_charmed"])
+		if effect.has("max_words") and not _integer(effect["max_words"], 1, 100):
+			return "grant_suggestion max_words must be an integer from 1 to 100."
+		if effect.has("requires_charmed") and not effect["requires_charmed"] is bool:
+			return "grant_suggestion requires_charmed must be Boolean."
 	elif kind == "create_berries":
 		# Goodberry: the caster carries edible berries on this cast's record.
 		allowed.append("count")
@@ -663,6 +669,8 @@ static func content_error(spell: Dictionary) -> String:
 		return "damage_type_choices must list known damage types."
 	if spell.has("choice_schema") and not spell["choice_schema"] is Dictionary:
 		return "Shared choice_schema must be an object."
+	if spell.has("attitude_toward_caster") and str(spell["attitude_toward_caster"]) not in KnowledgeRules.ATTITUDES:
+		return "Shared attitude_toward_caster must be friendly, indifferent or hostile."
 	if spell.has("utility_effect"):
 		var util_err := utility_effect_error(spell["utility_effect"])
 		if not util_err.is_empty(): return util_err
@@ -825,7 +833,7 @@ static func utility_effect_error(value: Variant) -> String:
 	if not value is Dictionary or value.is_empty():
 		return "utility_effect must be a nonempty object."
 	for key in value:
-		if str(key) not in ["kind", "modes", "social_advantage_skills", "range_feet", "min_intelligence", "deep_probe_save", "servant_stats"]:
+		if str(key) not in ["kind", "modes", "social_advantage_skills", "range_feet", "min_intelligence", "deep_probe_save", "servant_stats", "forecast"]:
 			return "Unsupported utility_effect field '%s'." % str(key)
 	if str(value.get("kind", "")) not in UTILITY_EFFECT_KINDS:
 		return "utility_effect kind must be one of %s." % ", ".join(UTILITY_EFFECT_KINDS)
@@ -855,6 +863,13 @@ static func utility_effect_error(value: Variant) -> String:
 		if stats.has("strength") and not _integer(stats["strength"], 1, 30): return "servant_stats strength must be 1..30."
 		if stats.has("max_range_feet") and not _integer(stats["max_range_feet"], 5, 1000): return "servant_stats max_range_feet must be 5..1000."
 		if stats.has("can_attack") and not stats["can_attack"] is bool: return "servant_stats can_attack must be Boolean."
+	if value.has("forecast"):
+		var fc: Variant = value["forecast"]
+		if not fc is Dictionary or fc.is_empty(): return "utility_effect forecast must be a nonempty object."
+		for fkey in fc:
+			if str(fkey) not in ["mode", "hours"]: return "Unsupported utility_effect forecast field '%s'." % str(fkey)
+		if fc.has("mode") and (not fc["mode"] is String or str(fc["mode"]).strip_edges().is_empty()): return "utility_effect forecast mode must be a nonempty string."
+		if fc.has("hours") and not _integer(fc["hours"], 1, 168): return "utility_effect forecast hours must be 1..168."
 	return ""
 
 ## Higher-slot duration tiers: [{min_slot, duration_seconds (-1 = until dispelled), concentration}],
@@ -1640,6 +1655,21 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 					target["conditions"] = target_conds
 				result["healing"] = int(result.get("healing", 0)) + full_healed
 				messages.append("%s regains all Hit Points from %s." % [target_name, str(spell.get("name", "the spell"))])
+			"grant_suggestion":
+				if bool(effect.get("requires_charmed", true)) and CombatAction.is_immune_to_condition(target, "charmed"):
+					result["suggestion"] = {"success": false, "immune": true, "message": "%s is immune to being charmed." % target_name}
+					messages.append(str(result["suggestion"]["message"]))
+				else:
+					var suggestion_text := str(decisions.get("suggestion_text", spell.get("_suggestion_text", "")))
+					var suggestion_task: Variant = decisions.get("suggestion_task", spell.get("_suggestion_task", {}))
+					var max_words := int(effect.get("max_words", KnowledgeRules.SUGGESTION_WORDS))
+					var suggestion_source := str(result.get("effect_cast", {}).get("source_id", ""))
+					var suggestion_res := KnowledgeRules.suggest_to_entity(target, SpellEffects.caster_id(caster), suggestion_text, suggestion_task if suggestion_task is Dictionary else {}, suggestion_source, max_words)
+					result["suggestion"] = suggestion_res
+					if suggestion_res.get("success", false):
+						messages.append("%s is compelled by %s." % [target_name, str(spell.get("name", "the suggestion"))])
+					elif not str(suggestion_res.get("message", "")).is_empty():
+						messages.append(str(suggestion_res["message"]))
 	if not messages.is_empty():
 		result["message"] = str(result.get("message", "")) + " " + " ".join(messages)
 	return result
@@ -1762,6 +1792,19 @@ static func apply(caster: Character, target, spell: Dictionary, result: Dictiona
 		}
 		if util.has("servant_stats"):
 			applied["utility_effect"]["servant_stats"] = util["servant_stats"].duplicate(true)
+		if util.has("forecast") and util["forecast"] is Dictionary:
+			var fc_rule: Dictionary = util["forecast"]
+			var fc_mode := str(fc_rule.get("mode", ""))
+			if fc_mode.is_empty() or chosen_mode == fc_mode:
+				var place: Variant = decisions.get("place", spell.get("_forecast_place", null))
+				if not place is Dictionary:
+					if target is Dictionary and target.has("forecast"): place = target
+					elif LocalRoomCombat.room() is Dictionary and not LocalRoomCombat.room().is_empty(): place = LocalRoomCombat.room()
+					else: place = {}
+				var now_sec := int(decisions.get("now_seconds", GameManager.campaign_elapsed_seconds))
+				var fc_res := KnowledgeRules.forecast(place, now_sec, int(fc_rule.get("hours", 24)) * 3600)
+				applied["forecast"] = fc_res
+				applied["utility_effect"]["forecast"] = fc_res
 	return applied
 
 

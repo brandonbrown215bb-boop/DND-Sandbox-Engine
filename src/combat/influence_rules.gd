@@ -145,12 +145,22 @@ static func outcome_error(state, room: Dictionary, monster: Dictionary, object: 
 	return ""
 
 
-## Profile attitude, read as Indifferent while a Hostile creature carries an
-## attitude_indifferent marker; the profile is never rewritten, so the
-## original attitude returns as soon as the marker ends.
-## A source record's attitude_scope_ids limits it to those creatures (toward_id).
-static func effective_attitude(monster: Dictionary, toward_id: String = "") -> String:
-	var attitude := str(monster.get("influence", {}).get("attitude", "indifferent"))
+## Profile attitude, overlaid by active spell attitude grants (e.g. Charm
+## Person's Friendly toward its caster), persistent per-actor overrides (e.g.
+## Charm aftermath), and Hostile -> Indifferent markers (Calm Emotions). The
+## base profile is never rewritten, so ending a spell restores the creature's
+## underlying attitude.
+static func effective_attitude(monster, toward_id: String = "") -> String:
+	if monster != null and not toward_id.is_empty():
+		for record in SpellEffects.records(monster).values():
+			if not record is Dictionary or str(record.get("caster_id", "")) != toward_id: continue
+			var granted := str(record.get("attitude_toward_caster", ""))
+			if granted not in KnowledgeRules.ATTITUDES: continue
+			if "charmed" in record.get("conditions", []) and (not CombatAction.has_condition(monster, "charmed") or CombatAction.marker_suppresses(monster, "charmed")):
+				continue
+			return granted
+	var overrides := KnowledgeRules.attitude_overrides(monster)
+	var attitude := str(overrides.get(toward_id, "")) if not toward_id.is_empty() and overrides.has(toward_id) else (str(monster.get("influence", {}).get("attitude", "indifferent")) if monster is Dictionary else "indifferent")
 	if attitude != "hostile": return attitude
 	return "indifferent" if indifferent_toward(monster, toward_id) else attitude
 

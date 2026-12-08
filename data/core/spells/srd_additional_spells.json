@@ -812,6 +812,24 @@
     },
     "execution": "shared",
     "end_on_party_damage": true,
+    "attitude_toward_caster": "friendly",
+    "end_aftermath": [
+      {
+        "id": "charm_awareness",
+        "reasons": [
+          "expired",
+          "damage",
+          "dispelled",
+          "concentration_ended",
+          "source_removed"
+        ],
+        "effects": [
+          {
+            "type": "aware_of_charm"
+          }
+        ]
+      }
+    ],
     "requires_target_sight": true,
     "effects": [
       {

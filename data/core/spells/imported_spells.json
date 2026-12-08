@@ -374,7 +374,12 @@
     "material_component_cost": 25,
     "duration": "Instantaneous",
     "concentration": false,
-    "ritual": true
+    "ritual": true,
+    "room_effect": {
+      "type": "divine_omen",
+      "max_minutes": 30,
+      "cumulative_random_percent": 25
+    }
   },
   {
     "id": "aura_of_vitality",
@@ -1672,7 +1677,11 @@
         "sensory_effect",
         "flame_toggle"
       ],
-      "range_feet": 30
+      "range_feet": 30,
+      "forecast": {
+        "mode": "predict_weather",
+        "hours": 24
+      }
     },
     "execution": "shared",
     "rules_source": "SRD5.2.1",
@@ -5032,7 +5041,11 @@
     ],
     "duration": "10 minutes",
     "concentration": false,
-    "emanation_radius_hexes": 6
+    "emanation_radius_hexes": 6,
+    "room_effect": {
+      "type": "past_day_facts",
+      "hours": 24
+    }
   },
   {
     "id": "spider_climb",
@@ -5190,7 +5203,26 @@
     ],
     "material": "a drop of honey",
     "duration": "Concentration, up to 8 hours",
-    "concentration": true
+    "duration_seconds": 28800,
+    "concentration": true,
+    "requires_target_sight": true,
+    "end_on_party_damage": true,
+    "effects": [
+      {
+        "type": "grant_condition",
+        "condition": "charmed",
+        "on_failed_save": true
+      },
+      {
+        "type": "grant_suggestion",
+        "max_words": 25,
+        "requires_charmed": true,
+        "on_failed_save": true
+      }
+    ],
+    "execution": "shared",
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay"
   },
   {
     "id": "tashas_hideous_laughter",

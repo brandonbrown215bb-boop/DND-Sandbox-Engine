@@ -109,6 +109,8 @@ static func begin_cast(caster: Character, spell: Dictionary, cast_facts: Diction
 			record["damage_budget_total"] = 0
 	var aftermath: Variant = spell.get("end_aftermath", [])
 	if aftermath is Array and not aftermath.is_empty(): record["end_aftermath"] = aftermath.duplicate(true)
+	if spell.has("attitude_toward_caster") and str(spell["attitude_toward_caster"]) in KnowledgeRules.ATTITUDES:
+		record["attitude_toward_caster"] = str(spell["attitude_toward_caster"])
 	if spell.has("_duration_slot_level"): record["duration_slot_level"] = int(spell["_duration_slot_level"])
 	# The level this spell was cast at (Dispel Magic compares against it).
 	record["cast_level"] = clampi(int(spell.get("_selected_spell_slot_level", spell.get("level", 0))), int(spell.get("level", 0)), 9)
@@ -318,6 +320,7 @@ static func remove(target, source: String, end_reason: String = "source_removed"
 		if not target.get("conditions", {}).has("charmed"):
 			target.erase("animal_friendship_caster_ids")
 	# S-086: the one final end event fires only its reason-matched follow-ups.
+	KnowledgeRules.end_suggestions_for_source(target, source, end_reason)
 	finish_source_end(target, event)
 	return event
 
