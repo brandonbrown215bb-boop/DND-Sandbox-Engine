@@ -5,7 +5,7 @@ extends RefCounted
 
 ## The familiar's melee attack as a weapon profile; {} if its form has no melee attack.
 static func profile(form_id: String) -> Dictionary:
-	var attacks: Array = DataLoader.get_monster(form_id).get("attacks", [])
+	var attacks: Array = FamiliarRules.form_data(form_id).get("attacks", [])
 	if attacks.is_empty(): return {}
 	var attack: Dictionary = attacks[0]
 	if int(attack.get("range", 1)) > 1: return {}
@@ -17,6 +17,13 @@ static func profile(form_id: String) -> Dictionary:
 		result["fixed_damage"] = true
 	else:
 		result["damage"] = "%s+%s" % [str(attack.get("damage", "1")), ability]
+	if attack.get("hit_damage") is Array and not attack["hit_damage"].is_empty():
+		result["hit_damage"] = attack["hit_damage"].duplicate(true)
+	var extra: Array = attack.get("extra_effects", []).duplicate(true) if attack.get("extra_effects") is Array else []
+	if not str(attack.get("bonus_damage", "")).is_empty():
+		extra.append({"type": "bonus_damage", "damage": str(attack["bonus_damage"]), "damage_type": str(attack.get("bonus_damage_type", result["damage_type"]))})
+	if not extra.is_empty():
+		result["extra_effects"] = extra
 	return result
 
 

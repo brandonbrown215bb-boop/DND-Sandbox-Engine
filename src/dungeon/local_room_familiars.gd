@@ -44,8 +44,8 @@ static func cast_find_familiar(state: Dictionary, owner: Character, party: Array
 	var pact := WarlockRules.granted(owner, "familiar_pact")
 	var chain := not pact.is_empty()
 	var chain_form := chain and form_id in FamiliarRules.pact_forms(owner)
-	if chain_form: creature_type = str(DataLoader.get_monster(form_id).get("creature_type", "fiend"))
-	if not (DruidRules.form_data(form_id).get("wild_companion", false) or chain_form) or creature_type not in ["celestial", "fey", "fiend", "dragon", "undead"] or (not chain_form and creature_type not in ["celestial", "fey", "fiend"]): return LocalRoomRules.failure("Choose a supported familiar form and creature type.")
+	if chain_form: creature_type = str(FamiliarRules.form_data(form_id).get("creature_type", "fiend"))
+	if not (DruidRules.form_data(form_id).get("wild_companion", false) or chain_form) or creature_type not in ["celestial", "fey", "fiend", "dragon", "undead", "beast"] or (not chain_form and creature_type not in ["celestial", "fey", "fiend"]): return LocalRoomRules.failure("Choose a supported familiar form and creature type.")
 	var granted_spell := str(pact.get("grants_spell", ""))
 	if not granted_spell.is_empty() and granted_spell not in owner.known_spells: owner.known_spells.append(granted_spell) # the pact teaches the spell
 	var spell_id := FamiliarRules.familiar_spell_id(owner)

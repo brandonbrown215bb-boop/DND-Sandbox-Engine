@@ -154,6 +154,8 @@ static func saved_error(data: Dictionary) -> String:
 	if not cause_error.is_empty(): return cause_error
 	var successor_error := AftermathSuccessorRules.saved_error(data, body)
 	if not successor_error.is_empty(): return successor_error
+	var undead_error := DelayedUndeadRules.saved_error(body)
+	if not undead_error.is_empty(): return undead_error
 	return ""
 
 static func saved_clock_error(data: Dictionary, now: int) -> String:
@@ -166,11 +168,15 @@ static func saved_clock_error(data: Dictionary, now: int) -> String:
 	if death > now or start > now: return "corpse clock is ahead of campaign time"
 	if start < 0 and protected != 0: return "corpse preservation has no interval"
 	if death >= 0 and protected > maxi(0, start - death): return "corpse preservation exceeds time since death"
+	var undead_clock_error := DelayedUndeadRules.saved_clock_error(body, now)
+	if not undead_clock_error.is_empty(): return undead_clock_error
 	return ""
 
 static func advance_time(character: Character, now: int) -> void:
 	if character.is_stable and character.is_downed() and character.stable_recovery_at_seconds > 0 and now >= character.stable_recovery_at_seconds:
 		character.heal(1)
+	if is_dead(character):
+		DelayedUndeadRules.check_due(character, now)
 
 static func _integer(value: Variant, minimum: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and float(value) >= minimum and float(value) <= 9007199254740991.0

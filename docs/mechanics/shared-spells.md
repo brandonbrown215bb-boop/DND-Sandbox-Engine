@@ -299,7 +299,7 @@ spend their slot/action once. A new ordinary spell does not need a new button.
 | --- | --- |
 | `heal` | `value` and optional `ability_bonus_from_caster`; respects healing prevention, caps at maximum HP and can heal unconscious living targets |
 | `temporary_hp` | `value` and optional `ability_bonus_from_caster`; retains the greater existing amount |
-| `grant_condition` | `condition`; uses the spell's required `duration_seconds`, source ownership and optional Concentration. Conditions with world readers: `nondetected` (detection and Detect Magic/Poison skip the holder), `aura_masked` (Detect Magic reads nonmagical), `resilient_sphere` (a saved enclosure ends the spell; the sphere blocks outside damage); `disguised` is a marker only. |
+| `grant_condition` | `condition`; uses the spell's required `duration_seconds`, source ownership and optional Concentration. Conditions with world readers: `nondetected` (detection and Detect Magic/Poison skip the holder), `aura_masked` (Detect Magic reads nonmagical), `resilient_sphere` (a saved enclosure ends the spell; the sphere blocks outside damage), `disguised` (supports `observer_inspection` for per-observer Investigation/physical inspection/Truesight and early dismissal), `phantasm` (supports `target_only_perception` and `turn_start_damage.anchor_range_feet`). |
 | `remove_condition` | `condition`; removes the modeled condition and its sources |
 | `area_selection` | `shape` and positive `radius`/`size`; geometry, not an ongoing hazard |
 | `grant_suggestion` | optional `max_words` (1–100, default 25) and `requires_charmed` (default true); validates a safe, achievable authored task through `KnowledgeRules.suggest_to_entity`, links it to the spell's `source_id`, and ends it automatically on damage, expiry, or dispel |
@@ -371,6 +371,8 @@ or touching an image). Range and concentration come from the spell's own
 `forms` is any of `sound`, `image`, `image_and_sound`; `rounds` is 1–14400;
 `prompt` is the text in the cast dialog. A bad block makes the spell
 unavailable. Moving the image and heightened durations aren't modeled.
+
+Creature-disguise spells (`Disguise Self`) add `observer_inspection: {ability, skill, physical_reveals, dismissible}` on `grant_condition` (`MinorIllusionRules.inspect_disguise`, `physically_inspect_disguise`, `dismiss_disguise`). Mind-rooted phantasms (`Phantasmal Force`) add `target_only_perception: true` and `turn_start_damage.anchor_range_feet` (`MinorIllusionRules.can_perceive_phantasm`, `phantasm_in_range`). Written illusions (`Illusory Script`) use `object_mark.script: {max_chars, duration_seconds, dispel_erases_original}` (`ObjectMarkRules.read_script`, `dispel`).
 
 ## Saved summons (`saved_summon`)
 

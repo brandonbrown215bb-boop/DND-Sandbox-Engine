@@ -18518,11 +18518,14 @@
     "id": "sphinx_of_wonder",
     "name": "Sphinx of Wonder",
     "description": "A tiny celestial sphinx sparkling with radiant claws.",
+    "creature_type": "celestial",
     "size": "tiny",
     "challenge_rating": 1,
     "hit_points": "7d4 + 7",
     "armor_class": 13,
     "speed": 4,
+    "speed_feet": 20,
+    "fly_speed_feet": 40,
     "ability_scores": {
       "STR": 6,
       "DEX": 17,
@@ -18530,6 +18533,14 @@
       "INT": 15,
       "WIS": 12,
       "CHA": 11
+    },
+    "skills": {
+      "Arcana": 4,
+      "Religion": 4,
+      "Stealth": 5
+    },
+    "senses": {
+      "darkvision": 60
     },
     "damage_resistances": [
       "necrotic",
@@ -18540,6 +18551,7 @@
       {
         "name": "Rend",
         "ability": "DEX",
+        "attack_bonus": 5,
         "damage": "1d4 + 3",
         "damage_type": "slashing",
         "range": 1,
@@ -18563,6 +18575,11 @@
         "id": "magic_resistance",
         "name": "Magic Resistance",
         "description": "Advantage on saving throws against spells and magical effects."
+      },
+      {
+        "id": "burst_of_ingenuity",
+        "name": "Burst of Ingenuity (2/Day)",
+        "description": "Reaction: when the sphinx or another creature within 30 feet makes an ability check or saving throw, add 2 to the roll."
       }
     ],
     "loot_table": [

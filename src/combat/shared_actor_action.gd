@@ -9,7 +9,7 @@ const ACTION_FIELDS := [
 	"id", "name", "range_feet", "reach_feet", "save_dc", "to_hit", "attack_type",
 	"steps", "resource_pool_id", "recharge_min", "recharge_die",
 	"target", "shape", "radius", "size", "grip", "binding_item",
-	"on_damage_max_hp_source"
+	"on_damage_max_hp_source", "on_slay_delayed_undead"
 ]
 const STEP_FIELDS := [
 	"id", "type", "target", "attack_type", "to_hit", "reach_feet", "range_feet",
@@ -57,6 +57,9 @@ static func action_error(action: Variant) -> String:
 			return "actor action on_damage_max_hp_source must be a damage_dealt reduction"
 		var drain_error := MaxHpSourceRules.validate_rule(drain_rule)
 		if not drain_error.is_empty(): return "actor action on_damage_max_hp_source: %s" % drain_error
+	if action.has("on_slay_delayed_undead"):
+		var undead_error := DelayedUndeadRules.validate_rule(action.on_slay_delayed_undead)
+		if not undead_error.is_empty(): return "actor action on_slay_delayed_undead: %s" % undead_error
 	var action_target := str(action.get("target", "target"))
 	if action_target not in ["target", "area", "self"]: return "actor action target must be target, area, or self"
 	if action_target == "area":
@@ -144,14 +147,21 @@ static func multiattack_error(multiattack: Variant, actions: Variant) -> String:
 ## damaged_by_target maps recipient -> damage actually taken.
 static func apply_damage_drain(action: Dictionary, monster: Dictionary, damaged_by_target: Dictionary, skip: Variant = null) -> Array[String]:
 	var messages: Array[String] = []
-	if not action.get("on_damage_max_hp_source") is Dictionary: return messages
-	var rule: Dictionary = action.on_damage_max_hp_source
+	var has_drain := action.get("on_damage_max_hp_source") is Dictionary
+	var has_delayed_undead := action.get("on_slay_delayed_undead") is Dictionary
+	if not has_drain and not has_delayed_undead: return messages
+	var rule: Dictionary = action.on_damage_max_hp_source if has_drain else {}
 	var source_id := "%s:%s" % [str(monster.get("id", monster.get("name", "monster"))), str(rule.get("id", ""))]
 	for recipient in damaged_by_target:
 		if not recipient is Character or is_same(recipient, skip) or int(damaged_by_target[recipient]) <= 0: continue
-		var drained := MaxHpSourceRules.apply(recipient, rule, source_id, int(damaged_by_target[recipient]))
-		if bool(drained.get("applied", false)):
-			messages.append("%s's Hit Point maximum is now %d." % [recipient.character_name, recipient.max_hp])
+		if has_drain:
+			var drained := MaxHpSourceRules.apply(recipient, rule, source_id, int(damaged_by_target[recipient]))
+			if bool(drained.get("applied", false)):
+				messages.append("%s's Hit Point maximum is now %d." % [recipient.character_name, recipient.max_hp])
+		if has_delayed_undead and CorpseRules.is_dead(recipient):
+			var scheduled := DelayedUndeadRules.schedule(recipient, monster, action.on_slay_delayed_undead)
+			if bool(scheduled.get("scheduled", false)):
+				messages.append("%s's remains will rise as %s unless restored or destroyed." % [recipient.character_name, str(DataLoader.get_monster(str(action.on_slay_delayed_undead.monster_id)).get("name", action.on_slay_delayed_undead.monster_id))])
 	return messages
 
 

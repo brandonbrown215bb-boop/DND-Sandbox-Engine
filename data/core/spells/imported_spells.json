@@ -1555,11 +1555,17 @@
     "execution": "shared",
     "duration_seconds": 3600,
     "rules_source": "SRD5.2.1",
-    "rules_status": "2024-gameplay-partial",
+    "rules_status": "2024-gameplay",
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "disguised"
+        "condition": "disguised",
+        "observer_inspection": {
+          "ability": "INT",
+          "skill": "Investigation",
+          "physical_reveals": true,
+          "dismissible": true
+        }
       }
     ]
   },
@@ -2945,8 +2951,20 @@
     "material_component_cost": 10,
     "material_component_consumed": true,
     "duration": "10 days",
+    "duration_seconds": 864000,
     "concentration": false,
-    "ritual": true
+    "ritual": true,
+    "execution": "shared",
+    "targets_objects": true,
+    "rules_source": "SRD5.2.1",
+    "rules_status": "2024-gameplay",
+    "object_mark": {
+      "script": {
+        "max_chars": 800,
+        "duration_seconds": 864000,
+        "dispel_erases_original": true
+      }
+    }
   },
   {
     "id": "inflict_wounds",
@@ -3914,9 +3932,11 @@
         "type": "grant_condition",
         "condition": "phantasm",
         "on_failed_save": true,
+        "target_only_perception": true,
         "turn_start_damage": {
           "damage": "2d8",
-          "damage_type": "psychic"
+          "damage_type": "psychic",
+          "anchor_range_feet": 10
         },
         "escape_check": {
           "ability": "INT",

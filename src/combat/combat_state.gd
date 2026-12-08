@@ -1611,6 +1611,13 @@ func _apply_turn_start_source_damage(entity) -> Array[Dictionary]:
 		if not record.get("turn_start_damage") is Dictionary: continue
 		if not record.get("conditions", []).any(func(c): return CombatAction.has_condition(entity, str(c))): continue
 		if not CombatAction.is_alive_entity(entity): break
+		var entity_hex: Variant = entity.get("hex_position", null) if entity is Dictionary else null
+		if entity is Character:
+			for p in player_entities:
+				if p.get("character") == entity:
+					entity_hex = p.get("hex_position", null)
+					break
+		if not MinorIllusionRules.phantasm_in_range(entity, record, entity_hex): continue
 		var tick: Dictionary = record.turn_start_damage
 		var spell := DataLoader.get_spell(str(record.get("spell_id", "")))
 		var caster := _spell_record_caster(record)

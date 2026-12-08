@@ -869,7 +869,9 @@
             "pseudodragon",
             "quasit",
             "skeleton",
-            "sprite"
+            "sphinx_of_wonder",
+            "sprite",
+            "venomous_snake"
           ],
           "familiar_attack": true
         }

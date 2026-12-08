@@ -766,7 +766,19 @@
           "combine": "sum",
           "cure_on": [
             "long_rest_completed"
-          ]
+          ],
+          "zero_limit": {
+            "cause": "life_drain",
+            "remains": "intact"
+          }
+        },
+        "on_slay_delayed_undead": {
+          "delay_seconds": 86400,
+          "monster_id": "zombie",
+          "creature_types": [
+            "humanoid"
+          ],
+          "max_controlled": 12
         }
       }
     ],

@@ -327,6 +327,13 @@ static func _validate_single_effect(effect: Variant) -> String:
 			allowed.append("escape_check")
 			var esc: Variant = effect["escape_check"]
 			if not esc is Dictionary or esc.keys().any(func(k): return str(k) not in ["ability", "skill"]) or str(esc.get("ability", "")) not in ["STR", "DEX", "INT"] or not esc.get("skill", "") is String: return "escape_check needs ability STR/DEX/INT and a skill."
+		if kind == "grant_condition" and effect.has("observer_inspection"):
+			allowed.append("observer_inspection")
+			var insp_error := observer_inspection_error(effect["observer_inspection"])
+			if not insp_error.is_empty(): return insp_error
+		if kind == "grant_condition" and effect.has("target_only_perception"):
+			allowed.append("target_only_perception")
+			if not effect["target_only_perception"] is bool: return "target_only_perception must be a boolean."
 		if kind == "grant_condition" and effect.has("drops_held_items"):
 			allowed.append("drops_held_items")
 			if not effect["drops_held_items"] is bool: return "drops_held_items must be a boolean."
@@ -885,10 +892,19 @@ const DAMAGE_RIDER_TRIGGERS := ["attack_roll_hit", "damage"]
 ## holds the source's condition, scaled per slot level above the spell's; an
 ## optional save after the damage ends the source on a success (Searing Smite).
 static func turn_start_damage_error(tick: Variant) -> String:
-	if not tick is Dictionary or tick.keys().any(func(k): return str(k) not in ["damage", "damage_type", "per_level", "then_save"]): return "turn_start_damage accepts damage, damage_type, per_level and then_save."
+	if not tick is Dictionary or tick.keys().any(func(k): return str(k) not in ["damage", "damage_type", "per_level", "then_save", "anchor_range_feet"]): return "turn_start_damage accepts damage, damage_type, per_level, then_save and anchor_range_feet."
 	if not _dice_formula(str(tick.get("damage", ""))) or str(tick.get("damage_type", "")) not in CreatedActorRules.DAMAGE_TYPES: return "turn_start_damage needs a dice formula and a known damage type."
 	if tick.has("per_level") and not _dice_formula(str(tick.per_level)): return "turn_start_damage per_level must be a dice formula."
 	if tick.has("then_save") and str(tick.then_save) not in ABILITIES: return "turn_start_damage then_save must be an ability."
+	if tick.has("anchor_range_feet") and (not _integer(tick.anchor_range_feet, 5, 120) or int(tick.anchor_range_feet) % 5 != 0): return "turn_start_damage anchor_range_feet must be 5..120 in 5-foot steps."
+	return ""
+
+
+static func observer_inspection_error(insp: Variant) -> String:
+	if not insp is Dictionary or insp.keys().any(func(k): return str(k) not in ["ability", "skill", "physical_reveals", "dismissible"]): return "observer_inspection accepts ability, skill, physical_reveals and dismissible."
+	if str(insp.get("ability", "")) not in ["INT", "WIS"] or not insp.get("skill", "") is String or str(insp.get("skill", "")).strip_edges().is_empty(): return "observer_inspection needs ability INT/WIS and a non-empty skill."
+	if insp.has("physical_reveals") and not insp["physical_reveals"] is bool: return "observer_inspection physical_reveals must be a boolean."
+	if insp.has("dismissible") and not insp["dismissible"] is bool: return "observer_inspection dismissible must be a boolean."
 	return ""
 
 ## Batch 008 / CXM-15: `after_hit` / `post_hit_cast` makes a Bonus Action spell
@@ -1518,12 +1534,24 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 					if not roll_record.is_empty() and effect.has("turn_end_roll"): roll_record["turn_end_roll"] = effect["turn_end_roll"].duplicate(true)
 					# A creature that drops what it holds: the combat host settles monster items.
 					if bool(effect.get("drops_held_items", false)) and target is Dictionary and CombatAction.has_condition(target, granted_condition): target["drop_held_items_pending"] = true
-				if effect.has("turn_start_damage") or effect.has("escape_check") or effect.has("decoys"):
+				if effect.has("turn_start_damage") or effect.has("escape_check") or effect.has("decoys") or effect.has("observer_inspection") or bool(effect.get("target_only_perception", false)):
 					var tick_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
 					if not tick_record.is_empty():
-						if effect.has("turn_start_damage"): tick_record["turn_start_damage"] = effect["turn_start_damage"].duplicate(true)
+						if effect.has("turn_start_damage"):
+							tick_record["turn_start_damage"] = effect["turn_start_damage"].duplicate(true)
+							if effect["turn_start_damage"].has("anchor_range_feet"):
+								var anchor: Variant = spell.get("_phantasm_anchor", target.get("hex_position", null) if target is Dictionary else null)
+								if anchor is Vector2i: tick_record["anchor_hex"] = [anchor.x, anchor.y]
+								elif anchor is Array and anchor.size() == 2: tick_record["anchor_hex"] = [int(anchor[0]), int(anchor[1])]
 						if effect.has("escape_check"): tick_record["escape_check"] = effect["escape_check"].duplicate(true)
 						if effect.has("decoys"): tick_record["decoys"] = int(effect["decoys"])
+						if effect.has("observer_inspection"):
+							tick_record["observer_inspection"] = effect["observer_inspection"].duplicate(true)
+							tick_record["discovered_by"] = []
+							var appearance := str(spell.get("_disguise_appearance", "")).strip_edges()
+							if not appearance.is_empty(): tick_record["appearance"] = appearance
+						if bool(effect.get("target_only_perception", false)):
+							tick_record["target_only_perception"] = true
 						tick_record["tick_slot_level"] = int(result.get("slot_level", spell.get("level", 1)))
 				if effect.has("action_cost_substitution"):
 					var sub_record: Dictionary = SpellEffects.records(target).get(str(result.get("effect_cast", {}).get("source_id", "")), {})
