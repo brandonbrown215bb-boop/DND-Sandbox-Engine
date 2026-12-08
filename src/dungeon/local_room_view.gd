@@ -929,6 +929,22 @@ func refresh() -> void:
 					if cast.get("success", false) and cast.has("exchange"):
 						var exchange: Dictionary = await hud.request_message_exchange(actor().character_name, chosen.character_name, -1, int(cast.exchange.max_words))
 						if not exchange.get("success", false): hud.add_log("The message was not sent."))
+			if str(room_spell.room_effect.type) == "message_exchange" and bool(room_spell.room_effect.get("allow_npc_targets", false)):
+				for npc in state.get("npcs", []):
+					if not npc is Dictionary or not LocalRoomSpellEffects.offers(room_spell, actor(), npc): continue
+					var npc_spell_id := str(room_spell.id)
+					var chosen_npc: Dictionary = npc
+					_add_button(action_row, "%s → %s" % [str(room_spell.get("name", npc_spell_id)), MessageRules.actor_name(chosen_npc)], func():
+						var cast := LocalRoomSpellEffects.cast(state, actor(), npc_spell_id, chosen_npc, characters)
+						_result(cast)
+						if cast.has("npc_reply"):
+							hud.add_log("%s replies: \"%s\"" % [MessageRules.actor_name(chosen_npc), str(cast.npc_reply)]))
+	for bond_spell in LocalRoomSpellEffects.known(actor(), "telepathic_bond"):
+		var bond_spell_id := str(bond_spell.id)
+		var willing_party: Array = characters.filter(func(c: Character): return c.is_alive and MessageRules.is_willing_actor(c) and not CommunicationRules.known_languages(c).is_empty())
+		if willing_party.size() >= 2:
+			_add_button(action_row, "%s (party)" % str(bond_spell.get("name", bond_spell_id)), func():
+				_result(LocalRoomSpellEffects.cast(state, actor(), bond_spell_id, willing_party, characters)))
 	if not LocalRoomSpellEffects.first_known(actor(), "water_object").is_empty():
 		_add_button(action_row, "Create Water Rain", func():
 			pending_search.clear()

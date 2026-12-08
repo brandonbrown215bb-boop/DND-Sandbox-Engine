@@ -1,0 +1,51 @@
+{
+  "authority": "SRD 5.2.1 p20",
+  "creation": {
+    "fixed": [
+      "Common"
+    ],
+    "choose_standard": 2
+  },
+  "standard_choices": [
+    "Common Sign Language",
+    "Draconic",
+    "Dwarvish",
+    "Elvish",
+    "Giant",
+    "Gnomish",
+    "Goblin",
+    "Halfling",
+    "Orc"
+  ],
+  "rare_choices": [
+    "Abyssal",
+    "Celestial",
+    "Deep Speech",
+    "Druidic",
+    "Infernal",
+    "Primordial",
+    "Sylvan",
+    "Thieves' Cant",
+    "Undercommon"
+  ],
+  "primordial_dialects": [
+    "Aquan",
+    "Auran",
+    "Ignan",
+    "Terran"
+  ],
+  "signed_languages": [
+    "Common Sign Language"
+  ],
+  "secret_scripts": {
+    "Druidic": {
+      "hidden": true,
+      "notice_dc": 15,
+      "magic_literal_only": true
+    },
+    "Thieves' Cant": {
+      "hidden": false,
+      "magic_literal_only": false
+    }
+  }
+}

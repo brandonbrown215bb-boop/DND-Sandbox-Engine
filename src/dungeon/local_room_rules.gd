@@ -929,6 +929,17 @@ static func shift_load(state: Dictionary, actor: Character, object: Dictionary, 
 	return {"success": true, "seconds": 6, "message": "%s moved %s 5 feet (%s)." % [actor.character_name, object.get("name", "the load"), operation]}
 
 
+static func read_inscription(state: Dictionary, id: String, character: Character, int_check_total: int = -1) -> Dictionary:
+	var object := get_object(state, id)
+	if object.is_empty() or not object.has("inscription") or not object["inscription"] is Dictionary:
+		return {"noticed": false, "understood": false, "text": "", "reason": "There is no writing on this object."}
+	var touching := false
+	var pos_val: Variant = state.get("party_positions", {}).get(character.character_id, null) if character != null else null
+	if pos_val is Array and object.has("position"):
+		touching = HexUtils.get_distance(coord(pos_val), coord(object["position"])) <= 1
+	return CommunicationRules.read_written(character, object["inscription"], {"touching": touching, "int_check_total": int_check_total})
+
+
 static func interact(state: Dictionary, id: String, action: String, character: Character, instance_id: String = "", check_context: Dictionary = {}) -> Dictionary:
 	if ContainmentRules.involved(state, "object", id) or (character != null and not ContainmentRules.relation(state, "character", character.character_id).is_empty()): return failure("Internal interaction and occupied container changes require release support.")
 	var object := get_object(state, id, character)
@@ -983,7 +994,15 @@ static func interact(state: Dictionary, id: String, action: String, character: C
 		if object.get("stuck", false) or object.get("jammed", false): extras.append("stuck")
 		if object.get("held", false): extras.append("held open")
 		var extra_str := ("; " + ", ".join(extras)) if not extras.is_empty() else ""
-		return {"success": true, "seconds": 0, "message": "%s — %s; %d/%d HP; %s, %s%s%s%s. %s" % [object["name"], RoomMeasurements.describe_object(object) + ("; " + RoomMeasurements.capacity_text(object) if str(object.get("kind", "")) == "container" else ""), object.get("hp", 1), object.get("max_hp", 1), "open" if object.get("open", false) else "closed", lock_state, extra_str, "; burning" if object.get("burning", false) else "", "; " + environment if not environment.is_empty() else "", object.get("description", "")]}
+		var result := {"success": true, "seconds": 0, "message": "%s — %s; %d/%d HP; %s, %s%s%s%s. %s" % [object["name"], RoomMeasurements.describe_object(object) + ("; " + RoomMeasurements.capacity_text(object) if str(object.get("kind", "")) == "container" else ""), object.get("hp", 1), object.get("max_hp", 1), "open" if object.get("open", false) else "closed", lock_state, extra_str, "; burning" if object.get("burning", false) else "", "; " + environment if not environment.is_empty() else "", object.get("description", "")]}
+		if object.has("inscription") and object["inscription"] is Dictionary:
+			var reading := read_inscription(state, id, character, int(check_context.get("int_check_total", -1)))
+			result["inscription"] = reading
+			if reading.get("understood", false):
+				result["message"] += " Writing (%s): \"%s\"" % [str(reading.get("language", "")), str(reading.get("text", ""))]
+			elif reading.get("noticed", false):
+				result["message"] += " %s" % str(reading.get("reason", ""))
+		return result
 	match action:
 		"speak_password":
 			var lock: Variant = object.get("magical_lock")

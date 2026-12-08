@@ -4216,7 +4216,9 @@
     "casting_time": "action",
     "range": 6,
     "duration": "1 hour",
+    "duration_seconds": 3600,
     "concentration": false,
+    "ritual": true,
     "components": [
       "V",
       "S",
@@ -4229,7 +4231,15 @@
       "wizard"
     ],
     "material": "two eggs",
-    "base_targets": 8
+    "base_targets": 8,
+    "room_effect": {
+      "type": "telepathic_bond",
+      "max_targets": 8,
+      "duration_seconds": 3600,
+      "require_language": true,
+      "require_willing": true,
+      "same_plane_only": true
+    }
   },
   {
     "id": "teleport",

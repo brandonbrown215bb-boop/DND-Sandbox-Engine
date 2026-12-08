@@ -3693,7 +3693,8 @@
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "message_exchange": {
-      "max_words": 0
+      "max_words": 0,
+      "allow_npc_targets": true
     }
   },
   {
@@ -4662,7 +4663,10 @@
     "concentration": false,
     "room_effect": {
       "type": "message_exchange",
-      "max_words": 25
+      "max_words": 25,
+      "allow_npc_targets": true,
+      "cross_plane_failure_percent": 5,
+      "block_duration_seconds": 28800
     }
   },
   {

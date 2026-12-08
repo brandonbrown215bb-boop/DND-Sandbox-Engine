@@ -413,6 +413,8 @@ var known_recollections: Dictionary = {}
 var divination_history: Dictionary = {}
 ## CXM-41: suggestions this character was given (saved on the recipient).
 var suggestions: Array = []
+## CXM-40: Sending reply blocks, captured cross-plane deliveries, and active telepathic bonds.
+var message_history: Dictionary = {}
 var saving_throw_proficiencies: Array[String] = []
 var skill_proficiencies: Array[String] = []
 var tool_proficiencies: Array[String] = []
@@ -1273,9 +1275,14 @@ func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: A
 	if managed:
 		if not PermanentProgressionRules.preflight_initial_error(self, p_class_id, scores).is_empty(): return
 	var choices := selected_creation_choices.duplicate(true)
+	if choices.has("languages"):
+		if not CommunicationRules.creation_languages_error(choices["languages"], p_race_id, p_class_id).is_empty():
+			return # Validate chosen Standard languages before mutating character.
 	if not managed and ClassProgression.uses_creation_choices(p_class_id):
-		if choices.is_empty():
-			choices = ClassProgression.default_creation_choices(p_class_id, p_race_id)
+		if choices.is_empty() or (choices.size() == 1 and choices.has("languages")):
+			var defaults := ClassProgression.default_creation_choices(p_class_id, p_race_id)
+			defaults.merge(choices, true)
+			choices = defaults
 		choices["equipment"] = starting_equipment_choice
 		if not ClassProgression.creation_choices_error(p_class_id, p_race_id, choices).is_empty():
 			return # Validate before changing character or granting inventory.
@@ -1327,9 +1334,14 @@ func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: A
 	for prof in racial_proficiencies:
 		if prof not in skill_proficiencies:
 			skill_proficiencies.append(str(prof))
-	for language in ["Common"] + race_data.get("languages", []) + CommunicationRules.class_secret_languages(class_id):
-		if str(language) != "Choice" and str(language) not in known_languages:
-			known_languages.append(str(language))
+	for language in CommunicationRules.fixed_languages(race_id, class_id):
+		if language not in known_languages:
+			known_languages.append(language)
+	if choices.has("languages") and choices["languages"] is Array:
+		for language in choices["languages"]:
+			var lang_name := str(language)
+			if not lang_name.is_empty() and lang_name not in known_languages:
+				known_languages.append(lang_name)
 	traits.clear()
 	var raw_traits: Array = race_data.get("traits", [])
 	for trait_val in raw_traits:
@@ -3135,6 +3147,7 @@ func to_dict() -> Dictionary:
 		"known_recollections": known_recollections.duplicate(true),
 		"divination_history": divination_history.duplicate(true),
 		"suggestions": suggestions.duplicate(true),
+		"message_history": message_history.duplicate(true),
 		"tool_proficiencies": tool_proficiencies.duplicate(),
 		"tool_proficiency_sources": tool_proficiency_sources.duplicate(true),
 		"legacy_tool_proficiencies": legacy_tool_proficiencies.duplicate(),
@@ -3309,6 +3322,19 @@ func from_dict(data: Dictionary) -> void:
 	known_recollections = data.get("known_recollections", {}).duplicate(true) if data.get("known_recollections", {}) is Dictionary else {}
 	divination_history = data.get("divination_history", {}).duplicate(true) if data.get("divination_history", {}) is Dictionary and KnowledgeRules.history_error(data).is_empty() else {}
 	suggestions = data.get("suggestions", []).duplicate(true) if data.get("suggestions", []) is Array and KnowledgeRules.suggestions_error(data).is_empty() else []
+	message_history = data.get("message_history", {}).duplicate(true) if data.get("message_history", {}) is Dictionary and MessageRules.saved_history_error(data).is_empty() else {}
+	if message_history.has("blocks") and message_history["blocks"] is Dictionary:
+		for tid in message_history["blocks"]:
+			message_history["blocks"][tid] = int(message_history["blocks"][tid])
+	if message_history.has("deliveries") and message_history["deliveries"] is Array:
+		for entry in message_history["deliveries"]:
+			if entry is Dictionary:
+				entry["roll"] = int(entry.get("roll", 0))
+				entry["at_seconds"] = int(entry.get("at_seconds", 0))
+	if message_history.has("telepathic_bonds") and message_history["telepathic_bonds"] is Array:
+		for bond in message_history["telepathic_bonds"]:
+			if bond is Dictionary:
+				bond["until_seconds"] = int(bond.get("until_seconds", 0))
 	tool_proficiencies.assign(data.get("tool_proficiencies", []))
 	tool_proficiency_sources =data.get("tool_proficiency_sources", {}).duplicate(true) if data.get("tool_proficiency_sources", {}) is Dictionary else {}
 	if not data.has("tool_proficiency_sources"):

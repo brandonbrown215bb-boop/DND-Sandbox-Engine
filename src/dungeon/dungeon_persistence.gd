@@ -353,6 +353,8 @@ static func local_error(state: Variant) -> String:
 		if not study_error.is_empty(): return study_error
 		var corpse_error := KnowledgeRules.corpse_error(object)
 		if not corpse_error.is_empty(): return corpse_error
+		var inscription_error := CommunicationRules.inscription_error(object)
+		if not inscription_error.is_empty(): return inscription_error
 		if object.has("tethers") and (not object["tethers"] is Dictionary or object["tethers"].size() > 32): return "object tethers are malformed"
 		objects[object["id"]] = true
 		if str(object.get("kind", "")) not in ["door", "container", "loose", "barrier", "remains", "trap"] or not coordinate(object.get("position")) or not cells.has(LocalRoomRules.coord(object["position"])): return "object location or kind is invalid"

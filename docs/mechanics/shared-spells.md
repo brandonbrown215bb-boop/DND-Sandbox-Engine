@@ -330,7 +330,8 @@ checks pass; cantrips spend nothing. The room clock advances by the spell's
 
 | `type` | Target | Fields |
 |---|---|---|
-| `message_exchange` | another living party member, any distance | `max_words` (1–1000) |
+| `message_exchange` | another living party member (or familiar living NPC when `allow_npc_targets` is true), any distance | `max_words` (1–1000), optional `allow_npc_targets` (bool), `cross_plane_failure_percent` (0–100), `block_duration_seconds` (0–604800). Captured cross-plane delivery rolls and recipient reply blocks persist in `Character.message_history`. |
+| `telepathic_bond` | 2–`max_targets` willing living creatures within `range` that know a language | `max_targets` (2–16), `duration_seconds` (1–86400), optional `require_language` (bool), `require_willing` (bool), `same_plane_only` (bool). Active bonds persist in `Character.message_history` and allow same-plane telepathy over any distance regardless of shared language or silence. |
 | `end_curses` | party member within `range` | optional `also_in_combat` (keeps the combat cast); reads the spell's `removes_conditions`, `breaks_cursed_item_attunement`, `ends_curses_on_creatures` |
 | `repair_corrosion` | party member within `range` with corroded worn armor | `slot`: `"body"` only |
 | `create_objects` | self; objects go on the nearest free cells in `range` | `objects`: each needs `id_prefix` and `name`, optional `food_or_drink`, `food_servings`, `water_gallons`, `capacity_gallons`, `spoils_after_seconds` |
@@ -350,8 +351,8 @@ never casts partially. Shared (`execution`) spells may also use
 
 ## Combat whispers (`message_exchange`)
 
-A spell with `"message_exchange": {"max_words": N}` targets a living party
-character in combat and opens the private hot-seat whisper exchange
+A spell with `"message_exchange": {"max_words": N, "allow_npc_targets": true}` targets a living party
+character (or living NPC creature when `allow_npc_targets` is true) in combat and opens the private hot-seat whisper exchange
 (`MessageRules`). `max_words` is 0–1000; 0 means no limit. A bad value makes
 the spell unavailable. Room-only messaging (Sending) uses
 `room_effect.type: "message_exchange"` instead.

@@ -21,6 +21,7 @@ extends RefCounted
 
 const TARGETS := {
 	"message_exchange": "other_party_member",
+	"telepathic_bond": "telepathic_bond",
 	"end_curses": "party_member",
 	"repair_corrosion": "party_member",
 	"rest_benefits": "participants",
@@ -49,7 +50,15 @@ static func content_error(spell: Dictionary) -> String:
 		return "Only effects with an existing combat path may declare also_in_combat."
 	match str(effect.type):
 		"message_exchange":
+			for key in effect.keys():
+				if str(key) not in ["type", "max_words", "allow_npc_targets", "cross_plane_failure_percent", "block_duration_seconds"]:
+					return "message_exchange does not support \"%s\"." % str(key)
 			if not _int_in(effect.get("max_words"), 1, 1000): return "message_exchange needs max_words (1-1000)."
+			if effect.has("allow_npc_targets") and not effect.allow_npc_targets is bool: return "message_exchange allow_npc_targets must be boolean."
+			if effect.has("cross_plane_failure_percent") and not _int_in(effect.cross_plane_failure_percent, 0, 100): return "message_exchange cross_plane_failure_percent must be 0-100."
+			if effect.has("block_duration_seconds") and not _int_in(effect.block_duration_seconds, 0, 604800): return "message_exchange block_duration_seconds must be 0-604800."
+		"telepathic_bond":
+			return MessageRules.telepathic_bond_error(spell)
 		"sense_traps":
 			if effect.keys().any(func(k): return k != "type") or not _int_in(spell.get("range"), 1, 200): return "sense_traps takes no options and needs a spell range."
 		"purify_supplies":
@@ -122,14 +131,31 @@ static func known(caster: Character, kind: String) -> Array[Dictionary]:
 	return found
 
 
-## Whether the room menu should offer this spell on this party member.
-static func offers(spell: Dictionary, caster: Character, target: Character) -> bool:
+## Whether the room menu should offer this spell on this target (Character or NPC Dictionary).
+static func offers(spell: Dictionary, caster: Character, target) -> bool:
 	if target == null: return false
 	match str(spell.room_effect.type):
-		"message_exchange": return target != caster and target.is_alive
-		"end_curses": return _curse_count(spell, target) > 0
-		"repair_corrosion": return ItemCorrosionRules.armor_penalty(target) > 0
+		"message_exchange":
+			if target is Character:
+				return target != caster and target.is_alive
+			if target is Dictionary and bool(spell.room_effect.get("allow_npc_targets", false)):
+				return _npc_message_target_error(target).is_empty()
+			return false
+		"end_curses": return target is Character and _curse_count(spell, target) > 0
+		"repair_corrosion": return target is Character and ItemCorrosionRules.armor_penalty(target) > 0
 	return true
+
+
+static func _npc_message_target_error(target: Dictionary) -> String:
+	if str(target.get("id", "")).strip_edges().is_empty() or str(target.get("name", "")).strip_edges().is_empty():
+		return "Choose a represented creature."
+	if not MessageRules.is_alive_actor(target):
+		return "Choose a living creature."
+	if int(target.get("intelligence", 10)) < 1:
+		return "That creature cannot understand a message."
+	if target.has("familiar") and not bool(target.familiar):
+		return "You must be familiar with the target creature."
+	return ""
 
 
 static func rest_target_error(spell: Dictionary, target: Character) -> String:
@@ -209,21 +235,23 @@ static func start_identification(state: Dictionary, caster: Character, spell: Di
 		func(): return "the exact carried item is unavailable" if caster.inventory.get_instance(item_id).is_empty() else "", ritual)
 
 
-## Cast a room_effect spell. target: a Character for party targets, an object
-## id for remains, ignored for self. Nothing is spent unless it succeeds.
-static func cast(state: Dictionary, caster: Character, spell_id: String, target, party: Array) -> Dictionary:
+## Cast a room_effect spell. target: a Character (or NPC Dictionary for
+## message_exchange, Array for telepathic_bond), an object id for remains,
+## ignored for self. Nothing is spent unless it succeeds (or a blocked/failed
+## remote message spends its slot as ruled by SRD 5.2.1).
+static func cast(state: Dictionary, caster: Character, spell_id: String, target, party: Array, options: Dictionary = {}) -> Dictionary:
 	var spell := DataLoader.get_spell(spell_id)
 	if not spell.has("room_effect"): return LocalRoomRules.failure("That spell has no room effect.")
 	var data_error := content_error(spell)
 	if target_kind(spell) in ["participants", "identify"]: return LocalRoomRules.failure("Choose recipients and start the timed cast.")
 	if not data_error.is_empty(): return LocalRoomRules.failure(data_error)
-	var ritual := target is Dictionary and bool(target.get("ritual", false))
+	var ritual := (target is Dictionary and bool(target.get("ritual", false))) or bool(options.get("ritual", false))
 	if ritual and not bool(spell.get("ritual", false)): return LocalRoomRules.failure("%s cannot be cast as a ritual." % str(spell.get("name", spell_id)))
 	var caster_error := LocalRoomRules._room_spell_caster_error(caster, spell, ritual)
 	if not caster_error.is_empty(): return LocalRoomRules.failure(caster_error)
-	var spell_name := str(spell.get("name", spell_id))
 	var effect: Dictionary = spell.room_effect
 	var result := {}
+	var now := int(options.get("now_seconds", int(GameManager.campaign_elapsed_seconds) if GameManager != null else 0))
 	match target_kind(spell):
 		"remains":
 			return LocalRoomDead.cast(state, caster, spell, str(target))
@@ -234,11 +262,43 @@ static func cast(state: Dictionary, caster: Character, spell_id: String, target,
 				"past_day_facts": result = _past_day_facts(state, caster, spell, target, effect)
 				"weather_forecast": result = _weather_forecast(state, caster, spell, target, effect)
 				_: result = _create_objects(state, caster, spell, effect)
+		"telepathic_bond":
+			var targets: Array = target if target is Array else []
+			var bond_reach := _telepathic_bond_reach_error(state, caster, targets, spell)
+			if not bond_reach.is_empty(): return LocalRoomRules.failure(bond_reach)
+			var preview := MessageRules.create_telepathic_bond(caster, targets, spell, now, {})
+			if not preview.get("success", false): return LocalRoomRules.failure(str(preview.get("message", "Could not forge telepathic bond.")))
+			# Undo preview side effects? Wait: check slot first instead of mutating!
+			var slot_check := {"success": true, "slot_level": 0}
+			if int(spell.get("level", 0)) > 0 and not ritual:
+				slot_check = CombatAction.spend_spell_slot(caster, spell)
+				if not slot_check.get("success", false):
+					# Remove the preview bond if slot payment failed.
+					_remove_bond_id(targets, str(preview.bond.bond_id))
+					return LocalRoomRules.failure(str(slot_check.get("message", "No spell slot remains.")))
+			if targets.any(func(t): return t is Dictionary):
+				var room_bonds: Array = state.get("telepathic_bonds", []) if state.get("telepathic_bonds", []) is Array else []
+				room_bonds.append(preview.bond.duplicate(true))
+				state["telepathic_bonds"] = room_bonds
+			preview["seconds"] = ClassProgression._spell_casting_time_seconds(spell) + (600 if ritual else 0)
+			preview["ritual"] = ritual
+			return preview
 		_:
 			var reach := _reach_error(state, caster, target, spell, party)
 			if not reach.is_empty(): return LocalRoomRules.failure(reach)
 			match str(effect.type):
-				"message_exchange": result = {"success": true, "message": "%s casts %s to %s." % [caster.character_name, spell_name, target.character_name], "exchange": {"max_words": int(effect.max_words)}}
+				"message_exchange":
+					var cast_id := str(options.get("cast_id", "")).strip_edges()
+					if not cast_id.is_empty() and not MessageRules.find_delivery(caster, cast_id).is_empty():
+						var remembered := MessageRules.resolve_remote_delivery(caster, target, spell, now, state, options)
+						remembered["seconds"] = 0
+						return remembered
+					var spent_msg := CombatAction.spend_spell_slot(caster, spell) if int(spell.get("level", 0)) > 0 else {"success": true, "slot_level": 0}
+					if not spent_msg.get("success", false):
+						return LocalRoomRules.failure(str(spent_msg.get("message", "No spell slot remains.")))
+					var delivered := MessageRules.resolve_remote_delivery(caster, target, spell, now, state, options)
+					delivered["seconds"] = ClassProgression._spell_casting_time_seconds(spell)
+					return delivered
 				"end_curses": result = _end_curses(caster, target, spell)
 				"repair_corrosion": result = _repair(caster, target, spell)
 	if not result.get("success", false): return result
@@ -257,16 +317,52 @@ static func cast(state: Dictionary, caster: Character, spell_id: String, target,
 	return result
 
 
+static func _telepathic_bond_reach_error(state: Dictionary, caster: Character, targets: Array, spell: Dictionary) -> String:
+	if targets.size() < 2: return "Choose at least two creatures to link."
+	var positions: Dictionary = state.get("party_positions", {})
+	var caster_pos_val: Variant = positions.get(caster.character_id, null)
+	if not caster_pos_val is Array: return ""
+	var caster_pos := LocalRoomRules.coord(caster_pos_val)
+	var reach := CombatAction.spell_range_in_hexes(spell, caster.level)
+	for target in targets:
+		var tpos_val: Variant = null
+		if target is Character:
+			tpos_val = positions.get(target.character_id, null)
+		elif target is Dictionary and target.has("position"):
+			tpos_val = target.get("position")
+		if tpos_val is Array and HexUtils.get_distance(caster_pos, LocalRoomRules.coord(tpos_val)) > reach:
+			return "%s is out of range for %s." % [MessageRules.actor_name(target), str(spell.get("name", "Telepathic Bond"))]
+	return ""
+
+
+static func _remove_bond_id(targets: Array, bond_id: String) -> void:
+	for target in targets:
+		if target is Character and target.message_history.has("telepathic_bonds"):
+			var kept: Array = []
+			for entry in target.message_history["telepathic_bonds"]:
+				if entry is Dictionary and str(entry.get("bond_id", "")) != bond_id:
+					kept.append(entry)
+			target.message_history["telepathic_bonds"] = kept
+
+
 # --- targets ---------------------------------------------------------------
 
 static func _reach_error(state: Dictionary, caster: Character, target, spell: Dictionary, party: Array) -> String:
+	if str(spell.room_effect.type) == "message_exchange":
+		if target is Dictionary:
+			if not bool(spell.room_effect.get("allow_npc_targets", false)):
+				return "Choose another living party member."
+			return _npc_message_target_error(target)
+		if not target is Character or target not in party:
+			return "Choose a party member or familiar creature."
+		if not offers(spell, caster, target):
+			return "Choose another living party member."
+		return "" # any distance
 	if not target is Character or target not in party: return "Choose a party member in this room."
 	if not offers(spell, caster, target):
 		match str(spell.room_effect.type):
-			"message_exchange": return "Choose another living party member."
 			"end_curses": return "There is no curse on them to remove."
 			"repair_corrosion": return "There's no corrosion on their armor to mend."
-	if str(spell.room_effect.type) == "message_exchange": return "" # any distance
 	var positions: Dictionary = state.get("party_positions", {})
 	if not positions.has(caster.character_id) or not positions.has(target.character_id): return "The caster and target must be in this room."
 	var gap := HexUtils.get_distance(LocalRoomRules.coord(positions[caster.character_id]), LocalRoomRules.coord(positions[target.character_id]))

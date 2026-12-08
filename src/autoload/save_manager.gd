@@ -497,6 +497,8 @@ func _validate_character_data(character_data: Dictionary, campaign_seconds: int)
 	if not recollection_error.is_empty(): return recollection_error
 	var knowledge_error := KnowledgeRules.saved_error(character_data)
 	if not knowledge_error.is_empty(): return knowledge_error
+	var message_history_error := MessageRules.saved_history_error(character_data)
+	if not message_history_error.is_empty(): return message_history_error
 	var familiar_error := FamiliarRules.saved_error(character_data)
 	if not familiar_error.is_empty(): return familiar_error
 	var steed_error := PaladinRules.saved_steed_error(character_data)

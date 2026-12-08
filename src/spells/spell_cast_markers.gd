@@ -130,27 +130,40 @@ static func _cast_minor_illusion(cast: SpellCastContext) -> bool:
 
 
 static func _cast_message(cast: SpellCastContext) -> bool:
-	var message_target: Character = null
+	var message_target: Variant = null
 	for player in cast.players:
 		var candidate: Character = player.get("character")
 		if candidate != null and candidate.character_id == str(cast.spell.get("_message_target_id", "")) and candidate.is_alive:
 			message_target = candidate
 			break
+	if message_target == null and cast.spell.get("_message_target_npc") is Dictionary:
+		var npc_target: Dictionary = cast.spell["_message_target_npc"]
+		if MessageRules.is_alive_actor(npc_target):
+			message_target = npc_target
 	if message_target == null:
 		cast.hud.add_log("[color=orange]The Message target is no longer available.")
 	else:
+		var target_name := MessageRules.actor_name(message_target)
 		var cast_result := CombatAction.resolve_spell(cast.caster, message_target, cast.spell, false, cast.counterspell_decisions, cast.counterspell_observers, cast.slot_level_used, HexUtils.get_distance(cast.spell_origin, cast.target_coord) * 5, cast)
 		if cast_result.get("success", false):
-			var exchange: Dictionary = await cast.hud.request_message_exchange(
-				cast.caster.character_name,
-				message_target.character_name,
-				int(cast.spell.get("_message_target_owner", -1)),
-				int(cast.spell.message_exchange.get("max_words", 0))
-			)
-			if exchange.get("success", false):
-				cast.hud.add_log(MessageRules.activity_summary(cast.caster.character_name, message_target.character_name))
+			if message_target is Character:
+				var exchange: Dictionary = await cast.hud.request_message_exchange(
+					cast.caster.character_name,
+					target_name,
+					int(cast.spell.get("_message_target_owner", -1)),
+					int(cast.spell.message_exchange.get("max_words", 0))
+				)
+				if exchange.get("success", false):
+					cast.hud.add_log(MessageRules.activity_summary(cast.caster.character_name, target_name))
+				else:
+					cast.hud.add_log("[color=orange]The whisper exchange was cancelled.[/color]")
 			else:
-				cast.hud.add_log("[color=orange]The whisper exchange was cancelled.[/color]")
+				cast.hud.add_log(MessageRules.activity_summary(cast.caster.character_name, target_name))
+				var understood := not CommunicationRules.shared_language(cast.caster, message_target).is_empty()
+				if not understood:
+					cast.hud.add_log("%s does not appear to understand your language." % target_name)
+				elif message_target.has("reply") and not str(message_target.get("reply", "")).strip_edges().is_empty():
+					cast.hud.add_log("%s whispers back: \"%s\"" % [target_name, MessageRules.cap_words(str(message_target.reply), int(cast.spell.message_exchange.get("max_words", 0)))])
 		else:
 			cast.hud.add_log(str(cast_result.get("message", "Message could not be delivered.")))
 	cast.spend_action_cost.call("bonus_action" if bool(cast.spell.get("_metamagic_quickened", false)) else "magic_action")

@@ -242,6 +242,7 @@ func _ready() -> void:
 	_run_group("spells", func(): Cxm30Checks.run_veil(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_languages(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_messages(_assert))
+	_run_group("spells", func(): Step20LanguagesChecks.run(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_illusions(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_chain(_assert))
 	_run_group("spells", func(): Cxm30Checks.run_pact_rename(_assert))

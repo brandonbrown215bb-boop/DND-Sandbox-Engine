@@ -187,18 +187,30 @@ static func choose_orders_and_types(cast: SpellCastContext) -> bool:
 	if MessageRules.is_exchange(cast.spell):
 		var message_target: Character = null
 		var message_target_owner := -1
+		var message_npc_target: Dictionary = {}
 		for player in cast.players:
 			var candidate: Character = player.get("character")
 			if player.get("hex_position", Vector2i.ZERO) == cast.target_coord and candidate != null and candidate.is_alive:
 				message_target = candidate
 				message_target_owner = int(player.get("owner_player_index", -1))
 				break
-		if message_target == null:
-			cast.hud.add_log("[color=orange]%s currently needs a living party character to receive the hot-seat whisper.[/color]" % str(cast.spell.get("name", "This spell")))
+		if message_target == null and bool(cast.spell.message_exchange.get("allow_npc_targets", false)):
+			for enemy in cast.enemies:
+				if enemy.get("hex_position", Vector2i.ZERO) == cast.target_coord and MessageRules.is_alive_actor(enemy):
+					message_npc_target = enemy
+					break
+		if message_target == null and message_npc_target.is_empty():
+			cast.hud.add_log("[color=orange]%s needs a living target creature to receive the whisper.[/color]" % str(cast.spell.get("name", "This spell")))
 			cast.highlight_reachable.call()
 			return false
-		cast.spell["_message_target_id"] = message_target.character_id
-		cast.spell["_message_target_owner"] = message_target_owner
+		if message_target != null:
+			cast.spell["_message_target_id"] = message_target.character_id
+			cast.spell["_message_target_owner"] = message_target_owner
+			cast.spell.erase("_message_target_npc")
+		else:
+			cast.spell["_message_target_id"] = str(message_npc_target.get("id", ""))
+			cast.spell["_message_target_owner"] = -1
+			cast.spell["_message_target_npc"] = message_npc_target
 	var damage_type_options: Array = cast.spell.get("damage_type_options", [])
 	if not damage_type_options.is_empty():
 		var selected_damage_type := await cast.hud.request_damage_type_choice(damage_type_options, str(cast.spell.get("name", "Spell")))

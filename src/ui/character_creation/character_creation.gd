@@ -69,6 +69,7 @@ var creation_feature_choices: Dictionary = {}
 ## CXM-04: the chosen background and its picks (see BackgroundRules.choices_error).
 var selected_background_id := ""
 var background_choices := {"abilities": {}, "tools": [], "equipment": "equipment"}
+var selected_languages: Array[String] = []
 var _background_panel: ScrollContainer
 var _background_list: VBoxContainer
 ## CXM-62: data-driven 2024 species choices (size, lineage, spellcasting ability, skill, extra origin feat).
@@ -392,6 +393,7 @@ func _start_player_creation() -> void:
 	selected_species_choices = {}
 	if _generation_assignment_row != null: _generation_assignment_row.hide()
 	selected_equipment.clear()
+	selected_languages.clear()
 	cleric_creation_choices = {"skills": ["", ""], "tools": [], "equipment": "equipment"}
 	cleric_divine_order = ""
 	bard_creation_choices = {"skills": ["", "", ""], "tools": ["", "", ""], "instrument": "", "equipment": "equipment"}
@@ -477,7 +479,8 @@ func _check_next_step_validity() -> void:
 		CreationStep.CLASS:
 			is_valid = not selected_class_id.is_empty()
 		CreationStep.BACKGROUND:
-			is_valid = BackgroundRules.choices_error(selected_background_id, background_choices).is_empty()
+			_ensure_selected_languages()
+			is_valid = BackgroundRules.choices_error(selected_background_id, background_choices).is_empty() and CommunicationRules.creation_languages_error(selected_languages, selected_race_id, selected_class_id).is_empty()
 		CreationStep.STATS:
 			is_valid = _ability_choice_error().is_empty()
 		CreationStep.EQUIPMENT:
@@ -836,9 +839,17 @@ func _ability_choice_error() -> String:
 	return "" if assigned.get("scores", {}) == selected_stats.to_dict() else "Assign all six generated scores."
 
 
+func _ensure_selected_languages() -> void:
+	if CommunicationRules.creation_languages_error(selected_languages, selected_race_id, selected_class_id).is_empty():
+		return
+	selected_languages = CommunicationRules.default_creation_languages(selected_race_id, selected_class_id)
+
+
 func _creation_choices() -> Dictionary:
+	_ensure_selected_languages()
 	var choices: Dictionary = _class_choices()
 	choices["ability_generation"] = _ability_generation_record()
+	choices["languages"] = selected_languages.duplicate()
 	return choices
 
 
@@ -967,6 +978,27 @@ func _build_background_ui() -> void:
 		changed.call()
 	)
 	_background_list.add_child(equipment)
+	_ensure_selected_languages()
+	var lang_header := Label.new()
+	lang_header.name = "CreationLanguagesLabel"
+	lang_header.text = "Languages (%s + %d Standard):" % [", ".join(CommunicationRules.fixed_languages(selected_race_id, selected_class_id)), CommunicationRules.creation_language_count()]
+	_background_list.add_child(lang_header)
+	var lang_options := CommunicationRules.available_creation_languages(selected_race_id, selected_class_id)
+	for lang_idx in selected_languages.size():
+		var lang_picker := OptionButton.new()
+		lang_picker.name = "CreationLanguage%d" % (lang_idx + 1)
+		for lang_name in lang_options:
+			lang_picker.add_item(lang_name)
+			lang_picker.set_item_metadata(lang_picker.item_count - 1, lang_name)
+			if selected_languages[lang_idx] == lang_name:
+				lang_picker.select(lang_picker.item_count - 1)
+		lang_picker.item_selected.connect(func(item_index: int):
+			selected_languages[lang_idx] = str(lang_picker.get_item_metadata(item_index))
+			var lang_err := CommunicationRules.creation_languages_error(selected_languages, selected_race_id, selected_class_id)
+			status.text = lang_err if not lang_err.is_empty() else BackgroundRules.choices_error(selected_background_id, background_choices)
+			_check_next_step_validity()
+		)
+		_background_list.add_child(lang_picker)
 
 
 func _class_choice_error() -> String:
@@ -1568,6 +1600,9 @@ func _on_randomize_pressed() -> void:
 		}
 	var taken_skills: Array = random_race.get("proficiencies", []) + random_background.get("skills", [])
 	selected_species_choices = SpeciesRules.default_choices(selected_race_id, taken_skills, str(random_background.get("origin_feat", "")))
+	var rand_langs := CommunicationRules.available_creation_languages(selected_race_id, selected_class_id)
+	rand_langs.shuffle()
+	selected_languages = rand_langs.slice(0, CommunicationRules.creation_language_count())
 
 	# Randomize using a method permitted by this campaign.
 	var allowed_methods: Array = GameManager.active_campaign.get("ability_generation_methods", ["point_buy", "standard_array", "random_4d6"])

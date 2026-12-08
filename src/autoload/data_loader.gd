@@ -20,6 +20,7 @@ var spells: Dictionary = {}
 var monsters: Dictionary = {}
 var events: Dictionary = {}
 var campaigns: Dictionary = {}
+var languages_table: Dictionary = {}
 
 const CORE_PATH := "res://data/core/"
 const MODS_PATH := "res://data/mods/"
@@ -56,7 +57,7 @@ func load_all_data() -> void:
 	_validation_warnings.clear()
 	_registered_sources.clear()
 	_manifest_overrides_by_key.clear()
-	for registry in [classes, subclasses, races, feats, backgrounds, items, spells, monsters, events, campaigns]:
+	for registry in [classes, subclasses, races, feats, backgrounds, items, spells, monsters, events, campaigns, languages_table]:
 		registry.clear()
 	_manifest = _read_manifest()
 	_index_manifest_overrides(_manifest)
@@ -160,6 +161,25 @@ func _load_directory(base_path: String) -> void:
 	_load_content_type(base_path + "monsters/", "monster")
 	_load_content_type(base_path + "events/", "event")
 	_load_content_type(base_path + "campaigns/", "campaign")
+	_load_languages_table(base_path + "languages.json")
+
+
+func _load_languages_table(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		languages_table.merge(parsed, true)
+	else:
+		_load_errors.append("Invalid JSON object in %s" % path)
+
+
+func get_languages_table() -> Dictionary:
+	return languages_table
 
 
 func _load_content_type(dir_path: String, content_type: String) -> void:
