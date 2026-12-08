@@ -3,21 +3,7 @@ class_name SpellSupport
 extends RefCounted
 
 const AVAILABLE_SLICES := [
-	"animate_dead",
-	"animate_objects",
-	
-	
-	
-	"find_steed", 
-	
-	
-	
-	
-	
-	
-	
-	"shield", 
-	
+	"shield",
 ]
 
 static func _combat_block_reason(spell: Dictionary) -> String:
@@ -51,6 +37,10 @@ static func availability(spell: Dictionary) -> Dictionary:
 		# Familiar spells are cast through the local-room familiar hook.
 		var familiar_combat_block := _combat_block_reason(spell)
 		return {"available": familiar_combat_block.is_empty(), "reason": familiar_combat_block}
+	if SavedSummonRules.is_saved_summon(spell) and not spell.has("execution"):
+		var summon_error := SavedSummonRules.content_error(spell)
+		if summon_error.is_empty(): summon_error = _combat_block_reason(spell)
+		return {"available": summon_error.is_empty(), "reason": summon_error}
 	if AnimalMessengerRules.is_messenger(spell) and not spell.has("execution"):
 		var messenger_block := _combat_block_reason(spell)
 		return {"available": messenger_block.is_empty(), "reason": messenger_block}

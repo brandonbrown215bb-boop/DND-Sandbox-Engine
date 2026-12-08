@@ -366,6 +366,21 @@ or touching an image). Range and concentration come from the spell's own
 `prompt` is the text in the cast dialog. A bad block makes the spell
 unavailable. Moving the image and heightened durations aren't modeled.
 
+## Saved summons (`saved_summon`)
+
+A spell with a `saved_summon` block creates durable summoned or animated
+creatures that persist across rooms, combat and checkpoints without registering
+its spell ID in `SpellSupport.AVAILABLE_SLICES`. Code:
+`src/spells/saved_summon_rules.gd`.
+
+| `kind` | Behavior and required fields |
+|---|---|
+| `bonded_mount` | Uses the spell's `summoned_creature` block (`kind: "otherworldly_steed"`, `forms`, `creature_types`, `ability_scores`, `placement`); optional `requires_class`, `requires_feature`, `min_level`. Stored on the owner and validated against the source spell's data on reload. |
+| `animate_remains` | Animates Small/Medium Humanoid remains in a local room and renews control; declares `control_duration_seconds`, `cast_time_seconds`, `max_renew_targets`, `command_range_hexes`, and `forms: {"bones": ..., "corpse": ...}`. |
+| `animated_object` | Concentration-linked room object animation; requires `concentration: true` and declares `duration_seconds`, `command_range_hexes`, `sizes`, `size_weights`, and `size_hp`. Reverts on 0 HP, time expiry, or Concentration end. |
+
+A bad or unknown `saved_summon` block makes the spell unavailable with a reason.
+
 ## Ordered steps: executable mixed checks and gating (ADR-0019)
 
 Spells can declare an ordered `steps` array to execute multi-phase deliveries

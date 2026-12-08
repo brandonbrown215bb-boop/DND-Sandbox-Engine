@@ -549,7 +549,8 @@ func _add_find_steed_entity(owner: Dictionary, requested_position: Vector2i = Ve
 	var state := PaladinRules.find_steed_state(owner_character)
 	if owner_character == null or state.is_empty() or owner_character.disintegrated or owner_character.death_save_failures >= 3 or int(state.get("current_hp", 0)) <= 0:
 		return {"success": false, "message": "There is no living bonded steed to summon."}
-	var summon: Dictionary = DataLoader.get_spell("find_steed").get("summoned_creature", {})
+	var steed_spell := SavedSummonRules.steed_spell(state)
+	var summon: Dictionary = steed_spell.get("summoned_creature", {})
 	var appearance := str(state.get("form", "horse"))
 	var steed := Character.new()
 	var scores := AbilityScores.new()
@@ -566,12 +567,11 @@ func _add_find_steed_entity(owner: Dictionary, requested_position: Vector2i = Ve
 	steed.is_alive = true
 	steed.feature_uses["creature_type"] = str(state.get("creature_type", "fey"))
 	steed.creature_type = str(state.get("creature_type", "fey"))
-	steed.feature_uses["creature_size"] = str(SummonArrivalRules.spec(DataLoader.get_spell("find_steed")).get("size", "large"))
+	steed.feature_uses["creature_size"] = str(SummonArrivalRules.spec(steed_spell).get("size", "large"))
 	for steed_feature in PaladinRules.find_steed_features(state):
 		steed.features.append(steed_feature)
 		steed.feature_uses[str(steed_feature.get("id", ""))] = 0 if (str(steed_feature.get("uses_per", "")) == "long_rest" and bool(state.get("long_rest_ability_used", false))) else int(steed_feature.get("uses", 0))
 	var owner_position: Vector2i = owner.get("hex_position", Vector2i.ZERO)
-	var steed_spell := DataLoader.get_spell("find_steed")
 	var begins_mounted := bool(state.get("mounted", false))
 	# Batch 086: every placement (cast arrival, saved room position, recovery)
 	# uses the declared body's whole footprint through PlacementRules.

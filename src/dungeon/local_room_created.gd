@@ -35,8 +35,10 @@ static func refresh(view: LocalRoomView) -> void:
 	var target: Dictionary = targets[view.created_targets.selected]
 	var target_id := str(target["id"])
 	if target["kind"] == "body":
-		if "animate_dead" in view.actor().known_spells:
-			view._add_button(view.created_row, "Animate Dead (1 min)", func(): view._result(CreatedCreatureRules.animate(view.state, view.actor(), view.characters, target_id)))
+		for remains_spell in SavedSummonRules.known_spells_of_kind(view.actor(), "animate_remains"):
+			var cast_label := "%s (1 min)" % str(remains_spell.get("name", "Animate Remains"))
+			var bound_spell := remains_spell
+			view._add_button(view.created_row, cast_label, func(): view._result(CreatedCreatureRules.animate(view.state, view.actor(), view.characters, target_id, bound_spell)))
 		var object := LocalRoomRules.get_object(view.state, target_id)
 		if not object.is_empty() and "gentle_repose" in view.actor().known_spells:
 			view._add_button(view.created_row, "Preserve remains", func(): view._result(preserve(view.state, view.actor(), target_id)))

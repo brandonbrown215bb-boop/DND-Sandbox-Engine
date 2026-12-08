@@ -290,7 +290,33 @@
       "bard",
       "sorcerer",
       "wizard"
-    ]
+    ],
+    "saved_summon": {
+      "kind": "animated_object",
+      "duration_seconds": 60,
+      "command_range_hexes": 100,
+      "sizes": [
+        "tiny",
+        "small",
+        "medium",
+        "large",
+        "huge"
+      ],
+      "size_weights": {
+        "tiny": 1,
+        "small": 1,
+        "medium": 1,
+        "large": 2,
+        "huge": 3
+      },
+      "size_hp": {
+        "tiny": 10,
+        "small": 10,
+        "medium": 10,
+        "large": 20,
+        "huge": 40
+      }
+    }
   },
   {
     "id": "antilife_shell",

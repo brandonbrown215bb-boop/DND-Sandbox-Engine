@@ -82,13 +82,17 @@ static func abjure_foes_forbids_movement_closer(target: Dictionary, destination:
 
 
 static func create_find_steed_state(caster: Character, spell_data: Dictionary, slot_level: int, creature_type: String, form: String) -> Dictionary:
-	if caster == null or caster.class_id != "paladin" or caster.level < 5 or not caster.has_feature("paladin_faithful_steed"):
+	if caster == null:
+		return {"success": false, "message": "Bonded mount caster is missing."}
+	if not SavedSummonRules.is_steed_spell(spell_data):
+		return {"success": false, "message": "Bonded mount spell needs a valid saved_summon block."}
+	var summon_spec := SavedSummonRules.spec(spell_data)
+	var req_class := str(summon_spec.get("requires_class", ""))
+	var req_feature := str(summon_spec.get("requires_feature", ""))
+	var min_level := int(summon_spec.get("min_level", 1))
+	if (not req_class.is_empty() and caster.class_id != req_class) or caster.level < min_level or (not req_feature.is_empty() and not caster.has_feature(req_feature)):
 		return {"success": false, "message": "Faithful Steed is unavailable."}
-	if str(spell_data.get("id", "")) != "find_steed":
-		return {"success": false, "message": "Find Steed needs its registered spell record."}
 	var summon: Dictionary = spell_data.get("summoned_creature", {})
-	if str(summon.get("kind", "")) != "otherworldly_steed":
-		return {"success": false, "message": "Find Steed has no Otherworldly Steed data."}
 	var valid_types: Array = summon.get("creature_types", [])
 	var valid_forms: Array = summon.get("forms", [])
 	if creature_type not in valid_types or form not in valid_forms:
@@ -98,6 +102,7 @@ static func create_find_steed_state(caster: Character, spell_data: Dictionary, s
 	var hp_data: Dictionary = summon.get("hit_points", {})
 	var max_hp := int(hp_data.get("base", 5)) + int(hp_data.get("per_spell_level", 10)) * effective_level
 	var state := {
+		"source_spell": str(spell_data.get("id", "")),
 		"creature_type": creature_type,
 		"form": form,
 		"spell_level": effective_level,
@@ -173,14 +178,21 @@ static func saved_steed_error(data: Dictionary) -> String:
 	if not uses is Dictionary: return "character feature state is malformed"
 	if not uses.has(FIND_STEED_STATE_KEY): return ""
 	var state: Variant = uses[FIND_STEED_STATE_KEY]
-	if not state is Dictionary or str(data.get("class_id", "")) != "paladin": return "steed owner or state is invalid"
-	var summon: Dictionary = DataLoader.get_spell("find_steed").get("summoned_creature", {})
+	if not state is Dictionary: return "steed owner or state is invalid"
+	var steed_spell := SavedSummonRules.steed_spell(state)
+	if state.has("source_spell"):
+		var explicit_id := str(state.get("source_spell", ""))
+		steed_spell = DataLoader.get_spell(explicit_id)
+	if steed_spell.is_empty() or not SavedSummonRules.is_steed_spell(steed_spell): return "steed source spell is invalid"
+	var req_class := str(SavedSummonRules.spec(steed_spell).get("requires_class", ""))
+	if not req_class.is_empty() and str(data.get("class_id", "")) != req_class: return "steed owner or state is invalid"
+	var summon: Dictionary = steed_spell.get("summoned_creature", {})
 	if state.get("creature_type") not in summon.get("creature_types", []) or state.get("form") not in summon.get("forms", []): return "steed appearance or type is invalid"
 	for field in ["spell_level", "armor_class", "max_hp", "current_hp", "speed_feet", "fly_speed_feet"]:
 		var value: Variant = state.get(field)
 		if (not value is int and not value is float) or not is_finite(float(value)) or float(value) != floorf(float(value)): return "steed statistics are invalid"
 	var spell_level := int(state["spell_level"])
-	if spell_level < 2 or spell_level > 9: return "steed spell level is invalid"
+	if spell_level < int(steed_spell.get("level", 2)) or spell_level > 9: return "steed spell level is invalid"
 	var ac: Dictionary = summon.get("armor_class", {})
 	var hp: Dictionary = summon.get("hit_points", {})
 	if int(state["armor_class"]) != int(ac.get("base", 10)) + int(ac.get("per_spell_level", 1)) * spell_level or int(state["max_hp"]) != int(hp.get("base", 5)) + int(hp.get("per_spell_level", 10)) * spell_level: return "steed statistics do not match its spell level"

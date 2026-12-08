@@ -3,7 +3,7 @@ class_name SpellCastMovement
 extends RefCounted
 
 static func _resolve_spell_cast_movement(cast: SpellCastContext) -> bool:
-	if str(cast.spell.get("id", "")) == "find_steed":
+	if SavedSummonRules.is_steed_spell(cast.spell):
 		var choice: Dictionary = cast.spell.get("_find_steed_choice", {})
 		var steed_result := PaladinRules.create_find_steed_state(cast.caster, cast.spell, cast.slot_level_used, str(choice.get("creature_type", "")), str(choice.get("form", "")))
 		if not steed_result.get("success", false):

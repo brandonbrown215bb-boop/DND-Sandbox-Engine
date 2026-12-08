@@ -8,7 +8,7 @@ const FORMS := {
 }
 
 static func controlled(record: Dictionary, now: int = -1) -> bool:
-	if record.get("source_spell", "") == "animate_objects": return AnimatedObjectRules.controlled(record)
+	if SavedSummonRules.is_animated_object_record(record): return AnimatedObjectRules.controlled(record)
 	if now < 0: now = int(GameManager.campaign_elapsed_seconds)
 	return int(record.get("current_hp", 0)) > 0 and int(record.get("control_until", 0)) > now
 
@@ -31,7 +31,7 @@ static func room_records(room: Dictionary) -> Array[Dictionary]:
 
 static func hostile_in_room(room: Dictionary) -> bool:
 	for record in room_records(room):
-		if record.get("source_spell") == "animate_dead" and not controlled(record): return true
+		if SavedSummonRules.is_remains_record(record) and not controlled(record): return true
 	return false
 
 static func occupied(room: Dictionary, position: Vector2i) -> bool:
@@ -65,11 +65,19 @@ static func enter_room(room: Dictionary, party: Array) -> void:
 			record["position"] = [destination.x, destination.y]
 			break
 
-static func animate(room: Dictionary, caster: Character, party: Array, body_id: String) -> Dictionary:
-	if GameManager.current_state == GameManager.GameState.COMBAT: return LocalRoomRules.failure("Animate Dead takes one minute; use the room casting control.")
-	var spell := DataLoader.get_spell("animate_dead")
-	var error := LocalRoomRules._room_spell_caster_error(caster, spell)
+static func animate(room: Dictionary, caster: Character, party: Array, body_id: String, spell: Dictionary = {}) -> Dictionary:
+	var active_spell := spell if not spell.is_empty() else SavedSummonRules.find_known_spell(caster, "animate_remains")
+	if not SavedSummonRules.is_remains_summon(active_spell): return LocalRoomRules.failure("No valid remains-animation spell is available.")
+	if GameManager.current_state == GameManager.GameState.COMBAT and not bool(active_spell.get("combat_castable", false)):
+		return LocalRoomRules.failure(str(active_spell.get("combat_unavailable_reason", "%s takes one minute; use the room casting control." % str(active_spell.get("name", "This spell")))))
+	var error := LocalRoomRules._room_spell_caster_error(caster, active_spell)
 	if not error.is_empty(): return LocalRoomRules.failure(error)
+	var spec := SavedSummonRules.spec(active_spell)
+	var reach := int(active_spell.get("range", 2))
+	var min_slot := int(active_spell.get("level", 3))
+	var cast_seconds := int(spec.get("cast_time_seconds", 60))
+	var control_seconds := int(spec.get("control_duration_seconds", 86400))
+	var forms_map: Dictionary = spec.get("forms", {"bones": "skeleton", "corpse": "zombie"})
 	var object := LocalRoomRules.get_object(room, body_id, caster)
 	var body_character: Character = null
 	for member in party:
@@ -89,53 +97,63 @@ static func animate(room: Dictionary, caster: Character, party: Array, body_id: 
 	else: return LocalRoomRules.failure("Choose recorded remains.")
 	if remains not in ["intact", "partial", "bones"]: return LocalRoomRules.failure("Only a corpse or a pile of bones can become this Undead.")
 	var origin := LocalRoomRules.coord(room["party_positions"][caster.character_id])
-	if HexUtils.get_distance(origin, position) > 2 or not LocalRoomBodies._clear_path(room, origin, position): return LocalRoomRules.failure("Move within 10 feet of the remains with an unobstructed path.")
+	if HexUtils.get_distance(origin, position) > reach or not LocalRoomBodies._clear_path(room, origin, position): return LocalRoomRules.failure("Move within %d feet of the remains with an unobstructed path." % (reach * 5))
 	var destination := _free_cell(room, position, party, body_id)
 	if destination == FamiliarRules.ABSENT: return LocalRoomRules.failure("There is no legal space for the created creature; no slot was spent.")
-	if SpellSlotRules.remaining(caster, "ordinary", 3) <= 0: return LocalRoomRules.failure("This Crown path needs a level 3 slot; higher-slot multi-body casting is not supported yet.")
+	if SpellSlotRules.remaining(caster, "ordinary", min_slot) <= 0: return LocalRoomRules.failure("This Crown path needs a level %d slot; higher-slot multi-body casting is not supported yet." % min_slot)
 	if GameManager.created_creatures.size() >= 100: return LocalRoomRules.failure("The campaign's created-creature record limit is full.")
-	var form_id := "skeleton" if remains == "bones" else "zombie"
+	var form_id := str(forms_map.get("bones", "skeleton")) if remains == "bones" else str(forms_map.get("corpse", "zombie"))
 	var form: Dictionary = FORMS[form_id]
-	var now := int(GameManager.campaign_elapsed_seconds) + 60
+	var now := int(GameManager.campaign_elapsed_seconds) + cast_seconds
 	var serial := int(GameManager.next_created_creature_id)
-	var record := {"id": "created:%d" % serial, "serial": serial, "owner_id": caster.character_id, "source_spell": "animate_dead", "body_id": body_id if body_character != null else "%s:%s" % [room["id"], body_id], "form_id": form_id, "current_hp": int(form["hp"]), "max_hp": int(form["hp"]), "created_at": now, "control_started_at": now, "control_until": now + 86400, "existence_until": -1, "dungeon_id": dungeon_id(), "room_id": str(room["id"]), "position": [destination.x, destination.y], "following": false, "order": "guard", "order_target": ""}
-	SpellSlotRules.spend(caster, "ordinary", 3)
+	var spell_id := str(active_spell.get("id", "animate_dead"))
+	var record := {"id": "created:%d" % serial, "serial": serial, "owner_id": caster.character_id, "source_spell": spell_id, "summon_kind": "animate_remains", "body_id": body_id if body_character != null else "%s:%s" % [room["id"], body_id], "form_id": form_id, "current_hp": int(form["hp"]), "max_hp": int(form["hp"]), "created_at": now, "control_started_at": now, "control_until": now + control_seconds, "existence_until": -1, "dungeon_id": dungeon_id(), "room_id": str(room["id"]), "position": [destination.x, destination.y], "following": false, "order": "guard", "order_target": ""}
+	SpellSlotRules.spend(caster, "ordinary", min_slot)
 	GameManager.next_created_creature_id += 1
 	GameManager.created_creatures.append(record)
 	if body_character != null: body_character.corpse_state["recovery_restrictions"].append("transformed_undead")
 	else: object["removed"] = true
-	return {"success": true, "seconds": 60, "creature_id": record["id"], "message": "A %s rises. Control lasts 24 hours; it waits and Dodges until commanded. Use Follow owner to bring it to another room." % form["name"]}
+	return {"success": true, "seconds": cast_seconds, "creature_id": record["id"], "message": "A %s rises. Control lasts 24 hours; it waits and Dodges until commanded. Use Follow owner to bring it to another room." % form["name"]}
 
-static func renew(room: Dictionary, caster: Character, ids: Array[String]) -> Dictionary:
-	if GameManager.current_state == GameManager.GameState.COMBAT: return LocalRoomRules.failure("Renewing Animate Dead takes one minute; use the room casting control.")
-	var error := LocalRoomRules._room_spell_caster_error(caster, DataLoader.get_spell("animate_dead"))
+static func renew(room: Dictionary, caster: Character, ids: Array[String], spell: Dictionary = {}) -> Dictionary:
+	var active_spell := spell if not spell.is_empty() else SavedSummonRules.find_known_spell(caster, "animate_remains")
+	if not SavedSummonRules.is_remains_summon(active_spell): return LocalRoomRules.failure("No valid remains-animation spell is available.")
+	if GameManager.current_state == GameManager.GameState.COMBAT and not bool(active_spell.get("combat_castable", false)):
+		return LocalRoomRules.failure("Renewing %s takes one minute; use the room casting control." % str(active_spell.get("name", "this spell")))
+	var error := LocalRoomRules._room_spell_caster_error(caster, active_spell)
 	if not error.is_empty(): return LocalRoomRules.failure(error)
-	if ids.is_empty() or ids.size() > 4: return LocalRoomRules.failure("Choose one to four Undead you animated.")
+	var spec := SavedSummonRules.spec(active_spell)
+	var max_targets := int(spec.get("max_renew_targets", 4))
+	var reach := int(active_spell.get("range", 2))
+	var min_slot := int(active_spell.get("level", 3))
+	var cast_seconds := int(spec.get("cast_time_seconds", 60))
+	var control_seconds := int(spec.get("control_duration_seconds", 86400))
+	if ids.is_empty() or ids.size() > max_targets: return LocalRoomRules.failure("Choose one to %d Undead you animated." % max_targets)
 	var records: Array[Dictionary] = []
 	var origin := LocalRoomRules.coord(room["party_positions"][caster.character_id])
-	var complete := int(GameManager.campaign_elapsed_seconds) + 60
+	var complete := int(GameManager.campaign_elapsed_seconds) + cast_seconds
 	for id in ids:
 		var record := get_record(id)
-		if record.is_empty() or record in records or not in_room(record, room) or record["owner_id"] != caster.character_id or not controlled(record, complete): return LocalRoomRules.failure("Control must still be active when the one-minute recast finishes.")
-		if HexUtils.get_distance(origin, LocalRoomRules.coord(record["position"])) > 2 or not LocalRoomBodies._clear_path(room, origin, LocalRoomRules.coord(record["position"])): return LocalRoomRules.failure("Every selected Undead must be within 10 feet with an unobstructed path.")
+		if record.is_empty() or record in records or not SavedSummonRules.is_remains_record(record) or not in_room(record, room) or record["owner_id"] != caster.character_id or not controlled(record, complete): return LocalRoomRules.failure("Control must still be active when the one-minute recast finishes.")
+		if HexUtils.get_distance(origin, LocalRoomRules.coord(record["position"])) > reach or not LocalRoomBodies._clear_path(room, origin, LocalRoomRules.coord(record["position"])): return LocalRoomRules.failure("Every selected Undead must be within %d feet with an unobstructed path." % (reach * 5))
 		records.append(record)
-	if SpellSlotRules.remaining(caster, "ordinary", 3) <= 0: return LocalRoomRules.failure("No level 3 spell slot remains.")
-	SpellSlotRules.spend(caster, "ordinary", 3)
+	if SpellSlotRules.remaining(caster, "ordinary", min_slot) <= 0: return LocalRoomRules.failure("No level %d spell slot remains." % min_slot)
+	SpellSlotRules.spend(caster, "ordinary", min_slot)
 	for record in records:
 		record["control_started_at"] = complete
-		record["control_until"] = complete + 86400
-	return {"success": true, "seconds": 60, "message": "Control renewed for 24 hours over %d Undead; their identity and damage are retained." % records.size()}
+		record["control_until"] = complete + control_seconds
+	return {"success": true, "seconds": cast_seconds, "message": "Control renewed for 24 hours over %d Undead; their identity and damage are retained." % records.size()}
 
 static func command_feature(owner: Character, id: String) -> Dictionary:
 	if owner == null or not owner.is_alive or CombatAction.is_incapacitated(owner) or id not in ["created_attack", "created_guard", "animated_attack", "animated_guard"]: return {}
-	var source := "animate_objects" if id.begins_with("animated_") else "animate_dead"
+	var target_kind := "animated_object" if id.begins_with("animated_") else "animate_remains"
 	for record in GameManager.created_creatures:
-		if record.get("source_spell") == source and controlled(record) and record["owner_id"] == owner.character_id:
-			return {"id": id, "name": "Order %s to %s" % ["Constructs" if source == "animate_objects" else "Undead", "attack" if id.ends_with("attack") else "Dodge"], "type": "active", "action_cost": "bonus_action"}
+		if SavedSummonRules.record_kind(record) == target_kind and controlled(record) and record["owner_id"] == owner.character_id:
+			return {"id": id, "name": "Order %s to %s" % ["Constructs" if target_kind == "animated_object" else "Undead", "attack" if id.ends_with("attack") else "Dodge"], "type": "active", "action_cost": "bonus_action"}
 	return {}
 
 static func character(record: Dictionary) -> Character:
-	if record.get("source_spell") == "animate_objects": return AnimatedObjectRules.character(record)
+	if SavedSummonRules.is_animated_object_record(record): return AnimatedObjectRules.character(record)
 	var form: Dictionary = FORMS[str(record["form_id"])]
 	var creature := Character.new()
 	creature.character_id = str(record["id"])
@@ -173,7 +191,7 @@ static func monster(record: Dictionary) -> Dictionary:
 	return {"id": record["id"], "name": "%s %s (uncontrolled)" % [form["name"], str(record["serial"])], "created_creature_id": record["id"], "monster_id": "", "creature_type": "undead", "size": "medium", "max_hp": record["max_hp"], "current_hp": record["current_hp"], "armor_class": form["ac"], "speed": form["speed"], "ability_scores": form["scores"].duplicate(), "attacks": attacks, "is_alive": int(record["current_hp"]) > 0, "hex_position": LocalRoomRules.coord(record["position"]), "conditions": {}, "spell_slots": {}, "damage_immunities": ["poison"], "damage_vulnerabilities": ["bludgeoning"] if str(record["form_id"]) == "skeleton" else [], "condition_immunities": ["poisoned", "exhaustion"], "saving_throw_bonuses": {"WIS": 0} if str(record["form_id"]) == "zombie" else {}, "senses": {"darkvision": 60}, "undead_fortitude": str(record["form_id"]) == "zombie", "special_abilities": special_abilities, "color": Color.RED, "ai_behavior": "aggressive", "loot_table": []}
 
 static func attack_profile(record: Dictionary, ranged: bool = false) -> Dictionary:
-	if record.get("source_spell") == "animate_objects": return AnimatedObjectRules.attack_profile(record)
+	if SavedSummonRules.is_animated_object_record(record): return AnimatedObjectRules.attack_profile(record)
 	var form: Dictionary = FORMS[str(record["form_id"])]
 	ranged = ranged and record["form_id"] == "skeleton"
 	return {"id": "created_%s_attack" % record["form_id"], "name": "Shortbow" if ranged else "Shortsword" if record["form_id"] == "skeleton" else "Slam", "type": "weapon", "weapon_type": "simple", "ability": form["ability"], "attack_bonus_override": form["attack_bonus"], "damage": "%s+%s" % [form["damage"], form["ability"]], "damage_type": form["damage_type"], "range": 16 if ranged else 1, "long_range": 64 if ranged else 1, "properties": ["ranged"] if ranged else []}
@@ -206,16 +224,21 @@ static func saved_error(value: Variant, next_id: Variant, now: int) -> String:
 			if not record.get(key) is String or str(record[key]).is_empty() or str(record[key]).length() > 150: return "created creature source or location is invalid"
 		if bodies.has(record["body_id"]): return "created creatures share the same remains"
 		bodies[record["body_id"]] = true
-		if record.get("source_spell") == "animate_objects":
+		var source_spell := SavedSummonRules.spell_for_record(record)
+		if source_spell.is_empty() or not SavedSummonRules.content_error(source_spell).is_empty(): return "created creature source spell is invalid"
+		var summon_kind := SavedSummonRules.kind(source_spell)
+		if record.has("summon_kind") and str(record.get("summon_kind", "")) != summon_kind: return "created creature summon kind is invalid"
+		if summon_kind == "animated_object":
 			var object_error := AnimatedObjectRules.saved_error(record, now)
 			if not object_error.is_empty(): return object_error
 			continue
-		if record.get("source_spell") != "animate_dead" or record.get("form_id") not in FORMS or record.get("existence_until") != -1 or not record.get("following") is bool or record.get("order") not in ["guard", "attack"] or not record.get("order_target") is String or str(record["order_target"]).length() > 150: return "created creature rules are invalid"
+		if summon_kind != "animate_remains" or record.get("form_id") not in FORMS or record.get("existence_until") != -1 or not record.get("following") is bool or record.get("order") not in ["guard", "attack"] or not record.get("order_target") is String or str(record["order_target"]).length() > 150: return "created creature rules are invalid"
 		var form: Dictionary = FORMS[str(record["form_id"])]
 		if not CorpseRules._integer(record.get("current_hp", null), 0) or record.get("max_hp") != form["hp"] or int(record["current_hp"]) > int(form["hp"]): return "created creature health is invalid"
 		for key in ["created_at", "control_started_at", "control_until"]:
 			if not CorpseRules._integer(record.get(key, null), 0): return "created creature clock is invalid"
-		if int(record["created_at"]) > int(record["control_started_at"]) or int(record["control_started_at"]) > now or int(record["control_until"]) - int(record["control_started_at"]) != 86400: return "created creature control interval is invalid"
+		var expected_control := int(SavedSummonRules.spec(source_spell).get("control_duration_seconds", 86400))
+		if int(record["created_at"]) > int(record["control_started_at"]) or int(record["control_started_at"]) > now or int(record["control_until"]) - int(record["control_started_at"]) != expected_control: return "created creature control interval is invalid"
 		if not DungeonPersistence.coordinate(record.get("position")): return "created creature position is invalid"
 	return ""
 

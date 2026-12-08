@@ -9,7 +9,7 @@ static func run(check: Callable) -> void:
 		var def := DataLoader.get_spell(str(slice_id))
 		if def.is_empty():
 			continue
-		if SharedSpell.uses(def) or def.has("room_effect") or def.has("illusion") or def.has("message_exchange"):
+		if SharedSpell.uses(def) or def.has("room_effect") or def.has("illusion") or def.has("message_exchange") or SavedSummonRules.is_saved_summon(def):
 			duplicated_shared.append(str(slice_id))
 	check.call(duplicated_shared.is_empty(), "AVAILABLE_SLICES contains zero shared/room_effect/illusion/message_exchange duplicates (found: %s)" % str(duplicated_shared))
 

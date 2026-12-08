@@ -4,7 +4,7 @@ class_name SpellEffects
 extends RefCounted
 
 const MANAGED_SPELLS := ["bless", "bane", "jump", "fly", "levitate", "spider_climb", "freedom_of_movement", "water_walk", "aid", "alter_self", "barkskin", "mage_armor", "hold_monster", "ray_of_sickness", "animal_friendship", "charm_person", "charm_monster", "power_word_stun", "blindness/deafness", "sunburst", "beacon_of_hope", "divine_favor", "death_ward", "sanctuary", "heroism", "magic_weapon", "enhance_ability", "faerie_fire", "invisibility", "darkvision", "see_invisibility", "true_seeing", "detect_magic", "blur", "detect_evil_and_good", "detect_poison_and_disease", "identify", "goodberry"]
-const PERSISTED_AREA_MARKER_SPELLS := ["fog_cloud", "darkness", "black_tentacles", "antilife_shell", "spike_growth", "entangle", "cloud_of_daggers", "sleet_storm", "moonbeam", "wall_of_fire", "animate_objects"]
+const PERSISTED_AREA_MARKER_SPELLS := ["fog_cloud", "darkness", "black_tentacles", "antilife_shell", "spike_growth", "entangle", "cloud_of_daggers", "sleet_storm", "moonbeam", "wall_of_fire"]
 static var _source_end_events: Array[Dictionary] = []
 static var _repeat_save_turn_locks: Dictionary = {}
 static var _repeat_save_turn_serial := -1
@@ -15,12 +15,12 @@ const DAMAGE_REPEAT_SAVE_ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
 static func is_persisted_area_marker(spell_id_or_dict) -> bool:
 	var spell: Dictionary = spell_id_or_dict if spell_id_or_dict is Dictionary else DataLoader.get_spell(str(spell_id_or_dict))
 	var spell_id := str(spell.get("id", "")) if spell_id_or_dict is Dictionary else str(spell_id_or_dict)
-	if SharedZones.uses_save_marker(spell):
+	if SharedZones.uses_save_marker(spell) or SavedSummonRules.uses_concentration_marker(spell):
 		return true
 	return spell_id in PERSISTED_AREA_MARKER_SPELLS
 
 static func manages(spell: Dictionary) -> bool:
-	if SharedZones.uses_save_marker(spell):
+	if SharedZones.uses_save_marker(spell) or SavedSummonRules.uses_concentration_marker(spell):
 		return true
 	if spell.has("execution"):
 		return SharedSpell.manages(spell)

@@ -515,6 +515,12 @@
         "fiend": "fell_glare"
       }
     },
+    "saved_summon": {
+      "kind": "bonded_mount",
+      "requires_class": "paladin",
+      "requires_feature": "paladin_faithful_steed",
+      "min_level": 5
+    },
     "duration": "Instantaneous"
   },
   {

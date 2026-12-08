@@ -40,7 +40,7 @@ static func saved_state_error(dto: Dictionary) -> String:
 		if not source is String or not record is Dictionary:
 			return "invalid saved spell effect record"
 		var spell_id := str(record.get("spell_id", ""))
-		if str(record.get("source_id", "")) != source or str(record.get("caster_id", "")).is_empty() or (not SpellEffects.manages(DataLoader.get_spell(spell_id)) and spell_id not in SpellEffects.PERSISTED_AREA_MARKER_SPELLS):
+		if str(record.get("source_id", "")) != source or str(record.get("caster_id", "")).is_empty() or (not SpellEffects.manages(DataLoader.get_spell(spell_id)) and not SpellEffects.is_persisted_area_marker(spell_id)):
 			return "invalid saved spell effect identity"
 		if record.has("source_end_rules") or SpellEffects.damage_budget_cap(DataLoader.get_spell(spell_id)) > 0:
 			var definition := DataLoader.get_spell(spell_id)
@@ -155,7 +155,7 @@ static func saved_state_error(dto: Dictionary) -> String:
 		var valid_identify_record: bool = str(record.get("spell_id", "")) == "identify" and valid_identify_target and record["conditions"].is_empty() and bool(record.get("concentration", false))
 		var valid_remote_sensor: bool = record.has("remote_sensor") and RoomRemoteSensor.saved_error(dto, record).is_empty()
 		if record.has("remote_sensor") and not valid_remote_sensor: return "invalid saved remote sensor"
-		var valid_area_marker_record: bool = (str(record.get("spell_id", "")) in SpellEffects.PERSISTED_AREA_MARKER_SPELLS or DataLoader.get_spell(str(record.get("spell_id", ""))).has("retarget")) and record["conditions"].is_empty() and bool(record.get("concentration", false))
+		var valid_area_marker_record: bool = (SpellEffects.is_persisted_area_marker(str(record.get("spell_id", ""))) or DataLoader.get_spell(str(record.get("spell_id", ""))).has("retarget")) and record["conditions"].is_empty() and bool(record.get("concentration", false))
 		var link_value: Variant = record.get("damage_link", null)
 		var valid_damage_link: bool = link_value is Dictionary and str(record.get("recipient_id", "")) == str(dto.get("character_id", "")) and str(record.get("recipient_id", "")) != str(record.get("caster_id", "")) and DamageLinkRules.link_error(link_value).is_empty() and _definition_has_damage_link(DataLoader.get_spell(spell_id), link_value)
 		if record.has("damage_link") and not valid_damage_link: return "invalid saved damage link"
@@ -206,7 +206,7 @@ static func saved_state_error(dto: Dictionary) -> String:
 							break
 				if not declares_condition:
 					return "saved shared spell has an undeclared condition"
-	if not concentration.is_empty() and (str(concentration.get("effect_source", "")).is_empty() or (not SpellEffects.manages(DataLoader.get_spell(str(concentration.get("spell_id", "")))) and str(concentration.get("spell_id", "")) not in SpellEffects.PERSISTED_AREA_MARKER_SPELLS)):
+	if not concentration.is_empty() and (str(concentration.get("effect_source", "")).is_empty() or (not SpellEffects.manages(DataLoader.get_spell(str(concentration.get("spell_id", "")))) and not SpellEffects.is_persisted_area_marker(str(concentration.get("spell_id", ""))))):
 		return "invalid saved spell concentration"
 	return ""
 

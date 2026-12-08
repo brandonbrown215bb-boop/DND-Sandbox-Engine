@@ -185,7 +185,7 @@ static func _choose(cast: SpellCastContext, spell_info: Dictionary) -> bool:
 			if bool(subtle_spell.get("_metamagic_subtle", false)):
 				cast.replace_spell(subtle_spell)
 				cast.spell["_metamagic_subtle_free"] = subtle_free_available
-	if str(cast.spell.get("id", "")) == "find_steed":
+	if SavedSummonRules.is_steed_spell(cast.spell):
 		var steed_choice := await cast.hud.request_find_steed_choice(cast.spell)
 		if steed_choice.is_empty():
 			cast.clear_pending(SpellCastContext.CLEAR_ACTION)

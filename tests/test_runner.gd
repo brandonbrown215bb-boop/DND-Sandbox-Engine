@@ -257,6 +257,7 @@ func _ready() -> void:
 	_run_group("classes", func(): Cxm60Checks.run(_assert))
 	_run_group("persistence", func(): VerificationRepairsChecks.run(_assert))
 	_run_group("spells", func(): SpellSharedMigrationChecks.run(_assert))
+	_run_group("spells", func(): SavedSummonChecks.run(_assert))
 	_run_group("combat", func(): MonsterSharedActionChecks.run(_assert))
 	_run_group("combat", func(): Cxm70Checks.run(_assert))
 	_run_group("ui", func(): UiDataDrivenChecks.run(_assert))

@@ -17,7 +17,7 @@ static func attach(state: CombatState) -> void:
 		for entity in state.player_entities:
 			if entity["character"].character_id == record["owner_id"]: owner_index = int(entity.get("owner_player_index", -1))
 		var creature := CreatedCreatureRules.character(record)
-		state.player_entities.append({"name": creature.character_name, "display_name": creature.character_name, "character": creature, "combat_id": creature.character_id, "owner_player_index": owner_index, "hex_position": position, "is_created_creature": true, "is_animated_object": record.get("source_spell") == "animate_objects", "reaction_available": true, "color": Color(0.4, 0.8, 0.55)})
+		state.player_entities.append({"name": creature.character_name, "display_name": creature.character_name, "character": creature, "combat_id": creature.character_id, "owner_player_index": owner_index, "hex_position": position, "is_created_creature": true, "is_animated_object": SavedSummonRules.is_animated_object_record(record), "reaction_available": true, "color": Color(0.4, 0.8, 0.55)})
 
 ## Flip the existing initiative record in place: expiry does not reroll or revive.
 static func reconcile(state: CombatState) -> void:
@@ -52,17 +52,19 @@ static func reconcile(state: CombatState) -> void:
 		state.hud.add_log("%s stops obeying; control expired, but the Undead still exists." % creature.character_name)
 	if changed: state._update_grid_entities()
 
-static func issue(state: CombatState, order: String, target_id: String = "", source_spell: String = "animate_dead") -> Dictionary:
+static func issue(state: CombatState, order: String, target_id: String = "", source_spell: String = "animate_remains") -> Dictionary:
 	var owner: Character = state.active_character
 	if owner == null or not owner.is_alive or CombatAction.is_incapacitated(owner) or not state.turn_budget.can_spend("bonus_action"): return {"success": false, "message": "A conscious owner and an unused Bonus Action are required."}
 	var origin: Vector2i = state.player_entities[state.current_player_idx]["hex_position"]
+	var target_kind := "animated_object" if source_spell in ["animate_objects", "animated_object"] else "animate_remains"
 	var records: Array[Dictionary] = []
-	var reach := 100 if source_spell == "animate_objects" else 12
+	var default_reach := 100 if target_kind == "animated_object" else 12
 	for entity in state.player_entities:
 		if not entity.get("is_created_creature", false): continue
 		var record := CreatedCreatureRules.get_record(entity["character"].character_id)
-		if record.get("source_spell") == source_spell and CreatedCreatureRules.controlled(record) and record["owner_id"] == owner.character_id and HexUtils.get_distance(origin, entity["hex_position"]) <= reach: records.append(record)
-	if records.is_empty(): return {"success": false, "message": "No controlled creature of this spell is within %d feet; the Bonus Action is retained." % (reach * 5)}
+		var reach := SavedSummonRules.command_range_hexes(record)
+		if SavedSummonRules.record_kind(record) == target_kind and CreatedCreatureRules.controlled(record) and record["owner_id"] == owner.character_id and HexUtils.get_distance(origin, entity["hex_position"]) <= reach: records.append(record)
+	if records.is_empty(): return {"success": false, "message": "No controlled creature of this spell is within %d feet; the Bonus Action is retained." % (default_reach * 5)}
 	if order == "attack":
 		var found := false
 		for target in state.monster_entities:

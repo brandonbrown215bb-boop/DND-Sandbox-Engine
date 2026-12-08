@@ -272,6 +272,17 @@
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
     "control_duration_seconds": 86400,
+    "saved_summon": {
+      "kind": "animate_remains",
+      "control_duration_seconds": 86400,
+      "cast_time_seconds": 60,
+      "max_renew_targets": 4,
+      "command_range_hexes": 12,
+      "forms": {
+        "bones": "skeleton",
+        "corpse": "zombie"
+      }
+    },
     "upcast": {
       "additional_targets_per_level": 2,
       "starting_level": 3,
