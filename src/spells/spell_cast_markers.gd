@@ -111,7 +111,9 @@ static func _cast_minor_illusion(cast: SpellCastContext) -> bool:
 			if bool(cast.spell.get("concentration", false)):
 				if not cast.caster.concentrating_on.is_empty():
 					cast.end_concentration.call(cast.caster)
-				cast.caster.concentrating_on = {"spell_id": spell_id, "effects": [], "targets": []}
+				cast.caster.concentrating_on = {"spell_id": spell_id, "effects": [], "targets": [], "extended_spell": bool(cast.spell.get("_metamagic_extended", false))}
+				SpellEncounterLifecycle.capture_concentration_lifetime(cast)
+				cast.caster.concentrating_on["save_dc"] = SpellPermissionRules.save_dc(cast.caster, cast.spell)
 			cast.minor_illusion_markers[cast.caster.character_id] = illusion
 			cast.hud.add_log("[color=violet]%s creates a %s: %s[/color]" % [str(cast.spell.get("name", "The illusion")), str(illusion["form"]).replace("_", " "), illusion["description"]])
 		else:
@@ -238,9 +240,11 @@ static func _cast_dancing_lights(cast: SpellCastContext) -> bool:
 				"spell_id": str(cast.spell.get("id", "")),
 				"effects": [],
 				"targets": [],
+				"extended_spell": bool(cast.spell.get("_metamagic_extended", false)),
 				"dancing_lights_cast_round": cast.tracker.current_round,
-				"dancing_lights_rounds_remaining": 10,
+				"dancing_lights_rounds_remaining": maxi(1, SpellEncounterLifecycle.duration_rounds(cast.spell)) if SpellEncounterLifecycle.duration_rounds(cast.spell) > 0 else 10,
 			}
+			SpellEncounterLifecycle.capture_concentration_lifetime(cast)
 			cast.hud.add_log("[color=cyan]Four torch-size lights appear and shed Dim Light in a 10-foot radius.[/color]" if not bool(cast.spell.get("_dancing_lights_humanoid_form", false)) else "[color=cyan]A glowing Medium, vaguely humanlike form appears and sheds Dim Light in a 10-foot radius.[/color]")
 		else:
 			cast.hud.add_log("[color=orange]%s[/color]" % light_result.get("message", "Dancing Lights could not appear."))

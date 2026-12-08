@@ -95,6 +95,68 @@ static func _native_concentration_lifetimes(check: Callable) -> void:
 	SpellEncounterLifecycle._tick_concentration_duration(cast, caster)
 	check.call(same_round_kept and held_through_round_10 and caster.concentrating_on.is_empty(), "CXM-21 one generic tick ends a 1-minute native concentration at the caster's turn ten rounds later, not on the cast round")
 
+	# CXM-21: Native concentration spells (Extended Spell and renamed copies) capture
+	# seconds/rounds/level, age on the campaign clock, survive save/reload, and reject forged saves.
+	var shell := DataLoader.get_spell("antilife_shell").duplicate(true)
+	cast.spell = SorcererRules.apply_extended_spell(shell)
+	cast.slot_level_used = 5
+	caster.concentrating_on = {"spell_id": "antilife_shell", "targets": [], "extended_spell": true}
+	tracker.current_round = 1
+	SpellEncounterLifecycle.capture_concentration_lifetime(cast)
+	check.call(int(caster.concentrating_on.get("remaining_seconds", 0)) == 7200 and int(caster.concentrating_on.get("duration_rounds_remaining", 0)) == 1200 and int(caster.concentrating_on.get("cast_level", 0)) == 5, "CXM-21 Extended Antilife Shell captures 7200s, 1200 rounds, and paid slot level 5")
+
+	# Renamed native concentration spell proves ADR-0018 data-driven behavior (no spell-ID branches).
+	var renamed := DataLoader.get_spell("antilife_shell").duplicate(true)
+	renamed["id"] = "fixture:cxm21_renamed_native"
+	renamed["name"] = "Renamed Native Concentration"
+	renamed["level"] = 4
+	renamed["duration_seconds"] = 60
+	DataLoader.spells[renamed["id"]] = renamed
+	cast.spell = renamed.duplicate(true)
+	cast.slot_level_used = 4
+	caster.concentrating_on = {"spell_id": renamed["id"], "targets": [], "save_dc": 15}
+	SpellEncounterLifecycle.capture_concentration_lifetime(cast)
+	SpellEffects.advance_time([caster], 24)
+	check.call(int(caster.concentrating_on.get("remaining_seconds", 0)) == 36 and int(caster.concentrating_on.get("duration_rounds_remaining", 0)) == 6, "CXM-21 campaign-clock aging decrements native concentration seconds and rounds in sync")
+	var saved_dto := caster.to_dict()
+	var saved_conc: Dictionary = saved_dto.get("spell_concentration", {})
+	check.call(SpellEffects.saved_state_error(saved_dto).is_empty() and str(saved_conc.get("spell_id", "")) == renamed["id"] and int(saved_conc.get("remaining_seconds", 0)) == 36 and int(saved_conc.get("cast_level", 0)) == 4 and not saved_conc.has("targets"), "CXM-21 native concentration serializes plain lifetime/level without targets and passes save validation")
+	var restored := Character.new()
+	restored.from_dict(saved_dto)
+	check.call(str(restored.concentrating_on.get("spell_id", "")) == renamed["id"] and int(restored.concentrating_on.get("remaining_seconds", 0)) == 36 and int(restored.concentrating_on.get("duration_rounds_remaining", 0)) == 6 and int(restored.concentrating_on.get("cast_level", 0)) == 4, "CXM-21 native concentration restores exact remaining seconds, rounds, and paid level")
+	SpellEffects.advance_time([restored], 36)
+	check.call(restored.concentrating_on.is_empty(), "CXM-21 restored native concentration expires on the campaign clock when its remaining time elapses")
+
+	# Forged/stripped native concentration records refuse preflight; legacy empty records remain valid.
+	var forged_missing := saved_dto.duplicate(true)
+	forged_missing["spell_concentration"].erase("remaining_seconds")
+	var forged_over := saved_dto.duplicate(true)
+	forged_over["spell_concentration"]["remaining_seconds"] = 9999
+	var forged_rounds := saved_dto.duplicate(true)
+	forged_rounds["spell_concentration"]["duration_rounds_remaining"] = 99
+	var forged_level := saved_dto.duplicate(true)
+	forged_level["spell_concentration"]["cast_level"] = 1
+	var forged_transient := saved_dto.duplicate(true)
+	forged_transient["spell_concentration"]["ready_token"] = "stale"
+	var legacy_empty := saved_dto.duplicate(true)
+	legacy_empty.erase("spell_concentration")
+	check.call(
+		not SpellEffects.saved_state_error(forged_missing).is_empty()
+		and not SpellEffects.saved_state_error(forged_over).is_empty()
+		and not SpellEffects.saved_state_error(forged_rounds).is_empty()
+		and not SpellEffects.saved_state_error(forged_level).is_empty()
+		and not SpellEffects.saved_state_error(forged_transient).is_empty()
+		and SpellEffects.saved_state_error(legacy_empty).is_empty(),
+		"CXM-21 save validation rejects stripped/forged native concentration and preserves legacy saves"
+	)
+
+	# Incapacitated caster loses unmanaged native concentration on reconcile.
+	caster.add_condition("stunned", 1)
+	SpellEffects.reconcile([caster], [caster])
+	check.call(caster.concentrating_on.is_empty(), "CXM-21 Incapacitated caster loses unmanaged native concentration on reconcile")
+	caster.remove_condition("stunned")
+	DataLoader.spells.erase(renamed["id"])
+
 
 static func _recipient_benefits(check: Callable) -> void:
 	var caster := Batch031Checks._character("benefit_caster")

@@ -818,6 +818,9 @@ static func advance_time(targets: Array, elapsed_seconds: int, room: Dictionary 
 			for mode in actor.feature_modes.values():
 				if bool(mode.get("active", false)) and int(mode.get("remaining_seconds", 0)) > 0:
 					boundary = mini(boundary, cursor + int(mode.remaining_seconds))
+			var native_seconds := SpellEncounterLifecycle.native_remaining_seconds(actor)
+			if native_seconds > 0:
+				boundary = mini(boundary, cursor + native_seconds)
 		for target in targets:
 			for source in records(target):
 				var record: Dictionary = records(target)[source]
@@ -832,6 +835,7 @@ static func advance_time(targets: Array, elapsed_seconds: int, room: Dictionary 
 		for actor in casters:
 			FeatureModeRules.advance_time(actor, boundary - cursor)
 			if not room.is_empty(): DruidRules.advance_time(actor, boundary - cursor)
+			SpellEncounterLifecycle.advance_concentration_time(actor, boundary - cursor)
 		for target in targets:
 			for source in records(target).keys():
 				if records(target).has(source): _advance(target, str(source), boundary - cursor)
@@ -919,6 +923,8 @@ static func reconcile(casters: Array, targets: Array) -> void:
 		TetherRules.prune(caster)
 		var source := str(caster.concentrating_on.get("effect_source", ""))
 		if source.is_empty():
+			if not caster.concentrating_on.is_empty() and (not caster.is_alive or CombatAction.is_incapacitated(caster)):
+				SpellEncounterLifecycle._end_concentration(null, caster)
 			continue
 		if not caster.is_alive or CombatAction.is_incapacitated(caster):
 			end_concentration(caster, targets)

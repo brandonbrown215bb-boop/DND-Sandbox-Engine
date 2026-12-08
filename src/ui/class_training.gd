@@ -176,7 +176,7 @@ func configure(c: Character, refresh: Callable, ritual_message: String = "") -> 
 		_build_sorcerer_metamagic(c, refresh)
 	for source in SpellRepertoireRules.sources(c):
 		_build_repertoire(c, source, refresh)
-	if not c.get_spellcasting_feature_id().is_empty() and not bool(c.get_feature_effect("spellcasting").get("separate_repertoire", false)):
+	if not c.get_spellcasting_feature_id().is_empty() and not SpellRepertoireRules.owns_feature(c, c.get_spellcasting_feature_id()):
 		_build_spell_selection(c, refresh)
 	_build_feat_spell_replacements(c, refresh)
 	var pending := ClassProgression.pending_improvements(c)
@@ -605,13 +605,25 @@ func _build_repertoire(c: Character, source: Dictionary, refresh: Callable) -> v
 		var options := SpellRepertoireRules.options(source, cantrips)
 		var count := mini(SpellRepertoireRules.capacity(source, "cantrips" if cantrips else "prepared_spells"), options.size())
 		var old: Array = c.feature_choices.get(source.id, []).filter(func(id): return id in options)
+		var used: Array[String] = []
+		for id in old:
+			used.append(str(id))
 		for index in count:
 			var selector := OptionButton.new()
 			selector.set_meta("repertoire_source", source.id)
 			for id in options:
 				selector.add_item(str(DataLoader.get_spell(id).get("name", id)))
 				selector.set_item_metadata(selector.item_count - 1, id)
-			selector.select(options.find(old[index]) if index < old.size() else index)
+			var default_idx := 0
+			if index < old.size():
+				default_idx = options.find(old[index])
+			else:
+				for opt_i in options.size():
+					if options[opt_i] not in used:
+						default_idx = opt_i
+						used.append(options[opt_i])
+						break
+			selector.select(default_idx)
 			add_child(selector)
 			selectors.append(selector)
 	var status := Label.new()

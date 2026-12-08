@@ -260,24 +260,35 @@ captured copy without applying the transformation again.
 ### Native concentration lifetimes (CXM-21)
 
 Native (non-`SpellEffects`) concentration casts capture their lifetime when
-concentration starts: `concentrating_on.duration_rounds_remaining` is
-`ceil(duration_seconds / 6)` of the actual invocation, so Extended Spell and
-cast-local duration edits carry through without a per-spell table. Every
-concentration record also stores `cast_level`, the paid slot level (at least
-the spell's level), for later Dispel Magic checks. One combat tick at the
-caster's turn start ages the record after its cast round and ends concentration
-at zero; it skips casts whose `effect_source` has a managed spell-effect record
-(those age by `remaining_seconds`). Native zone creators (conjurations, Spirit
-Guardians, Aura of Life, Antilife Shell, Spike Growth, Entangle, Moonbeam, Sleet
-Storm, Wall of Fire, Fog Cloud, Darkness, Cloudkill, Cloud of Daggers) read that
-captured value through `SpellEncounterLifecycle.captured_rounds`, falling back to
-their old fixed count only when no matching concentration exists. Black
-Tentacles keeps its slot-level duration rule; Grease and Plant Growth have no
-concentration.
+concentration starts: `concentrating_on.remaining_seconds` captures the actual
+invocation's duration (falling back to `SpellEffects.parse_duration_seconds`
+when `duration_seconds` is omitted) and `concentrating_on.duration_rounds_remaining`
+is `ceil(duration_seconds / 6)`, so Extended Spell and cast-local duration edits
+carry through without a per-spell table. Every concentration record also stores
+`cast_level`, the paid slot level (at least the spell's level), for later Dispel
+Magic checks. Concentration-bound illusion markers (`MinorIllusionRules`) and
+`DancingLightsRules` capture their lifetimes through the same helper.
 
-Limits: unmanaged concentration is still encounter-only. It isn't saved, and
-the campaign clock doesn't age it. Wall of Fire has no authored
-`duration_seconds`, so it uses its fallback.
+One combat tick at the caster's turn start ages the record (decrementing both
+rounds and seconds) after its cast round and ends concentration at zero; it
+skips casts whose `effect_source` has a managed spell-effect record (those age
+by `remaining_seconds`). Outside combat, `SpellEffects.advance_time` ages
+unmanaged concentration on the campaign clock and ends it cleanly when
+`remaining_seconds` reaches zero; `SpellEffects.reconcile` also ends unmanaged
+concentration if the caster dies or becomes Incapacitated. Native zone creators
+(conjurations, Spirit Guardians, Aura of Life, Antilife Shell, Spike Growth,
+Entangle, Moonbeam, Sleet Storm, Wall of Fire, Fog Cloud, Darkness, Cloudkill,
+Cloud of Daggers) read that captured value through
+`SpellEncounterLifecycle.captured_rounds`, falling back to their old fixed count
+only when no matching concentration exists. Black Tentacles keeps its slot-level
+duration rule; Grease and Plant Growth have no concentration.
+
+Unmanaged concentration on real spells persists in `spell_concentration`
+(`spell_id`, `remaining_seconds`, `duration_rounds_remaining`, `cast_level`, and
+optional `extended_spell`, `save_dc`, `anchor`; transient `targets` and
+`ready_token` are never saved). `SpellEffectPersistence.saved_state_error`
+validates those fields against the loaded spell definition and rejects stripped
+or forged records while keeping legacy empty/omitted saves valid.
 
 ## Cast-local condition lifetimes (S-141 continuation)
 

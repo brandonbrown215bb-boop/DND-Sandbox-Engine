@@ -18,7 +18,7 @@ static func sources_for(primary: String, level: int, allocation: Dictionary) -> 
 			for feature in data.features_by_level[key]:
 				for effect in feature.get("effects", []):
 					if effect.get("type", "") != "spellcasting": continue
-					if not bool(effect.get("separate_repertoire", false)): continue
+					if not bool(effect.get("separate_repertoire", false)) and str(class_id) == primary: continue
 					var source: Dictionary = effect.duplicate(true)
 					source["id"] = str(feature.id)
 					source["class_id"] = str(class_id)
@@ -27,6 +27,15 @@ static func sources_for(primary: String, level: int, allocation: Dictionary) -> 
 					source["maximum_spell_level"] = mini(int(effect.get("maximum_spell_level", 9)), ClassProgression._max_spell_slot_level(data, class_level))
 					out.append(source)
 	return out
+
+
+static func owns_feature(character: Character, feature_id: String) -> bool:
+	if character == null or feature_id.is_empty():
+		return false
+	for source in sources(character):
+		if str(source.get("id", "")) == feature_id:
+			return true
+	return false
 
 static func capacity(source: Dictionary, kind: String) -> int:
 	var threshold := 0
