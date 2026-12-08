@@ -285,7 +285,7 @@ static func remove_concentration(caster: Character, spell_id: String, source_id:
 		if area is Dictionary and str(area.get("spell_id", "")) == spell_id and str(area.get("caster_id", "")) == caster.character_id and str(area.get("concentration_source_id", "")) == source_id:
 			if bool(area.get("shared_zone", false)) or SharedZones.has_zone(DataLoader.get_spell(spell_id)):
 				SharedZones.remove_room_area_conditions(area)
-	if spell_id == "black_tentacles":
+	if SharedZones.rule(DataLoader.get_spell(spell_id)).has("escape_check"):
 		for character in PartyManager.characters.values():
 			if character is Character:
 				CombatAction.remove_condition_source(character, source_id, ["restrained"])

@@ -710,6 +710,7 @@
         "damage_type": "bludgeoning",
         "condition": "restrained",
         "condition_uses_source": true,
+        "releases_on_save": true,
         "trigger_limit": 100
       },
       "room_zone_transfer": {
@@ -5127,6 +5128,7 @@
           "starting_level": 2,
           "damage_per_level": "1d10"
         },
+        "locks_shape_shift": true,
         "trigger_limit": 100
       },
       "move": {

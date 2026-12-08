@@ -814,43 +814,11 @@ static func _resolve_local_moonbeam_save(area: Dictionary, character: Character)
 
 
 static func escape_black_tentacles(state: Dictionary, character: Character) -> Dictionary:
-	if character == null or not character.is_alive or CombatAction.is_incapacitated(character):
-		return failure("That character cannot escape.")
-	var position_value: Variant = state.get("party_positions", {}).get(character.character_id, null)
-	if not position_value is Array or not character.has_condition("restrained"):
-		return failure("That character is not Restrained here.")
-	var position := coord(position_value)
-	for area in state.get("areas", []):
-		if not area is Dictionary or str(area.get("spell_id", "")) != "black_tentacles" or not LocalRoomAreas.contains(area, position):
-			continue
-		var source_id := str(area.get("concentration_source_id", ""))
-		if source_id.is_empty() or not character.condition_sources.get("restrained", {}).has(source_id):
-			continue
-		var dc := int(area.get("save_dc", 0))
-		var check := EventResolver.resolve_skill_check(character, {"ability": "STR", "skill": "Athletics", "context": "escaping Black Tentacles", "dc": dc})
-		if bool(check.get("success", false)):
-			CombatAction.remove_condition_source(character, source_id, ["restrained"])
-		return {"success": true, "seconds": 6, "message": "%s %s the Athletics escape check (%d vs DC %d)." % [character.character_name, "escapes Black Tentacles" if check.get("success", false) else "remains Restrained", int(check.get("total", 0)), dc], "escape_check": check}
-	return failure("No active Black Tentacles area is holding this character.")
+	return SharedZones.escape_room_zone(state, character, true)
 
 
 static func escape_entangle(state: Dictionary, character: Character) -> Dictionary:
-	if character == null or not character.is_alive or CombatAction.is_incapacitated(character):
-		return failure("That character cannot escape.")
-	if not character.has_condition("restrained"):
-		return failure("That character is not Restrained here.")
-	for area in state.get("areas", []):
-		if not area is Dictionary or str(area.get("spell_id", "")) != "entangle":
-			continue
-		var source_id := str(area.get("concentration_source_id", ""))
-		if source_id.is_empty() or not character.condition_sources.get("restrained", {}).has(source_id):
-			continue
-		var dc := int(area.get("save_dc", 0))
-		var check := EventResolver.resolve_skill_check(character, {"ability": "STR", "skill": "Athletics", "context": "escaping Entangle", "dc": dc})
-		if bool(check.get("success", false)):
-			CombatAction.remove_condition_source(character, source_id, ["restrained"])
-		return {"success": true, "seconds": 6, "message": "%s %s the Athletics escape check (%d vs DC %d)." % [character.character_name, "escapes Entangle" if check.get("success", false) else "remains Restrained", int(check.get("total", 0)), dc], "escape_check": check}
-	return failure("No active Entangle area is holding this character.")
+	return SharedZones.escape_room_zone(state, character, false)
 
 
 static func escape_nonmagical_restraint(character: Character) -> Dictionary:
@@ -1400,9 +1368,10 @@ static func create_or_destroy_water_area(state: Dictionary, mode: String, center
 			cube_cells[position] = true
 	var cleared_clouds := 0
 	for area_value in state.get("areas", []).duplicate():
-		if not area_value is Dictionary or str(area_value.get("spell_id", "")) != "fog_cloud":
+		if not area_value is Dictionary or not SharedZones.is_fog_area(area_value):
 			continue
 		var area: Dictionary = area_value
+		var area_spell_id := str(area.get("spell_id", ""))
 		var cloud_center := coord(area.get("center", [0, 0]))
 		var cloud_cells: Array[Vector2i] = []
 		if area.has("footprint"):
@@ -1423,9 +1392,9 @@ static func create_or_destroy_water_area(state: Dictionary, mode: String, center
 		var caster_id := str(area.get("caster_id", ""))
 		var source_id := str(area.get("concentration_source_id", ""))
 		if remaining_cloud_cells.is_empty():
-			LocalRoomAreas.remove_concentration(state, caster_id, "fog_cloud", source_id)
+			LocalRoomAreas.remove_concentration(state, caster_id, area_spell_id, source_id)
 			var fog_caster := _party_character(party, caster_id)
-			if fog_caster != null and str(fog_caster.concentrating_on.get("fog_cloud_source_id", "")) == source_id:
+			if fog_caster != null and str(fog_caster.concentrating_on.get("%s_source_id" % area_spell_id, "")) == source_id:
 				SpellEffects.end_concentration(fog_caster, party)
 		else:
 			var footprint: Array = []

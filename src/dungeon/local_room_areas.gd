@@ -78,7 +78,7 @@ static func expire(state: Dictionary, now_seconds: int) -> int:
 
 
 static func contains(area: Dictionary, position: Vector2i, on_entry: bool = false) -> bool:
-	if not on_entry and str(area.get("spell_id", "")) == "wall_of_fire" and area.has("dangerous_footprint"):
+	if not on_entry and area.has("dangerous_footprint"):
 		for cell in area.get("dangerous_footprint", []):
 			if LocalRoomRules.coord(cell) == position: return true
 		return false
@@ -109,28 +109,11 @@ static func remove_concentration(state: Dictionary, caster_id: String, spell_id:
 
 
 static func _remove_area_condition_sources(area: Dictionary) -> void:
-	if str(area.get("spell_id", "")) not in ["black_tentacles", "entangle", "moonbeam"]:
-		return
-	var source_id := str(area.get("concentration_source_id", ""))
-	if source_id.is_empty():
-		return
-	for character in PartyManager.characters.values():
-		if character is Character:
-			CombatAction.remove_condition_source(character, source_id, ["restrained"])
-			CombatAction.remove_condition_source(character, "%s:shape_lock" % source_id, ["moonbeam_shape_lock"])
+	SharedZones.remove_room_area_conditions(area)
 
 
 static func leave(state: Dictionary, character: Character, from: Vector2i, to: Vector2i) -> void:
-	if character == null or from == to:
-		return
-	for area in state.get("areas", []):
-		if not area is Dictionary or str(area.get("spell_id", "")) != "moonbeam":
-			continue
-		if not contains(area, from) or contains(area, to):
-			continue
-		var source_id := str(area.get("concentration_source_id", ""))
-		if not source_id.is_empty():
-			CombatAction.remove_condition_source(character, "%s:shape_lock" % source_id, ["moonbeam_shape_lock"])
+	SharedZones.on_room_leave(state, character, from, to)
 
 
 static func enter(state: Dictionary, character_id: String, from: Vector2i, to: Vector2i, now_seconds: int, plane: String = "", event_id: String = "", clocks: Dictionary = {}, movement_kind: String = "movement", trigger_actor_id: String = "", altitude: int = 0, slow: bool = false) -> Array[Dictionary]:
@@ -149,7 +132,8 @@ static func enter(state: Dictionary, character_id: String, from: Vector2i, to: V
 			entered.append_array(SpatialTriggerRules.claim(area, trigger_actor_id if not trigger_actor_id.is_empty() else character_id, events, event_id, clocks if not clocks.is_empty() else turn_clocks(state)))
 			continue
 		if contains(area, from, true) or not contains(area, to, true): continue
-		if str(area.get("spell_id", "")) in ["black_tentacles", "grease", "cloud_of_daggers", "sleet_storm", "moonbeam", "wall_of_fire"]:
+		var hazard_spec := SharedZones.room_hazard_spec(area)
+		if not hazard_spec.is_empty() and bool(hazard_spec.get("once_per_turn", true)):
 			var checked_turns: Dictionary = area.get("check_turn_by_character", {})
 			var turn_index := int(floor(float(now_seconds) / 6.0))
 			if int(checked_turns.get(character_id, -1)) == turn_index: continue

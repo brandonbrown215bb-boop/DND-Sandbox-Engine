@@ -3874,9 +3874,9 @@
     "level": 2,
     "school": "abjuration",
     "casting_time": "action",
-    "range": 6,
-    "target": "single",
-    "base_targets": 8,
+    "range": 0,
+    "target": "self",
+    "area_radius": 6,
     "attack_type": "none",
     "duration_seconds": 3600,
     "concentration": true,
@@ -3892,12 +3892,14 @@
     "material": "ashes from burned mistletoe",
     "rules_source": "SRD5.2.1",
     "rules_status": "2024-gameplay-partial",
-    "effects": [
-      {
-        "type": "grant_condition",
-        "condition": "veiled"
-      }
-    ],
+    "effects": [],
+    "zone": {
+      "aura_follow_caster": true,
+      "allies_only": true,
+      "conditions_inside": [
+        "veiled"
+      ]
+    },
     "execution": "shared",
     "duration": "Concentration, up to 1 hour"
   },

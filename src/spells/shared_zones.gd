@@ -17,7 +17,7 @@ const TRIGGER_KEYS := ["on", "near", "save", "damage", "damage_type", "half_on_s
 ## until_zone_ends: kept wherever the creature goes, removed when the zone ends.
 const LASTS := ["while_inside", "turn_end", "persistent", "until_zone_ends"]
 const OBSCUREMENT_KINDS := ["fog", "magical_darkness"]
-const ROOM_HAZARD_KEYS := ["on", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_duration", "condition_uses_source", "trigger_limit", "once_per_turn"]
+const ROOM_HAZARD_KEYS := ["on", "save", "damage", "damage_type", "half_on_save", "upcast", "condition", "condition_duration", "condition_uses_source", "trigger_limit", "once_per_turn", "locks_shape_shift", "releases_on_save"]
 const ROOM_TRANSFER_KEYS := ["enabled", "footprint_mode", "height_feet", "dim_light", "douses_exposed_flames", "trigger_limit", "area_condition", "radius_hexes"]
 
 ## The encounter's zone host, bound when combat starts (static queries read it).
@@ -96,9 +96,13 @@ static func _room_hazard_error(hazard: Variant) -> String:
 		return "zone room_hazard save must be an ability."
 	if hazard.has("damage") and (not hazard.damage is String or not SharedSpell._formula(hazard.damage) or str(hazard.get("damage_type", "")) not in DataLoader.VALID_DAMAGE_TYPES):
 		return "zone room_hazard damage needs a dice formula and a damage_type."
-	for flag in ["half_on_save", "condition_uses_source", "once_per_turn"]:
+	for flag in ["half_on_save", "condition_uses_source", "once_per_turn", "locks_shape_shift", "releases_on_save"]:
 		if hazard.has(flag) and not hazard[flag] is bool:
 			return "zone room_hazard %s must be a boolean." % flag
+	if bool(hazard.get("locks_shape_shift", false)) and not hazard.has("save"):
+		return "zone room_hazard locks_shape_shift needs a save."
+	if bool(hazard.get("releases_on_save", false)) and not hazard.has("save"):
+		return "zone room_hazard releases_on_save needs a save."
 	if hazard.has("condition"):
 		var conds := _conditions(hazard)
 		if conds.is_empty() or conds.any(func(c): return c not in SharedSpell.CONDITIONS):
@@ -418,6 +422,8 @@ static func create(cast: SpellCastContext) -> String:
 	if bool(z.get("dispels_darkness", false)):
 		var dispelled := SpellZoneTerrain.dispel_darkness_in_area(zones, coords)
 		if dispelled > 0: zones.hud.add_log("%s dispels %d magical Darkness area%s." % [str(cast.spell.get("name", "The light")), dispelled, "" if dispelled == 1 else "s"])
+	if str(zone.get("obscurement_kind", "")) == "magical_darkness":
+		_disperse_lights_in_darkness(zones, zone)
 	refresh_inside(zones)
 	zones.hud.add_log("[color=olive]%s fills its area.[/color]" % str(cast.spell.get("name", "The spell")))
 	if z.get("triggers", []).any(func(t): return "appear" in t.get("on", [])):
@@ -482,6 +488,55 @@ static func _disperse_gas(zones: CombatSpellZones, zone: Dictionary) -> void:
 			var caster := zones._spell_zone_caster(other)
 			if caster != null and str(caster.concentrating_on.get("spell_id", "")) == str(other.spell_id): zones.end_concentration.call(caster)
 			else: zones._remove_spell_zone(str(other_id))
+
+
+static func is_magical_darkness_zone(zone: Dictionary) -> bool:
+	if not zone is Dictionary or zone.is_empty(): return false
+	if str(zone.get("obscurement_kind", "")) == "magical_darkness": return true
+	var spell := DataLoader.get_spell(str(zone.get("spell_id", "")))
+	if obscurement_kind(spell) == "magical_darkness": return true
+	return str(zone.get("spell_id", "")) == "darkness"
+
+
+static func is_fog_area(area: Dictionary) -> bool:
+	if not area is Dictionary or area.is_empty(): return false
+	if str(area.get("obscurement_kind", "")) == "fog": return true
+	var spell := DataLoader.get_spell(str(area.get("spell_id", "")))
+	var z := rule(spell)
+	if obscurement_kind(spell) == "fog" and bool(z.get("gas", false)): return true
+	return str(area.get("spell_id", "")) == "fog_cloud"
+
+
+static func _disperse_lights_in_darkness(zones: CombatSpellZones, zone: Dictionary) -> void:
+	if zones == null: return
+	var center: Vector2i = zone.get("center", Vector2i.ZERO)
+	var radius_hexes := int(zone.get("radius_hexes", 0))
+	for caster_id in zones.light_spell_markers.keys().duplicate():
+		var marker: Dictionary = zones.light_spell_markers[caster_id]
+		var position: Array = marker.get("position", [0, 0])
+		var light_center := Vector2i(int(position[0]), int(position[1]))
+		if SpellZoneTerrain.light_is_dispersed_by_darkness(zones.active_spell_zones, light_center, LightRules.DIM_RADIUS_HEXES):
+			zones.light_spell_markers.erase(caster_id)
+	for caster_id in zones.produce_flame_markers.keys().duplicate():
+		var flame: Dictionary = zones.produce_flame_markers[caster_id]
+		var flame_position: Array = flame.get("position", [0, 0])
+		var flame_center := Vector2i(int(flame_position[0]), int(flame_position[1]))
+		if HexUtils.get_distance(center, flame_center) <= radius_hexes + ProduceFlameRules.DIM_LIGHT_RADIUS_HEXES:
+			zones.produce_flame_markers.erase(caster_id)
+	for caster_id in zones.dancing_light_sets.keys().duplicate():
+		var light_set: Dictionary = zones.dancing_light_sets[caster_id]
+		var overlaps := false
+		for position_value in light_set.get("positions", []):
+			var dancing_light_center := Vector2i(int(position_value[0]), int(position_value[1]))
+			if HexUtils.get_distance(center, dancing_light_center) <= radius_hexes + DancingLightsRules.DIM_LIGHT_RADIUS_HEXES:
+				overlaps = true
+				break
+		if overlaps:
+			var light_caster := zones._spell_zone_caster({"caster_id": str(caster_id)})
+			if light_caster != null and SpellCastMarkers.marker_kind(str(light_caster.concentrating_on.get("spell_id", ""))) == "floating_lights":
+				zones.end_concentration.call(light_caster)
+			else:
+				zones.dancing_light_sets.erase(caster_id)
 
 
 ## Light a shared zone sheds from its center, as {bright, dim} radii in hexes.
@@ -1042,6 +1097,10 @@ static func _derive_room_hazard(spell: Dictionary) -> Dictionary:
 		if t.has("condition"):
 			h["condition"] = t.condition
 			h["condition_uses_source"] = str(t.get("condition_lasts", "")) != "persistent"
+		if bool(t.get("locks_shape_shift", false)):
+			h["locks_shape_shift"] = true
+		if bool(t.get("releases_on_save", false)):
+			h["releases_on_save"] = true
 		return h
 	return {}
 
@@ -1090,6 +1149,13 @@ static func capture_to_room(state: Dictionary, players: Array, zone: Dictionary,
 				footprint.append([cell.x, cell.y])
 		if not footprint.is_empty():
 			details["footprint"] = footprint
+	if zone.has("dangerous_coords"):
+		var dangerous_footprint: Array = []
+		for cell in zone.get("dangerous_coords", []):
+			if cell is Vector2i:
+				dangerous_footprint.append([cell.x, cell.y])
+		if not dangerous_footprint.is_empty():
+			details["dangerous_footprint"] = dangerous_footprint
 	if bool(z.get("difficult_terrain", false)):
 		details["difficult_terrain"] = true
 	if is_heavily_obscured(spell):
@@ -1246,26 +1312,20 @@ static func resolve_room_hazard(area: Dictionary, character: Character, event: S
 		if character.character_id == str(area.get("caster_id", "")) or character in party:
 			return {}
 	var spell_id := str(area.get("spell_id", ""))
+	var spell := DataLoader.get_spell(spell_id)
+	var z := rule(spell)
 	var once_per_turn := bool(spec.get("once_per_turn", event != "move"))
 	if once_per_turn:
 		var turn_index := int(floor(float(GameManager.campaign_elapsed_seconds) / 6.0))
-		var legacy_ledger := spell_id in ["cloud_of_daggers", "black_tentacles", "grease", "sleet_storm", "moonbeam", "wall_of_fire"]
-		if legacy_ledger:
-			# LocalRoomAreas.enter already records check_turn_by_character for legacy enter events.
-			if event != "enter":
-				var checked_turns: Dictionary = area.get("check_turn_by_character", {})
-				var key := "%s:end" % character.character_id if spell_id == "wall_of_fire" and event == "end_turn" else character.character_id
-				if int(checked_turns.get(key, -1)) == turn_index:
-					return {}
-				checked_turns[key] = turn_index
-				area["check_turn_by_character"] = checked_turns
-		else:
-			var turns: Dictionary = area.get("shared_hazard_turns", {})
-			var key := character.character_id
-			if int(turns.get(key, -1)) == turn_index:
+		# LocalRoomAreas.enter already records check_turn_by_character for enter events.
+		if event != "enter":
+			var checked_turns: Dictionary = area.get("check_turn_by_character", {})
+			var separate_end_turn := area.has("dangerous_footprint") or z.has("side_hazard")
+			var key := "%s:end" % character.character_id if separate_end_turn and event == "end_turn" else character.character_id
+			if int(checked_turns.get(key, -1)) == turn_index:
 				return {}
-			turns[key] = turn_index
-			area["shared_hazard_turns"] = turns
+			checked_turns[key] = turn_index
+			area["check_turn_by_character"] = checked_turns
 	var outcome := {"spell_id": spell_id, "event": event}
 	var saved := false
 	if spec.has("save"):
@@ -1275,6 +1335,7 @@ static func resolve_room_hazard(area: Dictionary, character: Character, event: S
 		outcome["save_total"] = int(save_res.get("total", 0))
 		outcome["save_dc"] = dc
 		outcome["saved"] = saved
+	var was_shaped := ActorProjectionRules.is_shape_shifted(character)
 	if spec.has("damage") and not (saved and not bool(spec.get("half_on_save", false))):
 		var formula := str(area.get("damage_formula", spec.damage))
 		var caster := _character_by_id(party, str(area.get("caster_id", "")))
@@ -1287,18 +1348,31 @@ static func resolve_room_hazard(area: Dictionary, character: Character, event: S
 		outcome["damage_formula"] = formula
 		if resolved > 0:
 			SpellEncounterLifecycle._check_concentration_save(null, character, resolved)
+	var source_id := str(area.get("concentration_source_id", ""))
+	if saved and bool(spec.get("releases_on_save", false)) and not source_id.is_empty():
+		var rel_conds := _conditions(spec)
+		if not rel_conds.is_empty():
+			CombatAction.remove_condition_source(character, source_id, rel_conds)
 	if not saved and spec.has("condition"):
 		var conds := _conditions(spec)
 		var duration := int(spec.get("condition_duration", 99))
-		var source_id := str(area.get("concentration_source_id", "")) if bool(spec.get("condition_uses_source", false)) else ""
+		var cond_source := source_id if bool(spec.get("condition_uses_source", false)) else ""
 		for cond in conds:
-			if source_id.is_empty():
+			if cond_source.is_empty():
 				CombatAction.apply_condition(character, cond, duration)
 			else:
-				CombatAction.apply_condition(character, cond, duration, source_id)
+				CombatAction.apply_condition(character, cond, duration, cond_source)
 		outcome["condition"] = conds[0] if conds.size() == 1 else ", ".join(conds)
 	elif spec.has("condition"):
 		outcome["condition"] = ""
+	if bool(spec.get("locks_shape_shift", false)):
+		var reverted := false
+		if not saved and was_shaped:
+			ActorProjectionRules.end_shape(character)
+			reverted = true
+			if not source_id.is_empty():
+				CombatAction.apply_condition(character, "shape_shift_locked", 99, source_id)
+		outcome["shape_reverted"] = reverted
 	return outcome
 
 
@@ -1311,6 +1385,8 @@ static func remove_room_area_conditions(area: Dictionary) -> void:
 	var spec := room_hazard_spec(area)
 	for c in _conditions(spec):
 		if c not in conds: conds.append(c)
+	if bool(spec.get("locks_shape_shift", false)) and "shape_shift_locked" not in conds:
+		conds.append("shape_shift_locked")
 	var z := rule(DataLoader.get_spell(str(area.get("spell_id", ""))))
 	for c in z.get("conditions_inside", []):
 		if str(c) not in conds: conds.append(str(c))
@@ -1321,7 +1397,75 @@ static func remove_room_area_conditions(area: Dictionary) -> void:
 		if t is Dictionary and str(t.get("condition_lasts", "")) != "persistent":
 			for c in _conditions(t):
 				if c not in conds: conds.append(c)
-	if conds.is_empty(): return
+		if t is Dictionary and bool(t.get("locks_shape_shift", false)) and "shape_shift_locked" not in conds:
+			conds.append("shape_shift_locked")
+	if z.has("escape_check") and "restrained" not in conds:
+		conds.append("restrained")
 	for character in PartyManager.characters.values():
 		if character is Character:
+			if not conds.is_empty():
+				CombatAction.remove_condition_source(character, source_id, conds)
+			if character.condition_sources.get("moonbeam_shape_lock", {}).has("%s:shape_lock" % source_id):
+				CombatAction.remove_condition_source(character, "%s:shape_lock" % source_id, ["moonbeam_shape_lock"])
+
+
+## Clear while-inside and shape-lock conditions when a character leaves a persisted room area.
+static func on_room_leave(state: Dictionary, character: Character, from: Vector2i, to: Vector2i) -> void:
+	if character == null or from == to: return
+	for area in state.get("areas", []):
+		if not area is Dictionary: continue
+		if not LocalRoomAreas.contains(area, from) or LocalRoomAreas.contains(area, to): continue
+		var source_id := str(area.get("concentration_source_id", ""))
+		if source_id.is_empty(): continue
+		var z := rule(DataLoader.get_spell(str(area.get("spell_id", ""))))
+		var spec := room_hazard_spec(area)
+		var conds: Array[String] = []
+		if bool(spec.get("locks_shape_shift", false)) and "shape_shift_locked" not in conds:
+			conds.append("shape_shift_locked")
+		for t in z.get("triggers", []):
+			if t is Dictionary and bool(t.get("locks_shape_shift", false)) and "shape_shift_locked" not in conds:
+				conds.append("shape_shift_locked")
+		if not conds.is_empty():
 			CombatAction.remove_condition_source(character, source_id, conds)
+		if character.condition_sources.get("moonbeam_shape_lock", {}).has("%s:shape_lock" % source_id):
+			CombatAction.remove_condition_source(character, "%s:shape_lock" % source_id, ["moonbeam_shape_lock"])
+
+
+## Escape a restrained condition held by any persisted room zone that declares `escape_check`.
+static func escape_room_zone(state: Dictionary, character: Character, require_inside: bool = false) -> Dictionary:
+	if character == null or not character.is_alive or CombatAction.is_incapacitated(character):
+		return LocalRoomRules.failure("That character cannot escape.")
+	if not character.has_condition("restrained"):
+		return LocalRoomRules.failure("That character is not Restrained here.")
+	var position_value: Variant = state.get("party_positions", {}).get(character.character_id, null)
+	if require_inside and not position_value is Array:
+		return LocalRoomRules.failure("That character is not Restrained here.")
+	for area in state.get("areas", []):
+		if not area is Dictionary: continue
+		if require_inside and not LocalRoomAreas.contains(area, LocalRoomRules.coord(position_value)):
+			continue
+		var source_id := str(area.get("concentration_source_id", ""))
+		if source_id.is_empty() or not character.condition_sources.get("restrained", {}).has(source_id):
+			continue
+		var spell := DataLoader.get_spell(str(area.get("spell_id", "")))
+		var escape_spec: Variant = rule(spell).get("escape_check", null)
+		if not escape_spec is Dictionary or escape_spec.is_empty():
+			continue
+		var dc := int(area.get("save_dc", 0))
+		var spell_name := str(spell.get("name", "the zone"))
+		var skill := str(escape_spec.get("skill", "Athletics"))
+		var check := EventResolver.resolve_skill_check(character, {
+			"ability": str(escape_spec.get("ability", "STR")),
+			"skill": skill,
+			"context": "escaping %s" % spell_name,
+			"dc": dc,
+		})
+		if bool(check.get("success", false)):
+			CombatAction.remove_condition_source(character, source_id, ["restrained"])
+		return {
+			"success": true,
+			"seconds": 6,
+			"message": "%s %s the %s escape check (%d vs DC %d)." % [character.character_name, "escapes %s" % spell_name if check.get("success", false) else "remains Restrained", skill, int(check.get("total", 0)), dc],
+			"escape_check": check,
+		}
+	return LocalRoomRules.failure("No active zone is holding this character.")
