@@ -38,22 +38,26 @@ Heat Metal metal-material tagging (`is_metal`/`material` on gear and
 `has_metal_gear`/`metal_gear` on Crown monsters) and the utility spell batch
 (`unseen_servant`, `druidcraft`, `thaumaturgy`, `elementalism`,
 `detect_thoughts`) are now verified in `Step17PartialChecks` (awaiting owner
-playtest); only Tenser's Floating Disk and Rock Gnome devices remain as
-flavor/utility items. Spec:
+playtest); Tenser's Floating Disk and Rock Gnome devices are now verified in
+`Step151719PolishChecks` (awaiting owner playtest). Spec:
 [assignments.md](docs/planning/crown-engine-mapping/assignments.md).
 
 New work follows ADR-0018: behavior comes from data blocks (`room_effect`,
 `illusion`, `message_exchange`, invocation effects; see
 [shared spells](docs/mechanics/shared-spells.md)), never from a spell or
 feature ID, and each new block gets a check that a renamed copy still
-works. Champion, Monk and Sorcerer features now run from their effects; the
-allowlist (`AVAILABLE_SLICES`) is down to Find Steed, Animate Objects and Animate
-Dead, which stay until a saved-summon replacement lands. Eldritch Smite is now a
+works. Champion, Monk and Sorcerer features now run from their effects; Find
+Steed, Animate Objects and Animate Dead now run from a data `saved_summon`
+contract, so they're off the `AVAILABLE_SLICES` allowlist. Eldritch Smite is now a
 `post_hit_rider` effect offered after a hit in live combat (it was never offered
 before), and the familiar spell is found by its `remote_link`, not its ID. The CXM-24 drag and CXM-48 Wild Resurgence
-menu fixes passed their live retests. CXM-41 still has Augury, forecasts and Suggestion
-rules with no spell using them (wire Augury through data when it lands), and
-attitudes/Charm aftermath untouched.
+menu fixes passed their live retests. Augury, forecasts, Suggestion, attitudes and
+Charm aftermath now run through data (Step 12).
+
+The 2026-12-08 batch (Steps 4, 12, 15, 16, 17, 19, 20, 21 leftovers) is verified
+in the logic suite and awaits owner playtest. The 132 species × class minis
+are in `assets/minis/` (Git LFS) and the 3D board, room and table map are now
+the only views; monsters still use procedural sculpts.
 
 After that, take the queue below in order. You can skip ahead when a later
 item has nothing it's waiting on.
@@ -73,10 +77,10 @@ penalties/base AC · 08 carrying capacity · 09 measured portions/fuel ·
 32 + 52 tool use + Tinker scrap output (trap disarm, Cobbler's benefit and
 general crafting wait on their own steps) ·
 19 riders (Hunter's Mark, Hex, Guiding Bolt, Divine Favor, Colossus Slayer,
-Horde Breaker; Sneak Attack stays on its feature effect) · 21 native concentration lifetimes (campaign clock/saving and the
-other owners still open) · 58 class spell-swap cadence from data (Metamagic,
+Horde Breaker; Sneak Attack stays on its feature effect) · 21 native concentration lifetimes (campaign clock aging and saving
+included) · 58 class spell-swap cadence from data (Metamagic,
 invocations and focus/sorcery points now follow class level, so they work when
-multiclassed; separate repertoires still use the primary chooser) · 23 weapon
+multiclassed; multiclass characters get a separate repertoire chooser per class) · 23 weapon
 mastery/properties from item data · 60 Magic
 Initiate only · 66/67 event routing and bounties.
 
@@ -94,7 +98,7 @@ exact.
 | 1 | 23 | Weapon properties and masteries *(done)* | 38 items | 38 |
 | 2 | 10 | Spell materials, hands and focus *(done)* | 28 items | 66 |
 | 3 | 32 + 52 | Real tool use + crafting recipes *(done)* | 33 items | 99 |
-| 4 | 58 + 21 | Casting sources/repertoires + captured durations *(done for single-class play)* | 31 spells | 131 |
+| 4 | 58 + 21 | Casting sources/repertoires + captured durations *(done: campaign-clock concentration aging/saving and per-class multiclass repertoires verified in logic suite, awaiting owner playtest)* | 31 spells | 131 |
 | 5 | 19 + 53 | Finish riders (Hex, Guiding Bolt, Divine Favor, Sneak Attack) + monster actions *(done)* | 20 creatures, 3 more | 154 |
 | 6 | 68 | Monster loot payout *(done: no monster loot payout; core monster SRD swap in CXM-70)* | 11 world/items | 165 |
 | 7 | 20 | Recipient benefits *(done)* | 10 spells | 176 |
@@ -102,16 +106,16 @@ exact.
 | 9 | 39 | Detection *(done)* | 10 spells | 196 |
 | 10 | 24 | Grapple/Shove *(drag fix passed live Goblin and Snake retests)* | 9 creatures | 206 |
 | 11 | 48 | Resource pools *(Wild Resurgence menu retest passed, other live checks remain)* | 10 class pieces | 216 |
-| 12 | 41 | Authored answers/attitudes *(done with limits: Speak with Dead plays in rooms; other spell hookups, attitudes and Crown content wait)* | 9 | 225 |
+| 12 | 41 | Authored answers/attitudes *(done, verified in logic suite, awaiting owner playtest: Speak with Dead plays in rooms; Augury, forecasts, Suggestion, attitudes and Charm aftermath run through data)* | 9 | 225 |
 | 13 | 60 + 03 | All feat/option choices + finish starting kits *(done with limits: Fighting Style feats, Fighter swap, Metamagic/invocation replacement, Holy Symbol forms; background packages wait on CXM-04, Circle of the Land parked)* | 19 | 244 |
 | 14 | 30 | Object damage and ignition *(done with limits: Sorcerous Burst and Eldritch Blast hit objects, fire lights flammable ones; Starry Wisp/Faerie Fire wait for step 15, Heat Metal/Enlarge for their own spells)* | 10 | 254 |
-| 15 | 36 | Light and hearing-only targeting *(done with limits: Vicious Mockery sees-or-hears, Starry Wisp glow, Faerie Fire outlines objects; hooded-lantern hood, Light cover; Light on an exact object not yet)* | 9 | 263 |
-| 16 | 37 | Areas, terrain and auras *(done with limits: Pass without Trace; the other zone spells already play, moving them to shared data is open)* | 9 spells | 272 |
-| 17 | 13 + 44 + 51 | Restricted actions + Dispel Magic + created outputs *(done with limits, verified in logic suite: Slow/Haste/Stinking Cloud limits incl. Slowed monsters and Haste's one attack; Dispel ends creature, object, combat-area and warded-room spells; Daylight, Continual Flame, Spiritual Weapon; Heat Metal metal-material tagging and utility batch (`unseen_servant`, `druidcraft`, `thaumaturgy`, `elementalism`, `detect_thoughts`) verified in `Step17PartialChecks`, awaiting owner playtest; Floating Disk and Rock Gnome devices open)* | 26 spells, 3 more | 301 |
+| 15 | 36 | Light and hearing-only targeting *(done with limits: Vicious Mockery sees-or-hears, Starry Wisp glow, Faerie Fire outlines objects; hooded-lantern hood from data, Light on an exact room object or owned item copy with cover/uncover, verified in logic suite, awaiting owner playtest)* | 9 | 263 |
+| 16 | 37 | Areas, terrain and auras *(done, verified in logic suite, awaiting owner playtest: Pass without Trace is a 30-ft following aura; all 24 zone spells run from shared data with no zone spell-ID branches)* | 9 spells | 272 |
+| 17 | 13 + 44 + 51 | Restricted actions + Dispel Magic + created outputs *(done with limits, verified in logic suite: Slow/Haste/Stinking Cloud limits incl. Slowed monsters and Haste's one attack; Dispel ends creature, object, combat-area and warded-room spells; Daylight, Continual Flame, Spiritual Weapon; Heat Metal metal-material tagging and utility batch (`unseen_servant`, `druidcraft`, `thaumaturgy`, `elementalism`, `detect_thoughts`) verified in `Step17PartialChecks`, awaiting owner playtest; Tenser's Floating Disk and Rock Gnome devices verified in logic suite, awaiting owner playtest)* | 26 spells, 3 more | 301 |
 | 18 | 49 | Food, water and supplies *(done with limits: Create Food and Water with 24-hour spoilage in rooms; Purify, Create or Destroy Water, eating and drinking already play)* | 13 | 314 |
-| 19 | 22 + 31 | Weapon enhancements/curses + repair/corrosion *(done with limits: Magic Weapon, Shillelagh, pact weapon and Sacred Weapon stick to one exact weapon copy; Remove Curse and Mending play in rooms; acid corrodes exact armor/weapon copies; Sacred Weapon has no light or radiant option, weapons do not corrode on hitting oozes)* | 21 | 335 |
-| 20 | 40 | Languages and messages *(done with limits: new characters get Common, species and class-secret languages; Comprehend Languages and Tongues change who understands whom; Sending and Magic Mouth play; Telepathic Bond, written languages, NPC message targets, the two chosen languages and Sending reply blocking are open)* | 9 spells | 344 |
-| 21 | 42 + 54 + 57 | Illusions + commands/mounts + death/revival *(started: Minor Illusion, Silent Image and Major Image are located images with per-observer Investigation in combat; Mirror Image, Sanctuary, Gentle Repose, Revivify, Animate Dead and Wight max-HP drain already play; Pact of the Chain: free Find Familiar with Imp/Pseudodragon/Quasit/Skeleton/Sprite forms, borrowed familiar attack, and Investment of the Chain Master in Step 43; Disguise Self, Phantasmal Force, Script, Venomous Snake/Sphinx forms, delayed Zombie creation open)* | 22 | 366 |
+| 19 | 22 + 31 | Weapon enhancements/curses + repair/corrosion *(done with limits: Magic Weapon, Shillelagh, pact weapon and Sacred Weapon stick to one exact weapon copy; Remove Curse and Mending play in rooms; acid corrodes exact armor/weapon copies; Sacred Weapon light and Radiant option and ooze weapon corrosion verified in logic suite, awaiting owner playtest)* | 21 | 335 |
+| 20 | 40 | Languages and messages *(done with limits: new characters get Common, species and class-secret languages; Comprehend Languages and Tongues change who understands whom; Sending and Magic Mouth play; Telepathic Bond, written/signed languages, NPC message targets and Sending reply blocking verified in logic suite, awaiting owner playtest)* | 9 spells | 344 |
+| 21 | 42 + 54 + 57 | Illusions + commands/mounts + death/revival *(started: Minor Illusion, Silent Image and Major Image are located images with per-observer Investigation in combat; Mirror Image, Sanctuary, Gentle Repose, Revivify, Animate Dead and Wight max-HP drain already play; Pact of the Chain: free Find Familiar with Imp/Pseudodragon/Quasit/Skeleton/Sprite forms, borrowed familiar attack, and Investment of the Chain Master in Step 43; Disguise Self, Phantasmal Force, Illusory Script, Venomous Snake/Sphinx forms and delayed Zombie creation verified in logic suite, awaiting owner playtest)* | 22 | 366 |
 | 22 | 46 + 47 + 65 | [Local-room long casts, rest exceptions and Ashvale pressure plate](docs/planning/vocabulary-slices.md#step-22-local-rooms) *(Prayer and plate played; 1280×720 layout and plate revisit retested; Hit Die party-rail HP refresh awaiting re-playtest)* | 26 | 392 |
 | 23 | 55 | [Druid 2/4 Wild Shape, equipment and checkpoints](docs/planning/vocabulary-slices.md#cxm-55-retained-forms) *(Wolf form and reversion played, equipment and checkpoint playtest open)* | 8 | 400 |
 | 24 | 43 | [Local-room door and container wards](docs/planning/vocabulary-slices.md#step-24-local-room-wards) *(Arcane Lock, Knock and audible Alarm played, Alarm survived reload)* | 8 | 408 |

@@ -834,13 +834,13 @@ static func content_error(spell: Dictionary) -> String:
 	if ((bool(spell.get("concentration", false)) and not spell.has("granted_action") and not spell.has("zone") and not timed_utility) or spell.has("repeat_save")) and not timed: return "Concentration/repeat saves require a timed condition grant."
 	return ""
 
-const UTILITY_EFFECT_KINDS := ["sensory_cantrip", "servant", "thought_probe"]
+const UTILITY_EFFECT_KINDS := ["sensory_cantrip", "servant", "thought_probe", "floating_disk"]
 
 static func utility_effect_error(value: Variant) -> String:
 	if not value is Dictionary or value.is_empty():
 		return "utility_effect must be a nonempty object."
 	for key in value:
-		if str(key) not in ["kind", "modes", "social_advantage_skills", "range_feet", "min_intelligence", "deep_probe_save", "servant_stats", "forecast"]:
+		if str(key) not in ["kind", "modes", "social_advantage_skills", "range_feet", "min_intelligence", "deep_probe_save", "servant_stats", "disk_stats", "forecast"]:
 			return "Unsupported utility_effect field '%s'." % str(key)
 	if str(value.get("kind", "")) not in UTILITY_EFFECT_KINDS:
 		return "utility_effect kind must be one of %s." % ", ".join(UTILITY_EFFECT_KINDS)
@@ -870,6 +870,11 @@ static func utility_effect_error(value: Variant) -> String:
 		if stats.has("strength") and not _integer(stats["strength"], 1, 30): return "servant_stats strength must be 1..30."
 		if stats.has("max_range_feet") and not _integer(stats["max_range_feet"], 5, 1000): return "servant_stats max_range_feet must be 5..1000."
 		if stats.has("can_attack") and not stats["can_attack"] is bool: return "servant_stats can_attack must be Boolean."
+	if value.has("disk_stats"):
+		var disk_err := FloatingDiskRules.stats_error(value["disk_stats"])
+		if not disk_err.is_empty(): return disk_err
+	if str(value.get("kind", "")) == "floating_disk" and not value.has("disk_stats"):
+		return "floating_disk utility_effect requires disk_stats."
 	if value.has("forecast"):
 		var fc: Variant = value["forecast"]
 		if not fc is Dictionary or fc.is_empty(): return "utility_effect forecast must be a nonempty object."
@@ -1820,6 +1825,12 @@ static func apply(caster: Character, target, spell: Dictionary, result: Dictiona
 		}
 		if util.has("servant_stats"):
 			applied["utility_effect"]["servant_stats"] = util["servant_stats"].duplicate(true)
+		if util.has("disk_stats"):
+			applied["utility_effect"]["disk_stats"] = util["disk_stats"].duplicate(true)
+			var disk_origin: Vector2i = host.target_coord if host != null else Vector2i.ZERO
+			var disk_record := FloatingDiskRules.create_disk(caster, spell, disk_origin)
+			if not disk_record.is_empty():
+				applied["utility_effect"]["disk"] = disk_record
 		if util.has("forecast") and util["forecast"] is Dictionary:
 			var fc_rule: Dictionary = util["forecast"]
 			var fc_mode := str(fc_rule.get("mode", ""))

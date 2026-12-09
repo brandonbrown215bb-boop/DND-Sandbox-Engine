@@ -405,19 +405,48 @@ static func activate_feature(c: Character, feature_id: String, options: Dictiona
 	if etype == "tremorsense" and not bool(options.get("on_stone", true)):
 		return {"success": false, "message": "Must be on or touching a stone surface."}
 	if etype == "clockwork_device":
+		var now_sec := int(options.get("now_seconds", GameManager.campaign_elapsed_seconds))
+		prune_expired_clockwork_devices(c, now_sec)
 		var devices: Array = state.get("clockwork_devices", [])
 		var max_dev := int(primary.get("max_devices", 3))
 		if devices.size() >= max_dev:
 			return {"success": false, "message": "Maximum of %d clockwork devices already active." % max_dev}
+		var presets: Dictionary = primary.get("device_presets", {}) if primary.get("device_presets") is Dictionary else {}
+		var requested_type := str(options.get("device_type", "")).strip_edges()
+		var requested_effect := str(options.get("effect", "")).strip_edges()
+		var preset: Dictionary = {}
+		if not requested_type.is_empty():
+			if not presets.has(requested_type):
+				return {"success": false, "message": "Unsupported clockwork device type '%s'." % requested_type}
+			preset = presets[requested_type]
+		elif not requested_effect.is_empty() and presets.has(requested_effect):
+			requested_type = requested_effect
+			preset = presets[requested_effect]
+		var fixed_effect := requested_effect if not requested_effect.is_empty() else str(preset.get("effect", "light"))
+		if not preset.is_empty() and requested_effect == requested_type:
+			fixed_effect = str(preset.get("effect", fixed_effect))
+		var seq := int(state.get("clockwork_device_seq", 0)) + 1
+		state["clockwork_device_seq"] = seq
+		var duration := int(primary.get("duration_seconds", 28800))
 		var device := {
-			"effect": str(options.get("effect", "light")),
+			"device_id": "%s:clockwork:%d" % [c.character_id, seq],
+			"feature_id": feature_id,
+			"device_type": requested_type if not requested_type.is_empty() else "custom",
+			"name": str(preset.get("name", requested_type.capitalize() if not requested_type.is_empty() else "Clockwork Device")),
+			"effect": fixed_effect,
+			"description": str(preset.get("description", "A Tiny clockwork device that produces %s." % fixed_effect)),
+			"action_cost": str(primary.get("toucher_action_cost", "bonus_action")),
 			"ac": int(primary.get("ac", 5)),
 			"hp": int(primary.get("hp", 1)),
-			"duration_seconds": int(primary.get("duration_seconds", 28800)),
+			"duration_seconds": duration,
+			"created_at_seconds": now_sec,
+			"expires_at_seconds": now_sec + maxi(1, duration),
+			"activations": 0,
 		}
 		devices.append(device)
 		state["clockwork_devices"] = devices
-		return {"success": true, "device": device, "active_devices": devices.size()}
+		c.creation_choices[STATE_KEY] = state
+		return {"success": true, "device": device, "device_id": device["device_id"], "active_devices": devices.size()}
 
 	if max_uses > 0:
 		var remaining := int(c.feature_uses.get(pool_id, 0))
@@ -497,12 +526,87 @@ static func activate_feature(c: Character, feature_id: String, options: Dictiona
 	return result
 
 
-static func dismantle_clockwork_device(c: Character, index: int = 0) -> bool:
+static func prune_expired_clockwork_devices(c: Character, now: int = -1) -> int:
 	var state := get_state(c)
 	var devices: Variant = state.get("clockwork_devices", [])
-	if not devices is Array or index < 0 or index >= devices.size():
+	if not devices is Array or devices.is_empty():
+		return 0
+	var clock := int(GameManager.campaign_elapsed_seconds) if now < 0 else now
+	var kept: Array = []
+	var removed := 0
+	for dev in devices:
+		if not dev is Dictionary:
+			removed += 1
+			continue
+		if int(dev.get("hp", 1)) <= 0:
+			removed += 1
+			continue
+		if dev.has("expires_at_seconds") and clock >= int(dev["expires_at_seconds"]):
+			removed += 1
+			continue
+		kept.append(dev)
+	state["clockwork_devices"] = kept
+	return removed
+
+
+static func _find_clockwork_device_index(devices: Array, device_ref) -> int:
+	if device_ref is int:
+		return device_ref if device_ref >= 0 and device_ref < devices.size() else -1
+	var target_id := str(device_ref)
+	for i in devices.size():
+		if devices[i] is Dictionary and str(devices[i].get("device_id", "")) == target_id:
+			return i
+	return -1
+
+
+## Any creature touching the clockwork device may spend a Bonus Action to fire its fixed effect.
+static func activate_clockwork_device(owner: Character, device_ref, toucher = null, now: int = -1) -> Dictionary:
+	if owner == null:
+		return {"success": false, "message": "No device owner is available."}
+	var clock := int(GameManager.campaign_elapsed_seconds) if now < 0 else now
+	prune_expired_clockwork_devices(owner, clock)
+	var state := get_state(owner)
+	var devices: Variant = state.get("clockwork_devices", [])
+	if not devices is Array:
+		return {"success": false, "message": "No active clockwork devices."}
+	var idx := _find_clockwork_device_index(devices, device_ref)
+	if idx < 0:
+		return {"success": false, "message": "That clockwork device is not active or has expired."}
+	var dev: Dictionary = devices[idx]
+	if int(dev.get("hp", 1)) <= 0:
+		return {"success": false, "message": "That clockwork device is destroyed."}
+	var toucher_id := owner.character_id
+	if toucher is Character:
+		toucher_id = toucher.character_id
+	elif toucher is Dictionary:
+		toucher_id = str(toucher.get("id", toucher.get("combat_id", owner.character_id)))
+	elif toucher is String and not str(toucher).is_empty():
+		toucher_id = str(toucher)
+	dev["activations"] = int(dev.get("activations", 0)) + 1
+	dev["last_activated_by"] = toucher_id
+	devices[idx] = dev
+	state["clockwork_devices"] = devices
+	return {
+		"success": true,
+		"device_id": str(dev.get("device_id", "")),
+		"device_type": str(dev.get("device_type", "custom")),
+		"effect": str(dev.get("effect", "")),
+		"action_cost": str(dev.get("action_cost", "bonus_action")),
+		"toucher_id": toucher_id,
+		"activations": int(dev["activations"]),
+		"message": "%s activates (%s)." % [str(dev.get("name", "Clockwork Device")), str(dev.get("effect", ""))],
+	}
+
+
+static func dismantle_clockwork_device(c: Character, index_or_id = 0) -> bool:
+	var state := get_state(c)
+	var devices: Variant = state.get("clockwork_devices", [])
+	if not devices is Array:
 		return false
-	devices.remove_at(index)
+	var idx := _find_clockwork_device_index(devices, index_or_id)
+	if idx < 0:
+		return false
+	devices.remove_at(idx)
 	state["clockwork_devices"] = devices
 	return true
 

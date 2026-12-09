@@ -56,6 +56,11 @@ static func illumination_level_at(grid: HexGrid, position: Vector2i) -> String:
 		if not direct_emits.is_empty():
 			bright_radius = maxi(bright_radius, int(direct_emits["bright"]))
 			dim_radius = maxi(dim_radius, int(direct_emits["dim"]))
+		if source.get("character") is Character:
+			var enh_light := CombatAction.active_weapon_enhancement_light_hexes(source["character"])
+			if not enh_light.is_empty():
+				bright_radius = maxi(bright_radius, int(enh_light["bright"]))
+				dim_radius = maxi(dim_radius, int(enh_light["dim"]))
 		if source.get("monster") is Dictionary:
 			var mon_emits := emits_light_hexes(source["monster"])
 			if not mon_emits.is_empty():

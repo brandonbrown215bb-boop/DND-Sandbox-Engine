@@ -41,7 +41,36 @@
             "duration_seconds": 28800,
             "description": "Spend 10 minutes casting Prestidigitation to create a Tiny clockwork device (AC 5, 1 HP, up to 3 active, lasts 8 hours or until dismantled).",
             "effects": [
-              {"type": "clockwork_device", "max_devices": 3, "ac": 5, "hp": 1, "duration_seconds": 28800}
+              {
+                "type": "clockwork_device",
+                "max_devices": 3,
+                "ac": 5,
+                "hp": 1,
+                "duration_seconds": 28800,
+                "toucher_action_cost": "bonus_action",
+                "device_presets": {
+                  "clockwork_toy": {
+                    "name": "Clockwork Toy",
+                    "effect": "sensory_effect",
+                    "description": "A tiny clockwork animal, monster, or person that moves 5 feet across the ground in a random direction and makes an appropriate noise."
+                  },
+                  "fire_starter": {
+                    "name": "Fire Starter",
+                    "effect": "light_or_snuff_flame",
+                    "description": "Produces a miniature flame to light a candle, torch, or campfire."
+                  },
+                  "music_box": {
+                    "name": "Music Box",
+                    "effect": "sensory_effect",
+                    "description": "Plays a single song at moderate volume when opened (audible within 10 feet)."
+                  },
+                  "prestidigitation_trinket": {
+                    "name": "Prestidigitation Device",
+                    "effect": "prestidigitation",
+                    "description": "Produces one fixed Prestidigitation effect chosen when the device was created."
+                  }
+                }
+              }
             ]
           }
         }

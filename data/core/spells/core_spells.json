@@ -87,8 +87,18 @@
       "sorcerer",
       "wizard"
     ],
+    "targets_objects": true,
     "marker": {
       "kind": "light_point"
+    },
+    "object_mark": {
+      "light": {
+        "bright_feet": 20,
+        "dim_feet": 40,
+        "coverable": true,
+        "duration_seconds": 3600,
+        "single_active_per_caster": true
+      }
     }
   },
   {

@@ -5299,8 +5299,22 @@
     ],
     "material": "a drop of mercury",
     "duration": "1 hour",
+    "duration_seconds": 3600,
     "concentration": false,
-    "ritual": true
+    "ritual": true,
+    "utility_effect": {
+      "kind": "floating_disk",
+      "range_feet": 30,
+      "disk_stats": {
+        "capacity_lb": 500,
+        "diameter_feet": 3,
+        "hover_feet": 3,
+        "follow_distance_feet": 20,
+        "max_leash_feet": 100,
+        "max_elevation_change_feet": 10
+      }
+    },
+    "execution": "shared"
   },
   {
     "id": "thaumaturgy",

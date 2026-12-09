@@ -7,7 +7,10 @@ static func party_spell(spell: Dictionary) -> bool:
 	return SharedSpell.uses(spell) and SpellSupport.is_available(spell) and spell.get("target", "single") in ["single", "self", "single_ally"] and not spell.has("object_mark") and (spell.has("save_exit_placement") or not spell.has("damage") or spell.has("containment_targeting")) and (not spell.has("save") or spell.has("save_exit_placement") or spell.has("containment_targeting"))
 
 static func object_spell(spell: Dictionary) -> bool:
-	return SharedSpell.uses(spell) and SpellSupport.is_available(spell) and spell.get("target", "single") == "single" and bool(spell.get("targets_objects", false)) and (spell.has("damage") or spell.has("projectiles") or spell.has("object_mark") or SharedSpell.has_effect(spell, "end_spells"))
+	if not SpellSupport.is_available(spell) or not bool(spell.get("targets_objects", false)): return false
+	if spell.has("object_mark"):
+		return str(spell.get("target", "single")) in ["single", "point"]
+	return SharedSpell.uses(spell) and spell.get("target", "single") == "single" and (spell.has("damage") or spell.has("projectiles") or SharedSpell.has_effect(spell, "end_spells"))
 
 static func cast(state: Dictionary, caster: Character, spell_id: String, target: Character, party: Array, grid: HexGrid) -> Dictionary:
 	var spell := DataLoader.get_spell(spell_id).duplicate(true)
@@ -46,6 +49,49 @@ static func start_message_mark(state: Dictionary, caster: Character, spell: Dict
 	var check := func() -> String: return ObjectMarkRules.target_error(object, program)
 	return RoomTimedCast.start(state, caster, program, [object], grid,
 		func(_targets, slot): return ObjectMarkRules.apply(object, caster, program, slot), check, ritual)
+
+
+## Casts an object_mark light spell onto one exact owned inventory copy in a room.
+static func cast_inventory_object(state: Dictionary, caster: Character, spell_id: String, owner: Character, copy_id: String, party: Array, grid: HexGrid) -> Dictionary:
+	var spell := DataLoader.get_spell(spell_id).duplicate(true)
+	if not object_spell(spell) or not spell.get("object_mark", {}).has("light"):
+		return LocalRoomRules.failure("Choose a supported light object-mark spell.")
+	if owner == null or owner not in party or owner.inventory == null or owner.inventory.get_instance(copy_id).is_empty():
+		return LocalRoomRules.failure("Choose a carried item copy owned by a party member in this room.")
+	var error := LocalRoomRules._room_spell_caster_error(caster, spell)
+	if not error.is_empty(): return LocalRoomRules.failure(error)
+	if caster.untrained_worn_armor() or caster.has_condition("raging") or not DruidRules.can_cast_spell(caster, spell):
+		return LocalRoomRules.failure("That character cannot cast a spell in its current state.")
+	var positions: Dictionary = state.get("party_positions", {})
+	if not positions.has(caster.character_id) or not positions.has(owner.character_id):
+		return LocalRoomRules.failure("The caster and carrier must be present in this room.")
+	var origin := LocalRoomRules.coord(positions[caster.character_id])
+	var destination := LocalRoomRules.coord(positions[owner.character_id])
+	if not Targeting.is_in_range(origin, destination, CombatAction.spell_range_in_hexes(spell, caster.level)):
+		return LocalRoomRules.failure("Choose a target within the spell's range.")
+	if not Targeting.has_line_of_sight(origin, destination, grid):
+		return LocalRoomRules.failure("Choose a target with an unobstructed path.")
+	var slot_level := CombatAction.get_spell_slot_level(caster, spell)
+	var slot := str(slot_level)
+	if int(spell.get("level", 0)) > 0 and int(caster.spell_slots.get(slot, 0)) <= 0 and not caster.has_free_spell_cast(str(spell["id"])):
+		return LocalRoomRules.failure("No spell slot or free cast remains.")
+	var component := caster.inventory.required_spell_component_instance(spell)
+	var host := SpellCastContext.new()
+	host.caster = caster
+	host.spell = spell
+	host.ground_room = state
+	host.grid = grid
+	host.spell_origin = origin
+	host.target_coord = destination
+	var decisions := {"cast_context": host, "grid": grid}
+	var result := CombatAction.resolve_spell(caster, owner, spell, true, decisions, [], 0, HexUtils.get_distance(origin, destination) * 5, host)
+	if not result.get("success", false): return result
+	var marked := ObjectMarkRules.apply_inventory_copy(owner, copy_id, caster, spell, int(result.get("slot_level_used", spell.get("level", 0))), state, party)
+	if not marked.get("success", false): return LocalRoomRules.failure(str(marked.message))
+	result["message"] = str(marked.message)
+	result["copy_id"] = copy_id
+	_finish_room_cast(state, caster, spell, owner, party, component, "", "", result, host)
+	return result
 
 
 static func cast_object(state: Dictionary, caster: Character, spell_id: String, object_id: String, party: Array, grid: HexGrid, extras: Dictionary = {}) -> Dictionary:
@@ -154,7 +200,7 @@ static func _cast(state: Dictionary, caster: Character, spell: Dictionary, targe
 		return result
 	if not result.get("success", false): return result
 	if spell.has("object_mark") and not object.is_empty():
-		var marked := ObjectMarkRules.apply(object, caster, spell, int(result.get("slot_level_used", spell.get("level", 0))))
+		var marked := ObjectMarkRules.apply(object, caster, spell, int(result.get("slot_level_used", spell.get("level", 0))), state, party)
 		if not marked.get("success", false): return LocalRoomRules.failure(str(marked.message))
 		result["message"] = str(marked.message)
 	_finish_room_cast(state, caster, spell, target, party, component, previous_spell, previous_source, result, host)

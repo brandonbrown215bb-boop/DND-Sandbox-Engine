@@ -27,7 +27,7 @@
       {
         "id": "oath_of_devotion_sacred_weapon",
         "name": "Channel Divinity: Sacred Weapon",
-        "description": "As a Bonus Action, expend a use of Channel Divinity to imbue the weapon you hold for 10 minutes: you add your Charisma modifier (minimum +1) to its attack rolls and it counts as magical. Only that exact weapon is affected.",
+        "description": "As a Bonus Action, expend a use of Channel Divinity to imbue the weapon you hold for 10 minutes: you add your Charisma modifier (minimum +1) to its attack rolls, you can deal its normal damage type or Radiant damage, it emits Bright Light in a 20-foot radius and Dim Light 20 feet beyond that, and it counts as magical. Only that exact weapon is affected.",
         "type": "active",
         "executor": "class_feature",
         "target": "self",
@@ -38,11 +38,20 @@
           {
             "type": "grant_condition",
             "condition": "sacred_weapon",
-            "duration": 100
+            "duration": 100,
+            "weapon_enhancement": {
+              "attack_bonus_ability": "CHA",
+              "attack_bonus_min": 1,
+              "optional_damage_types": ["radiant"],
+              "light": {
+                "bright_feet": 20,
+                "dim_feet": 40
+              }
+            }
           }
         ],
         "rules_source": "dnd-2024-srd-5.2.1",
-        "rules_status": "2024-partial"
+        "rules_status": "2024-supported"
       }
     ],
     "5": [

@@ -46,6 +46,7 @@ static func availability(spell: Dictionary) -> Dictionary:
 		return {"available": messenger_block.is_empty(), "reason": messenger_block}
 	if spell.has("marker") and not spell.has("execution"):
 		var marker_error := SpellCastMarkers.marker_error(spell)
+		if marker_error.is_empty() and spell.has("object_mark"): marker_error = ObjectMarkRules.error(spell)
 		if marker_error.is_empty(): marker_error = _combat_block_reason(spell)
 		return {"available": marker_error.is_empty(), "reason": marker_error}
 	if spell.has("illusion") and not spell.has("execution"):

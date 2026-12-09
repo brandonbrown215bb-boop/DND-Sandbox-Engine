@@ -667,7 +667,13 @@
       {
         "id": "corrosive_form",
         "name": "Corrosive Form",
-        "description": "Nonmagical ammunition that hits is destroyed; nonmagical weapons that deal damage take a cumulative -1 attack penalty (destroyed at -5)."
+        "description": "Nonmagical ammunition that hits is destroyed; nonmagical weapons that deal damage take a cumulative -1 attack penalty (destroyed at -5).",
+        "on_hit_weapon_corrosion": {
+          "nonmagical_only": true,
+          "require_damage": true,
+          "destroy_ammunition": true,
+          "corrode_melee_weapons": true
+        }
       }
     ],
     "source": "SRD 5.2.1",

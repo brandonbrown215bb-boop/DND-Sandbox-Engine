@@ -14,8 +14,8 @@ static func error(spell: Dictionary) -> String:
 	if not spell.has("object_mark"): return ""
 	var mark: Variant = spell["object_mark"]
 	if not mark is Dictionary or mark.is_empty() or mark.keys().any(func(k): return str(k) not in KEYS): return "object_mark accepts only %s." % ", ".join(KEYS)
-	if not bool(spell.get("targets_objects", false)) or str(spell.get("target", "single")) != "single" or spell.has("damage") or spell.has("save") or spell.get("attack_type", "none") != "none":
-		return "object_mark needs a single-target targets_objects spell with no damage, save or attack."
+	if not bool(spell.get("targets_objects", false)) or str(spell.get("target", "single")) not in ["single", "point"] or spell.has("damage") or spell.has("save") or spell.get("attack_type", "none") != "none":
+		return "object_mark needs a single-target or point targets_objects spell with no damage, save or attack."
 	if mark.has("message"):
 		var message: Variant = mark.message
 		if not message is Dictionary or message.keys().any(func(key): return key not in ["max_words", "sense_range_feet"]) or not SharedSpell._integer(message.get("max_words"), 1, 100) or (message.has("sense_range_feet") and not SharedSpell._integer(message.sense_range_feet, 5, 100)):
@@ -36,8 +36,16 @@ static func _script_policy_error(script: Variant) -> bool:
 	return false
 
 
-static func _light_error(light: Variant) -> bool:
-	return not light is Dictionary or light.keys().any(func(k): return str(k) not in ["bright_feet", "dim_feet"]) or not SharedSpell._integer(light.get("bright_feet"), 0, 1000) or not SharedSpell._integer(light.get("dim_feet"), 1, 1000) or int(light.dim_feet) < int(light.bright_feet)
+static func _light_error(light: Variant, is_saved: bool = false) -> bool:
+	var allowed := ["bright_feet", "dim_feet", "coverable", "covered"] if is_saved else ["bright_feet", "dim_feet", "coverable", "duration_seconds", "single_active_per_caster"]
+	if not light is Dictionary or light.keys().any(func(k): return str(k) not in allowed): return true
+	if not SharedSpell._integer(light.get("bright_feet"), 0, 1000) or not SharedSpell._integer(light.get("dim_feet"), 1, 1000) or int(light.dim_feet) < int(light.bright_feet): return true
+	if light.has("coverable") and not light["coverable"] is bool: return true
+	if is_saved and light.has("covered") and not light["covered"] is bool: return true
+	if not is_saved:
+		if light.has("duration_seconds") and not SharedSpell._integer(light["duration_seconds"], 1, 31536000): return true
+		if light.has("single_active_per_caster") and not light["single_active_per_caster"] is bool: return true
+	return false
 
 
 ## Can this object take a mark? An unattended object that isn't worn or carried.
@@ -78,7 +86,58 @@ static func target_error(object: Dictionary, spell: Dictionary) -> String:
 	return ""
 
 
-static func apply(object: Dictionary, caster: Character, spell: Dictionary, slot_level: int) -> Dictionary:
+static func clear_caster_marks(caster_id: String, spell_id: String, room: Dictionary = {}, party: Array = []) -> int:
+	var removed := 0
+	if caster_id.is_empty() or spell_id.is_empty(): return 0
+	for obj in room.get("objects", []):
+		if obj is Dictionary:
+			removed += _erase_caster_marks_on(obj, caster_id, spell_id)
+	var seen_owners: Dictionary = {}
+	for member in party:
+		if not member is Character or member.inventory == null: continue
+		if seen_owners.has(member.character_id): continue
+		seen_owners[member.character_id] = true
+		for record in member.inventory.owned_instances():
+			var state: Dictionary = record.get("state", {})
+			if not state.has("spell_marks"): continue
+			var copy_state: Dictionary = state.duplicate(true)
+			var count := _erase_caster_marks_on(copy_state, caster_id, spell_id)
+			if count > 0:
+				var updated: Dictionary = record.duplicate(true)
+				updated["state"] = copy_state
+				member.inventory.update_instance(updated)
+				removed += count
+	return removed
+
+
+static func _erase_caster_marks_on(target: Dictionary, caster_id: String, spell_id: String) -> int:
+	var list := marks(target)
+	if list.is_empty(): return 0
+	var kept: Array = []
+	var removed := 0
+	for record in list:
+		if record is Dictionary and str(record.get("caster_id", "")) == caster_id and str(record.get("spell_id", "")) == spell_id:
+			removed += 1
+		else:
+			kept.append(record)
+	if removed > 0:
+		if kept.is_empty(): target.erase("spell_marks")
+		else: target["spell_marks"] = kept
+	return removed
+
+
+static func _build_light_mark(declared_light: Dictionary, record: Dictionary) -> void:
+	record["light"] = {
+		"bright_feet": int(declared_light.get("bright_feet", 0)),
+		"dim_feet": int(declared_light.get("dim_feet", 0)),
+		"coverable": bool(declared_light.get("coverable", true)),
+		"covered": false,
+	}
+	if declared_light.has("duration_seconds"):
+		record["expires_at_seconds"] = int(GameManager.campaign_elapsed_seconds) + int(declared_light["duration_seconds"])
+
+
+static func apply(object: Dictionary, caster: Character, spell: Dictionary, slot_level: int, room: Dictionary = {}, party: Array = []) -> Dictionary:
 	var target_problem := target_error(object, spell)
 	if not target_problem.is_empty(): return {"success": false, "message": target_problem}
 	var declared: Dictionary = spell.object_mark
@@ -91,9 +150,12 @@ static func apply(object: Dictionary, caster: Character, spell: Dictionary, slot
 		return {"success": true, "message": "%s is magically locked." % object.name}
 	if declared.has("release_lock"):
 		return CombatObjectRules.apply_knock(object, int(GameManager.campaign_elapsed_seconds), int(declared.release_lock))
+	if declared.has("light") and bool(declared["light"].get("single_active_per_caster", false)):
+		clear_caster_marks(caster.character_id, str(spell.get("id", "")), room, party)
+		_erase_caster_marks_on(object, caster.character_id, str(spell.get("id", "")))
 	var list := marks(object).duplicate(true)
 	var record := {"spell_id": str(spell.get("id", "")), "caster_id": caster.character_id, "level": maxi(int(spell.get("level", 0)), slot_level)}
-	if declared.has("light"): record["light"] = declared["light"].duplicate()
+	if declared.has("light"): _build_light_mark(declared["light"], record)
 	if declared.has("message"):
 		var words := str(spell.get("_message_text", "")).replace("\n", " ").replace("\r", " ").replace("\t", " ").strip_edges().split(" ", false)
 		if words.is_empty(): return {"success": false, "message": "There is no message to implant."}
@@ -122,16 +184,104 @@ static func apply(object: Dictionary, caster: Character, spell: Dictionary, slot
 	return {"success": true, "record": record, "message": "%s now carries %s." % [str(object.get("name", "The object")), str(spell.get("name", "a spell"))]}
 
 
-## The brightest light any mark gives, as {bright, dim} hex radii; {} if none.
-static func light_hexes(object: Dictionary) -> Dictionary:
+## Applies a light object_mark to one exact owned inventory copy.
+static func apply_inventory_copy(owner: Character, copy_id: String, caster: Character, spell: Dictionary, slot_level: int = 0, room: Dictionary = {}, party: Array = []) -> Dictionary:
+	if owner == null or owner.inventory == null or caster == null:
+		return {"success": false, "message": "Choose a valid carrier and caster."}
+	var spell_err := error(spell)
+	if not spell_err.is_empty() or not spell.get("object_mark", {}).has("light"):
+		return {"success": false, "message": "Choose a supported light object-mark spell."}
+	var item_record := owner.inventory.get_instance(copy_id)
+	if item_record.is_empty():
+		return {"success": false, "message": "That exact item copy is not carried."}
+	var declared_light: Dictionary = spell.object_mark.light
+	var members: Array = party.duplicate()
+	if owner not in members: members.append(owner)
+	if caster not in members: members.append(caster)
+	if bool(declared_light.get("single_active_per_caster", false)):
+		clear_caster_marks(caster.character_id, str(spell.get("id", "")), room, members)
+		item_record = owner.inventory.get_instance(copy_id)
+	var state: Dictionary = item_record.get("state", {}).duplicate(true)
+	var list := marks(state).duplicate(true)
+	if list.size() >= MAX_MARKS:
+		return {"success": false, "message": "That object already carries too many spells."}
+	var mark_record := {"spell_id": str(spell.get("id", "")), "caster_id": caster.character_id, "level": maxi(int(spell.get("level", 0)), slot_level)}
+	_build_light_mark(declared_light, mark_record)
+	list.append(mark_record)
+	state["spell_marks"] = list
+	var updated := item_record.duplicate(true)
+	updated["state"] = state
+	owner.inventory.update_instance(updated)
+	var item_name := str(DataLoader.get_item(str(item_record.get("definition_id", ""))).get("name", "The object"))
+	return {"success": true, "copy_id": copy_id, "record": mark_record, "message": "%s [%s] now carries %s." % [item_name, copy_id, str(spell.get("name", "a spell"))]}
+
+
+## Covers or uncovers a light mark on a room/combat object.
+static func toggle_light_cover(object: Dictionary, spell_id: String = "") -> Dictionary:
+	var list := marks(object).duplicate(true)
+	for index in list.size():
+		var record: Variant = list[index]
+		if not record is Dictionary or not record.get("light") is Dictionary: continue
+		if not spell_id.is_empty() and str(record.get("spell_id", "")) != spell_id: continue
+		var light: Dictionary = record["light"]
+		if not bool(light.get("coverable", true)):
+			return {"success": false, "message": "That light cannot be covered."}
+		var now_covered := not bool(light.get("covered", false))
+		light["covered"] = now_covered
+		record["light"] = light
+		list[index] = record
+		object["spell_marks"] = list
+		return {"success": true, "covered": now_covered, "spell_id": str(record.get("spell_id", "")), "message": "Light is now %s." % ("covered" if now_covered else "uncovered")}
+	return {"success": false, "message": "That object has no light spell to cover."}
+
+
+## Covers or uncovers a light mark on an exact owned inventory copy.
+static func toggle_inventory_light_cover(owner: Character, copy_id: String, spell_id: String = "") -> Dictionary:
+	if owner == null or owner.inventory == null:
+		return {"success": false, "message": "No carrier inventory is available."}
+	var item_record := owner.inventory.get_instance(copy_id)
+	if item_record.is_empty():
+		return {"success": false, "message": "That exact item copy is not carried."}
+	var state: Dictionary = item_record.get("state", {}).duplicate(true)
+	var res := toggle_light_cover(state, spell_id)
+	if not bool(res.get("success", false)): return res
+	var updated := item_record.duplicate(true)
+	updated["state"] = state
+	owner.inventory.update_instance(updated)
+	return res
+
+
+## Dismisses a caster's active light mark(s) for a spell across room objects and party inventories.
+static func dismiss_caster_light(caster_id: String, spell_id: String, room: Dictionary = {}, party: Array = []) -> int:
+	return clear_caster_marks(caster_id, spell_id, room, party)
+
+
+## The brightest uncovered, unexpired light any mark gives, as {bright, dim} hex radii; {} if none.
+static func light_hexes(object: Dictionary, now: int = -1) -> Dictionary:
+	var clock := int(GameManager.campaign_elapsed_seconds) if now < 0 else now
 	var bright := 0
 	var dim := 0
 	for record in marks(object):
-		var light: Variant = record.get("light") if record is Dictionary else null
-		if light is Dictionary:
+		if not record is Dictionary: continue
+		if record.has("expires_at_seconds") and clock >= int(record["expires_at_seconds"]): continue
+		var light: Variant = record.get("light")
+		if light is Dictionary and not bool(light.get("covered", false)):
 			bright = maxi(bright, int(ceil(int(light.get("bright_feet", 0)) / 5.0)))
 			dim = maxi(dim, int(ceil(int(light.get("dim_feet", 0)) / 5.0)))
 	return {"bright": bright, "dim": dim} if dim > 0 else {}
+
+
+## Uncovered, unexpired light from marks on an owned inventory copy record.
+static func inventory_light_hexes(record: Dictionary, owner: Character = null, now: int = -1) -> Dictionary:
+	if owner != null and ActorProjectionRules.merged(owner, str(record.get("instance_id", ""))): return {}
+	var state: Variant = record.get("state")
+	if not state is Dictionary or not state.has("spell_marks"): return {}
+	return light_hexes(state, now)
+
+
+## Saved-state validation for inventory copy `spell_marks`.
+static func inventory_marks_error(state: Dictionary) -> String:
+	return saved_error(state)
 
 
 ## A one-shot message is consumed on settlement. Repeating marks need a new event.
@@ -228,7 +378,8 @@ static func saved_error(object: Dictionary) -> String:
 	if not list is Array or list.size() > MAX_MARKS: return "object spell marks are malformed"
 	for record in list:
 		if not record is Dictionary or str(record.get("spell_id", "")).is_empty() or str(record.get("caster_id", "")).is_empty() or not SharedSpell._integer(record.get("level"), 0, 9): return "object spell mark needs a spell, caster and level"
-		if record.has("light") and _light_error(record["light"]): return "object spell mark light is invalid"
+		if record.has("light") and _light_error(record["light"], true): return "object spell mark light is invalid"
+		if record.has("expires_at_seconds") and not SharedSpell._integer(record["expires_at_seconds"], 0, 9007199254740991): return "object spell mark expiry is invalid"
 		if record.has("message") and (not record["message"] is String or str(record["message"]).is_empty() or str(record["message"]).length() > 800): return "object spell mark message is invalid"
 		if record.has("trigger") and (not record.has("message") or record.trigger not in ["touch", "approach", "sound"] or not record.get("repeat") is bool or not SharedSpell._integer(record.get("sense_range_feet"), 5, 100)):
 			return "object spell mark trigger is invalid"

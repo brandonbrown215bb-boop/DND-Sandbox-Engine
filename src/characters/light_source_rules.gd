@@ -2,7 +2,7 @@
 class_name LightSourceRules
 extends RefCounted
 
-const KEYS := ["bright_radius_feet", "dim_radius_feet", "duration_seconds", "fuel_item_id", "fuel_kind", "enclosed", "hoodable"]
+const KEYS := ["bright_radius_feet", "dim_radius_feet", "duration_seconds", "fuel_item_id", "fuel_kind", "enclosed", "hoodable", "hooded_bright_radius_feet", "hooded_dim_radius_feet"]
 
 
 static func _whole(value: Variant, minimum: int = 0, maximum: int = 31536000) -> bool:
@@ -48,6 +48,17 @@ static func definition_error(item: Dictionary) -> String:
 		return "light_source enclosed must be a boolean"
 	if ls.has("hoodable") and not ls.get("hoodable") is bool:
 		return "light_source hoodable must be a boolean"
+	if ls.has("hooded_bright_radius_feet") or ls.has("hooded_dim_radius_feet"):
+		if not bool(ls.get("hoodable", false)):
+			return "hooded radii require hoodable: true"
+		if ls.has("hooded_bright_radius_feet") and not _whole(ls.get("hooded_bright_radius_feet"), 0, 1000):
+			return "light_source hooded_bright_radius_feet must be a non-negative whole number"
+		if ls.has("hooded_dim_radius_feet") and not _whole(ls.get("hooded_dim_radius_feet"), 0, 1000):
+			return "light_source hooded_dim_radius_feet must be a non-negative whole number"
+		var hb := int(ls.get("hooded_bright_radius_feet", 0))
+		var hd := int(ls.get("hooded_dim_radius_feet", 5))
+		if hd < hb:
+			return "light_source hooded_dim_radius_feet must be at least hooded_bright_radius_feet"
 	return ""
 
 
@@ -108,12 +119,14 @@ static func describe(record: Dictionary) -> String:
 
 static func bright_radius_hexes(record: Dictionary, owner: Character = null) -> int:
 	if owner != null and ActorProjectionRules.merged(owner, str(record.get("instance_id", ""))): return 0
-	return _radius_hexes(record, "bright_radius_feet")
+	var marked := ObjectMarkRules.inventory_light_hexes(record, owner)
+	return maxi(_radius_hexes(record, "bright_radius_feet"), int(marked.get("bright", 0)))
 
 
 static func dim_radius_hexes(record: Dictionary, owner: Character = null) -> int:
 	if owner != null and ActorProjectionRules.merged(owner, str(record.get("instance_id", ""))): return 0
-	return _radius_hexes(record, "dim_radius_feet")
+	var marked := ObjectMarkRules.inventory_light_hexes(record, owner)
+	return maxi(_radius_hexes(record, "dim_radius_feet"), int(marked.get("dim", 0)))
 
 
 static func _radius_hexes(record: Dictionary, radius_key: String) -> int:
@@ -121,7 +134,8 @@ static func _radius_hexes(record: Dictionary, radius_key: String) -> int:
 		return 0
 	var light_source := policy(str(record.get("definition_id", "")))
 	if is_hooded(record):
-		return 0 if radius_key == "bright_radius_feet" else 1
+		var hooded_feet := int(light_source.get("hooded_bright_radius_feet", 0)) if radius_key == "bright_radius_feet" else int(light_source.get("hooded_dim_radius_feet", 5))
+		return int(ceil(float(maxi(0, hooded_feet)) / 5.0))
 	var feet := maxi(0, int(light_source.get(radius_key, 0)))
 	return int(ceil(float(feet) / 5.0))
 

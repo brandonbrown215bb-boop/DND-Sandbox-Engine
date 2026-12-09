@@ -207,7 +207,7 @@ static func _cast_light(cast: SpellCastContext) -> bool:
 			cast.light_spell_markers.erase(cast.caster.character_id)
 			cast.hud.add_log("[color=sky_blue]Magical Darkness immediately dispels the overlapping Light.[/color]")
 		else:
-			cast.light_spell_markers[cast.caster.character_id] = LightRules.create_marker(cast.target_coord, cast.caster.character_id, cast.caster.character_name)
+			cast.light_spell_markers[cast.caster.character_id] = LightRules.create_marker(cast.target_coord, cast.caster.character_id, cast.caster.character_name, cast.spell)
 			cast.hud.add_log("[color=yellow]The touched object sheds Bright Light for 20 feet and Dim Light for 20 more feet.[/color]")
 	cast.spend_action_cost.call("magic_action")
 	cast.clear_pending(SpellCastContext.CLEAR_ACTION)

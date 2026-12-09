@@ -363,7 +363,9 @@
       "dim_radius_feet": 60,
       "duration_seconds": 21600,
       "fuel_item_id": "oil_flask",
-      "hoodable": true
+      "hoodable": true,
+      "hooded_bright_radius_feet": 0,
+      "hooded_dim_radius_feet": 5
     },
     "value": 5,
     "is_metal": true,

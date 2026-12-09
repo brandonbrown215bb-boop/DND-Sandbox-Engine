@@ -4964,9 +4964,35 @@ saves keep their native code paths.
   `move_after_crit`, `skill_check_advantage`, the monk/sorcerer effect types and
   `unarmed_attack.requires_martial_arts`); `NativeConversionChecks` runs renamed
   Champion/Monk/Sorcerer features.
-- Still on the allowlist: Find Steed and Animate Objects (summoned creatures
-  with saved state), and Animate Dead (out-of-combat remains flow). Disguise
-  Self has no appearance effect; Nystul's Magic Aura only masks (no false aura
-  or creature-type choice). Locate Object, Locate Animals or Plants, Rope Trick,
-  Tenser's Floating Disk, Phantom Steed, Illusory Script, Glyph of Warding and
-  Magic Circle need world systems that don't exist yet.
+- Find Steed, Animate Objects, Animate Dead, Disguise Self, Illusory Script and
+  Tenser's Floating Disk have since landed (see the 2026-12-08 batch below).
+  Nystul's Magic Aura only masks (no false aura or creature-type choice).
+  Locate Object, Locate Animals or Plants, Rope Trick, Phantom Steed, Glyph of
+  Warding and Magic Circle need world systems that don't exist yet.
+
+## Headless roadmap gaps batch — 2026-12-08
+
+Verified in the logic suite, awaiting owner playtest. Each slice has
+renamed-copy checks (ADR-0018).
+
+- **Saved summons:** Find Steed, Animate Objects and Animate Dead run from a
+  `saved_summon` data contract and are off `AVAILABLE_SLICES`.
+- **Step 12 / CXM-41:** Augury, forecasts, Suggestion, attitudes and Charm
+  aftermath through data.
+- **Step 21 leftovers / CXM-42/54/57:** Disguise Self, Phantasmal Force,
+  Illusory Script, Pact of the Chain Venomous Snake/Sphinx forms, delayed Zombie.
+- **Step 20 / CXM-40:** creation languages, written/signed rules, Sending reply
+  blocking, NPC message targets, Telepathic Bond.
+- **Step 4 / CXM-21 + CXM-58:** native concentration ages on the campaign clock
+  and survives save/load (forged saves rejected); multiclass characters get a
+  separate repertoire chooser per class (`cast_lifetime_checks`,
+  `spell_preparation_checks`).
+- **Step 16 / CXM-37:** Pass without Trace is a 30-ft following ally aura; the
+  last zone spell-ID branches in `shared_zones`, `spell_zone_terrain` and
+  `local_room_*` are gone (`step16_zones_checks`, all 24 zone spells).
+- **Steps 15/17/19 polish:** data-driven lantern hood radii, Light on an exact
+  room object or owned item copy with cover/uncover, Tenser's Floating Disk,
+  Rock Gnome clockwork devices, Sacred Weapon light and Radiant option, ooze
+  corrosion of the exact nonmagical weapon copy (`step15_17_19_polish_checks`).
+  Limit: `CombatAction.active_weapon_enhancement` still special-cases the
+  `sacred_weapon` condition to find the imbued copy.

@@ -63,3 +63,54 @@ static func state_error(state: Dictionary) -> String:
 	var value: Variant = state["corrosion"]
 	if (not value is int and not value is float) or float(value) != floorf(float(value)) or int(value) < 1 or int(value) >= DESTROYED_AT: return "item corrosion is invalid"
 	return ""
+
+
+## Reads any data-driven `on_hit_weapon_corrosion` policy declared on a target monster.
+## Never branches on monster ID or ability ID (ADR-0018).
+static func on_hit_policy(target_entity) -> Dictionary:
+	if not target_entity is Dictionary: return {}
+	if target_entity.get("on_hit_weapon_corrosion") is Dictionary:
+		return target_entity["on_hit_weapon_corrosion"]
+	var abilities: Array = target_entity.get("special_abilities", [])
+	if abilities.is_empty() and not str(target_entity.get("id", "")).is_empty():
+		var def := DataLoader.get_monster(str(target_entity["id"]))
+		if def.get("special_abilities") is Array:
+			abilities = def["special_abilities"]
+	for ab in abilities:
+		if ab is Dictionary and ab.get("on_hit_weapon_corrosion") is Dictionary:
+			return ab["on_hit_weapon_corrosion"]
+	return {}
+
+
+## Applies data-driven weapon/ammunition corrosion when an attacker hits a corrosive target.
+static func corrode_on_weapon_hit(attacker: Character, target_entity, weapon_data: Dictionary, damage_dealt: int) -> Dictionary:
+	if attacker == null or attacker.inventory == null or weapon_data.is_empty(): return {}
+	var policy := on_hit_policy(target_entity)
+	if policy.is_empty(): return {}
+	if bool(policy.get("require_damage", true)) and damage_dealt <= 0:
+		return {"corroded": false, "reason": "no_damage"}
+	if bool(policy.get("nonmagical_only", true)) and (bool(weapon_data.get("magical", false)) or weapon_data.has("rarity")):
+		return {"corroded": false, "reason": "magical"}
+	var props: Array = weapon_data.get("properties", [])
+	var is_ammo_weapon := ("ammunition" in props) or not str(weapon_data.get("ammunition_kind", "")).is_empty()
+	if is_ammo_weapon:
+		if bool(policy.get("destroy_ammunition", true)):
+			return {"corroded": true, "ammunition_destroyed": true, "message": "The nonmagical ammunition is eaten away on impact."}
+		return {"corroded": false, "reason": "ranged_exempt"}
+	if not bool(policy.get("corrode_melee_weapons", true)):
+		return {}
+	if str(weapon_data.get("type", "")) != "weapon":
+		return {}
+	var copy_id := attacker.inventory.attacking_copy_id(str(weapon_data.get("id", "")))
+	if copy_id.is_empty():
+		return {}
+	var res := corrode(attacker, copy_id)
+	if not bool(res.get("success", false)):
+		return {"corroded": false, "reason": str(res.get("message", ""))}
+	return {
+		"corroded": true,
+		"copy_id": copy_id,
+		"destroyed": bool(res.get("destroyed", false)),
+		"level": int(res.get("level", 0)),
+		"message": str(res.get("message", "")),
+	}

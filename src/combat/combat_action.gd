@@ -2253,7 +2253,14 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 	var magic_weapon_bonus := SpellEffects.magic_weapon_bonus(attacker, str(weapon_data.get("id", "")))
 	if magic_weapon_bonus > 0:
 		weapon_data["magical"] = true
-	if attacker.has_condition("sacred_weapon") and not attacker.sacred_weapon_copy_id.is_empty() and attacker.inventory.attacking_copy_id(str(weapon_data.get("id", ""))) == attacker.sacred_weapon_copy_id:
+	var sacred_enhancement := active_weapon_enhancement(attacker, weapon_data)
+	if not sacred_enhancement.is_empty():
+		weapon_data["magical"] = true
+		var chosen_enh_type := str(reaction_decisions.get("weapon_damage_type", reaction_decisions.get("sacred_weapon_damage_type", ""))).to_lower()
+		var allowed_enh_types: Array = sacred_enhancement.get("optional_damage_types", [])
+		if not chosen_enh_type.is_empty() and chosen_enh_type in allowed_enh_types:
+			weapon_data["damage_type"] = chosen_enh_type
+	elif attacker.has_condition("sacred_weapon") and not attacker.sacred_weapon_copy_id.is_empty() and attacker.inventory.attacking_copy_id(str(weapon_data.get("id", ""))) == attacker.sacred_weapon_copy_id:
 		weapon_data["magical"] = true
 	var item_bonus := MagicPropertyRules.weapon_copy_bonus(attacker, str(weapon_data.get("id", ""))) # Batch 080: exact copy's authored +N.
 	if not item_bonus.is_empty():
@@ -2386,7 +2393,13 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 	if magic_weapon_bonus > 0:
 		attack_result["total"] = int(attack_result.get("total", 0)) + magic_weapon_bonus
 		attack_result["activity_modifiers"].append({"label": "Magic Weapon", "value": magic_weapon_bonus})
-	if attacker.has_condition("sacred_weapon") and not attacker.sacred_weapon_copy_id.is_empty() and attacker.inventory.attacking_copy_id(str(weapon_data.get("id", ""))) == attacker.sacred_weapon_copy_id:
+	if not sacred_enhancement.is_empty():
+		var enh_ability := str(sacred_enhancement.get("attack_bonus_ability", "CHA"))
+		var enh_min := int(sacred_enhancement.get("attack_bonus_min", 1))
+		var sacred_bonus := maxi(enh_min, attacker.ability_scores.get_ability_modifier(enh_ability))
+		attack_result["total"] = int(attack_result.get("total", 0)) + sacred_bonus
+		attack_result["activity_modifiers"].append({"label": str(sacred_enhancement.get("_feature_name", "Sacred Weapon")), "value": sacred_bonus})
+	elif attacker.has_condition("sacred_weapon") and not attacker.sacred_weapon_copy_id.is_empty() and attacker.inventory.attacking_copy_id(str(weapon_data.get("id", ""))) == attacker.sacred_weapon_copy_id:
 		var sacred_bonus := maxi(1, attacker.ability_scores.get_ability_modifier("CHA"))
 		attack_result["total"] = int(attack_result.get("total", 0)) + sacred_bonus
 		attack_result["activity_modifiers"].append({"label": "Sacred Weapon", "value": sacred_bonus})
@@ -3037,6 +3050,11 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 		result["weapon_rider_roll_id"] = weapon_rider_roll_serial
 		weapon_rider_rolls[weapon_rider_roll_serial] = {"actor": attacker, "target": target_entity, "result": result, "weapon_id": str(weapon_data.get("id", "")), "weapon": weapon_data.duplicate(true), "critical": is_crit, "target_missing_hp_before_hit": target_missing_hp_before_hit, "parent": str(reaction_decisions.get("parent_action", {}).get("action_id", "opportunity_attack" if bool(weapon_data.get("opportunity_attack", false)) else "weapon_attack")), "causal_parent":reaction_decisions.get("parent_action", {}).duplicate(true), "used": {}}
 	FighterRules.apply_mastery(attacker, target_entity, weapon_data, result)
+	var weapon_corrosion := ItemCorrosionRules.corrode_on_weapon_hit(attacker, target_entity, weapon_data, actual_dealt)
+	if not weapon_corrosion.is_empty():
+		result["weapon_corrosion"] = weapon_corrosion
+		if bool(weapon_corrosion.get("corroded", false)) and not str(weapon_corrosion.get("message", "")).is_empty():
+			result["message"] += " %s" % str(weapon_corrosion["message"])
 	if not brutal_effects.is_empty() and target_entity is Dictionary:
 		var brutal_result := BarbarianRules.apply_brutal_strike_effects(attacker, target_entity, brutal_effects)
 		result["barbarian_brutal_strike"] = brutal_result
@@ -3113,6 +3131,45 @@ static func _record_attack_history(decisions: Dictionary, attacker, target) -> v
 	var history: Variant = decisions.get("combat_history", null)
 	if history is CombatActionHistory:
 		history.record_attack(attacker, target)
+
+
+## Reads any active data-driven `weapon_enhancement` block from the attacker's features
+## whose declared condition is active (and, for Sacred Weapon, matches the exact imbued weapon copy).
+static func active_weapon_enhancement(attacker: Character, weapon_data: Dictionary = {}) -> Dictionary:
+	if attacker == null or attacker.inventory == null:
+		return {}
+	var weapon_id := str(weapon_data.get("id", ""))
+	var attacking_copy := attacker.inventory.attacking_copy_id(weapon_id) if not weapon_id.is_empty() else ""
+	for feature in attacker.features:
+		if not feature is Dictionary: continue
+		for effect in feature.get("effects", []):
+			if not effect is Dictionary or not effect.get("weapon_enhancement") is Dictionary: continue
+			var cond := str(effect.get("condition", ""))
+			if cond.is_empty() or not attacker.has_condition(cond): continue
+			if cond == "sacred_weapon":
+				if attacker.sacred_weapon_copy_id.is_empty(): continue
+				if attacker.inventory.get_instance(attacker.sacred_weapon_copy_id).is_empty(): continue
+				if not weapon_data.is_empty() and attacking_copy != attacker.sacred_weapon_copy_id: continue
+			elif not attacker.sacred_weapon_copy_id.is_empty() and not weapon_data.is_empty() and attacking_copy != attacker.sacred_weapon_copy_id:
+				continue
+			var enh: Dictionary = effect["weapon_enhancement"].duplicate(true)
+			enh["_feature_name"] = str(feature.get("name", "Weapon Enhancement"))
+			enh["_condition"] = cond
+			return enh
+	return {}
+
+
+## Bright/dim hex radii shed by an active data-driven weapon enhancement (e.g. Sacred Weapon).
+static func active_weapon_enhancement_light_hexes(attacker: Character) -> Dictionary:
+	var enh := active_weapon_enhancement(attacker)
+	if enh.is_empty() or not enh.get("light") is Dictionary:
+		return {}
+	if not attacker.sacred_weapon_copy_id.is_empty() and ActorProjectionRules.merged(attacker, attacker.sacred_weapon_copy_id):
+		return {}
+	var light: Dictionary = enh["light"]
+	var bright := int(ceil(float(maxi(0, int(light.get("bright_feet", 0)))) / 5.0))
+	var dim := int(ceil(float(maxi(0, int(light.get("dim_feet", 0)))) / 5.0))
+	return {"bright": bright, "dim": dim} if dim > 0 else {}
 
 static func weapon_profile_for_hit(attacker: Character, target, receipt: Dictionary) -> Dictionary:
 	var roll: Dictionary = weapon_rider_rolls.get(int(receipt.get("weapon_rider_roll_id", 0)), {})

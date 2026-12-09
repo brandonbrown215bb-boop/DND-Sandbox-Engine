@@ -8376,7 +8376,13 @@
       {
         "id": "corrosive_form",
         "name": "Corrosive Form",
-        "description": "Melee attackers take 1d8 acid; nonmagical weapons/ammo degrade on contact."
+        "description": "Melee attackers take 1d8 acid; nonmagical weapons/ammo degrade on contact.",
+        "on_hit_weapon_corrosion": {
+          "nonmagical_only": true,
+          "require_damage": true,
+          "destroy_ammunition": true,
+          "corrode_melee_weapons": true
+        }
       },
       {
         "id": "spider_climb",
@@ -17775,7 +17781,13 @@
       {
         "id": "corrosive_form",
         "name": "Corrosive Form",
-        "description": "Destroys nonmagical ammunition on hit; corrodes nonmagical weapons that strike it."
+        "description": "Destroys nonmagical ammunition on hit; corrodes nonmagical weapons that strike it.",
+        "on_hit_weapon_corrosion": {
+          "nonmagical_only": true,
+          "require_damage": true,
+          "destroy_ammunition": true,
+          "corrode_melee_weapons": true
+        }
       }
     ],
     "loot_table": [],

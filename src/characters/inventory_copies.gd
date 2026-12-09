@@ -173,6 +173,8 @@ static func record_state_error(record: Dictionary) -> String:
 	if not quantity_error.is_empty(): return quantity_error
 	var light_error := LightSourceRules.record_error(record) # S-197 cumulative active fuel.
 	if not light_error.is_empty(): return light_error
+	var mark_error := ObjectMarkRules.inventory_marks_error(state)
+	if not mark_error.is_empty(): return mark_error
 	if state.has("food_remaining_daily_fraction"):
 		var remaining_food: Variant = state["food_remaining_daily_fraction"]
 		if str(record["definition_id"]) != "rations" or (not remaining_food is int and not remaining_food is float) or not is_finite(float(remaining_food)) or float(remaining_food) <= 0.0 or float(remaining_food) >= 1.0:
