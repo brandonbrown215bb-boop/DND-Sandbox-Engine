@@ -299,7 +299,7 @@ static func ac(actor) -> int:
 	var a := active(actor)
 	if a.is_empty(): return -1
 	var value: int = CreatedActorRules.value(a.form.ac, int(a.record.projection.level)) + actor.get_modifier("stat", "AC") + actor.inventory.magic_item_saving_bonus(actor.character_id)
-	if actor.has_condition("shield"): value += 5
+	value += HitWardRules.ac_bonus(actor)
 	return value
 
 static func creature_type(actor) -> String:

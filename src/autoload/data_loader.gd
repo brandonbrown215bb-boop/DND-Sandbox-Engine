@@ -465,6 +465,11 @@ func _validate_semantics(data: Dictionary, content_type: String, source: String)
 		if not trigger_error.is_empty():
 			_load_errors.append("%s in %s" % [trigger_error, source])
 			valid = false
+		if data.has("hit_ward"):
+			var ward_error := HitWardRules.block_error(data["hit_ward"])
+			if not ward_error.is_empty():
+				_load_errors.append("%s in %s" % [ward_error, source])
+				valid = false
 		var level := int(data.get("level", 0))
 		if level < 0 or level > 9:
 			_load_errors.append("Spell level must be between 0 and 9 in %s" % source)

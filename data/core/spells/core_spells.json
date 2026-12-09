@@ -131,6 +131,7 @@
     "level": 1,
     "school": "abjuration",
     "casting_time": "reaction",
+    "hit_ward": {"condition": "shield", "ac_bonus": 5, "duration_rounds": 1, "negates_projectiles": true},
     "range": 0,
     "target": "self",
     "components": [

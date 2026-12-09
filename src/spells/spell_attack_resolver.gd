@@ -155,13 +155,12 @@ static func _finish_attack(cast: SpellResolutionContext, attack_result: Dictiona
 	# Shield can be cast even when the triggering attack is a critical hit;
 	# the Reaction still raises AC against any later attacks this turn.
 	if is_hit and cast.target is Character:
-		var shield_payment := SpellPermissionRules.spend_reaction(cast.target, "shield", cast.decisions) if cast.target.reaction_available and CombatAction._reaction_accepted("shield", cast.decisions) else {}
+		var shield_payment := HitWardRules.try_spend(cast.target, cast.decisions)
 		if not shield_payment.is_empty():
-			cast.target.add_condition("shield", 1)
 			var ward_events: Array = shield_payment.get("ward_events", [])
 			target_ac = cast.target.get_ac() + CoverRules.bonus(cast.decisions, cast.spell)
 			is_hit = is_crit or attack_result["total"] >= target_ac
-			reaction_msg = "[color=cyan]%s casts Shield as a reaction! AC increases to %d.[/color]\n" % [cast.target.character_name, target_ac]
+			reaction_msg = "[color=cyan]%s casts %s as a reaction! AC increases to %d.[/color]\n" % [cast.target.character_name, shield_payment.name, target_ac]
 			for ward_ev in ward_events:
 				if not str(ward_ev.get("message", "")).is_empty():
 					reaction_msg += "[color=cyan]%s[/color]\n" % str(ward_ev["message"])

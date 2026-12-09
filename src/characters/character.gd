@@ -1978,9 +1978,8 @@ func get_ac() -> int:
 		ac = selected_base_ac(base_ac_candidates(), ac)
 
 	ac += int(protection.addition)
-	# Shield spell grants +5 AC
-	if has_condition("shield"):
-		ac += 5
+	# Hit-ward reactions (Shield) add their declared AC bonus.
+	ac += HitWardRules.ac_bonus(self)
 	if has_condition("shield_of_faith"):
 		ac += 2
 	ac += get_modifier("stat", "AC")

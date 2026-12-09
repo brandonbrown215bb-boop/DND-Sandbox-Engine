@@ -2,9 +2,7 @@
 class_name SpellSupport
 extends RefCounted
 
-const AVAILABLE_SLICES := [
-	"shield",
-]
+const AVAILABLE_SLICES := []
 
 static func _combat_block_reason(spell: Dictionary) -> String:
 	if GameManager.current_state != GameManager.GameState.COMBAT:
@@ -71,6 +69,9 @@ static func availability(spell: Dictionary) -> Dictionary:
 	if SharedSpell.uses(DataLoader.get_spell(str(spell.get("id", "")))):
 		return {"available": true, "reason": ""}
 	if str(spell.get("id", "")) in AVAILABLE_SLICES:
+		return {"available": true, "reason": ""}
+	# Hit-ward reactions (Shield) are cast only through their reaction prompt.
+	if spell.get("hit_ward") is Dictionary and HitWardRules.block_error(spell["hit_ward"]).is_empty():
 		return {"available": true, "reason": ""}
 	return {"available": false, "reason": "Casting %s is not supported yet." % str(spell.get("name", "this spell"))}
 

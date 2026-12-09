@@ -512,7 +512,7 @@ static func armor_class(character: Character) -> int:
 	var ac := int(form.get("armor_class", 10)) + character.trained_shield_bonus()
 	if not character.worn_armor_id().is_empty():
 		ac = maxi(ac, character._equipment_base_ac())
-	return SpellEffects.effective_ac(character, ac + character.get_modifier("stat", "AC") + SourceBenefitRules.total(character, "AC") + character.inventory.magic_item_saving_bonus(character.character_id) + (5 if character.has_condition("shield") else 0))
+	return SpellEffects.effective_ac(character, ac + character.get_modifier("stat", "AC") + SourceBenefitRules.total(character, "AC") + character.inventory.magic_item_saving_bonus(character.character_id) + HitWardRules.ac_bonus(character))
 
 
 static func can_cast_spells(character: Character) -> bool:

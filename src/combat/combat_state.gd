@@ -3193,12 +3193,7 @@ func _collect_reaction_decisions(target: Character) -> Dictionary:
 		break
 	if target.reaction_available and (target.has_feature("uncanny_dodge") or target.has_feature("rogue_uncanny_dodge")):
 		decisions["uncanny_dodge"] = await hud.request_reaction(owner_label, "uncanny_dodge", "Halve the incoming weapon damage.")
-	if target.reaction_available and not SpellPermissionRules.payment_choices(target, "shield").is_empty():
-		decisions["shield"] = await hud.request_reaction(owner_label, "shield", "Add the Shield spell's AC bonus before the attack resolves.")
-		if decisions["shield"]:
-			var payment := await hud.request_spell_payment(target, "shield")
-			decisions["shield"] = not payment.is_empty()
-			decisions[SpellPermissionRules.reaction_key(target, "shield")] = payment
+	decisions.merge(await _collect_hit_ward_decisions(target, owner_label, ""), true)
 	if target.reaction_available and target.has_reaction_effect("deflect_attacks"):
 		var prompt_text := "Use your Reaction to reduce incoming damage if this attack hits." if target.has_feature_effect("deflect_energy") else "Use your Reaction to reduce damage if this physical attack hits."
 		decisions["deflect_attacks"] = await hud.request_reaction(owner_label, "deflect_attacks", prompt_text)
@@ -7049,24 +7044,51 @@ func _spell_decisions_for_target(cast_decisions: Dictionary, first_target: bool)
 
 
 func _collect_spell_shield_decision(target: Character, spell_data: Dictionary, existing_decisions: Dictionary) -> Dictionary:
-	if target == null or not target.reaction_available or existing_decisions.get("observed_cast_responses", {}).has(SpellEffects.caster_id(target)) or SpellPermissionRules.payment_choices(target, "shield").is_empty():
+	if target == null or not target.reaction_available or existing_decisions.get("observed_cast_responses", {}).has(SpellEffects.caster_id(target)) or HitWardRules.offer_ids(target).is_empty():
 		return {}
 	for decision_key in existing_decisions:
 		if str(decision_key) == "counterspell:%s" % target.character_name and bool(existing_decisions[decision_key]):
 			return {}
-	var spell_id := str(spell_data.get("id", ""))
 	var attack_type := str(spell_data.get("attack_type", "none"))
 	if SpellProjectileResolver.shield_negates(spell_data):
-		return await _choose_shield_payment(target, await hud.request_reaction(_owner_label_for_character(target), "shield", str(spell_data.get("name", "This spell")) + " targets you. Shield prevents all its damage and adds +5 AC until your next turn."))
+		return await _collect_hit_ward_decisions(target, _owner_label_for_character(target), str(spell_data.get("name", "This spell")), true)
 	if attack_type not in ["ranged_spell", "melee_spell"]:
 		return {}
-	var spell_name := str(spell_data.get("name", "This spell"))
-	return await _choose_shield_payment(target, await hud.request_reaction(_owner_label_for_character(target), "shield", "If %s hits you, cast Shield as a Reaction? It spends only if an attack hits. The +5 AC applies against the triggering attack and later attacks until the start of your next turn." % spell_name, "Use Shield if hit?", "Use Reaction", "Shield — %s" % _owner_label_for_character(target)))
+	return await _collect_hit_ward_decisions(target, _owner_label_for_character(target), str(spell_data.get("name", "This spell")))
 
-func _choose_shield_payment(target: Character, accepted: bool) -> Dictionary:
-	if not accepted: return {"shield":false}
-	var payment := await hud.request_spell_payment(target, "shield")
-	return {"shield":not payment.is_empty(), SpellPermissionRules.reaction_key(target, "shield"):payment}
+
+## Offer each data-declared hit ward (Shield or a renamed copy) the target can
+## pay for. Declined wards are recorded false so resolvers never auto-spend them.
+## `attack_name` empty = a weapon attack about to resolve; `projectile` = an
+## auto-hit projectile spell, which only negating wards answer.
+func _collect_hit_ward_decisions(target: Character, owner_label: String, attack_name: String, projectile := false) -> Dictionary:
+	var decisions := {}
+	if target == null: return decisions
+	var offers := HitWardRules.offer_ids(target)
+	for id in HitWardRules.ward_ids():
+		if id not in offers: decisions[id] = false
+	for id in offers:
+		var block := HitWardRules.ward(id)
+		var spell_name := str(DataLoader.get_spell(id).get("name", id))
+		if projectile and not bool(block.get("negates_projectiles", false)) or not decisions.is_empty() and decisions.values().has(true):
+			decisions[id] = false
+			continue
+		var bonus := int(block.get("ac_bonus", 0))
+		var detail := ""
+		if projectile:
+			detail = "%s targets you. %s prevents all its damage and adds +%d AC until your next turn." % [attack_name, spell_name, bonus]
+		elif attack_name.is_empty():
+			detail = "Add %s's +%d AC before the attack resolves." % [spell_name, bonus]
+		else:
+			detail = "If %s hits you, cast %s as a Reaction? It spends only if an attack hits. The +%d AC applies against the triggering attack and later attacks until the start of your next turn." % [attack_name, spell_name, bonus]
+		var accepted := await hud.request_reaction(owner_label, id, detail, "Use %s?" % spell_name, "Use Reaction", "%s — %s" % [spell_name, owner_label])
+		if not accepted:
+			decisions[id] = false
+			continue
+		var payment := await hud.request_spell_payment(target, id)
+		decisions[id] = not payment.is_empty()
+		decisions[SpellPermissionRules.reaction_key(target, id)] = payment
+	return decisions
 
 
 func _settle_empowered_spell(target, result: Dictionary, decisions: Dictionary) -> Dictionary:

@@ -4996,3 +4996,6 @@ renamed-copy checks (ADR-0018).
   corrosion of the exact nonmagical weapon copy (`step15_17_19_polish_checks`).
   Limit: `CombatAction.active_weapon_enhancement` still special-cases the
   `sacred_weapon` condition to find the imbued copy.
+- **Shield:** runs from a `hit_ward` data block (`HitWardRules`,
+  `hit_ward_checks` with a renamed copy); `SpellSupport.AVAILABLE_SLICES` is
+  now empty.

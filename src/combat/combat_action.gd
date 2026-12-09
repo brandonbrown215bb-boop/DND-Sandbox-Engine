@@ -2524,14 +2524,13 @@ static func _settle_weapon_attack_context(context: Dictionary) -> Dictionary:
 	if stroke_result.get("used", false):
 		reaction_msg = "[color=gold]Stroke of Luck turns the failed attack roll into a 20.[/color] "
 
-	# Check reaction Shield spell for Player Character target
+	# Hit-ward reaction (Shield) for a Player Character target
 	if is_hit and not is_crit and target_entity is Character:
-		var shield_payment := SpellPermissionRules.spend_reaction(target_entity, "shield", reaction_decisions) if target_entity.reaction_available and _reaction_accepted("shield", reaction_decisions) else {}
+		var shield_payment := HitWardRules.try_spend(target_entity, reaction_decisions)
 		if not shield_payment.is_empty():
-			target_entity.add_condition("shield", 1)
 			target_ac = target_entity.get_ac() + CoverRules.bonus(reaction_decisions, weapon_data)
 			is_hit = attack_result["total"] >= target_ac
-			reaction_msg = "[color=cyan]%s casts Shield as a reaction! AC increases to %d.[/color]\n" % [target_entity.character_name, target_ac]
+			reaction_msg = "[color=cyan]%s casts %s as a reaction! AC increases to %d.[/color]\n" % [target_entity.character_name, shield_payment.name, target_ac]
 			var shield_ward: Array = shield_payment.get("ward_events", [])
 			for ward_ev in shield_ward:
 				if not str(ward_ev.get("message", "")).is_empty():

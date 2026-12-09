@@ -311,6 +311,15 @@ static func _check_step17_floating_disk_and_rock_gnome(_assert: Callable) -> voi
 	)
 
 
+## Retry until the attack hits: a natural 1 misses even AC 1, and misses have no side effects here.
+static func _hit(attacker, target, weapon: Dictionary, crit: bool, adv: bool, decisions: Dictionary) -> Dictionary:
+	var result: Dictionary = {}
+	for _i in range(60):
+		result = CombatAction.resolve_weapon_attack(attacker, target, weapon, crit, adv, decisions.duplicate(true))
+		if bool(result.get("hit", false)): return result
+	return result
+
+
 static func _check_step19_sacred_weapon_and_ooze_corrosion(_assert: Callable) -> void:
 	# 1. Sacred Weapon: CHA attack bonus, light (Bright 20 / Dim 40), optional Radiant damage, exact copy only
 	var paladin := _hero("step19:paladin", "human", "paladin", 3)
@@ -346,8 +355,8 @@ static func _check_step19_sacred_weapon_and_ooze_corrosion(_assert: Callable) ->
 		"conditions": {},
 	}
 	var longsword := DataLoader.get_item("longsword")
-	var hit_radiant := CombatAction.resolve_weapon_attack(paladin, dummy, longsword, false, false, {"weapon_damage_type": "radiant"})
-	var hit_normal := CombatAction.resolve_weapon_attack(paladin, dummy, longsword, false, false, {})
+	var hit_radiant := _hit(paladin, dummy, longsword, false, false, {"weapon_damage_type": "radiant"})
+	var hit_normal := _hit(paladin, dummy, longsword, false, false, {})
 	_assert.call(
 		bool(hit_radiant.get("hit", false)) and str(hit_radiant.get("damage_type", "")) == "radiant"
 		and bool(hit_normal.get("hit", false)) and str(hit_normal.get("damage_type", "")) == "slashing",
@@ -355,7 +364,7 @@ static func _check_step19_sacred_weapon_and_ooze_corrosion(_assert: Callable) ->
 	)
 	# Switch to sibling identical copy: must NOT get Radiant or Sacred Weapon bonus
 	paladin.inventory.equip_instance(Inventory.Slot.WEAPON, sword_b)
-	var hit_sibling := CombatAction.resolve_weapon_attack(paladin, dummy, longsword, false, false, {"weapon_damage_type": "radiant"})
+	var hit_sibling := _hit(paladin, dummy, longsword, false, false, {"weapon_damage_type": "radiant"})
 	_assert.call(
 		str(hit_sibling.get("damage_type", "")) == "slashing",
 		P + "sibling identical longsword copy does not inherit Sacred Weapon's Radiant option"
@@ -388,7 +397,7 @@ static func _check_step19_sacred_weapon_and_ooze_corrosion(_assert: Callable) ->
 		}],
 	})
 	mystic.add_condition("sunblade_active", 10)
-	var hit_fire := CombatAction.resolve_weapon_attack(mystic, dummy, longsword, false, false, {"weapon_damage_type": "fire"})
+	var hit_fire := _hit(mystic, dummy, longsword, false, false, {"weapon_damage_type": "fire"})
 	_assert.call(
 		CombatAction.active_weapon_enhancement_light_hexes(mystic) == {"bright": 3, "dim": 6}
 		and str(hit_fire.get("damage_type", "")) == "fire",
@@ -409,7 +418,7 @@ static func _check_step19_sacred_weapon_and_ooze_corrosion(_assert: Callable) ->
 	ooze["armor_class"] = 1
 	ooze["conditions"] = {}
 
-	var corr1 := CombatAction.resolve_weapon_attack(fighter, ooze, mace, false, false, {})
+	var corr1 := _hit(fighter, ooze, mace, false, false, {})
 	_assert.call(
 		bool(corr1.get("hit", false))
 		and bool(corr1.get("weapon_corrosion", {}).get("corroded", false))
@@ -417,7 +426,10 @@ static func _check_step19_sacred_weapon_and_ooze_corrosion(_assert: Callable) ->
 		and ItemCorrosionRules.points(fighter, mace_b) == 0,
 		P + "hitting Gray Ooze corrodes only the exact attacking nonmagical weapon copy (-1)"
 	)
-	for _i in range(4):
+	# Misses (natural 1) and zero-damage hits (the corrosion penalty lowers damage)
+	# don't corrode, so attack until the fifth corrosion point lands.
+	for _i in range(400):
+		if fighter.inventory.get_instance(mace_a).is_empty(): break
 		CombatAction.resolve_weapon_attack(fighter, ooze, mace, false, false, {})
 	_assert.call(
 		fighter.inventory.get_instance(mace_a).is_empty()
@@ -435,7 +447,7 @@ static func _check_step19_sacred_weapon_and_ooze_corrosion(_assert: Callable) ->
 	pudding["current_hp"] = 500
 	pudding["armor_class"] = 1
 	pudding["conditions"] = {}
-	var sacred_hit := CombatAction.resolve_weapon_attack(paladin, pudding, longsword, false, false, {"weapon_damage_type": "radiant"})
+	var sacred_hit := _hit(paladin, pudding, longsword, false, false, {"weapon_damage_type": "radiant"})
 	_assert.call(
 		bool(sacred_hit.get("hit", false))
 		and not bool(sacred_hit.get("weapon_corrosion", {}).get("corroded", true))
@@ -466,7 +478,7 @@ static func _check_step19_sacred_weapon_and_ooze_corrosion(_assert: Callable) ->
 			},
 		}],
 	}
-	var ren_corr := CombatAction.resolve_weapon_attack(fighter, renamed_slime, mace, false, false, {})
+	var ren_corr := _hit(fighter, renamed_slime, mace, false, false, {})
 	_assert.call(
 		bool(ren_corr.get("weapon_corrosion", {}).get("corroded", false))
 		and ItemCorrosionRules.points(fighter, mace_b) == 1,

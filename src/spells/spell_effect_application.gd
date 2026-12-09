@@ -300,9 +300,10 @@ static func _apply_payloads(cast: SpellCastContext, p_target: Character = null, 
 			"ac_bonus":
 				var val = int(effect.get("value", 5))
 				var dur = int(effect.get("duration", 1))
-				if p_target != null:
-					p_target.add_condition("shield", dur)
-					cast.hud.add_log("[color=green]%s is protected by a magical barrier (+5 AC)![/color]" % p_target.character_name)
+				var ward_block: Variant = spell_data.get("hit_ward", {})
+				if p_target != null and ward_block is Dictionary and not str(ward_block.get("condition", "")).is_empty():
+					p_target.add_condition(str(ward_block.condition), dur)
+					cast.hud.add_log("[color=green]%s is protected by a magical barrier (+%d AC)![/color]" % [p_target.character_name, int(ward_block.get("ac_bonus", val))])
 			"set_base_ac":
 				if p_target != null:
 					SpellEffects.grant(p_target, resolution.get("effect_cast", {}), "mage_armor", "start")

@@ -390,6 +390,20 @@ its spell ID in `SpellSupport.AVAILABLE_SLICES`. Code:
 
 A bad or unknown `saved_summon` block makes the spell unavailable with a reason.
 
+## Hit wards (`hit_ward`)
+
+A Reaction spell with a `hit_ward` block (Shield) is offered when its caster is
+about to be hit by a weapon or spell attack, or targeted by a projectile spell
+whose `projectiles.shield_negates` is true. Casting it grants `condition` for
+`duration_rounds`; while that condition is active, AC gains `ac_bonus`
+(including against the triggering attack), and with `negates_projectiles: true`
+those projectile spells deal no damage. It spends only when the attack would
+hit. Fields: `condition` (string), `ac_bonus` (0–30), optional
+`duration_rounds` (1–100, default 1) and `negates_projectiles` (bool). A bad
+block fails data loading. Code: `src/spells/hit_ward_rules.gd`; checks:
+`tests/hit_ward_checks.gd` (includes a renamed copy with its own numbers).
+`SpellSupport.AVAILABLE_SLICES` is now empty.
+
 ## Ordered steps: executable mixed checks and gating (ADR-0019)
 
 Spells can declare an ordered `steps` array to execute multi-phase deliveries
