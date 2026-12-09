@@ -231,7 +231,8 @@ static func advance_level(c: Character, target_class_id: String, options: Dictio
 
 	# 6. Update combined spellcasting + Pact Magic slots & spellbook learning.
 	update_spell_slots(c)
-	if not _class_spellcasting_effect(target_class_id, new_class_level).is_empty():
+	var cast_effect := _class_spellcasting_effect(target_class_id, new_class_level)
+	if not cast_effect.is_empty() and target_class_id == c.class_id and not bool(cast_effect.get("separate_repertoire", false)):
 		c.spell_choices_pending = true
 	if _has_spellbook_equipment(target_data):
 		c.wizard_spellbook_pending += 6 if new_class_level == 1 else 2

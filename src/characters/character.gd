@@ -887,17 +887,23 @@ static func _free_spell_cast_resource_id(feature_id: String) -> String:
 
 func get_spellcasting_feature_id() -> String:
 	for feature in features:
+		var fid := str(feature.get("id", ""))
 		for effect in _feature_effects(feature):
 			if effect.get("type", "") == "spellcasting":
-				return str(feature.get("id", ""))
+				if SpellRepertoireRules.owns_feature(self, fid):
+					continue
+				return fid
 	return ""
 
 
 func get_spell_list_ids(for_cantrips: bool = false) -> Array:
 	var list_ids: Array = []
 	for feature in features:
+		var fid := str(feature.get("id", ""))
 		for effect in _feature_effects(feature):
 			if effect.get("type", "") not in ["spellcasting", "spell_list_expansion"]:
+				continue
+			if effect.get("type", "") == "spellcasting" and SpellRepertoireRules.owns_feature(self, fid):
 				continue
 			if for_cantrips and bool(effect.get("level_1_plus_only", false)):
 				continue
@@ -3508,6 +3514,13 @@ func from_dict(data: Dictionary) -> void:
 	concentrating_on = data.get("spell_concentration", {}).duplicate(true)
 	if not concentrating_on.is_empty():
 		concentrating_on["targets"] = []
+		if not concentrating_on.has("effects"):
+			var conc_spell := DataLoader.get_spell(str(concentrating_on.get("spell_id", "")))
+			if not conc_spell.is_empty():
+				concentrating_on["effects"] = conc_spell.get("effects", []).duplicate(true)
+		for int_key in ["remaining_seconds", "duration_rounds_remaining", "cast_level", "save_dc"]:
+			if concentrating_on.has(int_key):
+				concentrating_on[int_key] = int(concentrating_on[int_key])
 		aura_source_memberships.clear()
 	modifiers.clear()
 	for modifier in data.get("modifiers", []):

@@ -6,8 +6,14 @@ extends RefCounted
 ## CXM-21: one concentration lifetime captured from the actual cast. Extended
 ## Spell and cast-local duration edits have already rewritten duration_seconds,
 ## so every native concentration owner inherits them without a per-spell table.
+static func duration_seconds(spell: Dictionary) -> int:
+	if spell.has("duration_seconds"):
+		return int(spell.get("duration_seconds", 0))
+	return SpellEffects.parse_duration_seconds(spell)
+
+
 static func duration_rounds(spell: Dictionary) -> int:
-	var seconds := int(spell.get("duration_seconds", 0))
+	var seconds := duration_seconds(spell)
 	if seconds < 0:
 		return -1
 	return 0 if seconds == 0 else maxi(1, ceili(seconds / 6.0))
@@ -20,9 +26,11 @@ static func capture_concentration_lifetime(cast: SpellCastContext) -> void:
 	# Managed spell-effect records keep their own captured remaining_seconds.
 	if SpellEffects.manages(cast.spell):
 		return
+	var seconds := duration_seconds(cast.spell)
 	var rounds := duration_rounds(cast.spell)
 	if rounds == 0:
 		return
+	record["remaining_seconds"] = seconds
 	record["duration_rounds_remaining"] = rounds
 	record["duration_started_round"] = cast.tracker.current_round if cast.tracker != null else 0
 
@@ -33,6 +41,43 @@ static func captured_rounds(caster: Character, spell_id: String, fallback: int) 
 	if caster == null or str(caster.concentrating_on.get("spell_id", "")) != spell_id:
 		return fallback
 	return int(caster.concentrating_on.get("duration_rounds_remaining", fallback))
+
+
+static func native_remaining_seconds(caster: Character) -> int:
+	if caster == null or caster.concentrating_on.is_empty():
+		return 0
+	if caster.concentrating_on.has("ready_token"):
+		return 0
+	var source := str(caster.concentrating_on.get("effect_source", ""))
+	if not source.is_empty() and caster.spell_effects.has(source):
+		return 0
+	if caster.concentrating_on.has("remaining_seconds"):
+		return int(caster.concentrating_on.get("remaining_seconds", 0))
+	if caster.concentrating_on.has("duration_rounds_remaining"):
+		var rounds := int(caster.concentrating_on.get("duration_rounds_remaining", 0))
+		return -1 if rounds < 0 else rounds * 6
+	return 0
+
+
+static func advance_concentration_time(caster: Character, elapsed_seconds: int) -> bool:
+	if caster == null or elapsed_seconds <= 0 or caster.concentrating_on.is_empty():
+		return false
+	if caster.concentrating_on.has("ready_token"):
+		return false
+	var source := str(caster.concentrating_on.get("effect_source", ""))
+	if not source.is_empty() and caster.spell_effects.has(source):
+		return false
+	var remaining := native_remaining_seconds(caster)
+	if remaining <= 0:
+		return false
+	remaining = maxi(0, remaining - elapsed_seconds)
+	caster.concentrating_on["remaining_seconds"] = remaining
+	if caster.concentrating_on.has("duration_rounds_remaining") or remaining > 0:
+		caster.concentrating_on["duration_rounds_remaining"] = 0 if remaining == 0 else maxi(1, ceili(remaining / 6.0))
+	if remaining <= 0:
+		SpellEncounterLifecycle._end_concentration(null, caster)
+		return true
+	return false
 
 
 static func _tick_concentration_duration(cast: SpellCastContext, caster: Character) -> void:
@@ -46,6 +91,8 @@ static func _tick_concentration_duration(cast: SpellCastContext, caster: Charact
 		return
 	remaining -= 1
 	caster.concentrating_on["duration_rounds_remaining"] = remaining
+	if caster.concentrating_on.has("remaining_seconds"):
+		caster.concentrating_on["remaining_seconds"] = maxi(0, int(caster.concentrating_on.get("remaining_seconds", 0)) - 6)
 	if remaining <= 0:
 		SpellEncounterLifecycle._end_concentration(cast, caster)
 

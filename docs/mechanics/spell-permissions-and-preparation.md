@@ -103,12 +103,17 @@ The Wand's existing dedicated activation and last-charge policy are unchanged.
 
 ## Independent preparation
 
-Class `spellcasting` effects can opt into `separate_repertoire: true`. Each
-acquired class in `class_levels` then derives its own preparation controls from
-that class's feature, ability, `spell_lists`, `capacity_by_level` and spell-level
-table. The owning class level sets capacity and available spell levels, never
-the combined character level. Primary legacy preparation/book controls remain
-available for sources that have not opted in.
+Class `spellcasting` effects can opt into `separate_repertoire: true`, and any
+secondary spellcasting class acquired through multiclassing (`class_id !=
+primary`) automatically uses `SpellRepertoireRules` without requiring a
+per-class branch. Each separate repertoire derives its own preparation controls
+in `ClassTraining` from that class's feature, ability, `spell_lists`,
+`capacity_by_level`, `replacement`, `replacement_count` and spell-level table.
+The owning class level sets capacity and available spell levels, never the
+combined character level (while casting still pays with combined ordinary or
+Pact slots). Single-class primary casters that have not opted in keep the
+primary preparation/book controls and legacy save compatibility; primary class
+lists exclude secondary repertoires so lists never bleed across classes.
 
 Choices reuse `feature_choices[feature_id]`. A small optional
 `spell_repertoire_state[feature_id]` receipt records the last trained class
@@ -127,16 +132,14 @@ preserving other sources. Save validation checks lists, capacities, acquired
 sources and receipt shape before either full-save DTO replaces the session.
 Reload restores receipts without reopening spent windows or acquiring spells.
 
-Current limits: independent preparation is verified for opted-in authored class
-sources. Core classes declare their cadence (above) but still use the primary
-chooser, not `separate_repertoire`; that switch waits on multiclassing. General
-native multiclass feature acquisition and multiple editable Wizard books remain
-outside the verified host. Combined ordinary/Pact slots, fixed-level Mystic
-Arcanum uses and source-specific ritual permissions have a separate bounded
-build in [slot and ritual casting](spell-slots-and-ritual-casting.md); those
-checks do not certify every class or spell route. The item host requires
-equipped copies; carried-only permissions and arbitrary component waivers are
-not implemented. No catalog permission/payment sources were converted.
+Current limits: multiple editable Wizard books remain outside the verified host
+(a secondary Wizard prepares through its separate repertoire). Combined
+ordinary/Pact slots, fixed-level Mystic Arcanum uses and source-specific ritual
+permissions have a separate bounded build in [slot and ritual
+casting](spell-slots-and-ritual-casting.md); those checks do not certify every
+class or spell route. The item host requires equipped copies; carried-only
+permissions and arbitrary component waivers are not implemented. No catalog
+permission/payment sources were converted.
 
 Verified subset limits and retained evidence pointers are in the
 [slice registry](../planning/vocabulary-slices.md#verified-subset-boundaries).

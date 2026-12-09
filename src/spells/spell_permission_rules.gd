@@ -35,7 +35,7 @@ static func for_spell(character: Character, spell: Dictionary) -> Array[Dictiona
 	var ability := character.get_spellcasting_ability()
 	var class_effect := character.get_feature_effect("spellcasting")
 	var class_feature_id := character.get_spellcasting_feature_id()
-	if not class_effect.is_empty() and not bool(class_effect.get("separate_repertoire", false)):
+	if not class_feature_id.is_empty() and not class_effect.is_empty() and not SpellRepertoireRules.owns_feature(character, class_feature_id):
 		var list_match := _on_lists(spell, class_effect.get("spell_lists", []))
 		var class_owned: bool = not class_feature_id.is_empty() and character.feature_choices.get(class_feature_id, []).has(spell_id)
 		if character.class_id == "wizard" and spell_level > 0:

@@ -626,7 +626,7 @@ static func _attunement_prerequisite_error(item: Dictionary, wearer: Variant) ->
 			if name not in names: names.append(name)
 		var choices := " or ".join(names) if names.size() < 2 else "%s, or %s" % [", ".join(names.slice(0, names.size() - 1)), names[-1]]
 		return "This item requires a %s to attune it." % choices if names.size() == 1 else "This item requires one of these classes: %s." % choices
-	if bool(requirement.get("spellcaster", false)) and str(wearer.get_spellcasting_feature_id()).is_empty():
+	if bool(requirement.get("spellcaster", false)) and str(wearer.get_spellcasting_feature_id()).is_empty() and SpellRepertoireRules.sources(wearer).is_empty():
 		return "This item can be attuned to only by a spellcaster."
 	return ""
 

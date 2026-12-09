@@ -3,11 +3,34 @@ class_name SpellEffectPersistence
 extends RefCounted
 
 static func saved_concentration(caster: Character) -> Dictionary:
-	if str(caster.concentrating_on.get("effect_source", "")).is_empty():
+	if caster == null or caster.concentrating_on.is_empty():
 		return {}
-	var saved := caster.concentrating_on.duplicate()
-	saved.erase("targets")
-	return saved
+	if not str(caster.concentrating_on.get("effect_source", "")).is_empty():
+		var saved := caster.concentrating_on.duplicate()
+		saved.erase("targets")
+		return saved
+	if caster.concentrating_on.has("ready_token"):
+		return {}
+	var spell_id := str(caster.concentrating_on.get("spell_id", ""))
+	var spell := DataLoader.get_spell(spell_id)
+	if spell.is_empty() or not bool(spell.get("concentration", false)) or SpellEffects.manages(spell):
+		return {}
+	var remaining := SpellEncounterLifecycle.native_remaining_seconds(caster)
+	if remaining == 0:
+		return {}
+	var saved_native := {
+		"spell_id": spell_id,
+		"remaining_seconds": remaining,
+		"duration_rounds_remaining": -1 if remaining < 0 else maxi(1, ceili(remaining / 6.0)),
+		"cast_level": clampi(int(caster.concentrating_on.get("cast_level", int(spell.get("level", 0)))), int(spell.get("level", 0)), 9),
+	}
+	if caster.concentrating_on.has("extended_spell"):
+		saved_native["extended_spell"] = bool(caster.concentrating_on.get("extended_spell", false))
+	if caster.concentrating_on.has("save_dc"):
+		saved_native["save_dc"] = int(caster.concentrating_on.get("save_dc", 0))
+	if caster.concentrating_on.has("anchor") and caster.concentrating_on["anchor"] is Array:
+		saved_native["anchor"] = caster.concentrating_on["anchor"].duplicate()
+	return saved_native
 
 
 static func saved_state_error(dto: Dictionary) -> String:
@@ -208,8 +231,53 @@ static func saved_state_error(dto: Dictionary) -> String:
 							break
 				if not declares_condition:
 					return "saved shared spell has an undeclared condition"
-	if not concentration.is_empty() and (str(concentration.get("effect_source", "")).is_empty() or (not SpellEffects.manages(DataLoader.get_spell(str(concentration.get("spell_id", "")))) and not SpellEffects.is_persisted_area_marker(str(concentration.get("spell_id", ""))))):
+	if not concentration.is_empty():
+		var conc_spell_id := str(concentration.get("spell_id", ""))
+		var conc_spell := DataLoader.get_spell(conc_spell_id)
+		var conc_source := str(concentration.get("effect_source", ""))
+		if not conc_source.is_empty():
+			if not SpellEffects.manages(conc_spell) and not SpellEffects.is_persisted_area_marker(conc_spell_id):
+				return "invalid saved spell concentration"
+		else:
+			var native_error := _native_concentration_error(concentration, conc_spell)
+			if not native_error.is_empty():
+				return native_error
+	return ""
+
+
+static func _native_concentration_error(concentration: Dictionary, spell: Dictionary) -> String:
+	if spell.is_empty() or not bool(spell.get("concentration", false)) or SpellEffects.manages(spell):
 		return "invalid saved spell concentration"
+	if concentration.has("targets") or concentration.has("ready_token"):
+		return "transient concentration state cannot be saved"
+	var base_seconds := SpellEncounterLifecycle.duration_seconds(spell)
+	if base_seconds == 0:
+		return "invalid saved native concentration duration"
+	var remaining: Variant = concentration.get("remaining_seconds", null)
+	if not (remaining is int or remaining is float) or not is_finite(float(remaining)) or float(remaining) != floor(float(remaining)):
+		return "invalid saved native concentration duration"
+	var rem_int := int(remaining)
+	if base_seconds < 0:
+		if rem_int != -1:
+			return "invalid saved native concentration duration"
+	else:
+		var max_seconds := mini(172800, maxi(base_seconds, mini(base_seconds * 2, 86400)))
+		if rem_int <= 0 or rem_int > max_seconds:
+			return "invalid saved native concentration duration"
+	if concentration.has("duration_rounds_remaining"):
+		var rounds: Variant = concentration["duration_rounds_remaining"]
+		var expected_rounds := -1 if rem_int < 0 else maxi(1, ceili(rem_int / 6.0))
+		if not (rounds is int or rounds is float) or not is_finite(float(rounds)) or float(rounds) != floor(float(rounds)) or int(rounds) != expected_rounds:
+			return "invalid saved native concentration rounds"
+	var cast_level: Variant = concentration.get("cast_level", null)
+	if not (cast_level is int or cast_level is float) or not is_finite(float(cast_level)) or float(cast_level) != floor(float(cast_level)) or int(cast_level) < int(spell.get("level", 0)) or int(cast_level) > 9:
+		return "invalid saved native concentration cast level"
+	if concentration.has("extended_spell") and not concentration["extended_spell"] is bool:
+		return "invalid saved native concentration extended flag"
+	if concentration.has("save_dc"):
+		var dc: Variant = concentration["save_dc"]
+		if not (dc is int or dc is float) or not is_finite(float(dc)) or float(dc) != floor(float(dc)) or int(dc) < 0 or int(dc) > 100:
+			return "invalid saved native concentration save DC"
 	return ""
 
 
