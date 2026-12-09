@@ -1523,6 +1523,7 @@ func _start_combat_turn() -> void:
 			if not _monster_ai_current(resource_turn, monster): return
 		OrdinaryActionRules.start_turn(monster, player_entities)
 		monster["reaction_available"] = not CombatAction.has_marker(monster, "no_reactions")
+		HitWardRules.end_monster_wards(monster)
 		FighterRules.creature_start_turn(str(monster.get("id", "")))
 		CombatAction.clear_shocking_grasp(monster)
 		if monster_spellcasters.has(str(monster.id)):

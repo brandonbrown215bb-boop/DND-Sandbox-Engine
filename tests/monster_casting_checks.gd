@@ -80,7 +80,8 @@ static func _wards(battle: CombatState, a: Character, check: Callable) -> void:
 	guard.spell_slots = {"1":1}
 	check.call(HitWardRules.try_spend(guard, {}, false, base + 6).is_empty() and int(guard.spell_slots["1"]) == 1, "Monster does not re-cast Shield while its Shield is still up")
 	guard.spell_slots = {"1":0}
-	guard.conditions.erase("shield")
+	HitWardRules.end_monster_wards(guard)
+	check.call(not CombatAction.has_condition(guard, "shield") and CombatAction.entity_ac(guard) == base, "Monster Shield ends at the start of its next turn")
 	check.call(HitWardRules.try_spend(guard, {}, false, base).is_empty(), "Monster without a slot left cannot cast Shield")
 	guard.spell_slots = {"1":1}
 	var missile := CombatAction._resolve_magic_missile(a, guard, DataLoader.get_spell("magic_missile"), {}, 1)

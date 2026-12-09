@@ -89,6 +89,17 @@ static func _monster_spend(monster: Dictionary, require_negates: bool, attack_to
 	return {}
 
 
+## A monster's ward lasts until the start of its next turn: drop the ones it cast.
+static func end_monster_wards(monster: Dictionary) -> void:
+	var conditions: Dictionary = monster.get("conditions", {})
+	for id in ward_ids():
+		var cond := str(ward(id).get("condition", ""))
+		if CombatAction.has_condition_source(monster, "hit_ward:%s" % id):
+			conditions.erase(cond)
+			var sources: Dictionary = monster.get("condition_sources", {})
+			if sources.get(cond) is Dictionary: sources[cond].erase("hit_ward:%s" % id)
+
+
 ## AC added by active ward conditions (one bonus per distinct condition).
 static func ac_bonus(actor: Variant) -> int:
 	if not actor is Dictionary and (not actor is Object or not actor.has_method("has_condition")): return 0
