@@ -442,7 +442,7 @@ class Adapter extends RefCounted:
 	func _target_ac(recipient) -> int:
 		if recipient is Character:
 			return recipient.get_ac()
-		return SpellEffects.effective_ac(recipient, int(recipient.get("armor_class", 10)))
+		return SpellEffects.effective_ac(recipient, int(recipient.get("armor_class", 10))) + HitWardRules.ac_bonus(recipient)
 	func resolve_attack_step(step: Dictionary, recipient, _i, _target_idx, results, _damage, _messages, _hit, _has_attack, _saved, _has_save, _outcomes, _targets, _step_damage, _is_first_attack = false) -> Dictionary:
 		var to_hit := int(step.get("to_hit", action.get("to_hit", 0)))
 		var roll := _next_attack_roll()

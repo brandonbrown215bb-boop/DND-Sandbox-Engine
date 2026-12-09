@@ -3009,15 +3009,6 @@ func _execute_monster_area_spell(monster: Dictionary, center: Vector2i, spell_id
 	host.area_selection = SpellCastTargeting._area_selection_for_spell(host, spell_data)
 	if not host.area_selection.get("success", false) or str(host.area_selection.get("shape", "")) != "sphere": return
 	var footprint := Targeting.get_sphere_targets(center, int(host.area_selection.get("radius", 0)), hex_grid)
-	for participant in player_entities + monster_entities:
-		var occupant = participant.get("character", participant)
-		if not OrdinaryActionRules._alive(occupant): continue
-		var occupant_hp: int = occupant.current_hp if occupant is Character else int(occupant.get("current_hp", 1))
-		if occupant_hp <= 0: continue
-		var occupied: Vector2i = participant.get("hex_position", Vector2i.ZERO)
-		if occupied in footprint and not CoverRules.blocks_target(center, occupied, hex_grid):
-			hud.add_log("A monster area target with recipients needs a supported effect resolver.")
-			return
 	var noise_error := CombatNoiseRules.spell_host_error(spell_data, host)
 	if not noise_error.is_empty(): hud.add_log(noise_error); return
 	var turn_serial := CombatAction.active_turn_serial
@@ -3048,13 +3039,64 @@ func _execute_monster_area_spell(monster: Dictionary, center: Vector2i, spell_id
 	host.interrupted = bool(interruption.get("countered", false))
 	host.successful = not host.interrupted
 	if host.interrupted: hud.add_log(str(interruption.get("message", "The monster's spell was interrupted.")))
-	else: hud.add_log("%s completes the empty area spell." % monster.get("name", "The creature"))
+	else:
+		hud.add_log("%s casts %s." % [str(monster.get("name", "The creature")), str(spell_data.get("name", spell_id))])
+		var recipients := _monster_area_recipients(center, footprint)
+		if recipients.is_empty(): hud.add_log("The spell catches no one.")
+		for recipient in recipients:
+			await _resolve_monster_area_recipient(monster, caster, host, spell_data, resolution.decisions, resolution.observers, recipient)
+		SpellEffects.reconcile(_spell_casters(), _spell_effect_targets())
 	caster.spell_cast_serial += 1
 	monster["spell_cast_serial"] = caster.spell_cast_serial
 	monster["spell_slots"] = caster.spell_slots.duplicate(true)
 	action_history.record_action(monster)
 	if host.successful: await CombatNoiseRules.publish_spell_effect(host)
 	await ready_actions.publish(self, {"type":"cast", "actor":monster, "position":origin, "components":spell_data.get("components", [])})
+
+
+## Living creatures in a monster area footprint, players first, skipping total cover from the center.
+func _monster_area_recipients(center: Vector2i, footprint: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for participant in player_entities + monster_entities:
+		var occupant = participant.get("character", participant)
+		if not OrdinaryActionRules._alive(occupant): continue
+		var occupant_hp: int = occupant.current_hp if occupant is Character else int(occupant.get("current_hp", 1))
+		if occupant_hp <= 0: continue
+		var occupied: Vector2i = participant.get("hex_position", Vector2i.ZERO)
+		if occupied in footprint and not CoverRules.blocks_target(center, occupied, hex_grid):
+			out.append({"target":occupant, "hex":occupied})
+	return out
+
+
+## One recipient of a paid, uncountered monster area spell, through the same spell resolver as single targets.
+func _resolve_monster_area_recipient(monster: Dictionary, caster: Character, host: SpellCastContext, spell_data: Dictionary, base_decisions: Dictionary, observers: Array, recipient: Dictionary) -> void:
+	var target = recipient.target
+	var hex: Vector2i = recipient.hex
+	if not OrdinaryActionRules._alive(target): return
+	var decisions := base_decisions.duplicate()
+	decisions["spell_visibility"] = {"grid":hex_grid, "caster_position":host.spell_origin, "target_position":hex, "observer":monster}
+	if target is Character:
+		decisions.merge(await _collect_bardic_inspiration_save_decision(target, spell_data), true)
+		if CombatAction.spell_requires_saving_throw(spell_data) and not CombatAction.save_auto_fails(target, str(spell_data.get("save", "DEX"))):
+			decisions.merge(await _collect_stroke_of_luck_save_decision(target, str(spell_data.get("name", "this spell"))), true)
+		if spell_data.has("damage"):
+			decisions.merge(await _collect_projected_ward_decision(target, decisions), true)
+	var hp_before: int = target.current_hp if target is Character else int(target.get("current_hp", 0))
+	var result := CombatAction.resolve_spell(caster, target, spell_data, false, decisions, observers, host.slot_level_used, HexUtils.get_distance(host.spell_origin, hex) * 5, host)
+	result = await SpellCastResults._settle_empowered_spell(host, target, result, decisions)
+	if result.get("success", false): await SpellEffectApplication.apply(host, target if target is Character else null, target if target is Dictionary else {}, spell_data, host.spell_origin, hex, result)
+	hud.add_log(str(result.get("message", "%s is affected." % (target.character_name if target is Character else str(target.get("name", "The creature"))))))
+	var damage := int(result.get("resolved", result.get("damage", 0)))
+	if damage > 0:
+		_spawn_floating_text(hex, "-%d" % int(result.get("damage", damage)), Color(1.0, 0.5, 0.2))
+	if target is Character:
+		if damage > 0:
+			await _check_concentration_save(target, damage)
+			await _offer_damage_reaction(target, monster, damage)
+		if not target.is_alive or target.current_hp <= 0:
+			hud.add_log("[color=red]%s was knocked out by %s's spell![/color]" % [target.character_name, monster.get("name", "Monster")])
+	elif int(target.get("current_hp", 0)) <= 0 and hp_before > 0:
+		_update_grid_entities()
 
 
 func _on_monster_damage(monster: Dictionary, receipt: Dictionary, occurrence: int) -> void:

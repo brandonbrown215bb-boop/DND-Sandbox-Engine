@@ -215,6 +215,7 @@ func _ready() -> void:
 		await preload("res://tests/step26_checks.gd").run(self, _assert)
 		await preload("res://tests/step27_checks.gd").run(self, _assert)
 		await preload("res://tests/step29_checks.gd").run(self, _assert)
+		await preload("res://tests/monster_casting_checks.gd").run(self, _assert)
 	if _logic_groups.is_empty() or "all" in _logic_groups or "world" in _logic_groups:
 		await Step22Checks.run(self, _assert)
 		await preload("res://src/dungeon/step24_checks.gd").run(self, _assert)

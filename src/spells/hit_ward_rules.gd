@@ -49,7 +49,11 @@ static func offer_ids(target: Character) -> Array[String]:
 ## Spend the first accepted, payable ward. Returns {} when none is spent, else
 ## {spell_id, name, ward, payment, ward_events}. The condition is granted here.
 ## `require_negates` skips wards that can't stop projectile spells (Magic Missile).
-static func try_spend(target: Variant, decisions: Dictionary, require_negates := false) -> Dictionary:
+## A monster target (Dictionary) casts a ward from its own spell list only when it
+## changes the outcome: `attack_total` must miss the warded AC, or the ward must
+## negate the projectile spell. Pass attack_total -1 for a hit the ward can't undo.
+static func try_spend(target: Variant, decisions: Dictionary, require_negates := false, attack_total := -1) -> Dictionary:
+	if target is Dictionary: return _monster_spend(target, require_negates, attack_total)
 	if not target is Character or not target.reaction_available: return {}
 	for id in ward_ids():
 		if require_negates and not bool(ward(id).get("negates_projectiles", false)): continue
@@ -62,15 +66,38 @@ static func try_spend(target: Variant, decisions: Dictionary, require_negates :=
 	return {}
 
 
+static func _monster_spend(monster: Dictionary, require_negates: bool, attack_total: int) -> Dictionary:
+	if not bool(monster.get("reaction_available", true)) or not bool(monster.get("is_alive", true)) or CombatAction.is_incapacitated(monster): return {}
+	for known in monster.get("spells", []):
+		if not known is Dictionary: continue
+		var id := str(known.get("id", ""))
+		var block := ward(id)
+		if block.is_empty() or block_error(block) != "": continue
+		if require_negates and not bool(block.get("negates_projectiles", false)): continue
+		if CombatAction.has_condition(monster, str(block.condition)): continue
+		if not require_negates and (attack_total < 0 or attack_total >= CombatAction.entity_ac(monster) + int(block.ac_bonus)): continue
+		var spell := DataLoader.get_spell(id)
+		if known.has("resource_pool_id") or not SharedActorAction.spell_available(monster, known, spell) or SharedZones.verbal_blocked(monster, spell): continue
+		var level := int(spell.get("level", 0))
+		if not bool(known.get("at_will", false)) and level > 0:
+			var slots: Dictionary = monster.get("spell_slots", {})
+			slots[str(level)] = int(slots.get(str(level), 0)) - 1
+			monster["spell_slots"] = slots
+		monster["reaction_available"] = false
+		CombatAction.apply_condition(monster, str(block.condition), int(block.get("duration_rounds", 1)), "hit_ward:%s" % id)
+		return {"spell_id": id, "name": str(spell.get("name", id)), "ward": block, "payment": {}, "ward_events": []}
+	return {}
+
+
 ## AC added by active ward conditions (one bonus per distinct condition).
 static func ac_bonus(actor: Variant) -> int:
-	if not actor is Object or not actor.has_method("has_condition"): return 0
+	if not actor is Dictionary and (not actor is Object or not actor.has_method("has_condition")): return 0
 	var seen := {}
 	var total := 0
 	for id in ward_ids():
 		var block := ward(id)
 		var cond := str(block.get("condition", ""))
-		if cond.is_empty() or seen.has(cond) or not actor.has_condition(cond): continue
+		if cond.is_empty() or seen.has(cond) or not CombatAction.has_condition(actor, cond): continue
 		seen[cond] = true
 		total += int(block.get("ac_bonus", 0))
 	return total
@@ -78,9 +105,9 @@ static func ac_bonus(actor: Variant) -> int:
 
 ## True when an active ward condition blocks shield-negated projectiles.
 static func blocks_projectiles(actor: Variant) -> bool:
-	if not actor is Object or not actor.has_method("has_condition"): return false
+	if not actor is Dictionary and (not actor is Object or not actor.has_method("has_condition")): return false
 	for id in ward_ids():
 		var block := ward(id)
-		if bool(block.get("negates_projectiles", false)) and actor.has_condition(str(block.get("condition", ""))):
+		if bool(block.get("negates_projectiles", false)) and CombatAction.has_condition(actor, str(block.get("condition", ""))):
 			return true
 	return false

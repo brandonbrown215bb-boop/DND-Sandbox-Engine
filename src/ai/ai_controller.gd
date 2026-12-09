@@ -63,7 +63,10 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 	var chosen_actor_action := _choose_actor_action(monster, target_id, players, hex_grid, all_candidates)
 	if not chosen_actor_action.is_empty():
 		return chosen_actor_action
-	var chosen_spell: Dictionary = _choose_offensive_spell(monster, min_dist, CombatPerception.can_see_target(monster, target_char, monster_coord, target_coord, hex_grid))
+	var chosen_spell: Dictionary = _choose_offensive_spell(monster, min_dist, CombatPerception.can_see_target(monster, target_char, monster_coord, target_coord, hex_grid), target_char)
+	var area_pick := _choose_area_spell(monster, monster_coord, hex_grid, players, all_candidates)
+	if not area_pick.is_empty() and (int(area_pick.hits) >= 2 or int(area_pick.level) >= int(chosen_spell.get("level", -1))):
+		return {"action": "cast_area_spell", "target_coord": area_pick.center, "spell_id": area_pick.spell_id}
 	if not chosen_spell.is_empty():
 		return {
 			"action": "cast_spell",
@@ -298,7 +301,56 @@ static func _is_charm_caster(monster: Dictionary, character_id: String) -> bool:
 	return CombatAction.is_charmed_by(monster, character_id)
 
 
-static func _choose_offensive_spell(monster: Dictionary, distance: int, target_visible: bool = true) -> Dictionary:
+## Best Sphere area spell center: most living players caught, never the caster
+## or another monster. Returns {} or {spell_id, center, hits, level}.
+static func _choose_area_spell(monster: Dictionary, monster_coord: Vector2i, hex_grid: HexGrid, players: Array, all_candidates: Array) -> Dictionary:
+	var best := {}
+	var player_hexes: Array[Vector2i] = []
+	for p in players:
+		var c: Character = p.get("character")
+		if c != null and c.is_alive and c.current_hp > 0 and not CombatAction.avoids_attacking(monster, c): player_hexes.append(p.get("hex_position", Vector2i.ZERO))
+	if player_hexes.is_empty(): return best
+	var ally_hexes: Array[Vector2i] = [monster_coord]
+	for p in players:
+		var c: Character = p.get("character")
+		if c != null and c.is_alive and CombatAction.avoids_attacking(monster, c): ally_hexes.append(p.get("hex_position", Vector2i.ZERO))
+	for e in all_candidates:
+		if e is Dictionary and not e.has("character") and not is_same(e, monster) and bool(e.get("is_alive", false)) and e.get("hex_position") is Vector2i: ally_hexes.append(e.hex_position)
+	for known in monster.get("spells", []):
+		var spell_id := str(known.get("id", ""))
+		var spell_data: Dictionary = DataLoader.get_spell(spell_id)
+		if spell_data.is_empty() or str(spell_data.get("target", "")) != "area" or not SharedSpell.uses(spell_data) or str(spell_data.get("casting_time", "action")) == "reaction": continue
+		if not spell_data.has("damage") or not SharedActorAction.spell_available(monster, known, spell_data): continue
+		var shape: Dictionary = SpellCastTargeting._area_selection_for_spell(null, spell_data)
+		if not shape.get("success", false) or str(shape.get("shape", "")) != "sphere": continue
+		var radius := int(shape.get("radius", 0))
+		var range_hexes := int(spell_data.get("range", 0))
+		var level := int(spell_data.get("level", 0))
+		var centers: Array[Vector2i] = []
+		for ph in player_hexes:
+			for h in HexUtils.get_hexes_in_range(ph, radius):
+				if h not in centers and hex_grid.has_tile(h): centers.append(h)
+		for center in centers:
+			if HexUtils.get_distance(monster_coord, center) > range_hexes or not Targeting.has_line_of_sight(monster_coord, center, hex_grid): continue
+			var footprint := Targeting.get_sphere_targets(center, radius, hex_grid)
+			if ally_hexes.any(func(a): return a in footprint): continue
+			var hits := player_hexes.filter(func(h): return h in footprint and not CoverRules.blocks_target(center, h, hex_grid)).size()
+			if hits == 0: continue
+			if best.is_empty() or hits > int(best.hits) or (hits == int(best.hits) and level > int(best.level)):
+				best = {"spell_id":spell_id, "center":center, "hits":hits, "level":level}
+	return best
+
+
+## Condition a single-target save spell grants on a failed save, or "".
+static func _failed_save_condition(spell_data: Dictionary) -> String:
+	if not spell_data.has("save"): return ""
+	for effect in spell_data.get("effects", []):
+		if effect is Dictionary and str(effect.get("type", "")) == "grant_condition" and bool(effect.get("on_failed_save", false)):
+			return str(effect.get("condition", ""))
+	return ""
+
+
+static func _choose_offensive_spell(monster: Dictionary, distance: int, target_visible: bool = true, target: Character = null) -> Dictionary:
 	var best: Dictionary = {}
 	var best_level := -1
 	var monster_blinded := not target_visible
@@ -311,7 +363,13 @@ static func _choose_offensive_spell(monster: Dictionary, distance: int, target_v
 			continue
 		if str(spell_data.get("target", "single")) not in ["single", "multi"]:
 			continue
-		if not spell_data.has("damage") and not SpellProjectileResolver.is_projectile(spell_data) and str(spell_data.get("attack_type", "none")) == "none":
+		var control := _failed_save_condition(spell_data)
+		if not spell_data.has("damage") and not SpellProjectileResolver.is_projectile(spell_data) and str(spell_data.get("attack_type", "none")) == "none" and control.is_empty():
+			continue
+		if not control.is_empty() and not spell_data.has("damage") and target != null and (target.has_condition(control) or CombatAction.is_immune_to_condition(target, control)):
+			continue
+		var creature_types: Array = spell_data.get("target_creature_types", [])
+		if target != null and not creature_types.is_empty() and target.get_creature_type() not in creature_types:
 			continue
 		if distance > int(spell_data.get("range", 0)):
 			continue

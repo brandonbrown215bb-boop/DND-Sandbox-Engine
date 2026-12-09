@@ -234,7 +234,7 @@ static func hit_estimate(actor: Character, weapon: Dictionary, target) -> Dictio
 	if target is Character:
 		armor = target.get_ac()
 	elif target is Dictionary:
-		armor = SpellEffects.effective_ac(target, int(target.get("armor_class", 10)) + (2 if CombatAction.has_condition(target, "shield_of_faith") else 0))
+		armor = CombatAction.entity_ac(target)
 	var crit := clampi(actor.crit_range, 2, 20)
 	var hits := 0
 	for natural in range(1, 21):

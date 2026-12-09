@@ -404,6 +404,13 @@ block fails data loading. Code: `src/spells/hit_ward_rules.gd`; checks:
 `tests/hit_ward_checks.gd` (includes a renamed copy with its own numbers).
 `SpellSupport.AVAILABLE_SLICES` is now empty.
 
+Monsters use the same block: a monster whose `spells` list holds a ward spell
+casts it from its own slots (or at will) as its Reaction, automatically, only
+when the ward turns a non-critical hit into a miss or negates a projectile
+spell. `resource_pool_id` ward entries are not spent this way yet. Checks:
+`tests/monster_casting_checks.gd`, which also covers monster Fireball and the
+AI picking failed-save control spells (Hold Person) it hasn't already landed.
+
 ## Ordered steps: executable mixed checks and gating (ADR-0019)
 
 Spells can declare an ordered `steps` array to execute multi-phase deliveries

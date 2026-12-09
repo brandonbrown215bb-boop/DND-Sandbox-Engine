@@ -98,7 +98,7 @@ func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidate
 	if action_type == "cast_area_spell":
 		var spell_id_val := str(payload.get("spell_id", ""))
 		var spell_data: Dictionary = DataLoader.get_spell(spell_id_val)
-		if spell_data.is_empty() or not SharedSpell.uses(spell_data) or not spell_data.has("effect_noise") or str(spell_data.get("casting_time", "action")) == "reaction": return false
+		if spell_data.is_empty() or not SharedSpell.uses(spell_data) or str(spell_data.get("casting_time", "action")) == "reaction": return false
 		if str(spell_data.get("target", "")) != "area": return false
 		var known_area_entry := SharedActorAction.spell_entry(monster, spell_id_val)
 		if not SharedActorAction.spell_available(monster, known_area_entry, spell_data): return false
@@ -109,14 +109,6 @@ func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidate
 		if HexUtils.get_distance(origin, center_val) > range_hexes or not Targeting.has_line_of_sight(origin, center_val, grid): return false
 		var shape: Dictionary = SpellCastTargeting._area_selection_for_spell(null, spell_data)
 		if not shape.get("success", false) or str(shape.get("shape", "")) != "sphere": return false
-		var footprint := Targeting.get_sphere_targets(center_val, int(shape.get("radius", 0)), grid)
-		for participant in players:
-			var character: Character = participant.get("character")
-			if character == null or not character.is_alive or character.current_hp <= 0: continue
-			if participant.get("hex_position", Vector2i.ZERO) in footprint: return false
-		for entity in fear_candidates:
-			if not entity is Dictionary or not entity.has("is_alive") or not bool(entity.get("is_alive", false)) or int(entity.get("current_hp", 1)) <= 0: continue
-			if entity.get("hex_position", Vector2i.ZERO) in footprint: return false
 	if action_type in ["move", "move_attack"]:
 		if FighterRules.monster_speed(monster) <= 0:
 			return false

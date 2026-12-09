@@ -71,13 +71,14 @@ static func _resolve_magic_missile(caster: Character, target_entity, spell_data:
 	var dart_count := SpellProjectileResolver.magic_missile_dart_count(spell_data, slot_level)
 	var spell_name := str(spell_data.get("name", "Magic Missile"))
 	# Legacy native dart records keep their historical Shield rule; shared records opt in by data.
-	if target_entity is Character and bool(spell_data.get("_shield_negates", true)):
+	if (target_entity is Character or target_entity is Dictionary) and bool(spell_data.get("_shield_negates", true)):
+		var ward_target_name: String = target_entity.character_name if target_entity is Character else str(target_entity.get("name", "The creature"))
 		if HitWardRules.blocks_projectiles(target_entity):
-			return {"success": true, "hit": true, "damage": 0, "dart_count": dart_count, "shield_blocked": true, "message": "%s takes no damage from %s because a magical ward blocks it." % [target_entity.character_name, spell_name]}
+			return {"success": true, "hit": true, "damage": 0, "dart_count": dart_count, "shield_blocked": true, "message": "%s takes no damage from %s because a magical ward blocks it." % [ward_target_name, spell_name]}
 		var shield_payment := HitWardRules.try_spend(target_entity, reaction_decisions, true)
 		if not shield_payment.is_empty():
 			var ward_events: Array = shield_payment.get("ward_events", [])
-			var shield_msg := "%s casts %s as a Reaction and takes no damage from %s." % [target_entity.character_name, shield_payment.name, spell_name]
+			var shield_msg := "%s casts %s as a Reaction and takes no damage from %s." % [ward_target_name, shield_payment.name, spell_name]
 			for ward_ev in ward_events:
 				if not str(ward_ev.get("message", "")).is_empty():
 					shield_msg += " " + str(ward_ev["message"])
@@ -102,12 +103,7 @@ static func magic_missile_dart_count(spell_data: Dictionary, slot_level: int = 0
 static func _resolve_scorching_ray(caster: Character, target_entity, spell_data: Dictionary, reaction_decisions: Dictionary, slot_level: int = 0, distance_feet: int = -1) -> Dictionary:
 	var ray_count := SpellProjectileResolver.scorching_ray_count(caster, spell_data, slot_level)
 	var damage_dice := str(spell_data.get("damage_per_ray", "2d6")).replace(" ", "")
-	var target_ac := 10
-	if target_entity is Character:
-		target_ac = target_entity.get_ac()
-	elif target_entity is Dictionary:
-		target_ac = SpellEffects.effective_ac(target_entity, int(target_entity.get("armor_class", 10)) + (2 if CombatAction.has_condition(target_entity, "shield_of_faith") else 0))
-	target_ac += CoverRules.bonus(reaction_decisions, spell_data)
+	var target_ac := CombatAction.entity_ac(target_entity) + CoverRules.bonus(reaction_decisions, spell_data)
 	var hits := 0
 	var avoided_packets: Array[Dictionary] = []
 	var bonus_packets: Array[Dictionary] = []
@@ -143,9 +139,10 @@ static func _resolve_scorching_ray(caster: Character, target_entity, spell_data:
 		if ray_inspiration.get("used", false):
 			hit = bool(ray_inspiration["success"])
 		hit = FighterRules.peerless_aim(caster, hit)
-		var shield_payment := HitWardRules.try_spend(target_entity, reaction_decisions) if hit and not shield_used else {}
+		var ray_total := -1 if bool(attack_result.get("is_crit", false)) else int(attack_result.get("total", 0)) - CoverRules.bonus(reaction_decisions, spell_data)
+		var shield_payment := HitWardRules.try_spend(target_entity, reaction_decisions, false, ray_total) if hit and not shield_used else {}
 		if not shield_payment.is_empty():
-			target_ac = target_entity.get_ac() + CoverRules.bonus(reaction_decisions, spell_data)
+			target_ac = CombatAction.entity_ac(target_entity) + CoverRules.bonus(reaction_decisions, spell_data)
 			shield_used = true
 			ward_name = str(shield_payment.name)
 			hit = bool(attack_result.get("is_crit", false)) or int(attack_result.get("total", 0)) >= target_ac

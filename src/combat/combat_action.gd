@@ -678,6 +678,13 @@ static func is_frightened_source_in_sight(entity, origin: Vector2i, candidate_en
 	return false
 
 
+## Current AC of a player Character or monster Dictionary, before cover.
+static func entity_ac(target) -> int:
+	if target is Character: return target.get_ac()
+	if target is Dictionary: return SpellEffects.effective_ac(target, int(target.get("armor_class", 10)) + (2 if has_condition(target, "shield_of_faith") else 0)) + HitWardRules.ac_bonus(target)
+	return 10
+
+
 static func has_condition(entity, condition: String) -> bool:
 	if entity is Character:
 		return entity.has_condition(condition)
@@ -2374,11 +2381,7 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 
 	# Resolve the comparison target before any terminal outcome so even natural
 	# misses carry the same authoritative activity shape as ordinary attacks.
-	var target_ac := 10
-	if target_entity is Character:
-		target_ac = target_entity.get_ac()
-	elif target_entity is Dictionary:
-		target_ac = SpellEffects.effective_ac(target_entity, int(target_entity.get("armor_class", 10)) + (2 if has_condition(target_entity, "shield_of_faith") else 0))
+	var target_ac := entity_ac(target_entity)
 
 	target_ac += CoverRules.bonus(reaction_decisions, weapon_data)
 
@@ -2525,12 +2528,12 @@ static func _settle_weapon_attack_context(context: Dictionary) -> Dictionary:
 		reaction_msg = "[color=gold]Stroke of Luck turns the failed attack roll into a 20.[/color] "
 
 	# Hit-ward reaction (Shield) for a Player Character target
-	if is_hit and not is_crit and target_entity is Character:
-		var shield_payment := HitWardRules.try_spend(target_entity, reaction_decisions)
+	if is_hit and not is_crit:
+		var shield_payment := HitWardRules.try_spend(target_entity, reaction_decisions, false, int(attack_result["total"]) - CoverRules.bonus(reaction_decisions, weapon_data))
 		if not shield_payment.is_empty():
-			target_ac = target_entity.get_ac() + CoverRules.bonus(reaction_decisions, weapon_data)
+			target_ac = entity_ac(target_entity) + CoverRules.bonus(reaction_decisions, weapon_data)
 			is_hit = attack_result["total"] >= target_ac
-			reaction_msg = "[color=cyan]%s casts %s as a reaction! AC increases to %d.[/color]\n" % [target_entity.character_name, shield_payment.name, target_ac]
+			reaction_msg = "[color=cyan]%s casts %s as a reaction! AC increases to %d.[/color]\n" % [target_entity.character_name if target_entity is Character else str(target_entity.get("name", "The creature")), shield_payment.name, target_ac]
 			var shield_ward: Array = shield_payment.get("ward_events", [])
 			for ward_ev in shield_ward:
 				if not str(ward_ev.get("message", "")).is_empty():

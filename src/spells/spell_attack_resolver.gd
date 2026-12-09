@@ -34,11 +34,7 @@ static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	var attack_result := cast.caster.make_attack_roll(spell_stat, spell_attack_advantage, spell_attack_disadvantage, {}, attack_decisions)
 	CombatAction.reveal_hidden_attacker(cast.caster)
 	
-	var target_ac := 10
-	if cast.target is Character:
-		target_ac = cast.target.get_ac()
-	elif cast.target is Dictionary:
-		target_ac = SpellEffects.effective_ac(cast.target, int(cast.target.get("armor_class", 10)) + (2 if CombatAction.has_condition(cast.target, "shield_of_faith") else 0))
+	var target_ac := CombatAction.entity_ac(cast.target)
 	target_ac += CoverRules.bonus(cast.decisions, cast.spell)
 	CombatAction.apply_blade_ward_attack_penalty(cast.target, cast.caster, attack_result)
 
@@ -154,13 +150,13 @@ static func _finish_attack(cast: SpellResolutionContext, attack_result: Dictiona
 		attack_result["is_crit"] = true
 	# Shield can be cast even when the triggering attack is a critical hit;
 	# the Reaction still raises AC against any later attacks this turn.
-	if is_hit and cast.target is Character:
-		var shield_payment := HitWardRules.try_spend(cast.target, cast.decisions)
+	if is_hit and (cast.target is Character or cast.target is Dictionary):
+		var shield_payment := HitWardRules.try_spend(cast.target, cast.decisions, false, -1 if is_crit else int(attack_result["total"]) - CoverRules.bonus(cast.decisions, cast.spell))
 		if not shield_payment.is_empty():
 			var ward_events: Array = shield_payment.get("ward_events", [])
-			target_ac = cast.target.get_ac() + CoverRules.bonus(cast.decisions, cast.spell)
+			target_ac = CombatAction.entity_ac(cast.target) + CoverRules.bonus(cast.decisions, cast.spell)
 			is_hit = is_crit or attack_result["total"] >= target_ac
-			reaction_msg = "[color=cyan]%s casts %s as a reaction! AC increases to %d.[/color]\n" % [cast.target.character_name, shield_payment.name, target_ac]
+			reaction_msg = "[color=cyan]%s casts %s as a reaction! AC increases to %d.[/color]\n" % [cast.target.character_name if cast.target is Character else str(cast.target.get("name", "The creature")), shield_payment.name, target_ac]
 			for ward_ev in ward_events:
 				if not str(ward_ev.get("message", "")).is_empty():
 					reaction_msg += "[color=cyan]%s[/color]\n" % str(ward_ev["message"])

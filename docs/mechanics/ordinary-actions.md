@@ -566,11 +566,15 @@ Player combat Action/Bonus Action spells and their readied releases use this
 completion host. OA-03 enables caster-origin declarations on the ordinary
 monster shared-spell path, using the monster's live origin and the common
 sound/Ready publisher after settlement. The validated AI command path also
-supports an explicitly selected empty spherical area for a simple shared spell
-with a declared effect sound. It spends one slot and records one Action only
-after an empty-footprint check, including revalidation after a Counterspell
-choice; an occupied, non-Sphere or otherwise unsupported area refuses before
-payment. It does not resolve populated monster areas. A real Counterspell can
+supports a selected spherical area for a simple shared spell (Fireball). The
+AI picks the center that catches the most living players and never one whose
+footprint holds the caster or another monster; it prefers the area spell when
+it catches two or more players or outranks the best single-target spell. After
+payment and any Counterspell, every living creature in the footprint without
+total cover from the center is resolved through the ordinary spell resolver
+(save, half damage, concentration and damage reactions for players). Non-Sphere
+shapes (Cone of Cold), object ignition and step/concentration area spells still
+refuse before payment. A real Counterspell can
 interrupt the monster's effect sound and refund its cast slot while the separate
 Verbal casting event still reaches its normal sound/Ready owner. OA-13 also
 supports one exact selected living creature as the target origin on the ordinary
