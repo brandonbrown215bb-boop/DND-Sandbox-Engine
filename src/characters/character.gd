@@ -299,6 +299,8 @@ var character_id: String = ""
 var character_name: String = ""
 var race_id: String = ""
 var class_id: String = ""
+## Optional 3D miniature model ID override ("" = auto-match race_id + class_id, "stat_sculpt" = procedural pawn).
+var mini_override: String = ""
 ## Explicit represented allocation. Empty retains existing single-class state.
 var class_levels: Dictionary = {}
 ## Earned campaign-milestone level-ups available to spend via class advancement.
@@ -3245,6 +3247,8 @@ func to_dict() -> Dictionary:
 	if not saved_base_ac_choice_error(snapshot).is_empty():
 		base_ac_choice = ""
 		snapshot["base_ac_choice"] = ""
+	if not mini_override.is_empty():
+		snapshot["mini_override"] = mini_override
 	return snapshot
 
 
@@ -3267,6 +3271,7 @@ func from_dict(data: Dictionary) -> void:
 	character_name = data.get("name", "")
 	race_id = data.get("race_id", "")
 	class_id = data.get("class_id", "")
+	mini_override = str(data.get("mini_override", "")).strip_edges()
 	permanent_progression = data.get("permanent_progression", {}).duplicate(true)
 	class_levels = data.get("class_levels", {}).duplicate(true) if data.get("class_levels", {}) is Dictionary else {"_invalid": -1}
 	if data.has("hit_dice_pools"):

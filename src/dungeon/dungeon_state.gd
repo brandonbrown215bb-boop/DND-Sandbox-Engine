@@ -152,7 +152,43 @@ func _ready() -> void:
 	_highlight_accessible_rooms()
 	if not local_room_id.is_empty():
 		_enter_local_room(local_room_id)
+	_configure_board_view()
 	hud.update_hud()
+
+
+func _get_board_3d() -> CombatBoard3D:
+	return get_node_or_null("Board3DLayer/Board3DViewportContainer/Board3DViewport/CombatBoard3D") as CombatBoard3D
+
+
+func _configure_board_view() -> void:
+	var board_layer := get_node_or_null("Board3DLayer") as CanvasLayer
+	var board_viewport := get_node_or_null("Board3DLayer/Board3DViewportContainer/Board3DViewport") as SubViewport
+	var board_3d := _get_board_3d()
+	if board_layer == null or board_viewport == null or board_3d == null:
+		return
+	var enable_3d := not HexMultiMeshRenderer.is_headless()
+	if enable_3d:
+		hex_grid.visible = false
+		hex_grid.set_process_input(false)
+		hex_grid.set_process_unhandled_input(false)
+		board_layer.visible = true
+		board_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		board_3d.set_process(true)
+		board_3d.set_process_unhandled_input(true)
+		var shell := hud.get_node_or_null("Root") as VttShell if hud != null else null
+		board_3d.bind(hex_grid, shell, DataLoader.get_item, DataLoader.get_race)
+		if not board_3d.hex_clicked.is_connected(_on_board_3d_clicked):
+			board_3d.hex_clicked.connect(_on_board_3d_clicked)
+	else:
+		board_layer.visible = false
+		board_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		board_3d.set_process(false)
+		board_3d.set_process_unhandled_input(false)
+
+
+func _on_board_3d_clicked(coord: Vector2i) -> void:
+	if hex_grid != null:
+		hex_grid.hex_clicked.emit(coord)
 
 
 func _build_tactical_rooms_grid() -> void:
@@ -193,13 +229,18 @@ func _update_party_token() -> void:
 		return
 	hex_grid.clear_entities()
 	var p_data := PlayerManager.get_active_player()
-	hex_grid.add_entity({
+	var members := PartyManager.get_active_characters()
+	var leader: Character = members[0] if not members.is_empty() else null
+	var entity := {
 		"id": "party",
 		"hex_position": party_position,
 		"color": p_data.get("color", Color(0.35, 0.72, 0.98)),
 		"is_player": true,
 		"player_index": PlayerManager.active_player_index,
-	})
+	}
+	if leader != null:
+		entity["character"] = leader
+	hex_grid.add_entity(entity)
 
 
 func _highlight_accessible_rooms() -> void:
@@ -666,6 +707,9 @@ func _enter_local_room(id: String) -> void:
 	local_view.leave_requested.connect(_leave_local_room, CONNECT_DEFERRED)
 	local_view.encounter_requested.connect(_local_encounter, CONNECT_DEFERRED)
 	local_view.start(local_rooms[id], members, hex_grid, hud, _save_dungeon_state_to_manager)
+	var board_3d := _get_board_3d()
+	if board_3d != null and board_3d.is_visible_in_tree():
+		board_3d.rebuild_from_grid()
 	_save_dungeon_state_to_manager()
 
 
@@ -686,6 +730,9 @@ func _leave_local_room() -> void:
 	hex_grid.clear_entities()
 	_build_tactical_rooms_grid()
 	_highlight_accessible_rooms()
+	var board_3d := _get_board_3d()
+	if board_3d != null and board_3d.is_visible_in_tree():
+		board_3d.rebuild_from_grid()
 	_save_dungeon_state_to_manager()
 
 

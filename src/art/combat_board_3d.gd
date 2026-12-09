@@ -1,8 +1,8 @@
-## CombatBoard3D: raised terrain-tile 3D tabletop board behind Settings.use_3d_board.
+## CombatBoard3D: raised terrain-tile 3D tabletop board for combat and dungeon rooms.
 ## Renders hex tiles in the style-guide palette, low/cutaway walls that never
-## occlude playable cells, miniatures compiled via StatSculpt + MeshForge,
-## room objects from kind/material/size (never id), and highlights/routes from
-## the same HexGrid state the 2D board uses.
+## occlude playable cells, sculpted v6 miniatures (via MiniCatalog) with StatSculpt
+## fallback, room objects from kind/material/size (never id), and highlights/routes
+## from the same HexGrid state used by headless rules.
 class_name CombatBoard3D
 extends Node3D
 
@@ -75,6 +75,12 @@ var _paint_mat: ShaderMaterial = null
 var _glass_mat: ShaderMaterial = null
 var _outline_mat: ShaderMaterial = null
 var _wood_mat: ShaderMaterial = null
+var _plinth_rim_mesh: CylinderMesh = null
+var _plinth_cap_mesh: CylinderMesh = null
+var _plinth_rim_mat: StandardMaterial3D = null
+var _plinth_cap_mat: StandardMaterial3D = null
+var _mini_materials: Array[ShaderMaterial] = []
+var _piece_cache: Dictionary = {} # piece_id -> {key, node, sculpt_mat, base_h, base_r, scale_val, is_sculpt, recipe}
 
 var _room_bounds_min := Vector3(-4.0, 0.0, -4.0)
 var _room_bounds_max := Vector3(4.0, 0.0, 4.0)
@@ -84,7 +90,9 @@ var _camera_pan := Vector3.ZERO
 var _rail_margins := DEFAULT_RAIL_MARGINS
 var _hovered_cell: Vector2i = INVALID_CELL
 
+var _last_tiles_sig: String = ""
 var _last_entities_sig: String = ""
+var _last_objects_sig: String = ""
 var _last_overlay_sig: String = ""
 var _last_viewport_size := Vector2.ZERO
 var _scene_built := false
@@ -130,9 +138,39 @@ func _ensure_scene() -> void:
 	_wood_mat.shader = load("res://src/art/wood.gdshader")
 	_wood_mat.set_shader_parameter("units", 0.025)
 
+	# Shared bevel plinth geometry + materials reused across all sculpted minis.
+	_plinth_rim_mesh = CylinderMesh.new()
+	_plinth_rim_mesh.top_radius = 0.285
+	_plinth_rim_mesh.bottom_radius = 0.305
+	_plinth_rim_mesh.height = 0.048
+	_plinth_rim_mesh.radial_segments = 24
+	_plinth_cap_mesh = CylinderMesh.new()
+	_plinth_cap_mesh.top_radius = 0.272
+	_plinth_cap_mesh.bottom_radius = 0.280
+	_plinth_cap_mesh.height = 0.008
+	_plinth_cap_mesh.radial_segments = 24
+	_plinth_rim_mat = StandardMaterial3D.new()
+	_plinth_rim_mat.albedo_color = PARTY_COLOR
+	_plinth_rim_mat.roughness = 0.42
+	_plinth_rim_mat.metallic = 0.08
+	_plinth_cap_mat = StandardMaterial3D.new()
+	_plinth_cap_mat.albedo_color = Color(0.16, 0.14, 0.13)
+	_plinth_cap_mat.roughness = 0.72
+	_plinth_cap_mat.metallic = 0.0
+
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.55, 0.50, 0.44)
+	sky_mat.sky_horizon_color = Color(0.86, 0.74, 0.58)
+	sky_mat.ground_bottom_color = Color(0.14, 0.11, 0.09)
+	sky_mat.ground_horizon_color = Color(0.32, 0.26, 0.22)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.08, 0.05, 0.03)
+	_env.sky = sky
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = NIGHT_COLOR.lerp(Color(0.65, 0.60, 0.54), 0.55)
 	_env.ambient_light_energy = 0.42
@@ -253,14 +291,27 @@ func load_from_room(room: Dictionary, party_defs: Array = [], monster_defs: Arra
 				_spawn_world_object(Vector2i(int(pos_arr[0]), int(pos_arr[1])), o)
 
 	_clear_children(_pieces_root)
+	_piece_cache.clear()
+	_mini_materials.clear()
 	pieces.clear()
 	var p_spawns: Array = room.get("party_spawns", [])
+	var finish := _current_mini_finish()
 	for i in mini(party_defs.size(), p_spawns.size()):
 		var sp: Array = p_spawns[i]
 		var pdef: Dictionary = party_defs[i]
 		var pmh := maxi(1, int(pdef.get("max_hp", 10)))
 		var pch := int(pdef.get("current_hp", pmh))
-		_spawn_piece("party_%d" % i, pdef, Vector2i(int(sp[0]), int(sp[1])), PARTY_COLOR, 30.0, true, damage_state(pch, pmh))
+		var dmg := damage_state(pch, pmh)
+		var mini_id := str(pdef.get("mini_id", ""))
+		if mini_id.is_empty() and pdef.get("character") is Character:
+			mini_id = MiniCatalog.resolve_id(pdef["character"] as Character)
+		var cell := Vector2i(int(sp[0]), int(sp[1]))
+		if not mini_id.is_empty():
+			var loaded := MiniCatalog.load_mini(mini_id)
+			if not loaded.is_empty():
+				_spawn_sculpt_piece("party_%d" % i, mini_id, loaded, finish, cell, 30.0, true, dmg)
+				continue
+		_spawn_piece("party_%d" % i, pdef, cell, PARTY_COLOR, 30.0, true, dmg)
 	var m_spawns: Array = room.get("monster_spawns", [])
 	for i in mini(monster_defs.size(), m_spawns.size()):
 		var sp: Array = m_spawns[i]
@@ -318,27 +369,63 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_camera_angle(next_pitch, _last_viewport_size, _rail_margins)
 
 
-## Synchronize terrain (if requested), minis, world objects, highlights, path preview,
-## hover ring, and active spotlight from the bound HexGrid.
+## Force a full terrain, entity, lighting, and camera rebuild from the bound grid
+## (used when DungeonState switches between the dungeon room-map and a local tactical room).
+func rebuild_from_grid() -> void:
+	if _grid == null or not is_instance_valid(_grid):
+		return
+	_last_tiles_sig = ""
+	_last_entities_sig = ""
+	_last_objects_sig = ""
+	_last_light_sig = ""
+	_last_overlay_sig = ""
+	sync_from_grid(true)
+	if _last_viewport_size.x > 1.0 and _last_viewport_size.y > 1.0:
+		fit_camera_to_rails(_last_viewport_size, _camera_pitch_deg, _rail_margins)
+
+
+func _compute_tiles_signature() -> String:
+	if _grid == null:
+		return ""
+	var keys: Array = _grid.tiles.keys()
+	keys.sort()
+	var parts := PackedStringArray()
+	for h in keys:
+		var t: HexTile = _grid.tiles[h]
+		parts.append("%d,%d:%d:%s:%d" % [
+			h.x, h.y, int(t.terrain),
+			str(t.custom_properties.get("surface", "")),
+			1 if t.custom_properties.has("wall_height_feet") or bool(t.custom_properties.get("blocks_sight", false)) else 0,
+		])
+	return "|".join(parts)
+
+
+## Synchronize terrain (if requested or layout changed), minis, world objects, highlights,
+## path preview, hover ring, and active spotlight from the bound HexGrid.
 func sync_from_grid(force_terrain: bool = false) -> void:
 	if _grid == null or not is_instance_valid(_grid):
 		return
 	_ensure_scene()
-	if force_terrain or cells.is_empty():
+	var tiles_sig := _compute_tiles_signature()
+	var terrain_changed := force_terrain or cells.is_empty() or tiles_sig != _last_tiles_sig
+	if terrain_changed:
+		_last_tiles_sig = tiles_sig
 		_rebuild_cells_from_grid()
+		if _last_viewport_size.x > 1.0 and _last_viewport_size.y > 1.0:
+			fit_camera_to_rails(_last_viewport_size, _camera_pitch_deg, _rail_margins)
 
 	var ent_sig := _compute_entities_signature()
-	if force_terrain or ent_sig != _last_entities_sig:
+	if terrain_changed or ent_sig != _last_entities_sig:
 		_last_entities_sig = ent_sig
 		_rebuild_entities_from_grid()
 
 	var light_sig := _compute_light_signature()
-	if force_terrain or light_sig != _last_light_sig:
+	if terrain_changed or light_sig != _last_light_sig:
 		_last_light_sig = light_sig
 		update_lighting_from_grid()
 
 	var ov_sig := _compute_overlay_signature()
-	if force_terrain or ov_sig != _last_overlay_sig:
+	if terrain_changed or ov_sig != _last_overlay_sig:
 		_last_overlay_sig = ov_sig
 		_rebuild_overlays_from_grid()
 
@@ -596,6 +683,7 @@ func update_lighting_from_grid() -> void:
 	_paint_mat.set_shader_parameter("light_grid", _light_grid_tex)
 	_paint_mat.set_shader_parameter("grid_rect", _light_grid_rect)
 	_paint_mat.set_shader_parameter("grid_on", 1.0)
+	_sync_light_grid_to_minis()
 	if _env != null:
 		_env.ambient_light_energy = 0.20 if has_dark else (0.30 if has_dim else 0.42)
 	if _lamp != null:
@@ -639,8 +727,28 @@ func is_enemy_visible(monster: Dictionary, cell: Vector2i) -> bool:
 	return false
 
 
+func _current_mini_finish() -> String:
+	if Settings != null and "mini_finish" in Settings:
+		var f := str(Settings.mini_finish)
+		if f in MiniCatalog.FINISH_OPTIONS:
+			return f
+	return "sundrop_tinted"
+
+
+func _sync_light_grid_to_minis() -> void:
+	var on_val := 1.0 if _light_grid_tex != null else 0.0
+	for mat in _mini_materials:
+		if mat == null:
+			continue
+		if _light_grid_tex != null:
+			mat.set_shader_parameter("light_grid", _light_grid_tex)
+			mat.set_shader_parameter("grid_rect", _light_grid_rect)
+		mat.set_shader_parameter("grid_on", on_val)
+
+
 func _compute_entities_signature() -> String:
 	var parts := PackedStringArray()
+	parts.append("FIN:%s" % _current_mini_finish())
 	if _grid.perception_observer != null:
 		var obs_pos: Variant = CombatPerception._position(_grid.perception_observer, _grid)
 		parts.append("OBS:%s:%s" % [_grid.perception_observer.character_id, str(obs_pos)])
@@ -657,7 +765,8 @@ func _compute_entities_signature() -> String:
 			])
 		elif e.get("is_player", false) and e.get("character") != null:
 			var ch: Character = e["character"]
-			parts.append("P:%s:%d,%d:%d/%d" % [str(e.get("id", "")), pos.x, pos.y, ch.current_hp, ch.max_hp])
+			var mid := MiniCatalog.resolve_id(ch)
+			parts.append("P:%s:%d,%d:%d/%d:%s" % [str(e.get("id", "")), pos.x, pos.y, ch.current_hp, ch.max_hp, mid])
 		elif e.has("monster"):
 			var m: Dictionary = e["monster"]
 			var vis := is_enemy_visible(m, pos)
@@ -665,34 +774,236 @@ func _compute_entities_signature() -> String:
 	return "|".join(parts)
 
 
+func _compute_objects_signature() -> String:
+	var parts := PackedStringArray()
+	for e in _grid.entities:
+		if not e.has("world_object"):
+			continue
+		var pos: Vector2i = e.get("hex_position", INVALID_CELL)
+		var wo: Dictionary = e["world_object"]
+		parts.append("%d,%d:%s:%s:%s:%s" % [
+			pos.x, pos.y,
+			str(wo.get("kind", "")),
+			str(wo.get("material", "")),
+			str(wo.get("size", "")),
+			str(wo.get("locked", false)),
+		])
+	return "|".join(parts)
+
+
 func _rebuild_entities_from_grid() -> void:
-	_clear_children(_pieces_root)
-	_clear_children(_objects_root)
+	# Only rebuild static world objects when an object actually changes (never on actor movement).
+	var obj_sig := _compute_objects_signature()
+	if obj_sig != _last_objects_sig:
+		_last_objects_sig = obj_sig
+		_clear_children(_objects_root)
+		object_nodes.clear()
+		for e in _grid.entities:
+			if not e.has("world_object"):
+				continue
+			var oh: Vector2i = e.get("hex_position", INVALID_CELL)
+			if oh != INVALID_CELL:
+				_spawn_world_object(oh, e["world_object"])
+
+	# Reuse existing piece nodes in place when (piece_id, model_key) hasn't changed.
+	var finish := _current_mini_finish()
+	var seen_ids: Dictionary = {}
 	pieces.clear()
-	object_nodes.clear()
+	_mini_materials.clear()
 
 	for e in _grid.entities:
 		var h: Vector2i = e.get("hex_position", INVALID_CELL)
-		if h == INVALID_CELL:
+		if h == INVALID_CELL or e.has("world_object"):
 			continue
-		if e.has("world_object"):
-			_spawn_world_object(h, e["world_object"])
-		elif e.get("is_player", false) and e.get("character") != null:
+		if e.get("is_player", false) and e.get("character") != null:
 			var ch: Character = e["character"]
-			var def := StatSculpt.def_from_character(ch, _item_lookup, _species_lookup)
+			var pid := str(e.get("id", ""))
+			if pid.is_empty():
+				pid = ch.character_id if not ch.character_id.is_empty() else ("player_%d" % pieces.size())
 			var dmg := damage_state(ch.current_hp, ch.max_hp)
-			_spawn_piece(str(e.get("id", "")), def, h, PARTY_COLOR, 30.0, true, dmg)
+			var mini_id := MiniCatalog.resolve_id(ch)
+			var cache_key := ("sculpt:%s:%s" % [mini_id, finish]) if not mini_id.is_empty() else ("stat:%s:%s" % [ch.race_id, ch.class_id])
+			seen_ids[pid] = true
+			if _reuse_cached_piece(pid, cache_key, h, 30.0, true, dmg):
+				continue
+			_evict_cached_piece(pid)
+			if not mini_id.is_empty():
+				var loaded := MiniCatalog.load_mini(mini_id)
+				if not loaded.is_empty():
+					_spawn_sculpt_piece(pid, mini_id, loaded, finish, h, 30.0, true, dmg, cache_key)
+					continue
+			var def := StatSculpt.def_from_character(ch, _item_lookup, _species_lookup)
+			_spawn_piece(pid, def, h, PARTY_COLOR, 30.0, true, dmg, cache_key)
 		elif e.has("monster"):
 			var m: Dictionary = e["monster"]
 			if not is_enemy_visible(m, h):
 				continue
+			var pid := str(e.get("id", ""))
+			if pid.is_empty():
+				pid = "monster_%d" % pieces.size()
 			var max_hp := maxi(1, int(m.get("max_hp", 1)))
 			var cur_hp := int(m.get("current_hp", max_hp))
 			var dmg := damage_state(cur_hp, max_hp)
-			_spawn_piece(str(e.get("id", "")), m, h, FOE_COLOR, 210.0, false, dmg)
+			var cache_key := "monster:%s:%s" % [str(m.get("id", m.get("name", ""))), str(m.get("size", "medium"))]
+			seen_ids[pid] = true
+			if _reuse_cached_piece(pid, cache_key, h, 210.0, false, dmg):
+				continue
+			_evict_cached_piece(pid)
+			_spawn_piece(pid, m, h, FOE_COLOR, 210.0, false, dmg, cache_key)
+
+	# Remove pieces that left the board or became hidden.
+	var stale: Array = []
+	for pid in _piece_cache.keys():
+		if not seen_ids.has(pid):
+			stale.append(pid)
+	for pid in stale:
+		_evict_cached_piece(pid)
 
 
-func _spawn_piece(piece_id: String, def: Dictionary, h: Vector2i, team: Color, facing_deg: float, is_player: bool, dmg: Dictionary) -> void:
+func _evict_cached_piece(piece_id: String) -> void:
+	if not _piece_cache.has(piece_id):
+		return
+	var cached: Dictionary = _piece_cache[piece_id]
+	var node: Node = cached.get("node")
+	if node != null and is_instance_valid(node):
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		node.queue_free()
+	_piece_cache.erase(piece_id)
+
+
+func _apply_piece_pose(node: Node3D, h: Vector2i, facing_deg: float, scale_val: float, dmg: Dictionary, sculpt_mat: ShaderMaterial = null) -> Vector3:
+	var hurt := float(dmg.get("hurt", 0.0))
+	var hunch_deg := float(dmg.get("hunch_deg", 0.0))
+	var toppled := bool(dmg.get("toppled", false))
+	var pos := hex_world(h) + Vector3(0.0, top_y(h), 0.0)
+	node.position = pos
+	node.rotation = Vector3(0.0, deg_to_rad(facing_deg), 0.0)
+	if toppled:
+		node.rotation.z = deg_to_rad(86.0)
+		node.position.y += 0.14 * scale_val
+	elif hunch_deg > 0.0:
+		node.rotation.x = deg_to_rad(hunch_deg)
+	if sculpt_mat != null:
+		sculpt_mat.set_shader_parameter("hurt", hurt)
+	elif node is MeshInstance3D:
+		(node as MeshInstance3D).set_instance_shader_parameter("hurt", hurt)
+	return pos
+
+
+func _reuse_cached_piece(piece_id: String, cache_key: String, h: Vector2i, facing_deg: float, is_player: bool, dmg: Dictionary) -> bool:
+	if not _piece_cache.has(piece_id):
+		return false
+	var cached: Dictionary = _piece_cache[piece_id]
+	if str(cached.get("key", "")) != cache_key:
+		return false
+	var node: Node3D = cached.get("node") as Node3D
+	if node == null or not is_instance_valid(node):
+		_piece_cache.erase(piece_id)
+		return false
+	var sculpt_mat: ShaderMaterial = cached.get("sculpt_mat") as ShaderMaterial
+	var scale_val := float(cached.get("scale_val", 1.0))
+	var pos := _apply_piece_pose(node, h, facing_deg, scale_val, dmg, sculpt_mat)
+	if sculpt_mat != null:
+		_mini_materials.append(sculpt_mat)
+	var hurt := float(dmg.get("hurt", 0.0))
+	var hunch_deg := float(dmg.get("hunch_deg", 0.0))
+	var toppled := bool(dmg.get("toppled", false))
+	pieces.append({
+		"id": piece_id,
+		"cell": h,
+		"node": node,
+		"pos": pos,
+		"h": float(cached.get("base_h", 0.8)) * (0.35 if toppled else 1.0),
+		"r": float(cached.get("base_r", 0.42)),
+		"is_player": is_player,
+		"recipe": cached.get("recipe", {}),
+		"damage_state": str(dmg.get("state", "healthy")),
+		"hurt": hurt,
+		"hunch_deg": hunch_deg,
+		"toppled": toppled,
+	})
+	return true
+
+
+func _spawn_sculpt_piece(piece_id: String, mini_id: String, loaded: Dictionary, finish: String, h: Vector2i, facing_deg: float, is_player: bool, dmg: Dictionary, cache_key: String = "") -> void:
+	var fit := MiniCatalog.compute_fit(loaded)
+	var mat := MiniCatalog.make_material(loaded, finish)
+	if mat == null:
+		return
+	if _light_grid_tex != null:
+		mat.set_shader_parameter("light_grid", _light_grid_tex)
+		mat.set_shader_parameter("grid_rect", _light_grid_rect)
+		mat.set_shader_parameter("grid_on", 1.0)
+	_mini_materials.append(mat)
+
+	var root := Node3D.new()
+	root.name = "Piece_%s" % (piece_id if not piece_id.is_empty() else str(pieces.size()))
+	var plinth_scale := float(fit["base_r"]) / 0.30
+
+	var rim := MeshInstance3D.new()
+	rim.name = "PlinthRim"
+	rim.mesh = _plinth_rim_mesh
+	rim.material_override = _plinth_rim_mat
+	rim.scale = Vector3(plinth_scale, 1.0, plinth_scale)
+	rim.position = Vector3(0.0, 0.024, 0.0)
+	root.add_child(rim)
+
+	var cap := MeshInstance3D.new()
+	cap.name = "PlinthCap"
+	cap.mesh = _plinth_cap_mesh
+	cap.material_override = _plinth_cap_mat
+	cap.scale = Vector3(plinth_scale, 1.0, plinth_scale)
+	cap.position = Vector3(0.0, 0.050, 0.0)
+	root.add_child(cap)
+
+	var fig := MeshInstance3D.new()
+	fig.name = "Figure"
+	fig.mesh = loaded["mesh"]
+	fig.material_override = mat
+	var s := float(fit["scale"])
+	var off: Vector3 = fit["offset"]
+	fig.scale = Vector3(s, s, s)
+	fig.position = Vector3(off.x, off.y + 0.052, off.z)
+	root.add_child(fig)
+
+	var base_h := float(fit["height"]) + 0.052
+	var base_r := maxf(float(fit["base_r"]) + 0.08, 0.36)
+	var pos := _apply_piece_pose(root, h, facing_deg, 1.0, dmg, mat)
+	_pieces_root.add_child(root)
+
+	var hurt := float(dmg.get("hurt", 0.0))
+	var hunch_deg := float(dmg.get("hunch_deg", 0.0))
+	var toppled := bool(dmg.get("toppled", false))
+	var recipe := {"mini_id": mini_id, "finish": finish}
+	if not cache_key.is_empty() and not piece_id.is_empty():
+		_piece_cache[piece_id] = {
+			"key": cache_key,
+			"node": root,
+			"sculpt_mat": mat,
+			"base_h": base_h,
+			"base_r": base_r,
+			"scale_val": 1.0,
+			"is_sculpt": true,
+			"recipe": recipe,
+		}
+	pieces.append({
+		"id": piece_id,
+		"cell": h,
+		"node": root,
+		"pos": pos,
+		"h": base_h * (0.35 if toppled else 1.0),
+		"r": base_r,
+		"is_player": is_player,
+		"recipe": recipe,
+		"damage_state": str(dmg.get("state", "healthy")),
+		"hurt": hurt,
+		"hunch_deg": hunch_deg,
+		"toppled": toppled,
+	})
+
+
+func _spawn_piece(piece_id: String, def: Dictionary, h: Vector2i, team: Color, facing_deg: float, is_player: bool, dmg: Dictionary, cache_key: String = "") -> void:
 	var recipe := StatSculpt.compile(def)
 	var built := MeshForge.build(recipe, StatSculpt.PIGMENTS)
 	var mi := MeshInstance3D.new()
@@ -704,26 +1015,29 @@ func _spawn_piece(piece_id: String, def: Dictionary, h: Vector2i, team: Color, f
 	var toppled := bool(dmg.get("toppled", false))
 	var scale_val := float(recipe.get("scale", 1.0))
 	mi.set_instance_shader_parameter("team_color", Vector3(team.r, team.g, team.b))
-	mi.set_instance_shader_parameter("hurt", hurt)
-	var pos := hex_world(h) + Vector3(0.0, top_y(h), 0.0)
-	mi.position = pos
-	mi.rotation.y = deg_to_rad(facing_deg)
-	if toppled:
-		# 0 HP: piece topples onto its side and its base dims via hurt=2.0.
-		mi.rotation.z = deg_to_rad(86.0)
-		mi.position.y += 0.14 * scale_val
-	elif hunch_deg > 0.0:
-		# Bloodied: ~12 deg forward hunch.
-		mi.rotation.x = deg_to_rad(hunch_deg)
+	var pos := _apply_piece_pose(mi, h, facing_deg, scale_val, dmg)
 	_pieces_root.add_child(mi)
 	var aabb: AABB = mi.mesh.get_aabb() if mi.mesh != null else AABB(Vector3(-0.3, 0, -0.3), Vector3(0.6, 1.0, 0.6))
+	var base_h := maxf(aabb.end.y, 0.5)
+	var base_r := 0.42 * scale_val
+	if not cache_key.is_empty() and not piece_id.is_empty():
+		_piece_cache[piece_id] = {
+			"key": cache_key,
+			"node": mi,
+			"sculpt_mat": null,
+			"base_h": base_h,
+			"base_r": base_r,
+			"scale_val": scale_val,
+			"is_sculpt": false,
+			"recipe": recipe,
+		}
 	pieces.append({
 		"id": piece_id,
 		"cell": h,
 		"node": mi,
 		"pos": pos,
-		"h": maxf(aabb.end.y, 0.5) * (0.35 if toppled else 1.0),
-		"r": 0.42 * scale_val,
+		"h": base_h * (0.35 if toppled else 1.0),
+		"r": base_r,
 		"is_player": is_player,
 		"recipe": recipe,
 		"damage_state": str(dmg.get("state", "healthy")),

@@ -1,0 +1,2937 @@
+{
+  "total": 132,
+  "ready": 132,
+  "races": [
+    "dwarf",
+    "orc",
+    "elf",
+    "halfling",
+    "dragonborn",
+    "human",
+    "gnome",
+    "goliath",
+    "tiefling",
+    "half_elf",
+    "half_orc"
+  ],
+  "classes": [
+    "barbarian",
+    "bard",
+    "cleric",
+    "druid",
+    "fighter",
+    "monk",
+    "paladin",
+    "ranger",
+    "rogue",
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
+  "models": [
+    {
+      "name": "whole_dwarf_barbarian",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "barbarian",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_barbarian.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2227.9
+    },
+    {
+      "name": "whole_dwarf_bard",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "bard",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_bard.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 2163.8
+    },
+    {
+      "name": "whole_dwarf_cleric",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "cleric",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_cleric.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2021.0
+    },
+    {
+      "name": "whole_dwarf_druid",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "druid",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_druid.glb",
+      "ready": true,
+      "tris": 6499,
+      "glb_kb": 2330.8
+    },
+    {
+      "name": "whole_dwarf_fighter",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "fighter",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_fighter.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2182.3
+    },
+    {
+      "name": "whole_dwarf_monk",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "monk",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_monk.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2088.9
+    },
+    {
+      "name": "whole_dwarf_paladin",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "paladin",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_paladin.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1990.0
+    },
+    {
+      "name": "whole_dwarf_ranger",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "ranger",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_ranger.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2066.5
+    },
+    {
+      "name": "whole_dwarf_rogue",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "rogue",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_rogue.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 1967.7
+    },
+    {
+      "name": "whole_dwarf_sorcerer",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "sorcerer",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_sorcerer.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2123.0
+    },
+    {
+      "name": "whole_dwarf_warlock",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "warlock",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_warlock.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2220.6
+    },
+    {
+      "name": "whole_dwarf_wizard",
+      "race": "dwarf",
+      "race_slug": "dwarf",
+      "class": "wizard",
+      "height": 0.76,
+      "base_r": 0.3,
+      "tint": [
+        0.48,
+        0.58,
+        0.7
+      ],
+      "metal": [
+        0.8,
+        0.68,
+        0.38
+      ],
+      "glb": "baked_v6/whole_dwarf_wizard.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2021.2
+    },
+    {
+      "name": "whole_orc_barbarian",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "barbarian",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_barbarian.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2154.0
+    },
+    {
+      "name": "whole_orc_bard",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "bard",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_bard.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 2053.6
+    },
+    {
+      "name": "whole_orc_cleric",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "cleric",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_cleric.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2233.6
+    },
+    {
+      "name": "whole_orc_druid",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "druid",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_druid.glb",
+      "ready": true,
+      "tris": 6500,
+      "glb_kb": 2429.1
+    },
+    {
+      "name": "whole_orc_fighter",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "fighter",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_fighter.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1985.5
+    },
+    {
+      "name": "whole_orc_monk",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "monk",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_monk.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2080.3
+    },
+    {
+      "name": "whole_orc_paladin",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "paladin",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_paladin.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2117.1
+    },
+    {
+      "name": "whole_orc_ranger",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "ranger",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_ranger.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2165.8
+    },
+    {
+      "name": "whole_orc_rogue",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "rogue",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_rogue.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 1955.6
+    },
+    {
+      "name": "whole_orc_sorcerer",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "sorcerer",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_sorcerer.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2199.9
+    },
+    {
+      "name": "whole_orc_warlock",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "warlock",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_warlock.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2161.1
+    },
+    {
+      "name": "whole_orc_wizard",
+      "race": "orc",
+      "race_slug": "orc",
+      "class": "wizard",
+      "height": 0.94,
+      "base_r": 0.33,
+      "tint": [
+        0.48,
+        0.56,
+        0.42
+      ],
+      "metal": [
+        0.58,
+        0.6,
+        0.62
+      ],
+      "glb": "baked_v6/whole_orc_wizard.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2030.6
+    },
+    {
+      "name": "whole_elf_barbarian",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "barbarian",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_barbarian.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2040.6
+    },
+    {
+      "name": "whole_elf_bard",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "bard",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_bard.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 1892.3
+    },
+    {
+      "name": "whole_elf_cleric",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "cleric",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_cleric.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 1778.0
+    },
+    {
+      "name": "whole_elf_druid",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "druid",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_druid.glb",
+      "ready": true,
+      "tris": 6499,
+      "glb_kb": 2080.1
+    },
+    {
+      "name": "whole_elf_fighter",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "fighter",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_fighter.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1917.9
+    },
+    {
+      "name": "whole_elf_monk",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "monk",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_monk.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1870.2
+    },
+    {
+      "name": "whole_elf_paladin",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "paladin",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_paladin.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 1877.5
+    },
+    {
+      "name": "whole_elf_ranger",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "ranger",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_ranger.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2044.0
+    },
+    {
+      "name": "whole_elf_rogue",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "rogue",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_rogue.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 1862.7
+    },
+    {
+      "name": "whole_elf_sorcerer",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "sorcerer",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_sorcerer.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 1948.5
+    },
+    {
+      "name": "whole_elf_warlock",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "warlock",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_warlock.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 1839.4
+    },
+    {
+      "name": "whole_elf_wizard",
+      "race": "elf",
+      "race_slug": "elf",
+      "class": "wizard",
+      "height": 0.88,
+      "base_r": 0.29,
+      "tint": [
+        0.64,
+        0.7,
+        0.78
+      ],
+      "metal": [
+        0.82,
+        0.74,
+        0.52
+      ],
+      "glb": "baked_v6/whole_elf_wizard.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1832.4
+    },
+    {
+      "name": "whole_halfling_barbarian",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "barbarian",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_barbarian.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2177.9
+    },
+    {
+      "name": "whole_halfling_bard",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "bard",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_bard.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 2053.0
+    },
+    {
+      "name": "whole_halfling_cleric",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "cleric",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_cleric.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2094.6
+    },
+    {
+      "name": "whole_halfling_druid",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "druid",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_druid.glb",
+      "ready": true,
+      "tris": 6499,
+      "glb_kb": 2387.9
+    },
+    {
+      "name": "whole_halfling_fighter",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "fighter",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_fighter.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1973.1
+    },
+    {
+      "name": "whole_halfling_monk",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "monk",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_monk.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1862.9
+    },
+    {
+      "name": "whole_halfling_paladin",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "paladin",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_paladin.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2035.7
+    },
+    {
+      "name": "whole_halfling_ranger",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "ranger",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_ranger.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1978.1
+    },
+    {
+      "name": "whole_halfling_rogue",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "rogue",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_rogue.glb",
+      "ready": true,
+      "tris": 5499,
+      "glb_kb": 1826.9
+    },
+    {
+      "name": "whole_halfling_sorcerer",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "sorcerer",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_sorcerer.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2240.9
+    },
+    {
+      "name": "whole_halfling_warlock",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "warlock",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_warlock.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2110.4
+    },
+    {
+      "name": "whole_halfling_wizard",
+      "race": "halfling",
+      "race_slug": "halfling",
+      "class": "wizard",
+      "height": 0.62,
+      "base_r": 0.26,
+      "tint": [
+        0.46,
+        0.58,
+        0.44
+      ],
+      "metal": [
+        0.68,
+        0.6,
+        0.46
+      ],
+      "glb": "baked_v6/whole_halfling_wizard.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2062.4
+    },
+    {
+      "name": "whole_dragonborn_barbarian",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "barbarian",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_barbarian.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2149.8
+    },
+    {
+      "name": "whole_dragonborn_bard",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "bard",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_bard.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 2009.6
+    },
+    {
+      "name": "whole_dragonborn_cleric",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "cleric",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_cleric.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2036.4
+    },
+    {
+      "name": "whole_dragonborn_druid",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "druid",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_druid.glb",
+      "ready": true,
+      "tris": 6500,
+      "glb_kb": 2224.7
+    },
+    {
+      "name": "whole_dragonborn_fighter",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "fighter",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_fighter.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2128.7
+    },
+    {
+      "name": "whole_dragonborn_monk",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "monk",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_monk.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1924.4
+    },
+    {
+      "name": "whole_dragonborn_paladin",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "paladin",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_paladin.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2023.9
+    },
+    {
+      "name": "whole_dragonborn_ranger",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "ranger",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_ranger.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2090.1
+    },
+    {
+      "name": "whole_dragonborn_rogue",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "rogue",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_rogue.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 1891.9
+    },
+    {
+      "name": "whole_dragonborn_sorcerer",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "sorcerer",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_sorcerer.glb",
+      "ready": true,
+      "tris": 6500,
+      "glb_kb": 2166.2
+    },
+    {
+      "name": "whole_dragonborn_warlock",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "warlock",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_warlock.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2038.8
+    },
+    {
+      "name": "whole_dragonborn_wizard",
+      "race": "dragonborn",
+      "race_slug": "dragonborn",
+      "class": "wizard",
+      "height": 0.95,
+      "base_r": 0.33,
+      "tint": [
+        0.72,
+        0.52,
+        0.38
+      ],
+      "metal": [
+        0.82,
+        0.62,
+        0.34
+      ],
+      "glb": "baked_v6/whole_dragonborn_wizard.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1905.9
+    },
+    {
+      "name": "whole_human_barbarian",
+      "race": "human",
+      "race_slug": "human",
+      "class": "barbarian",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_barbarian.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2166.6
+    },
+    {
+      "name": "whole_human_bard",
+      "race": "human",
+      "race_slug": "human",
+      "class": "bard",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_bard.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 1980.5
+    },
+    {
+      "name": "whole_human_cleric",
+      "race": "human",
+      "race_slug": "human",
+      "class": "cleric",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_cleric.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 1909.0
+    },
+    {
+      "name": "whole_human_druid",
+      "race": "human",
+      "race_slug": "human",
+      "class": "druid",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_druid.glb",
+      "ready": true,
+      "tris": 6499,
+      "glb_kb": 2230.5
+    },
+    {
+      "name": "whole_human_fighter",
+      "race": "human",
+      "race_slug": "human",
+      "class": "fighter",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_fighter.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1931.9
+    },
+    {
+      "name": "whole_human_monk",
+      "race": "human",
+      "race_slug": "human",
+      "class": "monk",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_monk.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1785.2
+    },
+    {
+      "name": "whole_human_paladin",
+      "race": "human",
+      "race_slug": "human",
+      "class": "paladin",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_paladin.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 1916.4
+    },
+    {
+      "name": "whole_human_ranger",
+      "race": "human",
+      "race_slug": "human",
+      "class": "ranger",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_ranger.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2124.3
+    },
+    {
+      "name": "whole_human_rogue",
+      "race": "human",
+      "race_slug": "human",
+      "class": "rogue",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_rogue.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 1830.4
+    },
+    {
+      "name": "whole_human_sorcerer",
+      "race": "human",
+      "race_slug": "human",
+      "class": "sorcerer",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_sorcerer.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2035.4
+    },
+    {
+      "name": "whole_human_warlock",
+      "race": "human",
+      "race_slug": "human",
+      "class": "warlock",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_warlock.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 1955.4
+    },
+    {
+      "name": "whole_human_wizard",
+      "race": "human",
+      "race_slug": "human",
+      "class": "wizard",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.56,
+        0.58,
+        0.64
+      ],
+      "metal": [
+        0.74,
+        0.76,
+        0.8
+      ],
+      "glb": "baked_v6/whole_human_wizard.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1840.3
+    },
+    {
+      "name": "whole_gnome_barbarian",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "barbarian",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_barbarian.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2197.0
+    },
+    {
+      "name": "whole_gnome_bard",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "bard",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_bard.glb",
+      "ready": true,
+      "tris": 5499,
+      "glb_kb": 2121.5
+    },
+    {
+      "name": "whole_gnome_cleric",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "cleric",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_cleric.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2074.8
+    },
+    {
+      "name": "whole_gnome_druid",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "druid",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_druid.glb",
+      "ready": true,
+      "tris": 6499,
+      "glb_kb": 2237.3
+    },
+    {
+      "name": "whole_gnome_fighter",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "fighter",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_fighter.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1896.3
+    },
+    {
+      "name": "whole_gnome_monk",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "monk",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_monk.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1841.5
+    },
+    {
+      "name": "whole_gnome_paladin",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "paladin",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_paladin.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2081.8
+    },
+    {
+      "name": "whole_gnome_ranger",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "ranger",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_ranger.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1957.5
+    },
+    {
+      "name": "whole_gnome_rogue",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "rogue",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_rogue.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 1870.9
+    },
+    {
+      "name": "whole_gnome_sorcerer",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "sorcerer",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_sorcerer.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2134.2
+    },
+    {
+      "name": "whole_gnome_warlock",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "warlock",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_warlock.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2156.3
+    },
+    {
+      "name": "whole_gnome_wizard",
+      "race": "gnome",
+      "race_slug": "gnome",
+      "class": "wizard",
+      "height": 0.6,
+      "base_r": 0.26,
+      "tint": [
+        0.66,
+        0.52,
+        0.68
+      ],
+      "metal": [
+        0.78,
+        0.68,
+        0.42
+      ],
+      "glb": "baked_v6/whole_gnome_wizard.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1992.7
+    },
+    {
+      "name": "whole_goliath_barbarian",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "barbarian",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_barbarian.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2166.1
+    },
+    {
+      "name": "whole_goliath_bard",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "bard",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_bard.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 2092.4
+    },
+    {
+      "name": "whole_goliath_cleric",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "cleric",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_cleric.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2018.0
+    },
+    {
+      "name": "whole_goliath_druid",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "druid",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_druid.glb",
+      "ready": true,
+      "tris": 6499,
+      "glb_kb": 2364.4
+    },
+    {
+      "name": "whole_goliath_fighter",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "fighter",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_fighter.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2137.4
+    },
+    {
+      "name": "whole_goliath_monk",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "monk",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_monk.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2094.0
+    },
+    {
+      "name": "whole_goliath_paladin",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "paladin",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_paladin.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2127.5
+    },
+    {
+      "name": "whole_goliath_ranger",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "ranger",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_ranger.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2122.1
+    },
+    {
+      "name": "whole_goliath_rogue",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "rogue",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_rogue.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 2008.7
+    },
+    {
+      "name": "whole_goliath_sorcerer",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "sorcerer",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_sorcerer.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2161.3
+    },
+    {
+      "name": "whole_goliath_warlock",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "warlock",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_warlock.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2152.2
+    },
+    {
+      "name": "whole_goliath_wizard",
+      "race": "goliath",
+      "race_slug": "goliath",
+      "class": "wizard",
+      "height": 0.98,
+      "base_r": 0.34,
+      "tint": [
+        0.58,
+        0.62,
+        0.66
+      ],
+      "metal": [
+        0.64,
+        0.62,
+        0.58
+      ],
+      "glb": "baked_v6/whole_goliath_wizard.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1915.9
+    },
+    {
+      "name": "whole_tiefling_barbarian",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "barbarian",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_barbarian.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 2137.0
+    },
+    {
+      "name": "whole_tiefling_bard",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "bard",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_bard.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 1931.3
+    },
+    {
+      "name": "whole_tiefling_cleric",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "cleric",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_cleric.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2096.7
+    },
+    {
+      "name": "whole_tiefling_druid",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "druid",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_druid.glb",
+      "ready": true,
+      "tris": 6500,
+      "glb_kb": 2147.1
+    },
+    {
+      "name": "whole_tiefling_fighter",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "fighter",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_fighter.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1925.4
+    },
+    {
+      "name": "whole_tiefling_monk",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "monk",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_monk.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1851.5
+    },
+    {
+      "name": "whole_tiefling_paladin",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "paladin",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_paladin.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 1986.8
+    },
+    {
+      "name": "whole_tiefling_ranger",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "ranger",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_ranger.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2005.2
+    },
+    {
+      "name": "whole_tiefling_rogue",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "rogue",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_rogue.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 1925.5
+    },
+    {
+      "name": "whole_tiefling_sorcerer",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "sorcerer",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_sorcerer.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 1987.3
+    },
+    {
+      "name": "whole_tiefling_warlock",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "warlock",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_warlock.glb",
+      "ready": true,
+      "tris": 6500,
+      "glb_kb": 1987.3
+    },
+    {
+      "name": "whole_tiefling_wizard",
+      "race": "tiefling",
+      "race_slug": "tiefling",
+      "class": "wizard",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.66,
+        0.42,
+        0.48
+      ],
+      "metal": [
+        0.7,
+        0.52,
+        0.56
+      ],
+      "glb": "baked_v6/whole_tiefling_wizard.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1852.8
+    },
+    {
+      "name": "whole_half_elf_barbarian",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "barbarian",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_barbarian.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2072.2
+    },
+    {
+      "name": "whole_half_elf_bard",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "bard",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_bard.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 1997.4
+    },
+    {
+      "name": "whole_half_elf_cleric",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "cleric",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_cleric.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 1967.8
+    },
+    {
+      "name": "whole_half_elf_druid",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "druid",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_druid.glb",
+      "ready": true,
+      "tris": 6500,
+      "glb_kb": 2197.7
+    },
+    {
+      "name": "whole_half_elf_fighter",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "fighter",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_fighter.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1936.1
+    },
+    {
+      "name": "whole_half_elf_monk",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "monk",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_monk.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1917.1
+    },
+    {
+      "name": "whole_half_elf_paladin",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "paladin",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_paladin.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 1920.0
+    },
+    {
+      "name": "whole_half_elf_ranger",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "ranger",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_ranger.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2109.6
+    },
+    {
+      "name": "whole_half_elf_rogue",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "rogue",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_rogue.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 1814.8
+    },
+    {
+      "name": "whole_half_elf_sorcerer",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "sorcerer",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_sorcerer.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2009.9
+    },
+    {
+      "name": "whole_half_elf_warlock",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "warlock",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_warlock.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2049.8
+    },
+    {
+      "name": "whole_half_elf_wizard",
+      "race": "half-elf",
+      "race_slug": "half_elf",
+      "class": "wizard",
+      "height": 0.86,
+      "base_r": 0.3,
+      "tint": [
+        0.46,
+        0.58,
+        0.46
+      ],
+      "metal": [
+        0.62,
+        0.6,
+        0.5
+      ],
+      "glb": "baked_v6/whole_half_elf_wizard.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1868.8
+    },
+    {
+      "name": "whole_half_orc_barbarian",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "barbarian",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_barbarian.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2274.2
+    },
+    {
+      "name": "whole_half_orc_bard",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "bard",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_bard.glb",
+      "ready": true,
+      "tris": 5800,
+      "glb_kb": 2047.1
+    },
+    {
+      "name": "whole_half_orc_cleric",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "cleric",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_cleric.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2099.5
+    },
+    {
+      "name": "whole_half_orc_druid",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "druid",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_druid.glb",
+      "ready": true,
+      "tris": 6500,
+      "glb_kb": 2333.9
+    },
+    {
+      "name": "whole_half_orc_fighter",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "fighter",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_fighter.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2056.1
+    },
+    {
+      "name": "whole_half_orc_monk",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "monk",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_monk.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 1837.7
+    },
+    {
+      "name": "whole_half_orc_paladin",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "paladin",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_paladin.glb",
+      "ready": true,
+      "tris": 6200,
+      "glb_kb": 2011.5
+    },
+    {
+      "name": "whole_half_orc_ranger",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "ranger",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_ranger.glb",
+      "ready": true,
+      "tris": 6000,
+      "glb_kb": 2137.7
+    },
+    {
+      "name": "whole_half_orc_rogue",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "rogue",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_rogue.glb",
+      "ready": true,
+      "tris": 5799,
+      "glb_kb": 1954.2
+    },
+    {
+      "name": "whole_half_orc_sorcerer",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "sorcerer",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_sorcerer.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 2153.2
+    },
+    {
+      "name": "whole_half_orc_warlock",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "warlock",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_warlock.glb",
+      "ready": true,
+      "tris": 6199,
+      "glb_kb": 1975.3
+    },
+    {
+      "name": "whole_half_orc_wizard",
+      "race": "half-orc",
+      "race_slug": "half_orc",
+      "class": "wizard",
+      "height": 0.9,
+      "base_r": 0.32,
+      "tint": [
+        0.54,
+        0.58,
+        0.42
+      ],
+      "metal": [
+        0.68,
+        0.56,
+        0.38
+      ],
+      "glb": "baked_v6/whole_half_orc_wizard.glb",
+      "ready": true,
+      "tris": 5999,
+      "glb_kb": 1926.2
+    }
+  ]
+}

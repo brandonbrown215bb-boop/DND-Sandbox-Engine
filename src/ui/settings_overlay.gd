@@ -46,12 +46,6 @@ func _ready() -> void:
 	motion.toggled.connect(func(enabled): Settings.reduce_ui_motion = enabled; Settings.save_settings())
 	body.add_child(motion)
 	body.move_child(motion, screen_shake.get_index() + 1)
-	var table_map := CheckButton.new()
-	table_map.text = "Table map world view (preview, applies on next overworld load)"
-	table_map.button_pressed = Settings.table_map
-	table_map.toggled.connect(func(enabled): Settings.table_map = enabled; Settings.save_settings())
-	body.add_child(table_map)
-	body.move_child(table_map, motion.get_index() + 1)
 	$Panel.custom_minimum_size = Vector2(600, 0)
 	$Panel.size = Vector2(600, minf(680, get_viewport().get_visible_rect().size.y - 64))
 	$Panel.position = (get_viewport().get_visible_rect().size - $Panel.size) / 2

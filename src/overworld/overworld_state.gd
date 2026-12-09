@@ -44,7 +44,7 @@ func _ready() -> void:
 
 	# Generate map from campaign
 	overworld_map.generate_map()
-	if Settings.table_map and not HexMultiMeshRenderer.is_headless():
+	if not HexMultiMeshRenderer.is_headless():
 		var table_view := TableMapView.new()
 		table_view.name = "TableMapView"
 		add_child(table_view)

@@ -75,6 +75,10 @@ var _background_list: VBoxContainer
 ## CXM-62: data-driven 2024 species choices (size, lineage, spellcasting ability, skill, extra origin feat).
 var selected_species_choices := {}
 var _species_choices_box: VBoxContainer
+var selected_mini_override: String = ""
+var _mini_picker_box: HBoxContainer
+var _mini_picker: OptionButton
+var _mini_preview: MiniPreviewWidget
 
 # List of loaded data
 var races_data: Array = []
@@ -389,6 +393,7 @@ func _start_player_creation() -> void:
 	origin_feat_picks = []
 	_reset_origin_feat_spell_picks()
 	selected_background_id = ""
+	selected_mini_override = ""
 	background_choices = {"abilities": {}, "tools": [], "equipment": "equipment"}
 	selected_species_choices = {}
 	if _generation_assignment_row != null: _generation_assignment_row.hide()
@@ -1502,6 +1507,73 @@ func _build_summary_ui() -> void:
 		summary_equip_label.text += _creation_choice_error()
 	if ClassProgression.uses_creation_choices(selected_class_id):
 		summary_equip_label.text += "Gold: %d GP" % _starting_gold()
+	_refresh_summary_mini_picker()
+
+
+func _refresh_summary_mini_picker() -> void:
+	if summary_panel == null:
+		return
+	var container := summary_equip_label.get_parent() if summary_equip_label != null else summary_panel
+	if container == null:
+		return
+	if _mini_picker_box == null or not is_instance_valid(_mini_picker_box):
+		_mini_picker_box = HBoxContainer.new()
+		_mini_picker_box.name = "MiniPickerBox"
+		_mini_picker_box.add_theme_constant_override("separation", 12)
+		_mini_preview = MiniPreviewWidget.new(Vector2(140, 140))
+		_mini_preview.name = "MiniPreview"
+		_mini_picker_box.add_child(_mini_preview)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 6)
+		var lbl := Label.new()
+		lbl.text = "Miniature Figure"
+		col.add_child(lbl)
+		_mini_picker = OptionButton.new()
+		_mini_picker.name = "MiniOverrideSelect"
+		_mini_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_mini_picker.item_selected.connect(func(idx: int) -> void:
+			selected_mini_override = str(_mini_picker.get_item_metadata(idx))
+			_update_mini_preview()
+		)
+		col.add_child(_mini_picker)
+		var hint := Label.new()
+		hint.text = "Defaults to matching your Species & Class. Pick any figure to override."
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.theme_type_variation = "MutedLabel"
+		col.add_child(hint)
+		_mini_picker_box.add_child(col)
+		container.add_child(_mini_picker_box)
+	_mini_picker.clear()
+	var auto_id := MiniCatalog.auto_id_for(selected_race_id, selected_class_id)
+	var auto_label := "Auto — %s" % (MiniCatalog.display_label(auto_id) if not auto_id.is_empty() else "Classic StatSculpt Pawn")
+	_mini_picker.add_item(auto_label)
+	_mini_picker.set_item_metadata(0, "")
+	var selected_idx := 0
+	for opt in MiniCatalog.list_options():
+		var idx := _mini_picker.item_count
+		_mini_picker.add_item(str(opt["label"]))
+		_mini_picker.set_item_metadata(idx, str(opt["id"]))
+		if selected_mini_override == str(opt["id"]):
+			selected_idx = idx
+	var classic_idx := _mini_picker.item_count
+	_mini_picker.add_item(MiniCatalog.display_label(MiniCatalog.STAT_SCULPT_OVERRIDE))
+	_mini_picker.set_item_metadata(classic_idx, MiniCatalog.STAT_SCULPT_OVERRIDE)
+	if selected_mini_override == MiniCatalog.STAT_SCULPT_OVERRIDE:
+		selected_idx = classic_idx
+	_mini_picker.selected = selected_idx
+	_update_mini_preview()
+
+
+func _update_mini_preview() -> void:
+	if _mini_preview == null or not is_instance_valid(_mini_preview):
+		return
+	var target_id := ""
+	if selected_mini_override.is_empty():
+		target_id = MiniCatalog.auto_id_for(selected_race_id, selected_class_id)
+	elif selected_mini_override != MiniCatalog.STAT_SCULPT_OVERRIDE:
+		target_id = selected_mini_override
+	_mini_preview.set_mini(target_id)
 
 
 # --- Navigation handlers ---
@@ -1536,6 +1608,7 @@ func _confirm_and_save_character() -> void:
 	var character := Character.new()
 	character.initialize(selected_name, selected_race_id, selected_class_id, selected_stats.duplicate_scores(), _equipment_mode(), _creation_choices() if ClassProgression.uses_creation_choices(selected_class_id) else {}, selected_background_id, background_choices, _origin_feat_combined_picks())
 	character.creation_choices["ability_generation"] = _ability_generation_record()
+	character.mini_override = selected_mini_override
 	if character.class_id != selected_class_id:
 		return
 	

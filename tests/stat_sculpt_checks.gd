@@ -227,6 +227,61 @@ static func run_phase5(_assert: Callable) -> void:
 	var r2 := StatSculpt.compile(d2)
 	_assert.call(d1.look.get("body") == "hero" and d1.look.get("ears") == "long", "Phase 5: party pieces use the hero body and read species look from data")
 	_assert.call(r1.parts == r2.parts and MeshForge.cache_key(r1, StatSculpt.PIGMENTS) == MeshForge.cache_key(r2, StatSculpt.PIGMENTS), "Phase 5: renamed species copy draws an identical hero mini")
+	_check_mini_catalog(_assert)
+
+
+static func _check_mini_catalog(_assert: Callable) -> void:
+	var opts := MiniCatalog.list_options()
+	_assert.call(opts.size() == 132, "MiniCatalog: 132 Species x Class figures listed (got %d)" % opts.size())
+	var races := ["dwarf", "orc", "elf", "halfling", "dragonborn", "human", "gnome", "goliath", "tiefling", "half-elf", "half-orc"]
+	var classes := ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"]
+	var missing: Array[String] = []
+	for r in races:
+		for cls in classes:
+			var mid := MiniCatalog.auto_id_for(r, cls)
+			if mid.is_empty():
+				missing.append("%s/%s" % [r, cls])
+	_assert.call(missing.is_empty(), "MiniCatalog: every core species x class auto-resolves (missing: %s)" % [missing])
+
+	var hero := Character.new()
+	hero.character_name = "Bram"
+	hero.race_id = "half-elf"
+	hero.class_id = "paladin"
+	_assert.call(MiniCatalog.resolve_id(hero) == "whole_half_elf_paladin", "MiniCatalog: hyphenated species normalizes to whole_half_elf_paladin")
+	hero.mini_override = "whole_dragonborn_wizard"
+	_assert.call(MiniCatalog.resolve_id(hero) == "whole_dragonborn_wizard", "MiniCatalog: explicit mini_override takes precedence over species/class")
+	hero.mini_override = MiniCatalog.STAT_SCULPT_OVERRIDE
+	_assert.call(MiniCatalog.resolve_id(hero) == "", "MiniCatalog: stat_sculpt override falls back to procedural pawn")
+	hero.mini_override = "whole_dwarf_fighter"
+	hero.wild_shape_state = {"active": true, "form_id": "wolf"}
+	_assert.call(MiniCatalog.resolve_id(hero) == "", "MiniCatalog: Wild Shape falls back to beast StatSculpt even when mini_override is set")
+	hero.wild_shape_state = {}
+	hero.mini_override = ""
+	hero.class_id = "artificer"
+	_assert.call(MiniCatalog.resolve_id(hero) == "", "MiniCatalog: unmapped class falls back cleanly to StatSculpt")
+
+	# Save/load persistence + legacy save compatibility
+	hero.class_id = "paladin"
+	hero.mini_override = ""
+	var default_snap := hero.to_dict()
+	_assert.call(not default_snap.has("mini_override"), "Character.to_dict: omits mini_override when empty to preserve legacy snapshots")
+	hero.mini_override = "whole_orc_barbarian"
+	var override_snap := hero.to_dict()
+	_assert.call(str(override_snap.get("mini_override", "")) == "whole_orc_barbarian", "Character.to_dict: writes mini_override when set")
+	var restored := Character.new()
+	restored.from_dict(override_snap)
+	_assert.call(restored.mini_override == "whole_orc_barbarian", "Character.from_dict: restores mini_override")
+	var legacy := Character.new()
+	legacy.from_dict(default_snap)
+	_assert.call(legacy.mini_override == "", "Character.from_dict: legacy save without mini_override defaults to empty auto-match")
+
+	# GLB load + cache hit
+	MiniCatalog.clear_cache()
+	var first := MiniCatalog.load_mini("whole_dwarf_fighter")
+	var second := MiniCatalog.load_mini("whole_dwarf_fighter")
+	_assert.call(not first.is_empty() and first.get("mesh") != null and first.get("norm_tex") != null and first.get("detail_tex") != null, "MiniCatalog: loads GLB mesh and embedded linear textures")
+	_assert.call(first.get("mesh") == second.get("mesh"), "MiniCatalog: second load returns cached Mesh instance")
+	MiniCatalog.clear_cache()
 
 
 static func run_phase1(_assert: Callable) -> void:

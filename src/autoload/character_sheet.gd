@@ -315,6 +315,7 @@ func _populate(c: Character, ritual_message: String = "") -> void:
 	if equip_lines.is_empty():
 		equip_lines.append("Nothing equipped")
 	_add_section("Equipment  (Gold: %d)" % c.inventory.gold, equip_lines)
+	_add_mini_override_row(c)
 	var bp: Array = c.inventory.backpack
 	var pack_lines: Array[String] = []
 	var counts: Dictionary = {}
@@ -493,6 +494,38 @@ func _add_section(header: String, lines: Array[String]) -> void:
 	body.text = "\n".join(lines)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(body)
+
+
+func _add_mini_override_row(c: Character) -> void:
+	_add_heading("Miniature Figure")
+	var row := HBoxContainer.new()
+	row.name = "MiniOverrideRow"
+	row.add_theme_constant_override("separation", 8)
+	var picker := OptionButton.new()
+	picker.name = "MiniOverrideSelect"
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var auto_id := MiniCatalog.auto_id_for(c.race_id, c.class_id)
+	var auto_label := "Auto — %s" % (MiniCatalog.display_label(auto_id) if not auto_id.is_empty() else "Classic StatSculpt Pawn")
+	picker.add_item(auto_label)
+	picker.set_item_metadata(0, "")
+	var selected_idx := 0
+	for opt in MiniCatalog.list_options():
+		var idx := picker.item_count
+		picker.add_item(str(opt["label"]))
+		picker.set_item_metadata(idx, str(opt["id"]))
+		if c.mini_override == str(opt["id"]):
+			selected_idx = idx
+	var classic_idx := picker.item_count
+	picker.add_item(MiniCatalog.display_label(MiniCatalog.STAT_SCULPT_OVERRIDE))
+	picker.set_item_metadata(classic_idx, MiniCatalog.STAT_SCULPT_OVERRIDE)
+	if c.mini_override == MiniCatalog.STAT_SCULPT_OVERRIDE:
+		selected_idx = classic_idx
+	picker.selected = selected_idx
+	picker.item_selected.connect(func(idx: int) -> void:
+		c.mini_override = str(picker.get_item_metadata(idx))
+	)
+	row.add_child(picker)
+	_content.add_child(row)
 
 
 func _clear_content() -> void:

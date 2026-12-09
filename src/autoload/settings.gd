@@ -25,10 +25,12 @@ var high_contrast: bool = false
 var show_damage_numbers: bool = true
 var tooltip_delay: float = 0.5
 var animation_pace: String = "tabletop"
-## Overworld drawn as an ink map on a 3D table (art preview). Applies on next overworld load.
-var table_map: bool = false
-## Tactical combat drawn as raised 3D terrain tiles + miniatures (Phase 2 preview). Applies on next combat load.
-var use_3d_board: bool = false
+const MINI_FINISHES := ["sundrop_tinted", "sundrop_ivory", "pewter_bronze"]
+const MINI_FINISH_LABELS := ["Sundrop Tinted", "Sundrop Ivory", "Pewter & Bronze"]
+var mini_finish: String = "sundrop_tinted"
+## Legacy flags retained for compatibility; 3D views are now always active when not headless.
+var table_map: bool = true
+var use_3d_board: bool = true
 
 var _overlay: CanvasLayer = null
 
@@ -42,6 +44,8 @@ func _ready() -> void:
 func save_settings() -> void:
 	if animation_pace not in ANIMATION_PACES:
 		animation_pace = "tabletop"
+	if mini_finish not in MINI_FINISHES:
+		mini_finish = "sundrop_tinted"
 	var data := {
 		"master_volume": master_volume,
 		"sfx_volume": sfx_volume,
@@ -52,8 +56,7 @@ func save_settings() -> void:
 		"show_damage_numbers": show_damage_numbers,
 		"tooltip_delay": tooltip_delay,
 		"animation_pace": animation_pace,
-		"table_map": table_map,
-		"use_3d_board": use_3d_board,
+		"mini_finish": mini_finish,
 	}
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file == null:
@@ -88,8 +91,10 @@ func load_settings() -> void:
 	tooltip_delay = float(data.get("tooltip_delay", 0.5))
 	var loaded_pace := str(data.get("animation_pace", "tabletop"))
 	animation_pace = loaded_pace if loaded_pace in ANIMATION_PACES else "tabletop"
-	table_map = bool(data.get("table_map", false))
-	use_3d_board = bool(data.get("use_3d_board", false))
+	var loaded_finish := str(data.get("mini_finish", "sundrop_tinted"))
+	mini_finish = loaded_finish if loaded_finish in MINI_FINISHES else "sundrop_tinted"
+	table_map = true
+	use_3d_board = true
 	_apply_to_audio()
 
 
@@ -177,24 +182,29 @@ func _mount_pacing_selector(overlay: CanvasLayer) -> void:
 	row.add_child(opt)
 	parent.add_child(row)
 	parent.move_child(row, anchor.get_index() + 1)
-	if not parent.has_node("Use3DBoardRow"):
-		var board_row := HBoxContainer.new()
-		board_row.name = "Use3DBoardRow"
-		board_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var board_lbl := Label.new()
-		board_lbl.text = "3D Terrain Board (Combat)"
-		board_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		board_row.add_child(board_lbl)
-		var board_chk := CheckButton.new()
-		board_chk.name = "Use3DBoardCheck"
-		board_chk.button_pressed = use_3d_board
-		board_chk.toggled.connect(func(pressed: bool) -> void:
-			use_3d_board = pressed
-			save_settings()
+	if not parent.has_node("MiniFinishRow"):
+		var fin_row := HBoxContainer.new()
+		fin_row.name = "MiniFinishRow"
+		fin_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var fin_lbl := Label.new()
+		fin_lbl.text = "Miniature Finish"
+		fin_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fin_row.add_child(fin_lbl)
+		var fin_opt := OptionButton.new()
+		fin_opt.name = "MiniFinishSelect"
+		fin_opt.custom_minimum_size = Vector2(150, 0)
+		for label_text in MINI_FINISH_LABELS:
+			fin_opt.add_item(label_text)
+		var fin_idx := MINI_FINISHES.find(mini_finish)
+		fin_opt.selected = fin_idx if fin_idx >= 0 else 0
+		fin_opt.item_selected.connect(func(idx: int) -> void:
+			if idx >= 0 and idx < MINI_FINISHES.size():
+				mini_finish = MINI_FINISHES[idx]
+				save_settings()
 		)
-		board_row.add_child(board_chk)
-		parent.add_child(board_row)
-		parent.move_child(board_row, row.get_index() + 1)
+		fin_row.add_child(fin_opt)
+		parent.add_child(fin_row)
+		parent.move_child(fin_row, row.get_index() + 1)
 
 
 ## Close the overlay and resume the tree.

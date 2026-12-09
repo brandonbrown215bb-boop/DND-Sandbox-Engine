@@ -235,7 +235,7 @@ func _configure_board_view() -> void:
 	var board_3d := get_node_or_null("Board3DLayer/Board3DViewportContainer/Board3DViewport/CombatBoard3D") as CombatBoard3D
 	if board_layer == null or board_viewport == null or board_3d == null:
 		return
-	var enable_3d := Settings != null and bool(Settings.use_3d_board)
+	var enable_3d := not HexMultiMeshRenderer.is_headless()
 	if enable_3d:
 		hex_grid.visible = false
 		hex_grid.set_process_input(false)
