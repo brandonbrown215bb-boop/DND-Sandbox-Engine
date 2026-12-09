@@ -5,7 +5,7 @@ extends RefCounted
 
 static func light_is_dispersed_by_darkness(active_spell_zones: Dictionary, light_center: Vector2i, light_radius_hexes: int) -> bool:
 	for zone in active_spell_zones.values():
-		if str(zone.get("spell_id", "")) != "darkness":
+		if not SharedZones.is_magical_darkness_zone(zone):
 			continue
 		var zone_center: Vector2i = zone.get("center", Vector2i.ZERO)
 		var zone_radius := int(zone.get("radius_hexes", 0))
@@ -19,13 +19,14 @@ static func dispel_darkness_in_area(zones: CombatSpellZones, area_coords: Array[
 	for source_value in zones.active_spell_zones.keys().duplicate():
 		var source_id := str(source_value)
 		var zone: Dictionary = zones.active_spell_zones.get(source_id, {})
-		if str(zone.get("spell_id", "")) != "darkness":
+		if not SharedZones.is_magical_darkness_zone(zone):
 			continue
 		var overlaps := area_coords.any(func(coord): return coord in zone.get("coords", []))
 		if not overlaps:
 			continue
+		var spell_id := str(zone.get("spell_id", ""))
 		var caster := zones._spell_zone_caster(zone)
-		if caster != null and str(caster.concentrating_on.get("spell_id", "")) == "darkness" and str(caster.concentrating_on.get("darkness_source_id", "")) == source_id:
+		if caster != null and str(caster.concentrating_on.get("spell_id", "")) == spell_id and str(caster.concentrating_on.get("%s_source_id" % spell_id, "")) == source_id:
 			zones.end_concentration.call(caster)
 		else:
 			zones._remove_spell_zone(source_id)

@@ -282,6 +282,8 @@ func _ready() -> void:
 	_run_group("classes", func(): Step43InvocationsChecks.run(_assert))
 	_run_group("spells", func(): Step17PartialChecks.run(_assert))
 	_run_group("spells", func(): Step21LeftoversChecks.run(_assert))
+	if _logic_groups.is_empty() or "all" in _logic_groups or "spells" in _logic_groups:
+		await Step16ZonesChecks.run(_assert)
 	# Release the real per-turn attack cache before the scene harness exits.
 	CombatAction.reset_bounded_owner_turn_rider_locks()
 	SpellDamageRolls.clear_pending_requests()
