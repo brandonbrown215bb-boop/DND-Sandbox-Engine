@@ -71,6 +71,13 @@ Optional anatomy words describe what a body plan can't guess. Leaving one out ke
 
 `StatSculpt.anatomy_problems(look)` lists bad values and words a plan would ignore; the logic suite requires every SRD and core monster to have none. To check a look, render the figure; a passing suite only proves it builds.
 
+### Sculpted builds (spike, not on the board yet)
+`SdfForge.build(recipe, pigments)` reads the same recipe as `MeshForge` and sculpts it as one signed-distance field: parts melt into each other (blend radius follows part size), a per-pigment grain is carved into the surface (`fur`, the `scale_*`/`red_scale` hides, `stone_grey`, `bark`, `horn`), and the cavity wash comes from the field itself. Grain fades on thin parts. The faction base is meshed on its own so no triangle mixes the faction colour with paint.
+
+A part with `"carve": true` cuts every part listed before it; parts after it sit on top (a maw's hole, then its teeth). `MeshForge` ignores the flag and draws the part as before. SdfForge meshes carry a grain-free outline direction in `CUSTOM0` (w = 2), which `outline.gdshader` uses so the ink hull doesn't poke through fur and scales.
+
+Measured limits: a large monster takes 6–15 s and 55k–100k vertices at the default voxel (0.012), so these must be baked ahead, not built in a fight. Godot's LOD generator cuts them to ~7k triangles with the forms intact, but carved grain doesn't survive that; at board distance grain belongs in the paint shader. `tests/sdf_forge_checks.gd` covers carve order, smooth-union normals and joins, the separate base, the outline direction and fallback.
+
 Damage-type glows (fire, cold, necrotic…) are light, not paint. They're the only saturated colours allowed, and they only appear where the rules say something emits light.
 
 ## Line

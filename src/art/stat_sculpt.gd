@@ -915,7 +915,7 @@ class Builder:
 
 	## A round open mouth facing +z with a ring of teeth.
 	func _maw(c: Vector3, r: float) -> void:
-		E("ink", c, Vector3(r, r * 0.78, r * 0.3), {"shade": false})
+		E("ink", c, Vector3(r, r * 0.78, r * 0.3), {"shade": false, "carve": true})
 		for i in 8:
 			var a := TAU * float(i) / 8.0
 			var p := c + Vector3(cos(a) * r * 0.92, sin(a) * r * 0.72, r * 0.12)

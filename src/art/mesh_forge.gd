@@ -5,6 +5,8 @@
 ## UV.x = cavity/AO, UV.y = glow, UV2.x = ink outline weight (part "ink", default 1).
 ## A part with "shade": false casts no cavity onto other parts (big shells, face details);
 ## "wash": false keeps a part clean of the cavity wash itself (small painted details).
+## "carve": true is read by SdfForge only (the part cuts every part listed before it);
+## MeshForge draws it like any other part.
 ## Geometry is cached by a stable SHA-256 hash of canonical recipe parts;
 ## faction, damage and selection stay on the instance (shader parameters).
 class_name MeshForge
@@ -30,6 +32,9 @@ var bounds: Array = [] # [part_start, part_end, center, half_extents]
 var _tri_marks: Dictionary = {}
 var _uv := PackedVector2Array()
 var _uv2 := PackedVector2Array()
+## Optional CUSTOM0 (x, y, z, 2): an outline direction that differs from the shading
+## normal (SdfForge's grain-free normal). Empty for MeshForge's own meshes.
+var _custom := PackedFloat32Array()
 
 
 static func clear_cache() -> void:
@@ -607,6 +612,10 @@ func _commit() -> ArrayMesh:
 		arr[Mesh.ARRAY_TEX_UV] = _uv
 		arr[Mesh.ARRAY_TEX_UV2] = _uv2
 		arr[Mesh.ARRAY_INDEX] = list
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var flags := 0
+		if _custom.size() == pos.size() * 4:
+			arr[Mesh.ARRAY_CUSTOM0] = _custom
+			flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
 		m.surface_set_name(m.get_surface_count() - 1, "glass" if which == 1 else "paint")
 	return m
