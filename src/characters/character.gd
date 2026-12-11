@@ -2076,7 +2076,8 @@ func resist_damage(amount: int, damage_type: String) -> int:
 	var poison_spell_resistance := has_condition("protection_from_poison") and damage_type == "poison"
 	var aura_of_life_resistance := damage_type == "necrotic" and not aura_of_life_sources.is_empty()
 	var custom_resistance: bool = (feature_uses.get("damage_resistances", []) is Array) and (damage_type in (feature_uses.get("damage_resistances", []) as Array))
-	return int(floor(float(amount) / 2.0)) if CombatAction.marker_resists(self, damage_type) or petrified_resistance or raging_resistance or superior_resistance or fiend_resistance or spell_resistance or poison_spell_resistance or aura_of_life_resistance or custom_resistance else amount
+	var timed_resistance := get_modifier("resistance", damage_type) > 0 or get_modifier("resistance", "all") > 0
+	return int(floor(float(amount) / 2.0)) if CombatAction.marker_resists(self, damage_type) or petrified_resistance or raging_resistance or superior_resistance or fiend_resistance or spell_resistance or poison_spell_resistance or aura_of_life_resistance or custom_resistance or timed_resistance else amount
 
 
 ## Heal HP.
@@ -3022,6 +3023,15 @@ func get_modifier(kind: String, key: String) -> int:
 		if str(modifier.get("kind", "")) == kind and str(modifier.get("key", "")) == key and (not modifier.has("expires_at_seconds") or int(modifier.get("expires_at_seconds", 0)) > int(GameManager.campaign_elapsed_seconds)):
 			total += int(modifier.get("amount", 0))
 	return total
+
+
+## Highest active modifier for a named surface, for "becomes at least N" effects that don't stack.
+func get_modifier_max(kind: String, key: String) -> int:
+	var best := 0
+	for modifier in modifiers:
+		if str(modifier.get("kind", "")) == kind and str(modifier.get("key", "")) == key and (not modifier.has("expires_at_seconds") or int(modifier.get("expires_at_seconds", 0)) > int(GameManager.campaign_elapsed_seconds)):
+			best = maxi(best, int(modifier.get("amount", 0)))
+	return best
 
 
 ## Reduce timed numeric modifiers by one turn and remove expired entries.

@@ -120,8 +120,14 @@
     "name": "Potion of Acid Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "acid",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -192,8 +198,15 @@
     "name": "Potion of Cloud Giant Strength",
     "description": "When you drink this potion, your Strength score changes to 27 for 1 hour. The potion has no effect on you if your Strength is equal to or greater than that score. This potion's transparent liquid has floating in it a sliver of fingernail from a cloud giant.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "ability_score_floor",
+        "ability": "STR",
+        "value": 27,
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -210,8 +223,14 @@
     "name": "Potion of Cold Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "cold",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -273,8 +292,15 @@
     "name": "Potion of Fire Giant Strength",
     "description": "When you drink this potion, your Strength score changes to 25 for 1 hour. The potion has no effect on you if your Strength is equal to or greater than that score. This potion's transparent liquid has floating in it a sliver of fingernail from a fire giant.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "ability_score_floor",
+        "ability": "STR",
+        "value": 25,
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -291,8 +317,14 @@
     "name": "Potion of Fire Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "fire",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -327,8 +359,14 @@
     "name": "Potion of Force Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "force",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -345,8 +383,15 @@
     "name": "Potion of Frost Giant Strength",
     "description": "When you drink this potion, your Strength score changes to 23 for 1 hour. The potion has no effect on you if your Strength is equal to or greater than that score. This potion's transparent liquid has floating in it a sliver of fingernail from a frost giant.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "ability_score_floor",
+        "ability": "STR",
+        "value": 23,
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -492,8 +537,15 @@
     "name": "Potion of Hill Giant Strength",
     "description": "When you drink this potion, your Strength score changes to 21 for 1 hour. The potion has no effect on you if your Strength is equal to or greater than that score. This potion's transparent liquid has floating in it a sliver of fingernail from a hill giant.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "ability_score_floor",
+        "ability": "STR",
+        "value": 21,
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -528,8 +580,14 @@
     "name": "Potion of Invulnerability",
     "description": "For 1 minute after you drink this potion, you have Resistance to all damage. This potion's syrupy liquid looks like liquefied iron.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "all",
+        "duration": 10
+      }
+    ],
     "value": 0
   },
   {
@@ -546,8 +604,14 @@
     "name": "Potion of Lightning Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "lightning",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -600,8 +664,14 @@
     "name": "Potion of Necrotic Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "necrotic",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -659,8 +729,14 @@
     "name": "Potion of Poison Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "poison",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -677,8 +753,14 @@
     "name": "Potion of Psychic Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "psychic",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -704,8 +786,14 @@
     "name": "Potion of Radiant Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "radiant",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -746,8 +834,15 @@
     "name": "Potion of Stone Giant Strength",
     "description": "When you drink this potion, your Strength score changes to 23 for 1 hour. The potion has no effect on you if your Strength is equal to or greater than that score. This potion's transparent liquid has floating in it a sliver of fingernail from a stone giant.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "ability_score_floor",
+        "ability": "STR",
+        "value": 23,
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -764,8 +859,15 @@
     "name": "Potion of Storm Giant Strength",
     "description": "When you drink this potion, your Strength score changes to 29 for 1 hour. The potion has no effect on you if your Strength is equal to or greater than that score. This potion's transparent liquid has floating in it a sliver of fingernail from a storm giant.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "ability_score_floor",
+        "ability": "STR",
+        "value": 29,
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -840,8 +942,14 @@
     "name": "Potion of Thunder Resistance",
     "description": "{#itemEntry Potion of Resistance}",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "damage_resistance",
+        "damage_type": "thunder",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {

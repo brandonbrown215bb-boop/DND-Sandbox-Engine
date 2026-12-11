@@ -200,9 +200,14 @@ yet. Hook each one up or drop it:
   rounds, so a condition picked up while exploring (Potion of Poison, for example)
   stays until a fight runs it down or something removes it. Mixed potions are
   the one exception (they track their own clock).
-- Most magic potions do nothing. Of about 40 imported potions, only the healing
-  grades and Poison have executable effects; the rest say "no supported use".
-  That also limits potion mixing to healing potions in practice.
+- About half the magic potions still do nothing. Working (2026-12-11, logic
+  suite only): healing grades, Poison, Elixir of Health, Heroism, Speed, Water
+  Breathing, all ten Resistance potions and Invulnerability (`damage_resistance`
+  effect), and the six Giant Strength potions (`ability_score_floor` effect).
+  Still "no supported use": Climbing, Flying, Gaseous Form, Invisibility,
+  Growth/Diminution, Clairvoyance, Mind Reading, Animal Friendship, Longevity,
+  Vitality, Philter of Love and the three oils. Potion durations count combat
+  rounds, so they also never run out while exploring (see above).
 
 **Spell-ID branches still live (ADR-0018 debt).** About 258 lines in 33 files
 still check a spell by name even though that spell runs from shared data.

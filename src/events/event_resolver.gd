@@ -7,7 +7,7 @@ const SUPPORTED_EFFECT_TYPES := [
 	"damage", "heal", "heal_self", "temporary_hp", "full_heal", "give_item",
 	"take_gold", "spend_resource", "restore_resource", "grant_condition",
 	"apply_condition", "remove_condition", "remove_all_conditions", "gold", "rest",
-	"start_combat", "set_concentration", "clear_concentration", "stat_modifier", "cunning_action", "step_of_the_wind", "lay_on_hands", "unarmed_attack", "favored_foe", "hunters_mark", "reckless_attack", "divine_sense", "bardic_inspiration", "pact_magic", "pact_magic_recovery", "sorcery_points", "innate_sorcery", "metamagic",
+	"start_combat", "set_concentration", "clear_concentration", "stat_modifier", "damage_resistance", "ability_score_floor", "cunning_action", "step_of_the_wind", "lay_on_hands", "unarmed_attack", "favored_foe", "hunters_mark", "reckless_attack", "divine_sense", "bardic_inspiration", "pact_magic", "pact_magic_recovery", "sorcery_points", "innate_sorcery", "metamagic",
 	"ac_bonus", "speed_modifier", "movement", "roll_modifier", "reaction",
 	"teleport_random", "return_to_origin", "reveal_map", "reduce_speed", "vision_bonus", "area_selection",
 	"nourish",
@@ -729,6 +729,24 @@ static func _apply_single_effect(character: Character, effect: Dictionary, rolle
 				return {}
 			character.add_modifier("stat", stat_key, stat_amount, stat_duration)
 			return {"type": "stat_modifier", "key": stat_key, "amount": stat_amount, "duration": stat_duration, "message": "%s's %s changes by %d for %d turns." % [character.character_name, stat_key, stat_amount, stat_duration]}
+
+		"damage_resistance":
+			var resisted := str(effect.get("damage_type", "")).to_lower()
+			var resist_duration := int(effect.get("duration", 1))
+			if resisted.is_empty():
+				return {}
+			character.add_modifier("resistance", resisted, 1, resist_duration)
+			var resist_label := "all damage" if resisted == "all" else "%s damage" % resisted.capitalize()
+			return {"type": "damage_resistance", "damage_type": resisted, "duration": resist_duration, "message": "%s resists %s for %d turns." % [character.character_name, resist_label, resist_duration]}
+
+		"ability_score_floor":
+			var floor_ability := str(effect.get("ability", "")).to_upper().left(3)
+			var floor_value := int(effect.get("value", 0))
+			var floor_duration := int(effect.get("duration", 1))
+			if floor_ability not in AbilityScores.ABILITIES or floor_value < 1 or floor_value > 30:
+				return {}
+			character.add_modifier("score_floor", floor_ability, floor_value, floor_duration)
+			return {"type": "ability_score_floor", "ability": floor_ability, "value": floor_value, "duration": floor_duration, "message": "%s's %s becomes at least %d for %d turns." % [character.character_name, floor_ability, floor_value, floor_duration]}
 
 		"roll_modifier":
 			var roll_key := str(effect.get("key", ""))

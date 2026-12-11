@@ -37,6 +37,7 @@ static func run(_assert: Callable) -> void:
 	_check_healers_kit(_assert)
 	_check_healing_potions_and_antidote(_assert)
 	_check_magic_potion_effects(_assert)
+	_check_resistance_and_strength_potions(_assert)
 	_check_wizard_spellbook_cxm59(_assert)
 	_check_warlock_book_of_shadows_cxm59(_assert)
 	_check_class_training_ui_no_leaks(_assert)
@@ -260,6 +261,49 @@ static func _check_magic_potion_effects(_assert: Callable) -> void:
 				_assert.call(drinker.conditions.get("breathe_water") == 14400 and drinker.breath.is_empty(), "Step34: Water Breathing stops the underwater breath countdown for 14,400 turns")
 
 	_assert.call(failed_drinks.is_empty(), "Step34: all converted potions accept their effects and consume the exact copy (failures=%s)" % str(failed_drinks))
+
+
+static func _check_resistance_and_strength_potions(_assert: Callable) -> void:
+	# Fire Resistance: halves fire only, survives a save round-trip, ends after its 600 turns.
+	var drinker := _make_char("Resister", "fighter")
+	var fire := _add_copy(drinker, "potion_of_fire_resistance")
+	var drank := drinker.inventory.consume_instance(fire, drinker)
+	_assert.call(drank.get("success", false) and not drinker.inventory.copies.records.has(fire), "Step34: Fire Resistance is drinkable and spends the exact copy")
+	_assert.call(drinker.resist_damage(10, "fire") == 5 and drinker.resist_damage(10, "cold") == 10, "Step34: Fire Resistance halves fire damage only")
+	var loaded := Character.new()
+	loaded.from_dict(JSON.parse_string(JSON.stringify(drinker.to_dict())))
+	_assert.call(loaded.resist_damage(10, "fire") == 5, "Step34: potion resistance survives save and load")
+	for turn in range(600):
+		drinker.tick_modifiers()
+	_assert.call(drinker.resist_damage(10, "fire") == 10, "Step34: Fire Resistance ends after 600 turns")
+	# Invulnerability: every damage type, one minute.
+	var tank := _make_char("Tank", "fighter")
+	tank.inventory.consume_instance(_add_copy(tank, "potion_of_invulnerability"), tank)
+	_assert.call(tank.resist_damage(9, "slashing") == 4 and tank.resist_damage(9, "psychic") == 4 and tank.resist_damage(9, "force") == 4, "Step34: Invulnerability halves all damage types")
+	for turn in range(10):
+		tank.tick_modifiers()
+	_assert.call(tank.resist_damage(9, "slashing") == 9, "Step34: Invulnerability ends after 10 turns")
+	# Renamed copy: the effect is read from data, not from a potion ID.
+	var renamed := _make_char("Renamed", "fighter")
+	EventResolver.apply_effects(renamed, [{"type": "damage_resistance", "damage_type": "thunder", "duration": 3}])
+	_assert.call(renamed.resist_damage(8, "thunder") == 4, "Step34: damage_resistance works from any data source")
+	# Giant Strength: raises a lower score, never lowers a higher one, doesn't stack, ends.
+	var weak := _make_char("Weak", "wizard", {"STR": 8})
+	var weak_base := weak.ability_scores.get_score("STR")
+	weak.inventory.consume_instance(_add_copy(weak, "potion_of_hill_giant_strength"), weak)
+	_assert.call(weak.ability_scores.get_score("STR") == 21 and weak.ability_scores.get_ability_modifier("STR") == 5, "Step34: Hill Giant Strength makes Strength 21")
+	weak.inventory.consume_instance(_add_copy(weak, "potion_of_frost_giant_strength"), weak)
+	_assert.call(weak.ability_scores.get_score("STR") == 23, "Step34: two Giant Strength potions use the higher score instead of adding")
+	var w_loaded := Character.new()
+	w_loaded.from_dict(JSON.parse_string(JSON.stringify(weak.to_dict())))
+	_assert.call(w_loaded.ability_scores.get_score("STR") == 23, "Step34: Giant Strength survives save and load")
+	for turn in range(600):
+		weak.tick_modifiers()
+	_assert.call(weak_base < 21 and weak.ability_scores.get_score("STR") == weak_base, "Step34: Giant Strength ends after 600 turns")
+	var strong := _make_char("Strong", "fighter", {"STR": 22})
+	var strong_base := strong.ability_scores.get_score("STR")
+	strong.inventory.consume_instance(_add_copy(strong, "potion_of_hill_giant_strength"), strong)
+	_assert.call(strong_base > 21 and strong.ability_scores.get_score("STR") == strong_base, "Step34: Hill Giant Strength does nothing to a higher Strength")
 
 
 static func _check_wizard_spellbook_cxm59(_assert: Callable) -> void:

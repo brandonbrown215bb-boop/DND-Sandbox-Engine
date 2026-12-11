@@ -42,7 +42,11 @@ func get_ability_modifier(ability: String) -> int:
 func get_score(ability: String) -> int:
 	var permanent := get_permanent_score(ability)
 	var actor: Character = projection_owner.get_ref() if projection_owner!=null else null
-	return ProtectionRules.score(actor, ability.to_upper().left(3), permanent) if actor!=null else permanent
+	if actor == null: return permanent
+	var key := ability.to_upper().left(3)
+	var value := ProtectionRules.score(actor, key, permanent)
+	var floor_value := actor.get_modifier_max("score_floor", key)
+	return maxi(value, floor_value) if floor_value > 0 else value
 
 
 func get_permanent_score(ability: String) -> int:
