@@ -34,6 +34,7 @@ static func run(host: Node, check: Callable) -> void:
 	await _control(battle, a, mage, check)
 	battle.monster_entities.erase(mage)
 	await _srd(battle, a, b, check)
+	await _bonus(battle, a, b, check)
 	battle.queue_free()
 	await host.get_tree().process_frame
 	GameManager.current_state = prior[0]
@@ -174,3 +175,54 @@ static func _srd(battle: CombatState, a: Character, b: Character, check: Callabl
 	var dd := AIController.get_monster_action(dragon, dragon.hex_position, battle.hex_grid, battle.player_entities, battle._all_live_combat_entities())
 	check.call(str(dd.get("action", "")) != "cast_spell", "Adult Red Dragon in melee uses its Multiattack, not an at-will spell every turn (got %s)" % str(dd))
 	battle.monster_entities.erase(dragon)
+
+static func _turn(battle: CombatState, monster: Dictionary) -> void:
+	battle.active_character = null
+	battle.current_player_idx = -1
+	battle.active_combatant = {"entity":monster, "is_player":false}
+	await battle._run_monster_ai()
+
+
+static func _bonus(battle: CombatState, a: Character, b: Character, check: Callable) -> void:
+	a.reaction_available = false
+	b.reaction_available = false
+	# Lich King (SRD Mage block) starting in melee Misty Steps out from his daily uses.
+	var lich := _spawn(battle, "lich_king", "Monster bonus lich", Vector2i(6, 0))
+	var before := SharedActorAction.resource_snapshot(CombatState._monster_action_actor(lich))
+	await _turn(battle, lich)
+	var after := SharedActorAction.resource_snapshot(lich._action_actor)
+	var misty := before.keys().filter(func(k): return "misty" in str(k))
+	var nearest := mini(HexUtils.get_distance(lich.hex_position, Vector2i(7, 0)), HexUtils.get_distance(lich.hex_position, Vector2i(8, 0)))
+	check.call(nearest >= 2 and HexUtils.get_distance(lich.hex_position, Vector2i(6, 0)) <= 6 and misty.size() == 1 and int(after[misty[0]]) == int(before[misty[0]]) - 1, "Lich King in melee casts Misty Step as a Bonus Action from his 3/day uses (at %s)" % str(lich.hex_position))
+	battle.monster_entities.erase(lich)
+	# Renamed copy: any Bonus Action self-teleport works from its data.
+	DataLoader.spells["blink_step_fixture"] = {"id":"blink_step_fixture", "name":"Blink Step", "level":2, "casting_time":"bonus_action", "range":0, "target":"self", "effects":[{"type":"teleport", "distance":4, "requires_sight":true}], "components":["V"]}
+	var blinker := Controls._enemy(battle, "Monster bonus blinker", Vector2i(6, 1))
+	blinker.attacks = [{"id":"sling", "name":"Sling", "damage":"1d4", "damage_type":"bludgeoning", "range":12}]
+	blinker.spells = [{"id":"blink_step_fixture", "at_will":true}]
+	var hop := AIController.choose_bonus_teleport(blinker, blinker.hex_position, battle.player_entities, func(spell, dest): return TravelPlacementRules.destination_error(battle, blinker, blinker.hex_position, dest, spell, battle.hex_grid))
+	check.call(str(hop.get("spell_id", "")) == "blink_step_fixture" and HexUtils.get_distance(hop.destination, Vector2i(6, 1)) <= 4, "Renamed Bonus Action teleport copy is chosen from its teleport data")
+	blinker.spells = [{"id":"blink_step_fixture"}]
+	check.call(AIController.choose_bonus_teleport(blinker, blinker.hex_position, battle.player_entities, func(_s, _d): return "").is_empty(), "Monster never spends a spell slot on a Bonus Action teleport")
+	DataLoader.spells.erase("blink_step_fixture")
+	battle.monster_entities.erase(blinker)
+	# Nimble Escape: a retreating goblin Disengages, so no Opportunity Attack.
+	var goblin := _spawn(battle, "goblin_chief", "Monster bonus goblin", Vector2i(6, 0))
+	goblin.ai_behavior = "defensive"
+	goblin.speed = 6
+	a.reaction_available = true
+	await _turn(battle, goblin)
+	check.call(goblin.hex_position != Vector2i(6, 0) and a.reaction_available and not CombatAction.has_condition(goblin, "disengaging"), "Goblin Chief retreating from melee uses Nimble Escape to Disengage and draws no Opportunity Attack")
+	a.reaction_available = false
+	# Nimble Escape: a goblin in heavy obscurement Hides after acting.
+	goblin.ai_behavior = "aggressive"
+	goblin.hex_position = Vector2i(0, -4)
+	goblin.skills = {"Stealth": 30}
+	goblin.speed = 0
+	battle.hex_grid.obscurement_sources["monster_bonus_fog"] = {"kind":"fog", "coords":[Vector2i(0, -4)]}
+	await _turn(battle, goblin)
+	check.call(CombatAction.has_condition(goblin, "hidden"), "Goblin Chief in heavy obscurement Hides with Nimble Escape after acting (%s)" % OrdinaryActionRules.hide_error(goblin, goblin.hex_position, battle.player_entities, battle.hex_grid))
+	battle.hex_grid.obscurement_sources.erase("monster_bonus_fog")
+	battle.monster_entities.erase(goblin)
+	var spawned := {"bonus_actions":[{"ordinary":["disengage"]}], "skills":{"Stealth":6}}
+	check.call(AIController.bonus_ordinary_actions(spawned) == ["disengage"], "Bonus Action ordinary options come from monster data")

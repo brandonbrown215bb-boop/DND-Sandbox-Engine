@@ -57,7 +57,7 @@
       {
         "id": "nimble_escape",
         "name": "Nimble Escape",
-        "description": "Bonus Action: takes the Disengage or Hide action."
+        "description": "Bonus Action: the goblin takes the Disengage or Hide action."
       }
     ],
     "loot_table": [
@@ -91,7 +91,17 @@
         "sword",
         "bow"
       ]
-    }
+    },
+    "bonus_actions": [
+      {
+        "id": "nimble_escape",
+        "name": "Nimble Escape",
+        "ordinary": [
+          "disengage",
+          "hide"
+        ]
+      }
+    ]
   },
   {
     "id": "goblin_chief",
@@ -173,7 +183,7 @@
       {
         "id": "nimble_escape",
         "name": "Nimble Escape",
-        "description": "Bonus Action: takes the Disengage or Hide action. (Not yet executable.)"
+        "description": "Bonus Action: the goblin takes the Disengage or Hide action."
       },
       {
         "id": "redirect_attack",
@@ -206,7 +216,17 @@
         "club",
         "crown"
       ]
-    }
+    },
+    "bonus_actions": [
+      {
+        "id": "nimble_escape",
+        "name": "Nimble Escape",
+        "ordinary": [
+          "disengage",
+          "hide"
+        ]
+      }
+    ]
   },
   {
     "id": "skeleton",

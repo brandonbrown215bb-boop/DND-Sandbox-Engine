@@ -28,7 +28,19 @@ attack-only `multiattack` members, `pack_tactics`, and Spellcasting as
 `spells` entries (`at_will`, or `resource_pool_id` pointing at a per-day
 `action_resources` pool; `slot_level` for "level N version"), plus
 `spell_save_dc`/`spell_attack_bonus`/`spellcasting_ability`. Unmatched names and
-non-attack Multiattack parts are reported, never guessed.
+non-attack Multiattack parts are reported, never guessed. It also sets
+`saving_throw_bonuses` (printed save totals, only where they differ from the
+modifier; a block whose ability table doesn't add up is reported and left
+alone), `skills`, and `bonus_actions` for "takes the Disengage or Hide action" entries.
+
+A monster's turn has one Bonus Action (none while Slowed). `bonus_actions:
+[{"id", "name", "ordinary": ["disengage", "hide", "dash"]}]` lets the AI
+Disengage before moving away from an adjacent player and Hide after its main
+action when `OrdinaryActionRules.hide_error` allows it; Dash is recorded but the
+AI doesn't plan with it yet. Before deciding, a monster next to a player casts a
+known self-target `teleport` spell with `casting_time: "bonus_action"` (Misty
+Step) from at-will or daily uses (never a slot) to a hex out of melee but
+within its best attack or spell range; players can Counterspell it.
 
 An ordinary hostile monster can also declare an `actions` entry with a fixed
 `save_dc`, `range_feet`, and ordered `steps` (`save`, `damage`, `effect`, with

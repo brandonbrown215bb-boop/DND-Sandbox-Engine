@@ -85,7 +85,53 @@ def parse(name, block):
         elif a:
             attacks.append({"name": ename, "kind": a.group(1), "to_hit": int(a.group(2).replace("−", "-")), "reach_ft": int(a.group(3)) if a.group(3) else None, "range_ft": int(a.group(4)) if a.group(4) else None, "long_ft": int(a.group(5)) if a.group(5) else None, "damage": (a.group(7) or a.group(6)).replace(" ", "").replace("−", "-"), "type": a.group(8).lower(), "text": etext})
     traits = [t for t, _ in entries(section(block, "Traits"))]
-    return {"name": name, "creature_type": m.group(5).lower().rstrip("s") if m else "", "tags": m.group(7) if m else "", "pb": int(pb.group(1)) if pb else None, "cr": cr.group(1) if cr else None, "attacks": attacks, "multiattack": multi, "spellcasting": spellcasting, "traits": traits}
+    bonus = []
+    for bname, btext in entries(section(block, "Bonus Actions")):
+        o = re.search(r"takes the ((?:Dash|Disengage|Hide|Dodge|Search)(?:(?:,| or|, or) (?:Dash|Disengage|Hide|Dodge|Search))*) action", btext)
+        if o:
+            bonus.append({"name": bname, "ordinary": [x.lower() for x in re.findall(r"Dash|Disengage|Hide|Dodge|Search", o.group(1))]})
+    return {"name": name, "creature_type": m.group(5).lower().rstrip("s") if m else "", "tags": m.group(7) if m else "", "pb": int(pb.group(1)) if pb else None, "cr": cr.group(1) if cr else None, "attacks": attacks, "multiattack": multi, "spellcasting": spellcasting, "traits": traits, "saves": saves(block), "skills": skills(block), "bonus_ordinary": bonus}
+
+
+
+def skills(block):
+    """Printed skill totals, e.g. {"Stealth": 6, "Sleight of Hand": 4}."""
+    line = re.search(r"Skills (.+?)(?= (?:Gear|Senses|Resistances|Immunities|Vulnerabilities|Languages) )", block.replace("\n", " "))
+    if not line:
+        return {}
+    return {name: int(value.replace("−", "-")) for name, value in re.findall(r"([A-Z][a-z]+(?: of)?(?: [A-Z][a-z]+)?) ([+\-−]\d+)", line.group(1))}
+
+
+def saves(block):
+    """Printed save totals by ability, or None when the scrambled table doesn't add up."""
+    start = block.find("MOD SAVE")
+    end = re.search(r"\n(?:Skills|Senses|Resistances|Immunities|Vulnerabilities|Gear|Languages|CR )", block[start:])
+    if start < 0 or not end:
+        return None
+    table = re.sub(r"Initiative [+\-−]\d+ \(\d+\)", "", block[start:start + end.start()])
+    abilities = re.findall(r"\b(Str|Dex|Con|Int|Wis|Cha) ?(\d+)", table)
+    nums = [int(n.replace("−", "-")) for n in re.findall(r"[+\-−]\d+", table)]
+    if len(abilities) != 6 or len(nums) != 12:
+        return None
+    scores = {ab: int(s) for ab, s in abilities}
+    seen = [ab for ab, _ in abilities]
+    # pdftotext prints the numbers either in the order the abilities appear or
+    # with Con and Cha trailing. Accept only an order where every printed
+    # modifier matches its score, and only if that answer is unambiguous.
+    results = []
+    for order in (seen, ["Str", "Dex", "Int", "Wis", "Con", "Cha"]):
+        if sorted(order) != sorted(scores):
+            continue
+        out = {}
+        for i, ab in enumerate(order):
+            mod, save = nums[i * 2], nums[i * 2 + 1]
+            if mod != (scores[ab] - 10) // 2:
+                break
+            out[ab.upper()] = (mod, save)
+        else:
+            if out not in results:
+                results.append(out)
+    return results[0] if len(results) == 1 else None
 
 
 if __name__ == "__main__":

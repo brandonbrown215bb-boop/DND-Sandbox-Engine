@@ -54,6 +54,7 @@ var _jump_runup_feet := 0
 var _jump_runup_end := Vector2i.ZERO
 var _jump_runup_event := ""
 const JUMP_MODES := ["long_jump", "high_jump", "spell_jump"]
+const MONSTER_DISENGAGE_SOURCE := "monster_bonus_action:disengage"
 var _reachable_cache_key: Array = []
 var _reachable_cache: Dictionary = {}
 ## The shared board retains its last player observer during monster turns.
@@ -1077,6 +1078,8 @@ func _setup_combat_monsters() -> void:
 			"condition_immunities": base_monster.get("condition_immunities", []).duplicate(true),
 			"saving_throw_bonuses": base_monster.get("saving_throw_bonuses", {}).duplicate(true),
 			"special_abilities": base_monster.get("special_abilities", []).duplicate(true),
+			"skills": base_monster.get("skills", {}).duplicate(true),
+			"bonus_actions": base_monster.get("bonus_actions", []).duplicate(true),
 			"loot_table": base_monster.get("loot_table", []).duplicate(true),
 			"is_boss": bool(base_monster.get("is_boss", false)),
 			"creature_type": str(base_monster.get("creature_type", "")),
@@ -1970,6 +1973,18 @@ func _run_monster_ai() -> void:
 		_end_active_turn()
 		return
 	
+	# Bonus Action budget; Slowed creatures get an Action or a Bonus Action, not both.
+	# Dazed and Abjure Foes allow only one of move, Action or Bonus Action.
+	var bonus_available := CombatAction.conditions_with_consequence(monster, "action_or_bonus").is_empty() and not monster_conditions.has("dazed") and not monster.has(PaladinRules.ABJURE_FOES_MARKER) and not CombatAction.is_incapacitated(monster)
+	if bonus_available:
+		var escape := AIController.choose_bonus_teleport(monster, monster_coord, player_entities, func(spell, dest): return TravelPlacementRules.destination_error(self, monster, monster_coord, dest, spell, hex_grid))
+		if not escape.is_empty():
+			if await _execute_monster_teleport(monster, str(escape.spell_id), escape.destination): bonus_available = false
+			if not _monster_turn_owned(monster_turn, monster): return
+			if not bool(monster.get("is_alive", false)):
+				_end_active_turn()
+				return
+			monster_coord = monster.get("hex_position", monster_coord)
 	# Get AI decision
 	var fear_candidates := _all_live_combat_entities()
 	var movement_cost := _enemy_step_movement_cost.bind(monster)
@@ -1991,6 +2006,11 @@ func _run_monster_ai() -> void:
 	if bool(monster.get("forced_dodge_turn", false)) and action_str != "move":
 		# A turn-start marker save failed: its action is the Dodge action; it may still move.
 		action_str = "move" if action_str == "move_attack" else "forced_dodge"
+	if bonus_available and action_str in ["move", "move_attack"] and "disengage" in AIController.bonus_ordinary_actions(monster) and command.move_to() != monster_coord \
+			and player_entities.any(func(p): return OrdinaryActionRules._alive(p.get("character")) and HexUtils.get_distance(monster_coord, p.get("hex_position", monster_coord)) <= 1):
+		bonus_available = false
+		CombatAction.apply_condition(monster, "disengaging", 1, MONSTER_DISENGAGE_SOURCE)
+		hud.add_log("%s takes the Disengage action as a Bonus Action." % str(monster.get("name", "The creature")))
 
 	match action_str:
 		"move":
@@ -2041,14 +2061,80 @@ func _run_monster_ai() -> void:
 				hud.add_log("%s dodges." % monster["name"])
 
 	if not _monster_turn_owned(monster_turn, monster): return
+	CombatAction.remove_condition_source(monster, MONSTER_DISENGAGE_SOURCE, ["disengaging"])
 	if not bool(monster.get("is_alive", false)):
 		_end_active_turn()
 		return
+	if bonus_available and "hide" in AIController.bonus_ordinary_actions(monster) and not CombatAction.has_condition(monster, "hidden") and not CombatAction.is_incapacitated(monster) \
+			and OrdinaryActionRules.hide_error(monster, monster.get("hex_position", Vector2i.ZERO), player_entities, hex_grid).is_empty():
+		var hide_check := OrdinaryActionRules.hide(monster, _ability_check_context(monster))
+		hud.add_log("%s tries to Hide as a Bonus Action: Stealth %d vs DC 15 — %s." % [str(monster.get("name", "The creature")), int(hide_check.get("total", 0)), "hidden" if bool(hide_check.get("success", false)) else "failed"])
 	await ready_actions.publish(self, {"type":"action", "actor":monster, "position":monster.get("hex_position", Vector2i.ZERO)})
 	if not _monster_turn_owned(monster_turn, monster): return
 	_update_grid_entities()
 	await get_tree().create_timer(1.2).timeout
 	if _monster_turn_owned(monster_turn, monster): _end_active_turn()
+
+
+## A monster's Bonus Action self-teleport (e.g. Misty Step) through the shared
+## counterspell boundary. Returns true once the cast was paid for.
+func _execute_monster_teleport(monster: Dictionary, spell_id: String, destination: Vector2i) -> bool:
+	var spell_entry := SharedActorAction.spell_entry(monster, spell_id)
+	var spell_data := _monster_spell_profile(monster, DataLoader.get_spell(spell_id), spell_entry)
+	var origin: Vector2i = monster.get("hex_position", Vector2i.ZERO)
+	if spell_entry.is_empty() or SharedZones.verbal_blocked(monster, spell_data): return false
+	if not TravelPlacementRules.destination_error(self, monster, origin, destination, spell_data, hex_grid).is_empty(): return false
+	var caster := _make_monster_spellcaster(monster)
+	caster.spell_slots = monster.get("spell_slots", {}).duplicate(true)
+	var host := _spell_cast_context(destination, Vector2i(9999, 9999), [], [], caster, spell_data)
+	host.player_index = -1
+	host.caster = caster
+	host.spell = spell_data
+	host.target_type = "self"
+	host.spell_origin = origin
+	host.target_coord = destination
+	host.owner_label = caster.character_name
+	if not CombatNoiseRules.spell_host_error(spell_data, host).is_empty(): return false
+	var turn_serial := CombatAction.active_turn_serial
+	var counterspell_context := await _collect_counterspell_decisions(caster, spell_data, origin, monster)
+	if turn_serial != CombatAction.active_turn_serial or not bool(monster.get("is_alive", false)) or CombatAction.is_incapacitated(monster) or monster.get("hex_position", origin) != origin: return false
+	caster = _make_monster_spellcaster(monster)
+	caster.spell_slots = monster.get("spell_slots", {}).duplicate(true)
+	var payment := _spend_monster_spell_cost(monster, caster, spell_data, spell_entry)
+	if not payment.get("success", false): return false
+	if _monster_somatic_failed(monster, caster, spell_data): return true
+	var resolution := SpellResolutionContext.new()
+	resolution.caster = caster
+	resolution.spell = spell_data
+	resolution.spell_definition_id = spell_id
+	resolution.slot_level = int(payment.get("slot_level", 0))
+	resolution.decisions = counterspell_context.get("decisions", {}).duplicate(true)
+	resolution.observers = counterspell_context.get("observers", []).duplicate()
+	resolution.incoming_slot_spent = payment.has("slot_pool_id") and not bool(payment.get("slot_recalled", false))
+	resolution.incoming_slot_key = str(resolution.slot_level)
+	resolution.incoming_slot_pool_id = str(payment.get("slot_pool_id", "ordinary"))
+	resolution.spatial_host = host
+	CastInterruptionRules.reserve_cast_payment(resolution, spell_data)
+	var interruption := CastInterruptionRules.resolve_cancellation(resolution)
+	caster.spell_cast_serial += 1
+	monster["spell_cast_serial"] = caster.spell_cast_serial
+	monster["spell_slots"] = caster.spell_slots.duplicate(true)
+	await ready_actions.publish(self, {"type":"cast", "actor":monster, "position":origin, "components":spell_data.get("components", [])})
+	if bool(interruption.get("countered", false)):
+		hud.add_log(str(interruption.get("message", "The monster's spell was interrupted.")))
+		return true
+	if not TravelPlacementRules.destination_error(self, monster, origin, destination, spell_data, hex_grid).is_empty():
+		hud.add_log("%s's %s finds no room to arrive." % [str(monster.get("name", "The creature")), str(spell_data.get("name", spell_id))])
+		return true
+	CombatAction.resolve_movement_step(monster, origin, destination, "teleport")
+	LocalRoomCombat.ground(monster, destination)
+	hud.add_log("[color=cyan]%s casts %s and teleports away.[/color]" % [str(monster.get("name", "The creature")), str(spell_data.get("name", spell_id))])
+	_publish_source_range_events()
+	await _resolve_spell_zone_entries(monster, origin, destination)
+	if bool(monster.get("is_alive", false)):
+		await ready_actions.publish(self, {"type":"movement", "actor":monster, "position":destination, "from":origin, "kind":"teleport"})
+	_update_grid_entities()
+	return true
 
 
 func _move_turned_undead_away(monster: Dictionary) -> void:

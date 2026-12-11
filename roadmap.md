@@ -33,17 +33,21 @@ engine, so they become plain SRD stat blocks rather than new rules.
 1. **Monster casting** *(done 2026-12-11, logic suite green, awaiting owner
    playtest)*: the AI aims Sphere, Cone and self-Line damage spells, picks
    failed-save control spells, and monsters cast Shield from slots or per-day
-   uses. Not yet: monster self-buff/movement spells (Misty Step, Fly,
-   Invisibility) and monster Bonus Actions in general.
+   uses. Monster Bonus Actions (2026-12-11): Disengage when retreating from
+   melee, Hide after acting when obscured or behind cover (Nimble Escape,
+   Cunning Action), and a Bonus Action self-teleport (Misty Step) out of
+   melee. Not yet: AI use of Dash, self-buff spells (Fly, Invisibility).
 2. **Executable SRD creatures** *(done 2026-12-11, same status)*:
    `scripts/sync_srd_monsters.py` filled `srd_monsters.json` from the pinned SRD
    5.2.1 text: creature type, proficiency, printed attack bonuses/ranges/damage
    for 231 creatures, 147 Multiattacks, 47 spellcasters (at-will and per-day
-   pools), 9 Pack Tactics. Not yet: saving-throw proficiencies, Multiattacks
+   pools), 9 Pack Tactics, plus saving-throw proficiencies for 100 creatures,
+   skills for 153
+   and ordinary-action Bonus Actions for 6 (2026-12-11). Not yet: Multiattacks
    that mix in non-attack actions (8, e.g. Roper Reel), breath weapons and
    other non-attack actions, Legendary Actions.
 3. **Boss swap** *(done 2026-12-11, same status)*: `goblin_chief` uses the SRD
-   Goblin Boss block (Nimble Escape and Redirect Attack not yet executable);
+   Goblin Boss block (Nimble Escape works; Redirect Attack not yet executable);
    `lich_king` uses the SRD Mage block under his name (CR 6, humanoid). IDs are
    unchanged so encounters and saves keep working.
 

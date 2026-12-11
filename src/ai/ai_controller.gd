@@ -352,6 +352,49 @@ static func _choose_area_spell(monster: Dictionary, monster_coord: Vector2i, hex
 	return best
 
 
+## Ordinary actions (disengage, hide, dash...) the monster's data lets it take as a Bonus Action.
+static func bonus_ordinary_actions(monster: Dictionary) -> Array:
+	var out := []
+	for entry in monster.get("bonus_actions", []):
+		if entry is Dictionary:
+			for option in entry.get("ordinary", []):
+				if str(option) not in out: out.append(str(option))
+	return out
+
+
+## A Bonus Action self-teleport the monster can cast right now from at-will or
+## daily uses (never a slot), aimed out of melee: {spell_id, destination} or {}.
+## `destination_error` is Callable(spell: Dictionary, destination: Vector2i) -> String.
+static func choose_bonus_teleport(monster: Dictionary, coord: Vector2i, players: Array, destination_error: Callable) -> Dictionary:
+	var live := players.filter(func(p): return OrdinaryActionRules._alive(p.get("character", p)))
+	if not live.any(func(p): return HexUtils.get_distance(coord, p.get("hex_position", coord)) <= 1): return {}
+	var reach := 1
+	for attack in monster.get("attacks", []): reach = maxi(reach, CombatAction.weapon_range_hexes(attack))
+	for known in monster.get("spells", []):
+		var data: Dictionary = DataLoader.get_spell(str(known.get("id", "")))
+		if data.has("damage") or not str(data.get("save", "")).is_empty(): reach = maxi(reach, int(data.get("range", 0)))
+	if reach <= 1: return {}
+	for known in monster.get("spells", []):
+		if not (bool(known.get("at_will", false)) or known.has("resource_pool_id")): continue
+		var spell: Dictionary = DataLoader.get_spell(str(known.get("id", "")))
+		if str(spell.get("casting_time", "")) != "bonus_action" or str(spell.get("target", "")) != "self": continue
+		if TravelPlacementRules.teleport_effects(spell).is_empty() or not SharedActorAction.spell_available(monster, known, spell): continue
+		var distance := TravelPlacementRules.range_hexes(spell)
+		var best := coord
+		var best_score := -INF
+		for candidate in HexUtils.get_hexes_in_range(coord, distance):
+			var nearest := 999
+			for p in live: nearest = mini(nearest, HexUtils.get_distance(candidate, p.get("hex_position", candidate)))
+			if nearest < 2 or not str(destination_error.call(spell, candidate)).is_empty(): continue
+			# Out of melee but still within the monster's best reach; then farther is safer.
+			var score := float(mini(nearest, reach)) - (100.0 if nearest > reach else 0.0)
+			if score > best_score:
+				best_score = score
+				best = candidate
+		if best != coord: return {"spell_id": str(known.get("id", "")), "destination": best}
+	return {}
+
+
 static func _multiattack_member_ids(monster: Dictionary) -> Array:
 	var out := []
 	for member in monster.get("multiattack", {}).get("members", []):

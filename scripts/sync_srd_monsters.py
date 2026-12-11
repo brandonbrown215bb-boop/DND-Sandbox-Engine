@@ -197,7 +197,7 @@ def main():
     bl = {k.lower().replace("’", "'"): v for k, v in blocks(text).items()}
     data = json.load(open(PATH, encoding="utf-8"))
     known = spell_ids()
-    report = {"matched": 0, "unmatched": [], "attack_unmatched": [], "multiattack_set": 0, "multiattack_skipped": [], "spellcasters_set": 0, "spells_kept_existing": [], "spell_unknown": Counter(), "pack_tactics": 0}
+    report = {"matched": 0, "unmatched": [], "attack_unmatched": [], "multiattack_set": 0, "multiattack_skipped": [], "spellcasters_set": 0, "spells_kept_existing": [], "spell_unknown": Counter(), "pack_tactics": 0, "saves_unparsed": [], "save_profs": 0, "bonus_ordinary": 0, "skills": 0}
     for m in data:
         if not isinstance(m, dict):
             continue
@@ -217,6 +217,21 @@ def main():
             m["pack_tactics"] = True
             report["pack_tactics"] += 1
         sync_spells(m, srd, block, known, report)
+        if srd["saves"] is None:
+            report["saves_unparsed"].append(m["id"])
+        else:
+            prof = {ab: save for ab, (mod, save) in srd["saves"].items() if save != mod}
+            if prof:
+                m["saving_throw_bonuses"] = prof
+                report["save_profs"] += 1
+            else:
+                m.pop("saving_throw_bonuses", None)
+        if srd["skills"]:
+            m["skills"] = srd["skills"]
+            report["skills"] += 1
+        if srd["bonus_ordinary"]:
+            m["bonus_actions"] = [{"id": slug(b["name"]), "name": b["name"], "ordinary": b["ordinary"]} for b in srd["bonus_ordinary"]]
+            report["bonus_ordinary"] += 1
     report["spell_unknown"] = dict(report["spell_unknown"])
     print(json.dumps(report, indent=1, ensure_ascii=False))
     if "--write" in sys.argv:
