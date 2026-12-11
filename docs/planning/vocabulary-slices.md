@@ -4741,7 +4741,7 @@ Implemented and verified in the logic suite (`Step32Checks`, 0 failures, 0 scrip
 
 ## Step 33 barriers and combat containment
 
-Implemented and verified in the logic suite (`Step33Checks`, 0 failures, 0 script errors); awaiting owner playtest.
+Barriers run in play through `SharedZones`; awaiting owner playtest. Swallowing and cargo (`CombatContainmentRules`, CXM-56) are verified in the logic suite only: nothing in the game calls them yet.
 
 - **CXM-29 (Selective barriers & crossings):** `BarrierRules` (`src/spells/barrier_rules.gd`, zero spell/creature ID branches) provides declarative `barrier` policy validation and live boundary evaluation for creatures, projectiles, spells, gas, and line of sight (covering Tiny Hut encapsulation/caster-leave/recast collapse, Wind Wall projectile/gas/flyer rules, and Magic Circle creature-type filtering, `reversed` trapping, and CHA saves for teleport/planar crossings, with 0 movement / `spent_payload = false` on rejection). Integrated with `SharedZones` (`src/spells/shared_zones.gd`) for validation, creation, and room capture/restore.
 - **CXM-56 (Combat containment):** `CombatContainmentRules` (`src/combat/containment_rules.gd`, zero creature/spell ID branches) implements Swallow (grapple requirement, Blinded/Restrained/Total Cover, Bite disable while occupied, start-of-turn internal Acid damage, disgorge on threshold/death with safe Prone or deferred release), Extradimensional Space (8 Medium-or-smaller cap, rope toggle, `BarrierRules`-backed window), and Following Cargo (500 lb cap, 20 ft follow, >10 ft gap lag, >100 ft end and clean drop).
@@ -4788,7 +4788,11 @@ Implemented and verified in the logic suite (`Step36Checks`, 85 assertions, 0 fa
 
 ## Step 37 potion mixing
 
-Implemented and verified in the logic suite (`Step37Checks`, 48 assertions, 0 failures, 0 script errors); awaiting owner playtest.
+In play from the dungeon-room inventory: select a potion, press **Mix with…**, pick the second potion. Verified in the logic suite (`Step37Checks`); awaiting owner playtest.
+
+- **Play path:** `PotionMixingRules.drink_mixture` mixes, drinks and logs the d100 result (6 seconds). Creatures within 5 ft of the mixer take the explosion. Timed results (the 1-hour Poisoned band, or timed potion conditions) are kept on the character as `potion_mix_outcomes`, saved with it, and end as campaign time passes (`advance_character`, called from `GameManager.advance_campaign_time`).
+- **100 on an instantaneous potion:** only one potion works and it works once (healing has nothing to make permanent). This replaced the earlier refusal, which left both potions unused and gave a free reroll.
+- **Limits:** not offered in combat. Only potions marked mixable count (healing potions, or items tagged `potion` / `potion_mixing.mixable`); most imported magic potions carry no executable effects yet, so mixing them would do nothing even if they were tagged.
 
 - **CXM-34 (Potion miscibility table & retained effects):** `PotionMixingRules` (`src/items/potion_mixing_rules.gd`, zero potion-ID branches per ADR-0018) implements the SRD 5.2.1 p.204 d100 miscibility table (`01` 6d10/1d10 Force explosion within 5 ft, `02–08` Poisoned 1h, `09–15` inert, `16–25` one halved, `26–35` both halved, `36–90` both normal, `91–99` one doubled with normal fallback, `100` one permanent with preflight `unsupported_permanent_effect` refusal before consumption/mutation), distinct exact copy enforcement (self-mix refused), two-phase `begin_mix`/`resolve_mix` captured roll receipts (no reroll on continuation, duplicate/cancelled settlement blocked), and JSON-safe checkpoint persistence/expiry/reapply.
 
@@ -4798,7 +4802,7 @@ Implemented and verified in the logic suite (`Step37Checks`, 48 assertions, 0 fa
 Implemented and verified in the logic suite (`LooseEndsChecks`, 53 assertions, 0 failures, 0 script errors); awaiting owner playtest.
 
 - **SRD 2024 subclasses through level 5:** Added `data/core/subclasses/college_of_lore.json` (Bard L3 Bonus Proficiencies 3-skill choice and Cutting Words Reaction), `data/core/subclasses/circle_of_the_land.json` (Druid L3–5 Arid/Polar/Temperate/Tropical Circle Spells and Land's Aid using `druid_wild_shape_uses`), and L5 `oath_of_devotion_spells_5` (`aid`, `zone_of_truth`) in `data/core/subclasses/oath_of_devotion.json`. All 12 core SRD classes now load subclasses through level 5 with zero validation failures.
-- **Step 27/29 falling follow-ups:** `FallRules` (`src/combat/fall_rules.gd`, zero spell/class-ID branches per ADR-0018) implements multi-creature slow-descent Reaction (`cast_slow_descent_reaction`, up to 5 falling creatures within 60 ft on one Reaction cast with atomic preflight), sustained 60-foot-per-round timed descent (`advance_round`/`advance_seconds`, safe 0-damage landing before expiry, full remaining-height damage + Prone on mid-air expiry), and data-driven fall-damage reduction Reaction (`apply_fall_damage_reduction_reaction`, e.g., Monk Slow Fall `5 × class level` clamped at 0).
+- **Step 27/29 falling follow-ups (logic-only, not reachable in play):** `FallRules` (`src/combat/fall_rules.gd`, zero spell/class-ID branches per ADR-0018) implements multi-creature slow-descent Reaction (`cast_slow_descent_reaction`, up to 5 falling creatures within 60 ft on one Reaction cast with atomic preflight), sustained 60-foot-per-round timed descent (`advance_round`/`advance_seconds`, safe 0-damage landing before expiry, full remaining-height damage + Prone on mid-air expiry), and data-driven fall-damage reduction Reaction (`apply_fall_damage_reduction_reaction`, e.g., Monk Slow Fall `5 × class level` clamped at 0).
 
 
 ## CXM-70 Crown monster SRD swap and CXM-71 seat-route checks

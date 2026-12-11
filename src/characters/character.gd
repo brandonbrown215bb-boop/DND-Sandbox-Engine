@@ -373,6 +373,8 @@ var aura_entry_receipts: Dictionary = {}
 var aura_protection_selections: Dictionary = {}
 var timed_temporary_hp_grant_serial: int = 0
 var timed_temporary_hp_grants: Array[Dictionary] = []
+## Timed and permanent results of mixed potions (PotionMixingRules outcomes).
+var potion_mix_outcomes: Array[Dictionary] = []
 var timed_temporary_hp_current_grant_id: String = ""
 ## Combat-only spell effects that temporarily prevent Hit Point recovery.
 var healing_suppression_sources: Dictionary = {}
@@ -3123,6 +3125,7 @@ func to_dict() -> Dictionary:
 		"aura_protection_selections": aura_protection_selections.duplicate(true),
 		"timed_temporary_hp_grant_serial": timed_temporary_hp_grant_serial,
 		"timed_temporary_hp_grants": timed_temporary_hp_grants.duplicate(true),
+		"potion_mix_outcomes": PotionMixingRules.serialize_outcomes(potion_mix_outcomes),
 		"timed_temporary_hp_current_grant_id": timed_temporary_hp_current_grant_id,
 		"base_ac": base_ac,
 		"base_ac_choice": base_ac_choice,
@@ -3526,6 +3529,10 @@ func from_dict(data: Dictionary) -> void:
 		if grant is Dictionary:
 			timed_temporary_hp_grants.append(grant.duplicate(true))
 	timed_temporary_hp_current_grant_id = str(data.get("timed_temporary_hp_current_grant_id", ""))
+	potion_mix_outcomes.clear()
+	var restored_mix := PotionMixingRules.restore_outcomes(data.get("potion_mix_outcomes", []))
+	if bool(restored_mix.get("success", false)):
+		potion_mix_outcomes.assign(restored_mix.get("outcomes", []))
 	feature_uses = data.get("feature_uses", {}).duplicate()
 	numeric_resource_pools = data.get("numeric_resource_pools", {}).duplicate(true)
 	captured_grants.assign(data.get("captured_grants", []).duplicate(true))

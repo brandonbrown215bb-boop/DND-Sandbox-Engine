@@ -494,6 +494,7 @@ func _advance_campaign_time_span(elapsed_seconds: int) -> Array[Dictionary]:
 	for character in PartyManager.characters.values():
 		if character is Character:
 			recovery_receipts.append_array(ResourcePoolRules.advance_campaign_recovery(character, prior_seconds, campaign_elapsed_seconds))
+			recovery_receipts.append_array(PotionMixingRules.advance_character(character, elapsed_seconds))
 	var current_day := floori(float(campaign_elapsed_seconds) / 86400.0)
 	for day in range(prior_day, current_day):
 		var waiting_companions: Array[String] = []

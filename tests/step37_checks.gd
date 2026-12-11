@@ -1,8 +1,8 @@
 ## Step 37 checks: CXM-34 (SRD 5.2.1 p.204 Potion Miscibility table and retained effects).
 ## Verifies all 8 d100 boundary bands (1, 2, 8, 9, 15, 16, 25, 26, 35, 36, 90, 91, 99, 100),
 ## distinct exact potion copies (refusing self-mix), captured roll stability (no reroll on
-## continuation), explicit refusal on unsupported 100 permanent effects (no silent healing
-## fallback), JSON-safe checkpoint to_dict/from_dict persistence, and ADR-0018 renamed fixtures.
+## continuation), a 100 on instantaneous potions working once, the in-game drink path with
+## campaign-time expiry, JSON-safe checkpoint to_dict/from_dict persistence, and ADR-0018 renamed fixtures.
 class_name Step37Checks
 extends RefCounted
 
@@ -17,6 +17,7 @@ static func run(_assert: Callable) -> void:
 	_check_halved_normal_doubled_bands(_assert)
 	_check_permanent_100_and_explicit_refusal(_assert)
 	_check_checkpoint_roundtrip(_assert)
+	_check_drink_mixture_in_play(_assert)
 	_check_renamed_neutral_fixture(_assert)
 	print("STEP37_CHECKS_COMPLETE")
 
@@ -256,13 +257,14 @@ static func _check_halved_normal_doubled_bands(check: Callable) -> void:
 
 
 static func _check_permanent_100_and_explicit_refusal(check: Callable) -> void:
-	# 1. Roll 100 on instantaneous Healing Potions -> explicit refusal with unsupported_permanent_effect,
-	#    ZERO potions consumed, ZERO HP healed (never silently falls back to ordinary healing!).
+	# 1. Roll 100 on two Healing Potions: only one works. Healing has nothing to
+	#    make permanent, so it heals once; both copies are used and nothing lingers
+	#    (a refusal here would hand the player a free reroll).
 	var m_refuse := _actor("s37_perm_refuse", 80, 20)
 	var h1 := _add_copy(m_refuse, "potion_healing")
 	var h2 := _add_copy(m_refuse, "potion_healing")
 	var refused := PotionMixingRules.mix_potions(m_refuse, h1, h2, [], {"forced_d100": 100, "forced_heals": [10, 10]})
-	check.call(not bool(refused.get("success", true)) and str(refused.get("reason", "")) == "unsupported_permanent_effect" and int(refused.get("table_roll", 0)) == 100 and m_refuse.current_hp == 20 and m_refuse.inventory.copies.records.has(h1) and m_refuse.inventory.copies.records.has(h2) and (refused.get("consumed_instance_ids", []) as Array).is_empty(), P + "roll 100 on instantaneous healing potion explicitly refuses with unsupported_permanent_effect before consuming or healing")
+	check.call(bool(refused.get("success", false)) and int(refused.get("table_roll", 0)) == 100 and m_refuse.current_hp == 30 and not m_refuse.inventory.copies.records.has(h1) and not m_refuse.inventory.copies.records.has(h2) and (refused.get("lasting_outcomes", []) as Array).is_empty(), P + "roll 100 on two healing potions heals once, uses both, leaves nothing permanent")
 
 	# 2. Roll 100 on a lasting-effect potion -> only selected potion works, and its effect is permanent.
 	var res_id := "fixture:step37_fire_resist_potion"
@@ -283,6 +285,30 @@ static func _check_permanent_100_and_explicit_refusal(check: Callable) -> void:
 	check.call(bool(perm_res.get("success", false)) and str(perm_res.get("band", "")) == "one_permanent" and m_perm.current_hp == 20 and not m_perm.inventory.copies.records.has(ph) and not m_perm.inventory.copies.records.has(pr) and outcomes.size() == 1 and bool(outcomes[0]["permanent"]) and int(outcomes[0]["duration_seconds"]) == -1 and int(outcomes[0]["remaining_seconds"]) == -1 and str(outcomes[0]["payload"]["damage_type"]) == "fire", P + "roll 100 on lasting-effect potion consumes both and makes selected effect permanent")
 
 	DataLoader.items.erase(res_id)
+
+
+## The in-game path: drink_mixture keeps a poisoned mix on the character,
+## campaign time ends it, and the record survives a character save.
+static func _check_drink_mixture_in_play(check: Callable) -> void:
+	var m := _actor("s37_play", 80, 40)
+	var a := _add_copy(m, "potion_healing")
+	var b := _add_copy(m, "potion_healing")
+	var begun := PotionMixingRules.begin_mix(m, a, b, {"forced_d100": 5})
+	var settled := PotionMixingRules.resolve_mix(m, begun["receipt"])
+	for outcome in settled.get("lasting_outcomes", []): m.potion_mix_outcomes.append(outcome)
+	check.call(m.has_condition("poisoned") and m.potion_mix_outcomes.size() == 1, P + "poisoned mix leaves a timed record on the mixer")
+	var copy := Character.new()
+	copy.from_dict(m.to_dict())
+	check.call(copy.potion_mix_outcomes.size() == 1 and int(copy.potion_mix_outcomes[0]["remaining_seconds"]) == 3600, P + "mix record survives a character save")
+	PotionMixingRules.advance_character(m, 1800)
+	check.call(m.has_condition("poisoned") and int(m.potion_mix_outcomes[0]["remaining_seconds"]) == 1800, P + "half an hour later the mixer is still poisoned")
+	var notes := PotionMixingRules.advance_character(m, 1800)
+	check.call(not m.has_condition("poisoned") and m.potion_mix_outcomes.is_empty() and notes.size() == 1, P + "after an hour of campaign time the poison from the mix ends")
+	var m2 := _actor("s37_play2", 80, 40)
+	var c := _add_copy(m2, "potion_healing")
+	var d := _add_copy(m2, "potion_healing")
+	var drunk := PotionMixingRules.drink_mixture(m2, c, d)
+	check.call(bool(drunk.get("success", false)) and int(drunk.get("seconds", 0)) == 6 and str(drunk.get("message", "")).contains("Potion of Healing") and not m2.inventory.copies.records.has(c) and not m2.inventory.copies.records.has(d), P + "drink_mixture uses both copies and reports the roll")
 
 
 static func _check_checkpoint_roundtrip(check: Callable) -> void:

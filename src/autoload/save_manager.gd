@@ -525,6 +525,9 @@ func _validate_character_data(character_data: Dictionary, campaign_seconds: int)
 	if not next_hit_grant_error.is_empty(): return next_hit_grant_error
 	var timed_temporary_hp_error := Character.saved_timed_temporary_hp_error(character_data, campaign_seconds)
 	if not timed_temporary_hp_error.is_empty(): return timed_temporary_hp_error
+	if character_data.has("potion_mix_outcomes"):
+		var mix_error := str(PotionMixingRules.restore_outcomes(character_data.get("potion_mix_outcomes")).get("error", ""))
+		if not mix_error.is_empty(): return mix_error
 	var breath_error := BreathRules.saved_error(character_data)
 	if not breath_error.is_empty(): return breath_error
 	var damage_history_error := Character.saved_damage_history_error(character_data, campaign_seconds)

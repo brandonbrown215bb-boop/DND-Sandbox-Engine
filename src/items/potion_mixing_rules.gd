@@ -36,7 +36,7 @@ const VALID_BANDS := [
 ]
 
 const INSTANTANEOUS_EFFECT_TYPES := ["heal", "remove_condition"]
-const LASTING_EFFECT_TYPES := ["grant_condition", "condition", "stat_bonus", "damage_resistance", "movement_mode", "temp_hp"]
+const LASTING_EFFECT_TYPES := ["grant_condition", "condition", "apply_condition", "stat_bonus", "damage_resistance", "movement_mode", "temp_hp"]
 
 static var _next_serial: int = 1
 
@@ -98,6 +98,8 @@ static func _item_default_duration_seconds(item: Dictionary) -> int:
 static func _effect_duration_seconds(effect: Dictionary, item: Dictionary) -> int:
 	if effect.has("duration_seconds"):
 		return int(effect.get("duration_seconds", 0))
+	if effect.has("duration"):
+		return int(effect.get("duration", 0)) * 6
 	var etype := str(effect.get("type", "")).to_lower()
 	if etype in INSTANTANEOUS_EFFECT_TYPES:
 		return 0
@@ -291,24 +293,9 @@ static func resolve_mix(mixer: Character, receipt: Dictionary, nearby_creatures:
 	var def_ids: Array[String] = [first_def_id, second_def_id]
 	var selected_index := _resolve_selected_index(receipt, options)
 
-	# Preflight 100 (permanent) BEFORE any potion consumption or state mutation.
-	if band == "one_permanent":
-		var chosen_item: Dictionary = items[selected_index]
-		if not can_make_permanent(chosen_item):
-			receipt["state"] = "refused"
-			receipt["refusal_reason"] = "unsupported_permanent_effect"
-			return {
-				"success": false,
-				"reason": "unsupported_permanent_effect",
-				"message": "Selected potion effect cannot safely be made permanent on a 100 roll.",
-				"table_roll": roll,
-				"band": band,
-				"selected_potion_index": selected_index,
-				"selected_definition_id": def_ids[selected_index],
-				"rerolled": false,
-				"consumed_instance_ids": [],
-				"receipt": receipt,
-			}
+	# On 100 only one potion works. An instantaneous effect (healing) has
+	# nothing to make permanent, so it simply works once.
+	var permanent_applies := band == "one_permanent" and can_make_permanent(items[selected_index])
 
 	# Atomic commit: consume both distinct exact copies.
 	var removed_first := mixer.inventory.remove_exact(first_id, "destruction")
@@ -372,7 +359,7 @@ static func resolve_mix(mixer: Character, receipt: Dictionary, nearby_creatures:
 					var mult := 2.0 if idx == double_idx else 1.0
 					_apply_potion_effects(mixer, items[idx], def_ids[idx], idx, mult, false, receipt_id, source_id, roll, band, options, applied_effects, lasting_outcomes)
 		"one_permanent":
-			_apply_potion_effects(mixer, items[selected_index], def_ids[selected_index], selected_index, 1.0, true, receipt_id, source_id, roll, band, options, applied_effects, lasting_outcomes)
+			_apply_potion_effects(mixer, items[selected_index], def_ids[selected_index], selected_index, 1.0, permanent_applies, receipt_id, source_id, roll, band, options, applied_effects, lasting_outcomes)
 
 	receipt["state"] = "settled"
 	receipt["selected_potion_index"] = selected_index
@@ -586,7 +573,7 @@ static func _apply_potion_effects(
 						permanent,
 						scaled_dur
 					))
-			"grant_condition", "condition":
+			"grant_condition", "condition", "apply_condition":
 				var cond := str(eff.get("condition", "")).to_lower()
 				if not cond.is_empty():
 					CombatAction.apply_condition(mixer, cond, combat_rounds if (permanent or scaled_dur > 0) else 1, eff_source_id)
@@ -767,6 +754,69 @@ static func advance_outcomes(outcomes: Array, elapsed_seconds: int) -> Dictionar
 			rec["remaining_seconds"] = rem
 			kept.append(rec)
 	return {"active": kept, "expired": expired}
+
+
+## Run a character's mixed-potion results down by campaign time and end the
+## ones that ran out. Returns notifications ({"message": ...}) for the log.
+static func advance_character(character: Character, elapsed_seconds: int) -> Array[Dictionary]:
+	var notes: Array[Dictionary] = []
+	if character == null or character.potion_mix_outcomes.is_empty() or elapsed_seconds <= 0:
+		return notes
+	var advanced := advance_outcomes(character.potion_mix_outcomes, elapsed_seconds)
+	character.potion_mix_outcomes.assign(advanced["active"])
+	for rec in advanced["expired"]:
+		var payload: Dictionary = rec.get("payload", {})
+		match str(rec.get("effect_type", "")):
+			"condition":
+				var cond := str(payload.get("condition", ""))
+				CombatAction.remove_condition_source(character, str(rec.get("source_id", "")), [cond])
+				notes.append({"message": "%s is no longer %s from the potion mixture." % [character.character_name, cond.capitalize()]})
+			"temp_hp":
+				character.temp_hp = 0 if character.temp_hp <= int(payload.get("amount", 0)) else character.temp_hp
+	return notes
+
+
+## Mix two potion copies from the actor's backpack and drink the result.
+## Keeps lasting results on the character and returns a room-action result.
+static func drink_mixture(mixer: Character, first_instance_id: String, second_instance_id: String, nearby_creatures: Array = []) -> Dictionary:
+	var first_name := str(DataLoader.get_item(str(mixer.inventory.get_instance(first_instance_id).get("definition_id", ""))).get("name", "potion"))
+	var second_name := str(DataLoader.get_item(str(mixer.inventory.get_instance(second_instance_id).get("definition_id", ""))).get("name", "potion"))
+	var result := mix_potions(mixer, first_instance_id, second_instance_id, nearby_creatures)
+	if not bool(result.get("success", false)):
+		return {"success": false, "message": str(result.get("message", "Those potions can't be mixed."))}
+	for outcome in result.get("lasting_outcomes", []):
+		mixer.potion_mix_outcomes.append(outcome)
+	var parts: Array[String] = []
+	var healed := 0
+	for eff in result.get("applied_effects", []):
+		if str(eff.get("type", "")) == "heal": healed += int(eff.get("healed", 0))
+	if healed > 0: parts.append("heals %d" % healed)
+	for eff in result.get("applied_effects", []):
+		match str(eff.get("type", "")):
+			"temp_hp": parts.append("gains %d Temporary HP" % int(eff.get("scaled_amount", 0)))
+			"condition":
+				parts.append("is %s%s" % [str(eff.get("condition", "")).capitalize(), " permanently" if bool(eff.get("permanent", false)) else ""])
+			"remove_condition": parts.append("is no longer %s" % str(eff.get("condition", "")).capitalize())
+	var band := str(result.get("band", ""))
+	var outcome_text: String = {
+		"explosive_mixture": "The mixture explodes!",
+		"poisoned": "The mixture is poison.",
+		"inert": "The mixture is inert; both potions are wasted.",
+		"one_halved": "Only one potion works, at half strength.",
+		"both_halved": "Both potions work at half strength.",
+		"both_normal": "Both potions work.",
+		"one_doubled": "One potion works at double strength." if bool(result.get("doubled_applied", false)) else "Both potions work.",
+		"one_permanent": "Only one potion works.",
+	}.get(band, "")
+	var explosion: Dictionary = result.get("explosion", {})
+	if not explosion.is_empty():
+		parts.append("takes %d Force damage" % int(explosion.get("mixer_damage", 0)))
+		for hit in explosion.get("nearby_hits", []):
+			parts.append("a creature nearby takes %d Force damage" % int(hit.get("damage", 0)))
+	var message := "%s mixes %s with %s (d100: %d). %s" % [mixer.character_name, first_name, second_name, int(result.get("table_roll", 0)), outcome_text]
+	if not parts.is_empty():
+		message += " %s %s." % [mixer.character_name, ", ".join(parts)]
+	return {"success": true, "seconds": 6, "message": message, "mix": result}
 
 
 ## Reapply active lasting/permanent mixing outcomes to a restored Character without rerolling.

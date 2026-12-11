@@ -55,6 +55,7 @@ var detach_button: Button
 var activate_button: Button
 var pause_button: Button
 var use_item_button: Button
+var mix_potion_button: Button
 var extinguish_light_button: Button
 var hood_light_button: Button
 var refuel_button: Button
@@ -314,6 +315,7 @@ func start(room: Dictionary, party: Array, room_grid: HexGrid, room_hud: Dungeon
 		var result := actor().inventory.consume_instance(instance, actor())
 		result["seconds"] = 6 if result.get("success", false) else 0
 		_result(result))
+	mix_potion_button = _add_button(item_row, "Mix with…", func(): _mix_selected_potion())
 	_add_button(item_action_row, "Recover hazard", func(): _choose_ground_patch("recover"))
 	_add_button(item_action_row, "Ignite oil", func(): _choose_ground_patch("ignite"))
 	_add_button(item_row, "Place", func(): _result(LocalRoomRules.place(state, actor(), _selected(items))))
@@ -553,6 +555,7 @@ func _refresh_item_actions() -> void:
 	attune_button.disabled = not can_act or not bool(definition.get("requires_attunement", false)) or not str(item_state.get("attuned_to", "")).is_empty()
 	unattune_button.disabled = not can_act or str(item_state.get("attuned_to", "")) != actor().character_id
 	if use_item_button != null: use_item_button.disabled = not can_act or record.is_empty()
+	if mix_potion_button != null: mix_potion_button.disabled = not can_act or not PotionMixingRules.is_mixable_potion(definition) or _mix_partners(str(record.get("instance_id", ""))).is_empty()
 	if detach_button != null: detach_button.disabled = not can_act or AttachmentRules.attached(actor().inventory, str(record.get("instance_id", ""))).is_empty()
 	if retrieve_button != null: retrieve_button.disabled = not can_act or ContainerRules.contents(actor().inventory, str(record.get("instance_id", ""))).is_empty()
 	if extinguish_light_button != null: extinguish_light_button.disabled = not can_act or not LightSourceRules.is_lit(record)
@@ -1363,6 +1366,53 @@ func _interact(action: String, instance_id: String = "") -> void:
 		result = CombatNoiseRules.finish_room_strike(state, owner, characters, grid, id, captured, attack)
 		room_strike_pending = false
 	_result(result)
+
+## Other potion copies in the actor's backpack that can be mixed with this one.
+func _mix_partners(instance_id: String) -> Array[String]:
+	var partners: Array[String] = []
+	if instance_id.is_empty(): return partners
+	var inventory := actor().inventory
+	inventory.copies.sync(inventory)
+	for other_id in inventory.copies.backpack:
+		if str(other_id) == instance_id: continue
+		var other := DataLoader.get_item(str(inventory.copies.records.get(other_id, {}).get("definition_id", "")))
+		if PotionMixingRules.is_mixable_potion(other): partners.append(str(other_id))
+	return partners
+
+
+func _mix_selected_potion() -> void:
+	var first := _selected(items)
+	var partners := _mix_partners(first)
+	if partners.is_empty():
+		_result({"success": false, "message": "You need a second potion to mix with this one."})
+		return
+	var second := partners[0]
+	if partners.size() > 1 and not GameManager.test_mode:
+		var menu := PopupMenu.new()
+		menu.title = "Mix with which potion?"
+		for index in partners.size():
+			var record := actor().inventory.get_instance(partners[index])
+			menu.add_item(str(DataLoader.get_item(str(record.get("definition_id", ""))).get("name", "Potion")), index)
+		panel.add_child(menu)
+		var choice := {"done": false, "index": -1}
+		menu.id_pressed.connect(func(index): choice.index = index; choice.done = true)
+		menu.popup_hide.connect(func(): choice.done = true)
+		ModalSurface.show_title(menu)
+		menu.popup_centered(Vector2i(360, 200))
+		while not choice.done and is_instance_valid(menu) and is_instance_valid(panel) and panel.is_inside_tree():
+			await panel.get_tree().process_frame
+		if is_instance_valid(menu): menu.queue_free()
+		if int(choice.index) < 0 or not is_instance_valid(panel) or not panel.is_inside_tree(): return
+		second = partners[int(choice.index)]
+	var mixer := actor()
+	var here := LocalRoomRules.coord(state.get("party_positions", {}).get(mixer.character_id, [0, 0]))
+	var nearby: Array = []
+	for other in characters:
+		if other == null or other == mixer or not other.is_alive: continue
+		var at := LocalRoomRules.coord(state.get("party_positions", {}).get(other.character_id, [9999, 9999]))
+		if maxi(absi(at.x - here.x), absi(at.y - here.y)) <= 1: nearby.append(other)
+	_result(PotionMixingRules.drink_mixture(mixer, first, second, nearby))
+
 
 func _room_whole_damage_choice(request: Dictionary) -> String:
 	if GameManager.test_mode: return "decline" if request.phase == "offer" else "first"
