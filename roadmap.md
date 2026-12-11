@@ -47,7 +47,8 @@ engine, so they become plain SRD stat blocks rather than new rules.
    that mix in non-attack actions (8, e.g. Roper Reel), breath weapons and
    other non-attack actions, Legendary Actions.
 3. **Boss swap** *(done 2026-12-11, same status)*: `goblin_chief` uses the SRD
-   Goblin Boss block (Nimble Escape works; Redirect Attack not yet executable);
+   Goblin Boss block (Nimble Escape works; Redirect Attack swaps an ally into
+   a player's weapon attack, not yet spell attacks or Opportunity Attacks);
    `lich_king` uses the SRD Mage block under his name (CR 6, humanoid). IDs are
    unchanged so encounters and saves keep working.
 

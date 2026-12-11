@@ -1080,6 +1080,7 @@ func _setup_combat_monsters() -> void:
 			"special_abilities": base_monster.get("special_abilities", []).duplicate(true),
 			"skills": base_monster.get("skills", {}).duplicate(true),
 			"bonus_actions": base_monster.get("bonus_actions", []).duplicate(true),
+			"reactions": base_monster.get("reactions", []).duplicate(true),
 			"loot_table": base_monster.get("loot_table", []).duplicate(true),
 			"is_boss": bool(base_monster.get("is_boss", false)),
 			"creature_type": str(base_monster.get("creature_type", "")),
@@ -2135,6 +2136,35 @@ func _execute_monster_teleport(monster: Dictionary, spell_id: String, destinatio
 		await ready_actions.publish(self, {"type":"movement", "actor":monster, "position":destination, "from":origin, "kind":"teleport"})
 	_update_grid_entities()
 	return true
+
+
+## Data `reactions[].redirect_attack` (Goblin Boss Redirect Attack): when a
+## creature it can see attacks it, the monster swaps places with a nearby ally
+## of an allowed size and that ally becomes the target. Returns the new target.
+func _try_monster_redirect_attack(attacker, attacker_position: Vector2i, target: Dictionary) -> Dictionary:
+	if not bool(target.get("is_alive", false)) or not bool(target.get("reaction_available", true)) or CombatAction.is_incapacitated(target): return {}
+	var origin: Vector2i = target.get("hex_position", Vector2i.ZERO)
+	for reaction in target.get("reactions", []):
+		var rule: Variant = reaction.get("redirect_attack") if reaction is Dictionary else null
+		if not rule is Dictionary: continue
+		if not CombatPerception.can_see_target(target, attacker, origin, attacker_position, hex_grid): return {}
+		var sizes: Array = rule.get("ally_sizes", ["small", "medium"])
+		var reach := maxi(1, int(rule.get("range_feet", 5)) / 5)
+		var best: Dictionary = {}
+		for ally in monster_entities:
+			if is_same(ally, target) or not bool(ally.get("is_alive", false)) or int(ally.get("current_hp", 0)) <= 0: continue
+			if CombatAction.is_charmed_by(attacker, ally) or str(PhysicalFactsRules.get_size(ally)) not in sizes: continue
+			if HexUtils.get_distance(origin, ally.get("hex_position", origin)) > reach: continue
+			if best.is_empty() or int(ally.get("current_hp", 0)) > int(best.get("current_hp", 0)): best = ally
+		if best.is_empty(): return {}
+		var ally_hex: Vector2i = best.hex_position
+		best.hex_position = origin
+		target.hex_position = ally_hex
+		target.reaction_available = false
+		hud.add_log("[color=orange]%s uses %s: %s swaps places and takes the attack.[/color]" % [str(target.get("name", "The creature")), str(reaction.get("name", "its reaction")), str(best.get("name", "an ally"))])
+		_update_grid_entities()
+		return best
+	return {}
 
 
 func _move_turned_undead_away(monster: Dictionary) -> void:
@@ -6409,6 +6439,9 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 			light_attack_weapon = weapon
 
 		# (weapon / weapon_id already resolved above; reused for the attack roll)
+		# A target's redirect reaction swaps an ally into its space before the roll.
+		var redirected := _try_monster_redirect_attack(active_character, attacker_position, clicked_monster)
+		if not redirected.is_empty(): clicked_monster = redirected
 		
 		# Determine advantage/disadvantage based on conditions
 		var has_advantage := false

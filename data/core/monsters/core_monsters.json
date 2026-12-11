@@ -188,7 +188,7 @@
       {
         "id": "redirect_attack",
         "name": "Redirect Attack",
-        "description": "Reaction: when a creature it can see attacks it, it swaps places with a Small or Medium ally within 5 feet, and the ally becomes the target. (Not yet executable.)"
+        "description": "Reaction: when a creature it can see attacks it, it swaps places with a Small or Medium ally within 5 feet, and the ally becomes the target."
       }
     ],
     "loot_table": [
@@ -225,6 +225,19 @@
           "disengage",
           "hide"
         ]
+      }
+    ],
+    "reactions": [
+      {
+        "id": "redirect_attack",
+        "name": "Redirect Attack",
+        "redirect_attack": {
+          "ally_sizes": [
+            "small",
+            "medium"
+          ],
+          "range_feet": 5
+        }
       }
     ]
   },

@@ -42,6 +42,12 @@ known self-target `teleport` spell with `casting_time: "bonus_action"` (Misty
 Step) from at-will or daily uses (never a slot) to a hex out of melee but
 within its best attack or spell range; players can Counterspell it.
 
+A monster `reactions` entry with `redirect_attack: {"ally_sizes", "range_feet"}`
+(Goblin Boss Redirect Attack) fires when a player it can see makes a weapon
+attack against it: it swaps places with its healthiest allowed-size ally in
+range and that ally becomes the target, using its reaction. Spell attacks,
+Opportunity Attacks and Cleave-style extra attacks don't offer it yet.
+
 An ordinary hostile monster can also declare an `actions` entry with a fixed
 `save_dc`, `range_feet`, and ordered `steps` (`save`, `damage`, `effect`, with
 optional `half_on_save`), targeting either a single creature (`"target"`) or an

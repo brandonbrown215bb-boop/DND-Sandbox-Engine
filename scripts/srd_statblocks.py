@@ -90,7 +90,12 @@ def parse(name, block):
         o = re.search(r"takes the ((?:Dash|Disengage|Hide|Dodge|Search)(?:(?:,| or|, or) (?:Dash|Disengage|Hide|Dodge|Search))*) action", btext)
         if o:
             bonus.append({"name": bname, "ordinary": [x.lower() for x in re.findall(r"Dash|Disengage|Hide|Dodge|Search", o.group(1))]})
-    return {"name": name, "creature_type": m.group(5).lower().rstrip("s") if m else "", "tags": m.group(7) if m else "", "pb": int(pb.group(1)) if pb else None, "cr": cr.group(1) if cr else None, "attacks": attacks, "multiattack": multi, "spellcasting": spellcasting, "traits": traits, "saves": saves(block), "skills": skills(block), "bonus_ordinary": bonus}
+    redirects = []
+    for rname, rtext in entries(section(block, "Reactions")):
+        if re.search(r"swap places, and the ally becomes the target", rtext):
+            sizes = re.search(r"chooses an? ((?:\w+ or )?\w+) ally within (\d+) feet", rtext)
+            redirects.append({"name": rname, "ally_sizes": [s.lower() for s in sizes.group(1).split(" or ")] if sizes else ["small", "medium"], "range_feet": int(sizes.group(2)) if sizes else 5})
+    return {"redirects": redirects, "name": name, "creature_type": m.group(5).lower().rstrip("s") if m else "", "tags": m.group(7) if m else "", "pb": int(pb.group(1)) if pb else None, "cr": cr.group(1) if cr else None, "attacks": attacks, "multiattack": multi, "spellcasting": spellcasting, "traits": traits, "saves": saves(block), "skills": skills(block), "bonus_ordinary": bonus}
 
 
 

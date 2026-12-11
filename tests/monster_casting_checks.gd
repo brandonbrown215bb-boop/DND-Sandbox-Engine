@@ -226,3 +226,21 @@ static func _bonus(battle: CombatState, a: Character, b: Character, check: Calla
 	battle.monster_entities.erase(goblin)
 	var spawned := {"bonus_actions":[{"ordinary":["disengage"]}], "skills":{"Stealth":6}}
 	check.call(AIController.bonus_ordinary_actions(spawned) == ["disengage"], "Bonus Action ordinary options come from monster data")
+
+	# Redirect Attack: the Chief swaps an adjacent ally into the attack.
+	var chief := _spawn(battle, "goblin_chief", "Monster redirect chief", Vector2i(6, 0))
+	var guard := Controls._enemy(battle, "Monster redirect guard", Vector2i(5, 0))
+	guard.current_hp = 40
+	var swapped := battle._try_monster_redirect_attack(a, Vector2i(7, 0), chief)
+	check.call(is_same(swapped, guard) and guard.hex_position == Vector2i(6, 0) and chief.hex_position == Vector2i(5, 0) and not chief.reaction_available, "Goblin Chief Redirect Attack swaps places with an adjacent ally, who becomes the target")
+	check.call(battle._try_monster_redirect_attack(a, Vector2i(7, 0), chief).is_empty(), "Redirect Attack is spent with the reaction")
+	chief.reaction_available = true
+	guard.hex_position = Vector2i(3, -3)
+	check.call(battle._try_monster_redirect_attack(a, Vector2i(7, 0), chief).is_empty() and chief.reaction_available, "Redirect Attack needs an ally within 5 feet")
+	var bodyguard := Controls._enemy(battle, "Monster redirect renamed", Vector2i(10, 2))
+	bodyguard.reactions = [{"id":"bodyguard_swap_fixture", "name":"Bodyguard Swap", "redirect_attack":{"ally_sizes":["small", "medium"], "range_feet":10}}]
+	guard.hex_position = Vector2i(12, 2)
+	check.call(is_same(battle._try_monster_redirect_attack(a, Vector2i(7, 0), bodyguard), guard) and bodyguard.hex_position == Vector2i(12, 2), "Renamed redirect reaction copy runs from its redirect_attack data and range")
+	battle.monster_entities.erase(chief)
+	battle.monster_entities.erase(guard)
+	battle.monster_entities.erase(bodyguard)

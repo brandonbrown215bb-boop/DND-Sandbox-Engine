@@ -197,7 +197,7 @@ def main():
     bl = {k.lower().replace("’", "'"): v for k, v in blocks(text).items()}
     data = json.load(open(PATH, encoding="utf-8"))
     known = spell_ids()
-    report = {"matched": 0, "unmatched": [], "attack_unmatched": [], "multiattack_set": 0, "multiattack_skipped": [], "spellcasters_set": 0, "spells_kept_existing": [], "spell_unknown": Counter(), "pack_tactics": 0, "saves_unparsed": [], "save_profs": 0, "bonus_ordinary": 0, "skills": 0}
+    report = {"matched": 0, "unmatched": [], "attack_unmatched": [], "multiattack_set": 0, "multiattack_skipped": [], "spellcasters_set": 0, "spells_kept_existing": [], "spell_unknown": Counter(), "pack_tactics": 0, "saves_unparsed": [], "save_profs": 0, "bonus_ordinary": 0, "skills": 0, "redirects": 0}
     for m in data:
         if not isinstance(m, dict):
             continue
@@ -229,6 +229,9 @@ def main():
         if srd["skills"]:
             m["skills"] = srd["skills"]
             report["skills"] += 1
+        if srd["redirects"]:
+            m["reactions"] = [{"id": slug(r["name"]), "name": r["name"], "redirect_attack": {"ally_sizes": r["ally_sizes"], "range_feet": r["range_feet"]}} for r in srd["redirects"]]
+            report["redirects"] += 1
         if srd["bonus_ordinary"]:
             m["bonus_actions"] = [{"id": slug(b["name"]), "name": b["name"], "ordinary": b["ordinary"]} for b in srd["bonus_ordinary"]]
             report["bonus_ordinary"] += 1
