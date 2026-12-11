@@ -75,6 +75,13 @@ Damage-type glows (fire, cold, necrotic…) are light, not paint. They're the on
 - Glyphs, minis and effects come from data fields (terrain, `look`, equipment, spell area). No branches on an ID or name.
 - The same hex, monster or spell always draws the same way. Randomness is seeded from stable data (coordinates, stats).
 
+### Hand-sculpted monsters (atelier)
+A monster whose `look` holds a `sculpt` dictionary is built by `AtelierSculpt` (`src/art/atelier/`, ported from the `mini_atelier/viewer` spike, which stays as the reference) instead of StatSculpt. `look.sculpt` uses the atelier's own vocabulary (`body` biped/quadruped/crawler, `hide`, `trim`, `surface`, `ears`, `muzzle`, `horns`, `membrane`…; see `mini_atelier/README.md`). Its shape comes from that dictionary, size, STR and DEX only. Opted in so far: goblin, wolf, young red dragon.
+
+- **Vertex contract:** the same as MeshForge's. COLOR is the pigment with alpha 0 (no bare metal). UV is (1, 0): the sculpt bakes its own shading, so there is no extra wash and no glow. UV2.x is ink: 1, or 0 for parts thinner than `AtelierBrush.INK_MIN_RADIUS` (fur locks, grass, fingers, claws), whose outline would break into speckle. UV2.y keeps the atelier finish (fur, scales…) for a later paint pass; `paint.gdshader` ignores it today.
+- **Base:** one mesh per size, shared by every atelier figure, drawn as an un-outlined child of the piece. Its wall and top ring are the magenta team sentinel, never shaded, so the faction colour shows from the board camera. Radius 0.43 × the StatSculpt size factor, like StatSculpt bases.
+- **Membranes** are laid down twice, once per face, because the board culls back faces.
+
 ## Checks for any new art
 1. Does it follow "the map is paper, rooms are terrain tiles, things are minis"?
 2. Does it use only palette colours, the one ink and the one serif?

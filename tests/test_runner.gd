@@ -43,6 +43,7 @@ func _ready() -> void:
 	_run_group("data", func(): StatSculptChecks.run_phase34(_assert))
 	_run_group("data", func(): StatSculptChecks.run_phase5(_assert))
 	_run_group("data", func(): StatSculptChecks.run_phase2(self, _assert))
+	_run_group("data", func(): AtelierSculptChecks.run(self, _assert))
 	_run_group("classes", _test_character_creation)
 	_run_group("classes", _test_paladin_divine_sense_2024)
 	_run_group("classes", _test_paladin_abjure_foes_2024)

@@ -3857,7 +3857,23 @@
     "look": {
       "body": "dragon",
       "hide": "red_scale",
-      "kit": []
+      "kit": [],
+      "sculpt": {
+        "body": "quadruped",
+        "hide": "wax",
+        "surface": "scales",
+        "trim": "brass",
+        "horns": 0.56,
+        "muzzle": 0.39,
+        "snout_width": 1.35,
+        "flare": 0.19,
+        "rise": 0.56,
+        "spines": 0.22,
+        "tail": 1.28,
+        "membrane": 0.9,
+        "fang": 0.14,
+        "variation": 24
+      }
     },
     "creature_type": "dragon",
     "proficiency_bonus": 4,

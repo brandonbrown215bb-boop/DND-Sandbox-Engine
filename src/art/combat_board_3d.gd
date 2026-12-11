@@ -888,6 +888,9 @@ func _apply_piece_pose(node: Node3D, h: Vector2i, facing_deg: float, scale_val: 
 		sculpt_mat.set_shader_parameter("hurt", hurt)
 	elif node is MeshInstance3D:
 		(node as MeshInstance3D).set_instance_shader_parameter("hurt", hurt)
+		for child in node.get_children():
+			if child is MeshInstance3D:
+				(child as MeshInstance3D).set_instance_shader_parameter("hurt", hurt)
 	return pos
 
 
@@ -1004,11 +1007,24 @@ func _spawn_sculpt_piece(piece_id: String, mini_id: String, loaded: Dictionary, 
 
 
 func _spawn_piece(piece_id: String, def: Dictionary, h: Vector2i, team: Color, facing_deg: float, is_player: bool, dmg: Dictionary, cache_key: String = "") -> void:
-	var recipe := StatSculpt.compile(def)
-	var built := MeshForge.build(recipe, StatSculpt.PIGMENTS)
 	var mi := MeshInstance3D.new()
 	mi.name = "Piece_%s" % (piece_id if not piece_id.is_empty() else str(pieces.size()))
-	mi.mesh = built.mesh
+	var recipe: Dictionary
+	var sculpted := AtelierSculpt.build(def)
+	if sculpted.is_empty():
+		recipe = StatSculpt.compile(def)
+		mi.mesh = MeshForge.build(recipe, StatSculpt.PIGMENTS).mesh
+	else:
+		# A look.sculpt figure stands on the shared faction base, drawn as a
+		# child without an outline. The recipe only carries the scale.
+		recipe = {"scale": sculpted.scale, "parts": [], "sculpt": "atelier"}
+		mi.mesh = sculpted.figure
+		var base := MeshInstance3D.new()
+		base.name = "Base"
+		base.mesh = sculpted.base
+		_apply_paint_materials(base, false)
+		base.set_instance_shader_parameter("team_color", Vector3(team.r, team.g, team.b))
+		mi.add_child(base)
 	_apply_paint_materials(mi, true)
 	var hurt := float(dmg.get("hurt", 0.0))
 	var hunch_deg := float(dmg.get("hunch_deg", 0.0))

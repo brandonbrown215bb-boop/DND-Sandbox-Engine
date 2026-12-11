@@ -90,7 +90,22 @@
       "kit": [
         "sword",
         "bow"
-      ]
+      ],
+      "sculpt": {
+        "body": "biped",
+        "pose": "beckon",
+        "hide": "moss",
+        "trim": "wax",
+        "ears": [
+          0.56,
+          0.35
+        ],
+        "fang": 0.14,
+        "earrings": true,
+        "mantle": true,
+        "topknot": 0.42,
+        "variation": 9
+      }
     },
     "bonus_actions": [
       {
@@ -460,7 +475,22 @@
     "look": {
       "body": "quadruped",
       "hide": "fur",
-      "kit": []
+      "kit": [],
+      "sculpt": {
+        "body": "quadruped",
+        "hide": "slate",
+        "surface": "fur",
+        "trim": "bone",
+        "ears": [
+          0.12,
+          0.39
+        ],
+        "muzzle": 0.36,
+        "ruff": 0.37,
+        "tail": 0.96,
+        "fang": 0.09,
+        "variation": 15
+      }
     }
   },
   {

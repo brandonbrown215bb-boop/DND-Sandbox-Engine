@@ -94,7 +94,11 @@ static func run_phase2(host: Node, _assert: Callable) -> void:
 	if room.is_empty():
 		return
 	var def_pool := _load_json_array(CORE_MONSTERS_PATH)
-	var mdef: Dictionary = def_pool[0] if not def_pool.is_empty() else {}
+	var mdef: Dictionary = (def_pool[0] as Dictionary).duplicate(true) if not def_pool.is_empty() else {}
+	# This phase checks StatSculpt pieces; atelier figures (look.sculpt) have
+	# their own picking check in AtelierSculptChecks.
+	if mdef.get("look") is Dictionary:
+		mdef.look.erase("sculpt")
 	var party_defs: Array = [mdef, mdef, mdef, mdef]
 	var monster_defs: Array = [mdef]
 	_assert.call(host != null and host.is_inside_tree(), "Phase 2: host node is in the scene tree")
