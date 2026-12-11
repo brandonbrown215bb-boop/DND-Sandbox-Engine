@@ -1,0 +1,60 @@
+{
+  "emberclaw": {
+    "name": "Emberclaw",
+    "size": "large",
+    "ability_scores": {"STR": 19, "DEX": 12},
+    "look": {
+      "hide": "wax", "trim": "brass", "leg_pairs": 4,
+      "forelimbs": "pincer", "tail": 1.0, "crest": 0.18,
+      "variation": 43
+    }
+  },
+  "briar_reaper": {
+    "name": "Briar Reaper",
+    "size": "medium",
+    "ability_scores": {"STR": 13, "DEX": 19},
+    "look": {
+      "hide": "forest", "trim": "plains", "leg_pairs": 2,
+      "rise": 0.92, "forelimbs": "sickle", "crest": 0.55,
+      "eye_size": 1.33, "fang": 0.46, "variation": 82
+    }
+  },
+  "vesper": {
+    "name": "Vesper Moth",
+    "size": "medium",
+    "ability_scores": {"STR": 9, "DEX": 14},
+    "look": {
+      "hide": "night", "trim": "brass", "leg_pairs": 3,
+      "rise": 0.28, "wings": 1.0, "crest": 0.33,
+      "feathers": true, "fang": 0.0, "eye_size": 1.2, "variation": 12
+    }
+  },
+  "goblin": {
+    "name": "Goblin",
+    "size": "small",
+    "ability_scores": {"STR": 8, "DEX": 15, "CON": 10, "INT": 10, "WIS": 8, "CHA": 8},
+    "look": {
+      "body": "biped", "pose": "beckon", "hide": "moss", "trim": "wax", "ears": [0.56, 0.35],
+      "fang": 0.14, "earrings": true, "mantle": true, "topknot": 0.42, "variation": 9
+    }
+  },
+  "wolf": {
+    "name": "Wolf",
+    "size": "medium",
+    "ability_scores": {"STR": 14, "DEX": 15, "CON": 12, "INT": 3, "WIS": 12, "CHA": 6},
+    "look": {
+      "body": "quadruped", "hide": "slate", "surface": "fur", "trim": "bone", "ears": [0.12, 0.39],
+      "muzzle": 0.36, "ruff": 0.37, "tail": 0.96, "fang": 0.09, "variation": 15
+    }
+  },
+  "young_red_dragon": {
+    "name": "Young Red Dragon",
+    "size": "large",
+    "ability_scores": {"STR": 23, "DEX": 10, "CON": 21, "INT": 14, "WIS": 11, "CHA": 19},
+    "look": {
+      "body": "quadruped", "hide": "wax", "surface": "scales", "trim": "brass", "horns": 0.56,
+      "muzzle": 0.39, "snout_width": 1.35, "flare": 0.19, "rise": 0.56, "spines": 0.22, "tail": 1.28,
+      "membrane": 0.90, "fang": 0.14, "variation": 24
+    }
+  }
+}

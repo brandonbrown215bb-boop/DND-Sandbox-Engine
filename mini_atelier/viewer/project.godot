@@ -1,0 +1,16 @@
+config_version=5
+
+[application]
+config/name="Miniature Atelier"
+run/main_scene="res://gallery.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+window/size/viewport_width=1500
+window/size/viewport_height=840
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
