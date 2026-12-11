@@ -14,11 +14,21 @@ modifier; without it, initiative continues to use Dexterity.
 An ordinary monster can declare `multiattack: {"members": ["rend", "rend"]}`
 using IDs from its `attacks` or supported `actions`. A member may instead be an
 array of alternative IDs; `limits` maps an ID to its maximum uses in that action. The AI
-executes the sequence when its selected attack is a first-member option. It
+executes the sequence when its selected attack is an option of any member. It
 prefers that attack while legal and below its limit. It uses the shared
 remaining-strike counter and rechecks each
 attack, including retargeting if the prior target is no longer legal. An
 Opportunity Attack still makes one strike.
+
+SRD creature data (`data/core/monsters/srd_monsters.json`) is filled from the
+pinned SRD 5.2.1 PDF by `scripts/sync_srd_monsters.py` (dry run by default,
+`--write` to apply). It sets `creature_type`, `proficiency_bonus`, each
+matched attack's `id`, `attack_bonus`, `range` (feet / 5) and printed damage,
+attack-only `multiattack` members, `pack_tactics`, and Spellcasting as
+`spells` entries (`at_will`, or `resource_pool_id` pointing at a per-day
+`action_resources` pool; `slot_level` for "level N version"), plus
+`spell_save_dc`/`spell_attack_bonus`/`spellcasting_ability`. Unmatched names and
+non-attack Multiattack parts are reported, never guessed.
 
 An ordinary hostile monster can also declare an `actions` entry with a fixed
 `save_dc`, `range_feet`, and ordered `steps` (`save`, `damage`, `effect`, with

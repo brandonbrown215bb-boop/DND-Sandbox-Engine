@@ -288,7 +288,10 @@ static func spell_entry(monster: Dictionary, spell_id: String) -> Dictionary:
 
 static func spell_available(monster: Dictionary, known: Dictionary, spell_data: Dictionary) -> bool:
 	if known.is_empty() or spell_data.is_empty(): return false
-	if known.has("resource_pool_id"): return available(monster.get("_action_actor"), known, monster)
+	if known.has("resource_pool_id"):
+		# Per-day spell pools live on the monster's action actor; build it on first use.
+		if monster.get("_action_actor") == null and monster.has("action_resources"): CombatState._monster_action_actor(monster)
+		return monster.get("_action_actor") != null and available(monster.get("_action_actor"), known, monster)
 	if bool(known.get("at_will", false)): return true
 	var level := int(spell_data.get("level", 0))
 	return level <= 0 or int(monster.get("spell_slots", {}).get(str(level), 0)) > 0

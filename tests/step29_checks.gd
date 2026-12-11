@@ -198,7 +198,7 @@ static func _area_and_monster(battle: CombatState, actor: Character, watcher: Ch
 	Fall._activate(battle, actor, 0)
 	_select_spell(battle, actor, "fireball")
 	await battle._on_hex_clicked(Vector2i(14, 0))
-	check.call(lich.spell_slots["3"] == 2 and lich.spell_slots["2"] == 3 and not lich.reaction_available and actor.spell_slots["3"] == 2 and not battle.turn_budget.action_available, "Step 29 the loaded Lich King pays its own level 3 slot and Reaction to Counterspell a real player cast")
+	check.call(int(SharedActorAction.resource_snapshot(lich._action_actor).get("lich_king:protective_magic", -1)) == 2 and not lich.reaction_available and actor.spell_slots["3"] == 2 and not battle.turn_budget.action_available, "Step 29 the loaded Lich King pays one Protective Magic use and its Reaction to Counterspell a real player cast")
 	battle.monster_entities.pop_back()
 	_permission(watcher, ["hellish_rebuke"])
 	watcher.spell_slots = {"1":2}

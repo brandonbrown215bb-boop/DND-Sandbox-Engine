@@ -96,73 +96,71 @@
   {
     "id": "goblin_chief",
     "name": "Goblin Chief",
-    "description": "A larger, meaner goblin that leads raiding parties.",
+    "description": "A larger, meaner goblin that leads raiding parties. Uses the SRD 5.2.1 Goblin Boss stat block.",
     "size": "small",
+    "creature_type": "fey",
     "challenge_rating": 1,
-    "hit_points": "6d6 + 6",
-    "armor_class": 15,
+    "proficiency_bonus": 2,
+    "hit_points": "6d6",
+    "armor_class": 17,
     "speed": 6,
     "ability_scores": {
-      "STR": 12,
-      "DEX": 14,
-      "CON": 12,
-      "INT": 12,
-      "WIS": 10,
-      "CHA": 12
+      "STR": 10,
+      "DEX": 15,
+      "CON": 10,
+      "INT": 10,
+      "WIS": 8,
+      "CHA": 10
+    },
+    "skills": {
+      "Stealth": 6
     },
     "attacks": [
       {
-        "id": "morningstar",
-        "name": "Morningstar",
-        "ability": "STR",
-        "damage": "1d8 + 1",
-        "damage_type": "bludgeoning",
-        "range": 1
-      }
-    ],
-    "actions": [
-      {
-        "id": "morningstar_strike",
-        "name": "Morningstar",
-        "reach_feet": 5,
-        "to_hit": 3,
-        "attack_type": "melee_weapon",
-        "steps": [
+        "id": "scimitar",
+        "name": "Scimitar",
+        "ability": "DEX",
+        "attack_bonus": 4,
+        "damage": "1d6+2",
+        "damage_type": "slashing",
+        "range": 1,
+        "hit_damage": [
           {
-            "id": "morningstar_hit",
-            "type": "attack",
-            "attack_type": "melee_weapon",
-            "to_hit": 3,
-            "damage": "1d8+1",
-            "damage_type": "bludgeoning"
+            "formula": "1d4",
+            "type": "slashing",
+            "label": "Advantage bonus",
+            "requires_advantage": true
           }
         ]
       },
       {
-        "id": "rally_cry",
-        "name": "Rally",
-        "target": "self",
-        "recharge_min": 5,
-        "recharge_die": 6,
-        "steps": [
+        "id": "shortbow",
+        "name": "Shortbow",
+        "ability": "DEX",
+        "attack_bonus": 4,
+        "damage": "1d6+2",
+        "damage_type": "piercing",
+        "range": 16,
+        "hit_damage": [
           {
-            "id": "rally_temp_hp",
-            "type": "effect",
-            "target": "self",
-            "effects": [
-              {
-                "type": "temporary_hp",
-                "value": "5"
-              }
-            ]
+            "formula": "1d4",
+            "type": "piercing",
+            "label": "Advantage bonus",
+            "requires_advantage": true
           }
         ]
       }
     ],
     "multiattack": {
       "members": [
-        "morningstar",
-        "morningstar"
+        [
+          "scimitar",
+          "shortbow"
+        ],
+        [
+          "scimitar",
+          "shortbow"
+        ]
       ]
     },
     "ai_behavior": "aggressive",
@@ -170,12 +168,17 @@
       {
         "id": "multiattack",
         "name": "Multiattack",
-        "description": "Makes two melee attacks."
+        "description": "Makes two attacks, using Scimitar or Shortbow in any combination."
       },
       {
-        "id": "rally",
-        "name": "Rally",
-        "description": "Grants nearby goblins advantage on their next attack."
+        "id": "nimble_escape",
+        "name": "Nimble Escape",
+        "description": "Bonus Action: takes the Disengage or Hide action. (Not yet executable.)"
+      },
+      {
+        "id": "redirect_attack",
+        "name": "Redirect Attack",
+        "description": "Reaction: when a creature it can see attacks it, it swaps places with a Small or Medium ally within 5 feet, and the ally becomes the target. (Not yet executable.)"
       }
     ],
     "loot_table": [
@@ -189,11 +192,11 @@
       }
     ],
     "xp": 200,
-    "creature_type": "humanoid",
     "has_metal_gear": true,
     "metal_gear": [
-      "morningstar",
-      "chain_mail"
+      "scimitar",
+      "chain_shirt",
+      "shield"
     ],
     "look": {
       "body": "biped",
@@ -859,110 +862,215 @@
   {
     "id": "lich_king",
     "name": "The Lich King",
-    "description": "An ancient and powerful undead sorcerer who seeks the Crown of Ages to dominate the living.",
+    "description": "An ancient sorcerer who seeks the Crown of Ages to dominate the living. Uses the SRD 5.2.1 Mage stat block.",
     "size": "medium",
-    "challenge_rating": 8,
-    "hit_points": "18d8 + 54",
-    "armor_class": 17,
+    "challenge_rating": 6,
+    "hit_points": "18d8",
+    "armor_class": 15,
     "speed": 6,
     "ability_scores": {
-      "STR": 11,
-      "DEX": 16,
-      "CON": 16,
-      "INT": 20,
-      "WIS": 14,
-      "CHA": 16
-    },
-    "damage_immunities": [
-      "poison",
-      "necrotic"
-    ],
-    "condition_immunities": [
-      "charmed",
-      "exhaustion",
-      "frightened",
-      "paralyzed",
-      "poisoned"
-    ],
-    "saving_throw_bonuses": {
-      "CON": 5,
-      "INT": 8,
-      "WIS": 4
+      "STR": 9,
+      "DEX": 14,
+      "CON": 11,
+      "INT": 17,
+      "WIS": 12,
+      "CHA": 11
     },
     "attacks": [
       {
-        "name": "Paralyzing Touch",
+        "name": "Arcane Burst",
         "ability": "INT",
-        "damage": "3d6",
-        "damage_type": "necrotic",
+        "damage": "3d8+3",
+        "damage_type": "force",
         "range": 1,
-        "extra_effects": [
-          {
-            "type": "paralyze_save",
-            "dc": 15,
-            "save": "CON",
-            "duration": 1
-          }
-        ]
+        "id": "arcane_burst",
+        "attack_bonus": 6
+      },
+      {
+        "name": "Arcane Burst Ranged",
+        "ability": "INT",
+        "damage": "3d8+3",
+        "damage_type": "force",
+        "range": 24,
+        "id": "arcane_burst_ranged",
+        "attack_bonus": 6
       }
     ],
-    "spells": [
-      {
-        "id": "fire_bolt",
-        "type": "cantrip"
-      },
-      {
-        "id": "ray_of_frost",
-        "type": "cantrip"
-      },
-      {
-        "id": "magic_missile",
-        "type": "spell",
-        "level": 1
-      },
-      {
-        "id": "shield",
-        "type": "spell",
-        "level": 1
-      },
-      {
-        "id": "scorching_ray",
-        "type": "spell",
-        "level": 2
-      },
-      {
-        "id": "fireball",
-        "type": "spell",
-        "level": 3
-      },
-      {
-        "id": "counterspell",
-        "type": "spell",
-        "level": 3
-      }
-    ],
-    "spell_slots": {
-      "1": 4,
-      "2": 3,
-      "3": 3
-    },
     "ai_behavior": "defensive",
     "special_abilities": [
       {
-        "id": "legendary_resistance",
-        "name": "Legendary Resistance (3/Day)",
-        "description": "If the Lich King fails a saving throw, it can choose to succeed instead.",
-        "uses": 3
+        "id": "multiattack",
+        "name": "Multiattack",
+        "description": "Makes three Arcane Burst attacks."
       },
       {
-        "id": "turn_resistance",
-        "name": "Turn Resistance",
-        "description": "Has advantage on saving throws against effects that turn undead."
+        "id": "spellcasting",
+        "name": "Spellcasting",
+        "description": "At will: Detect Magic, Light, Mage Armor, Mage Hand, Prestidigitation. 2/day each: Fireball, Invisibility. 1/day each: Cone of Cold, Fly. Save DC 14."
       },
       {
-        "id": "rejuvenation",
-        "name": "Rejuvenation",
-        "description": "If it has a phylactery, the Lich King gains a new body in 1d10 days, regaining all hit points."
+        "id": "misty_step",
+        "name": "Misty Step (3/Day)",
+        "description": "Bonus action: cast Misty Step."
+      },
+      {
+        "id": "protective_magic",
+        "name": "Protective Magic (3/Day)",
+        "description": "Reaction: cast Counterspell or Shield."
+      }
+    ],
+    "xp": 2300,
+    "creature_type": "humanoid",
+    "proficiency_bonus": 3,
+    "multiattack": {
+      "members": [
+        [
+          "arcane_burst",
+          "arcane_burst_ranged"
+        ],
+        [
+          "arcane_burst",
+          "arcane_burst_ranged"
+        ],
+        [
+          "arcane_burst",
+          "arcane_burst_ranged"
+        ]
+      ]
+    },
+    "spell_save_dc": 14,
+    "spellcasting_ability": "INT",
+    "spells": [
+      {
+        "id": "detect_magic",
+        "at_will": true
+      },
+      {
+        "id": "light",
+        "at_will": true
+      },
+      {
+        "id": "mage_hand",
+        "at_will": true
+      },
+      {
+        "id": "prestidigitation",
+        "at_will": true
+      },
+      {
+        "id": "fireball",
+        "resource_pool_id": "lich_king:fireball_uses",
+        "slot_level": 4
+      },
+      {
+        "id": "invisibility",
+        "resource_pool_id": "lich_king:invisibility_uses"
+      },
+      {
+        "id": "cone_of_cold",
+        "resource_pool_id": "lich_king:cone_of_cold_uses"
+      },
+      {
+        "id": "fly",
+        "resource_pool_id": "lich_king:fly_uses"
+      },
+      {
+        "id": "misty_step",
+        "resource_pool_id": "lich_king:misty_step_uses"
+      },
+      {
+        "id": "counterspell",
+        "resource_pool_id": "lich_king:protective_magic_uses"
+      },
+      {
+        "id": "shield",
+        "resource_pool_id": "lich_king:protective_magic_uses"
+      }
+    ],
+    "action_resources": [
+      {
+        "id": "lich_king:fireball",
+        "name": "Fireball",
+        "resource_pool": {
+          "id": "lich_king:fireball_uses",
+          "capacity_formula": 2,
+          "initial_quantity": 2,
+          "recovery": {
+            "long_rest_completed": {
+              "mode": "restore_to_capacity"
+            }
+          }
+        }
+      },
+      {
+        "id": "lich_king:invisibility",
+        "name": "Invisibility",
+        "resource_pool": {
+          "id": "lich_king:invisibility_uses",
+          "capacity_formula": 2,
+          "initial_quantity": 2,
+          "recovery": {
+            "long_rest_completed": {
+              "mode": "restore_to_capacity"
+            }
+          }
+        }
+      },
+      {
+        "id": "lich_king:cone_of_cold",
+        "name": "Cone Of Cold",
+        "resource_pool": {
+          "id": "lich_king:cone_of_cold_uses",
+          "capacity_formula": 1,
+          "initial_quantity": 1,
+          "recovery": {
+            "long_rest_completed": {
+              "mode": "restore_to_capacity"
+            }
+          }
+        }
+      },
+      {
+        "id": "lich_king:fly",
+        "name": "Fly",
+        "resource_pool": {
+          "id": "lich_king:fly_uses",
+          "capacity_formula": 1,
+          "initial_quantity": 1,
+          "recovery": {
+            "long_rest_completed": {
+              "mode": "restore_to_capacity"
+            }
+          }
+        }
+      },
+      {
+        "id": "lich_king:misty_step",
+        "name": "Misty Step",
+        "resource_pool": {
+          "id": "lich_king:misty_step_uses",
+          "capacity_formula": 3,
+          "initial_quantity": 3,
+          "recovery": {
+            "long_rest_completed": {
+              "mode": "restore_to_capacity"
+            }
+          }
+        }
+      },
+      {
+        "id": "lich_king:protective_magic",
+        "name": "Protective Magic",
+        "resource_pool": {
+          "id": "lich_king:protective_magic_uses",
+          "capacity_formula": 3,
+          "initial_quantity": 3,
+          "recovery": {
+            "long_rest_completed": {
+              "mode": "restore_to_capacity"
+            }
+          }
+        }
       }
     ],
     "loot_table": [
@@ -983,9 +1091,7 @@
         "chance": 1.0
       }
     ],
-    "xp": 3900,
     "is_boss": true,
-    "creature_type": "undead",
     "has_metal_gear": false,
     "look": {
       "body": "biped",
@@ -996,6 +1102,10 @@
         "staff",
         "hood"
       ]
+    },
+    "saving_throw_bonuses": {
+      "INT": 6,
+      "WIS": 4
     }
   }
 ]

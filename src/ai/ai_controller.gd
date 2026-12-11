@@ -64,8 +64,11 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 	if not chosen_actor_action.is_empty():
 		return chosen_actor_action
 	var chosen_spell: Dictionary = _choose_offensive_spell(monster, min_dist, CombatPerception.can_see_target(monster, target_char, monster_coord, target_coord, hex_grid), target_char)
+	# An at-will spell doesn't replace a Multiattack that can already reach the target.
+	if not chosen_spell.is_empty() and bool(SharedActorAction.spell_entry(monster, str(chosen_spell.get("id", ""))).get("at_will", false)) and _multiattack_reaches(monster, min_dist):
+		chosen_spell = {}
 	var area_pick := _choose_area_spell(monster, monster_coord, hex_grid, players, all_candidates)
-	if not area_pick.is_empty() and (int(area_pick.hits) >= 2 or int(area_pick.level) >= int(chosen_spell.get("level", -1))):
+	if not area_pick.is_empty() and (int(area_pick.hits) >= 2 or (monster.get("attacks", []).is_empty() and int(area_pick.level) >= int(chosen_spell.get("level", -1)))):
 		return {"action": "cast_area_spell", "target_coord": area_pick.center, "spell_id": area_pick.spell_id}
 	if not chosen_spell.is_empty():
 		return {
@@ -84,10 +87,14 @@ static func get_monster_action(monster: Dictionary, monster_coord: Vector2i, hex
 				return {"action": "move", "move_to": approach}
 		return {"action": "none"}
 
-	# Select best attack based on range
+	# Select best attack based on range; Multiattack members first so a member
+	# attack in range starts the whole Multiattack.
 	var chosen_attack_idx := -1
 	var preferred_range := 1
-	for idx in attacks.size():
+	var members := _multiattack_member_ids(monster)
+	var order: Array = range(attacks.size()).filter(func(i): return str(attacks[i].get("id", "")) in members)
+	order.append_array(range(attacks.size()).filter(func(i): return i not in order))
+	for idx in order:
 		if not SharedActorAction.available(monster.get("_action_actor"), attacks[idx]): continue
 		if chosen_attack_idx < 0: chosen_attack_idx = idx
 		var range_val: int = CombatAction.weapon_range_hexes(attacks[idx])
@@ -319,26 +326,45 @@ static func _choose_area_spell(monster: Dictionary, monster_coord: Vector2i, hex
 	for known in monster.get("spells", []):
 		var spell_id := str(known.get("id", ""))
 		var spell_data: Dictionary = DataLoader.get_spell(spell_id)
-		if spell_data.is_empty() or str(spell_data.get("target", "")) != "area" or not SharedSpell.uses(spell_data) or str(spell_data.get("casting_time", "action")) == "reaction": continue
+		if spell_data.is_empty() or str(spell_data.get("target", "")) not in ["area", "cone"] or not SharedSpell.uses(spell_data) or str(spell_data.get("casting_time", "action")) == "reaction": continue
 		if not spell_data.has("damage") or not SharedActorAction.spell_available(monster, known, spell_data): continue
 		var shape: Dictionary = SpellCastTargeting._area_selection_for_spell(null, spell_data)
-		if not shape.get("success", false) or str(shape.get("shape", "")) != "sphere": continue
-		var radius := int(shape.get("radius", 0))
-		var range_hexes := int(spell_data.get("range", 0))
-		var level := int(spell_data.get("level", 0))
+		if not shape.get("success", false): continue
+		var level := int(known.get("slot_level", spell_data.get("level", 0)))
 		var centers: Array[Vector2i] = []
-		for ph in player_hexes:
-			for h in HexUtils.get_hexes_in_range(ph, radius):
-				if h not in centers and hex_grid.has_tile(h): centers.append(h)
+		if str(shape.get("shape", "")) == "sphere":
+			for ph in player_hexes:
+				for h in HexUtils.get_hexes_in_range(ph, int(shape.get("radius", 0))):
+					if h not in centers and hex_grid.has_tile(h): centers.append(h)
+		else:
+			for d in HexUtils.DIRECTIONS: centers.append(monster_coord + d)
+			for ph in player_hexes:
+				if ph not in centers: centers.append(ph)
 		for center in centers:
-			if HexUtils.get_distance(monster_coord, center) > range_hexes or not Targeting.has_line_of_sight(monster_coord, center, hex_grid): continue
-			var footprint := Targeting.get_sphere_targets(center, radius, hex_grid)
+			var area := AICommand.area_footprint(spell_data, monster_coord, center, hex_grid)
+			if area.is_empty(): continue
+			var footprint: Array = area.hexes
 			if ally_hexes.any(func(a): return a in footprint): continue
-			var hits := player_hexes.filter(func(h): return h in footprint and not CoverRules.blocks_target(center, h, hex_grid)).size()
+			var hits := player_hexes.filter(func(h): return h in footprint and not CoverRules.blocks_target(area.cover_from, h, hex_grid)).size()
 			if hits == 0: continue
 			if best.is_empty() or hits > int(best.hits) or (hits == int(best.hits) and level > int(best.level)):
 				best = {"spell_id":spell_id, "center":center, "hits":hits, "level":level}
 	return best
+
+
+static func _multiattack_member_ids(monster: Dictionary) -> Array:
+	var out := []
+	for member in monster.get("multiattack", {}).get("members", []):
+		for id in ([member] if member is String else member if member is Array else []):
+			if str(id) not in out: out.append(str(id))
+	return out
+
+
+static func _multiattack_reaches(monster: Dictionary, distance: int) -> bool:
+	var members := _multiattack_member_ids(monster)
+	for attack in monster.get("attacks", []):
+		if str(attack.get("id", "")) in members and distance <= CombatAction.weapon_range_hexes(attack): return true
+	return false
 
 
 ## Condition a single-target save spell grants on a failed save, or "".

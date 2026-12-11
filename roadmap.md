@@ -30,16 +30,22 @@ Spellcasting (0 executable), 158 have Multiattack (2 executable) and 9 have Pack
 Tactics (0 flagged), and the monster AI only casts single-target damage spells.
 The Crown bosses are AI-written homebrew; Crown is a proof of concept for the
 engine, so they become plain SRD stat blocks rather than new rules.
-1. **Monster casting:** the AI picks area spells, control/condition spells and
-   reaction wards (Shield); the SRD Mage is the test case.
-2. **Executable SRD creatures:** convert Multiattack, Pack Tactics and
-   Spellcasting text into the existing monster data vocabulary, Crown
-   creatures first.
-3. **Boss swap:** Goblin Chief becomes the SRD Goblin Boss (sourced from the
-   SRD 5.2.1 text, Pack Tactics comes from SRD Hobgoblin Warriors if wanted);
-   the Lich King uses the SRD Mage stat block under his name. Retire the custom
-   Rally, Paralyzing Touch, phylactery and Legendary Resistance questions and
-   rewrite the checks that pin the old bosses.
+1. **Monster casting** *(done 2026-12-11, logic suite green, awaiting owner
+   playtest)*: the AI aims Sphere, Cone and self-Line damage spells, picks
+   failed-save control spells, and monsters cast Shield from slots or per-day
+   uses. Not yet: monster self-buff/movement spells (Misty Step, Fly,
+   Invisibility) and monster Bonus Actions in general.
+2. **Executable SRD creatures** *(done 2026-12-11, same status)*:
+   `scripts/sync_srd_monsters.py` filled `srd_monsters.json` from the pinned SRD
+   5.2.1 text: creature type, proficiency, printed attack bonuses/ranges/damage
+   for 231 creatures, 147 Multiattacks, 47 spellcasters (at-will and per-day
+   pools), 9 Pack Tactics. Not yet: saving-throw proficiencies, Multiattacks
+   that mix in non-attack actions (8, e.g. Roper Reel), breath weapons and
+   other non-attack actions, Legendary Actions.
+3. **Boss swap** *(done 2026-12-11, same status)*: `goblin_chief` uses the SRD
+   Goblin Boss block (Nimble Escape and Redirect Attack not yet executable);
+   `lich_king` uses the SRD Mage block under his name (CR 6, humanoid). IDs are
+   unchanged so encounters and saves keep working.
 
 **Steps 22–29 have partial live playtest coverage.**
 The [slice registry](docs/planning/vocabulary-slices.md) records the verified
@@ -154,7 +160,7 @@ exact.
 | — | 70 | [Crown monster SRD swap](docs/planning/vocabulary-slices.md#cxm-70-crown-monster-srd-swap-and-cxm-71-seat-route-checks) *(8 of 10 Crown monsters on SRD 5.2.1 stats, verified in logic suite, awaiting owner playtest; Goblin Chief and Lich King wait on your boss decisions)* | — | — |
 | 40 | 70 | [Catalog batch 1: spells](docs/planning/vocabulary-slices.md#catalog-batches-steps-4044) *(done, verified in logic suite, awaiting owner playtest: 12 missing Ritual flags, Magic Weapon as 2024 Bonus Action without Concentration, Ray of Sickness and Spiritual Weapon at 60 ft, Phantasmal Force and Flaming Sphere class lists, missing metadata on 10 core spells)* | 184 drafts | — |
 | 41 | 70 | [Catalog batch 2: equipment and reachable items](docs/planning/vocabulary-slices.md#catalog-batches-steps-4044) *(done, verified in logic suite: 38 weightless items now weigh their SRD amount, 9 prices fixed; the 9 unloaded drafts are choice menus and spell-made items, not shop items)* | 184 drafts | — |
-| 42 | 70 | [Catalog batch 3: remaining creatures](docs/planning/vocabulary-slices.md#catalog-batches-steps-4044) *(IDs present but mostly not executable, see "SRD monsters that actually run" above; verified in logic suite: Wild Shape forms already matched; 120 older `bonus_damage` riders such as the Imp's poison now apply; Prone riders honor size/save variants; Goblin Chief and Lich King wait on your decisions)* | 99 drafts | — |
+| 42 | 70 | [Catalog batch 3: remaining creatures](docs/planning/vocabulary-slices.md#catalog-batches-steps-4044) *(IDs present but mostly not executable, see "SRD monsters that actually run" above; verified in logic suite: Wild Shape forms already matched; 120 older `bonus_damage` riders such as the Imp's poison now apply; Prone riders honor size/save variants; Goblin Chief and Lich King are now SRD blocks)* | 99 drafts | — |
 | 43 | 70 | [Catalog batch 4: characters and origins](docs/planning/vocabulary-slices.md#catalog-batches-steps-4044) *(done, verified in logic suite, awaiting owner playtest: all 36 "unmatched" drafts exist under subclass/invocation/metamagic containers; Master of Myriad Forms, Gift of the Depths, Lessons of the First Ones and Investment of the Chain Master all implemented and verified in `Step43InvocationsChecks`)* | 81 drafts | — |
 | 44 | 70 | [Catalog batch 5: world](docs/planning/vocabulary-slices.md#catalog-batches-steps-4044) *(done: the drafts wrap existing Crown map, dungeon, event and reward content, and all 13 world procedure groups are covered by Steps 22–39 and CXM-64/66/67; nothing new to load)* | 79 drafts | — |
 | 45 | 71 | The full creation-to-finale run *(one-seat route reached completion with all milestones and fragments; the route, combat and HUD defects from the [journey follow-up](docs/planning/vocabulary-slices.md#crown-journey-follow-up) are fixed in code and covered by logic checks, awaiting live re-playtest; 1–4 seat route rules verified in the logic suite; a live two-seat run on 2026-12-04 cleared Ashvale and Gloom, relaunched from the Tower checkpoint and, after the survival fixes, beat the Lich King into the normal completion screen with four milestones and three fragments ([two-seat playtest](docs/planning/vocabulary-slices.md#two-seat-route-playtest-2026-12-04)); awaiting your playtest)* | final checks | — |

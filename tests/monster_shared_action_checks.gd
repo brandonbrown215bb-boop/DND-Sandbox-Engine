@@ -220,7 +220,7 @@ static func _check_ai_controller_data_driven(_assert: Callable) -> void:
 	grid.free()
 
 static func _check_loaded_crown_and_srd_monsters(_assert: Callable) -> void:
-	for monster_id in ["goblin_chief", "wight", "young_red_dragon", "troll"]:
+	for monster_id in ["wight", "young_red_dragon", "troll"]:
 		var data := DataLoader.get_monster(monster_id)
 		_assert.call(not data.is_empty(), "MSA-25 loaded monster '%s' exists in DataLoader" % monster_id)
 		var actions: Array = data.get("actions", [])

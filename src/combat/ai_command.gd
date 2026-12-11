@@ -99,16 +99,11 @@ func is_valid(monster: Dictionary, players: Array, grid: HexGrid, fear_candidate
 		var spell_id_val := str(payload.get("spell_id", ""))
 		var spell_data: Dictionary = DataLoader.get_spell(spell_id_val)
 		if spell_data.is_empty() or not SharedSpell.uses(spell_data) or str(spell_data.get("casting_time", "action")) == "reaction": return false
-		if str(spell_data.get("target", "")) != "area": return false
+		if str(spell_data.get("target", "")) not in ["area", "cone"]: return false
 		var known_area_entry := SharedActorAction.spell_entry(monster, spell_id_val)
 		if not SharedActorAction.spell_available(monster, known_area_entry, spell_data): return false
 		var center_val: Variant = payload.get("target_coord", null)
-		var origin: Vector2i = monster.get("hex_position", Vector2i.ZERO)
-		if not center_val is Vector2i or not grid.has_tile(center_val): return false
-		var range_hexes := int(spell_data.get("range", 0))
-		if HexUtils.get_distance(origin, center_val) > range_hexes or not Targeting.has_line_of_sight(origin, center_val, grid): return false
-		var shape: Dictionary = SpellCastTargeting._area_selection_for_spell(null, spell_data)
-		if not shape.get("success", false) or str(shape.get("shape", "")) != "sphere": return false
+		if not center_val is Vector2i or area_footprint(spell_data, monster.get("hex_position", Vector2i.ZERO), center_val, grid).is_empty(): return false
 	if action_type in ["move", "move_attack"]:
 		if FighterRules.monster_speed(monster) <= 0:
 			return false
@@ -137,6 +132,27 @@ func attack_idx() -> int:
 
 func spell_id() -> String:
 	return str(payload.get("spell_id", ""))
+
+
+## Monster area footprint. Sphere: `aim` is the center (in range and sight).
+## Cone and self-origin Line: shaped from `origin` toward `aim`. Returns
+## {"hexes": Array[Vector2i], "cover_from": Vector2i}, or {} if unsupported.
+static func area_footprint(spell_data: Dictionary, origin: Vector2i, aim: Vector2i, grid: HexGrid) -> Dictionary:
+	var shape: Dictionary = SpellCastTargeting._area_selection_for_spell(null, spell_data)
+	if not shape.get("success", false) or grid == null or not grid.has_tile(aim): return {}
+	match str(shape.get("shape", "")):
+		"sphere":
+			if HexUtils.get_distance(origin, aim) > int(spell_data.get("range", 0)) or not Targeting.has_line_of_sight(origin, aim, grid): return {}
+			return {"hexes": Targeting.get_sphere_targets(aim, int(shape.get("radius", 0)), grid), "cover_from": aim}
+		"cone":
+			if aim == origin: return {}
+			var cone := Targeting.get_cone_targets(origin, aim, int(shape.get("size", 0)), grid)
+			cone.erase(origin)
+			return {"hexes": cone, "cover_from": origin}
+		"line":
+			if aim == origin or str(shape.get("origin", "")) != "self": return {}
+			return {"hexes": Targeting.get_self_line_targets(origin, aim, int(shape.get("size", 0)), grid), "cover_from": origin}
+	return {}
 
 
 func target_coord() -> Vector2i:

@@ -430,33 +430,9 @@ static func _check_goblin_chief_non_save_actor_actions(_assert: Callable) -> voi
 	cs.monster_entities = [chief]
 	cs.active_combatant = {"is_player": false, "entity": chief}
 
-	var strike_idx := -1
-	var rally_idx := -1
-	for i in range(chief.get("actions", []).size()):
-		var act_id := str(chief["actions"][i].get("id", ""))
-		if act_id == "morningstar_strike":
-			strike_idx = i
-		elif act_id == "rally_cry":
-			rally_idx = i
-	_assert.call(strike_idx >= 0 and rally_idx >= 0, "Crown playtest: goblin_chief exposes morningstar_strike and rally_cry actions")
-
-	if strike_idx >= 0:
-		cs._execute_monster_actor_action(chief, hero.character_name, strike_idx)
-		_assert.call(
-			not log_label.text.is_empty(),
-			"Crown playtest: goblin_chief morningstar_strike executes without save-step index crash"
-		)
-
-	if rally_idx >= 0:
-		cs._execute_monster_actor_action(chief, hero.character_name, rally_idx)
-		_assert.call(
-			int(chief.get("temp_hp", 0)) == 5,
-			"Crown playtest: goblin_chief rally_cry grants 5 temporary HP to the monster dict"
-		)
-		_assert.call(
-			not SharedActorAction.is_recharged(chief.get("_action_actor"), chief["actions"][rally_idx], chief),
-			"Crown playtest: goblin_chief rally_cry spends its recharge after executing"
-		)
+	var scimitar: Dictionary = chief.attacks[0]
+	_assert.call(str(scimitar.get("id", "")) == "scimitar" and int(scimitar.get("attack_bonus", 0)) == 4 and chief.get("multiattack", {}).get("members", []).size() == 2 and int(chief.get("armor_class", 0)) == 17, "Crown: Goblin Chief uses the SRD Goblin Boss block (AC 17, +4 Scimitar, two-attack Multiattack)")
+	_assert.call(chief.get("actions", []).is_empty() and scimitar.get("hit_damage", [])[0].get("requires_advantage", false), "Crown: Goblin Chief has no homebrew Rally; its extra 1d4 needs Advantage")
 
 	log_hud.free()
 	grid.free()

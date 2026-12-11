@@ -77,9 +77,11 @@ static func _monster_spend(monster: Dictionary, require_negates: bool, attack_to
 		if CombatAction.has_condition(monster, str(block.condition)): continue
 		if not require_negates and (attack_total < 0 or attack_total >= CombatAction.entity_ac(monster) + int(block.ac_bonus)): continue
 		var spell := DataLoader.get_spell(id)
-		if known.has("resource_pool_id") or not SharedActorAction.spell_available(monster, known, spell) or SharedZones.verbal_blocked(monster, spell): continue
+		if not SharedActorAction.spell_available(monster, known, spell) or SharedZones.verbal_blocked(monster, spell): continue
 		var level := int(spell.get("level", 0))
-		if not bool(known.get("at_will", false)) and level > 0:
+		if known.has("resource_pool_id"):
+			if not CombatState._spend_monster_spell_cost(monster, null, spell, known).get("success", false): continue
+		elif not bool(known.get("at_will", false)) and level > 0:
 			var slots: Dictionary = monster.get("spell_slots", {})
 			slots[str(level)] = int(slots.get(str(level), 0)) - 1
 			monster["spell_slots"] = slots

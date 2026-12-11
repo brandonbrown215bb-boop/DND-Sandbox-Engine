@@ -672,11 +672,12 @@ func _build_grid(radius: int) -> HexGrid:
 func _monster_inst(id: String) -> Dictionary:
 	var m: Dictionary = DataLoader.get_monster(id)
 	return {
-		"name": m.get("name", id), "monster_id": id,
+		"id": id, "name": m.get("name", id), "monster_id": id,
 		"max_hp": int(m.get("hit_points", 7)), "current_hp": int(m.get("hit_points", 7)),
 		"armor_class": int(m.get("armor_class", 15)), "speed": int(m.get("speed", 6)),
 		"ability_scores": m.get("ability_scores", {}), "attacks": m.get("attacks", []),
 		"spells": m.get("spells", []).duplicate(true), "spell_slots": m.get("spell_slots", {}).duplicate(true),
+		"action_resources": m.get("action_resources", []).duplicate(true),
 		"damage_immunities": m.get("damage_immunities", []).duplicate(true), "condition_immunities": m.get("condition_immunities", []).duplicate(true),
 		"saving_throw_bonuses": m.get("saving_throw_bonuses", {}).duplicate(true), "special_abilities": m.get("special_abilities", []).duplicate(true),
 		"loot_table": m.get("loot_table", []).duplicate(true), "is_boss": bool(m.get("is_boss", false)), "creature_type": str(m.get("creature_type", "")),
@@ -3423,9 +3424,10 @@ func _test_ai_controller() -> void:
 	players1[0]["hex_position"] = Vector2i(-3, 0)
 	var lich := _monster_inst("lich_king")
 	lich["hex_position"] = Vector2i(0, 0)
-	var lich_players := [{"character": pchar1, "hex_position": Vector2i(3, 0), "is_alive": true}]
+	var pchar_b: Character = _fresh_char("Hero B", "human", "fighter", {"STR":10,"DEX":10,"CON":10,"INT":10,"WIS":10,"CHA":10})
+	var lich_players := [{"character": pchar1, "hex_position": Vector2i(3, 0), "is_alive": true}, {"character": pchar_b, "hex_position": Vector2i(4, 0), "is_alive": true}]
 	var lich_decision := AIController.get_monster_action(lich, lich["hex_position"], grid, lich_players)
-	_assert(lich_decision.get("action", "") == "cast_spell" and not str(lich_decision.get("spell_id", "")).is_empty(), "production Lich King AI chooses an available offensive spell")
+	_assert(lich_decision.get("action", "") == "cast_area_spell" and not str(lich_decision.get("spell_id", "")).is_empty(), "production Lich King AI throws an area spell at two clustered players (got %s)" % str(lich_decision))
 	var lich_command := AICommand.from_decision(lich_decision, lich, lich_players, grid)
 	_assert(lich_command != null and lich_command.spell_id() == lich_decision.get("spell_id", ""), "monster spell decision crosses the validated AI command boundary")
 	var bad_spell := AICommand.from_decision({"action": "cast_spell", "target_id": "Hero", "spell_id": "not_a_spell"}, lich, lich_players, grid)
@@ -3436,7 +3438,7 @@ func _test_ai_controller() -> void:
 	spell_target.base_ac = 0
 	spell_target.max_hp = 100
 	spell_target.current_hp = 100
-	var monster_spell_result := CombatAction.resolve_spell(lich_caster, spell_target, DataLoader.get_spell(lich_command.spell_id()), true)
+	var monster_spell_result := CombatAction.resolve_spell(lich_caster, spell_target, DataLoader.get_spell(lich_command.spell_id()), false)
 	_assert(monster_spell_result.get("success", false) and int(monster_spell_result.get("damage", 0)) > 0, "production Lich spell resolves through the shared CombatAction spell boundary")
 	spell_state.free()
 	if d1.has("move_to"):

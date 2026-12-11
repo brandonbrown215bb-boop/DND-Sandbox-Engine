@@ -32,6 +32,8 @@ static func run(host: Node, check: Callable) -> void:
 	await _fireball(battle, a, b, mage, check)
 	_wards(battle, a, check)
 	await _control(battle, a, mage, check)
+	battle.monster_entities.erase(mage)
+	await _srd(battle, a, b, check)
 	battle.queue_free()
 	await host.get_tree().process_frame
 	GameManager.current_state = prior[0]
@@ -121,3 +123,54 @@ static func _control(battle: CombatState, a: Character, mage: Dictionary, check:
 	mage.spells = [{"id":"monster_control_fixture"}]
 	check.call(AIController._choose_offensive_spell(mage, 2, true, a).is_empty(), "Monster AI skips a control spell that can't target this creature type")
 	DataLoader.spells.erase("monster_control_fixture")
+
+
+static func _spawn(battle: CombatState, monster_id: String, label: String, coord: Vector2i) -> Dictionary:
+	var m := DataLoader.get_monster(monster_id).duplicate(true)
+	m.merge({"id":label, "name":label, "hex_position":coord, "is_alive":true, "current_hp":200, "max_hp":200, "reaction_available":true, "conditions":{}}, true)
+	battle.monster_entities.append(m)
+	return m
+
+
+static func _srd(battle: CombatState, a: Character, b: Character, check: Callable) -> void:
+	a.reaction_available = false
+	b.reaction_available = false
+	var coner := Controls._enemy(battle, "Monster casting cone", Vector2i(4, 0))
+	coner.attacks = []
+	coner.actions = []
+	coner.spells = [{"id":"cone_of_cold", "at_will":true}]
+	var pick := AIController._choose_area_spell(coner, coner.hex_position, battle.hex_grid, battle.player_entities, battle._all_live_combat_entities())
+	check.call(str(pick.get("spell_id", "")) == "cone_of_cold" and int(pick.get("hits", 0)) == 2, "Monster AI aims Cone of Cold from itself to catch both players")
+	var hp := [a.current_hp, b.current_hp]
+	await battle._execute_monster_area_spell(coner, pick.get("center", Vector2i.ZERO), "cone_of_cold")
+	check.call(a.current_hp < hp[0] and b.current_hp < hp[1], "Monster Cone of Cold damages every creature in the cone")
+	battle.monster_entities.erase(coner)
+	# SRD Mage synced from the SRD 5.2.1 text.
+	var srd_mage := _spawn(battle, "mage", "Monster casting SRD mage", Vector2i(2, 4))
+	var shield_entry := SharedActorAction.spell_entry(srd_mage, "shield")
+	check.call(str(srd_mage.get("creature_type", "")) == "humanoid" and int(srd_mage.get("proficiency_bonus", 0)) == 3 and int(srd_mage.attacks[0].get("attack_bonus", 0)) == 6 and srd_mage.get("multiattack", {}).get("members", []).size() == 3 and shield_entry.has("resource_pool_id") and int(srd_mage.get("spell_save_dc", 0)) == 14, "SRD Mage data carries type, proficiency, attack bonus, three-burst Multiattack and Protective Magic")
+	var base := CombatAction.entity_ac(srd_mage)
+	var spent := 0
+	for i in 4:
+		srd_mage.reaction_available = true
+		srd_mage.conditions.erase("shield")
+		if not HitWardRules.try_spend(srd_mage, {}, false, base + 2).is_empty(): spent += 1
+	check.call(spent == 3, "SRD Mage casts Shield from Protective Magic exactly 3 times a day")
+	battle.monster_entities.erase(srd_mage)
+	check.call(bool(DataLoader.get_monster("hobgoblin_warrior").get("pack_tactics", false)), "SRD Hobgoblin Warrior has executable Pack Tactics")
+	var bear := _spawn(battle, "brown_bear", "Monster casting bear", Vector2i(6, 0))
+	var claw := -1
+	for i in bear.attacks.size():
+		if str(bear.attacks[i].get("id", "")) == "claw": claw = i
+	await battle._execute_monster_action_sequence(bear, a.character_name, "attack", claw)
+	check.call(claw >= 0 and battle.attack_action_total == 2, "Picking a later Multiattack member (Claw) still runs the whole Bite-and-Claw Multiattack")
+	battle.monster_entities.erase(bear)
+	var wolf := _spawn(battle, "werewolf", "Monster casting werewolf", Vector2i(6, 0))
+	var wd := AIController.get_monster_action(wolf, wolf.hex_position, battle.hex_grid, battle.player_entities, battle._all_live_combat_entities())
+	var wid := str(wolf.attacks[int(wd.get("attack_idx", 0))].get("id", "")) if wd.has("attack_idx") else ""
+	check.call(wid in AIController._multiattack_member_ids(wolf), "Werewolf AI picks a Multiattack member attack, not the non-member Bite (got %s)" % str(wd))
+	battle.monster_entities.erase(wolf)
+	var dragon := _spawn(battle, "adult_red_dragon", "Monster casting dragon", Vector2i(6, 0))
+	var dd := AIController.get_monster_action(dragon, dragon.hex_position, battle.hex_grid, battle.player_entities, battle._all_live_combat_entities())
+	check.call(str(dd.get("action", "")) != "cast_spell", "Adult Red Dragon in melee uses its Multiattack, not an at-will spell every turn (got %s)" % str(dd))
+	battle.monster_entities.erase(dragon)

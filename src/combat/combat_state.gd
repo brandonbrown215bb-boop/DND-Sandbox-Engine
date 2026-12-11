@@ -1098,6 +1098,7 @@ func _setup_combat_monsters() -> void:
 		if base_monster.has("spell_save_dc"): monster_inst["spell_save_dc"] = int(base_monster.spell_save_dc)
 		if base_monster.has("spell_attack_bonus"): monster_inst["spell_attack_bonus"] = int(base_monster.spell_attack_bonus)
 		if base_monster.has("multiattack"): monster_inst["multiattack"] = base_monster.multiattack.duplicate(true)
+		if bool(base_monster.get("pack_tactics", false)): monster_inst["pack_tactics"] = true
 		if base_monster.has("look") and base_monster["look"] is Dictionary: monster_inst["look"] = base_monster["look"].duplicate(true)
 		if base_monster.has("emits_light"): monster_inst["emits_light"] = base_monster["emits_light"].duplicate(true) if base_monster["emits_light"] is Dictionary else base_monster["emits_light"]
 		if base_monster.has("actions"): monster_inst["actions"] = base_monster.actions.duplicate(true)
@@ -2515,9 +2516,11 @@ func _execute_monster_action_sequence(monster: Dictionary, target_name: String, 
 	var members: Array = sequence.get("members", [])
 	var selected_entries := attacks if selected_kind == "attack" else actions
 	var selected_id := str(selected_entries[selected_index].get("id", "")) if selected_index >= 0 and selected_index < selected_entries.size() else ""
-	var first_options: Array = [members[0]] if not members.is_empty() and members[0] is String else members[0] if not members.is_empty() and members[0] is Array else []
-	# Slow-style single_attack: one attack or action, never the whole Multiattack.
-	if selected_id not in first_options or CombatAction.has_marker(monster, "single_attack"):
+	var member_options: Array = []
+	for member in members: member_options.append_array([member] if member is String else member if member is Array else [])
+	# Any member attack starts the whole Multiattack. Slow-style single_attack:
+	# one attack or action, never the whole Multiattack.
+	if selected_id not in member_options or CombatAction.has_marker(monster, "single_attack"):
 		if selected_kind == "attack": await _execute_monster_attack(monster, target_name, selected_index)
 		else: await _execute_monster_actor_action(monster, target_name, selected_index)
 		return
@@ -3008,8 +3011,9 @@ func _execute_monster_area_spell(monster: Dictionary, center: Vector2i, spell_id
 	host.target_coord = center
 	host.owner_label = caster.character_name
 	host.area_selection = SpellCastTargeting._area_selection_for_spell(host, spell_data)
-	if not host.area_selection.get("success", false) or str(host.area_selection.get("shape", "")) != "sphere": return
-	var footprint := Targeting.get_sphere_targets(center, int(host.area_selection.get("radius", 0)), hex_grid)
+	var area := AICommand.area_footprint(spell_data, origin, center, hex_grid)
+	if area.is_empty(): return
+	var footprint: Array = area.hexes
 	var noise_error := CombatNoiseRules.spell_host_error(spell_data, host)
 	if not noise_error.is_empty(): hud.add_log(noise_error); return
 	var turn_serial := CombatAction.active_turn_serial
@@ -3042,7 +3046,7 @@ func _execute_monster_area_spell(monster: Dictionary, center: Vector2i, spell_id
 	if host.interrupted: hud.add_log(str(interruption.get("message", "The monster's spell was interrupted.")))
 	else:
 		hud.add_log("%s casts %s." % [str(monster.get("name", "The creature")), str(spell_data.get("name", spell_id))])
-		var recipients := _monster_area_recipients(center, footprint)
+		var recipients := _monster_area_recipients(area.cover_from, footprint)
 		if recipients.is_empty(): hud.add_log("The spell catches no one.")
 		for recipient in recipients:
 			await _resolve_monster_area_recipient(monster, caster, host, spell_data, resolution.decisions, resolution.observers, recipient)
