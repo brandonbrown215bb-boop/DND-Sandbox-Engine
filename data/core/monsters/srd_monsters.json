@@ -414,7 +414,8 @@
     "look": {
       "body": "quadruped",
       "hide": "fur",
-      "kit": []
+      "kit": [],
+      "beak": true
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2,
@@ -555,7 +556,9 @@
     "look": {
       "body": "arachnid",
       "hide": "chitin",
-      "kit": []
+      "kit": [],
+      "legs": 4,
+      "wings": "bat"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2
@@ -1574,7 +1577,8 @@
       "hide": "ogre",
       "kit": [
         "bare"
-      ]
+      ],
+      "wings": "feather"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2
@@ -1805,11 +1809,9 @@
     ],
     "xp": 50,
     "look": {
-      "body": "construct",
+      "body": "blade",
       "hide": "pewter",
-      "kit": [
-        "sword"
-      ]
+      "kit": []
     },
     "creature_type": "construct",
     "proficiency_bonus": 2,
@@ -1974,7 +1976,9 @@
     "look": {
       "body": "quadruped",
       "hide": "goblin",
-      "kit": []
+      "kit": [],
+      "legs": 8,
+      "tail": "long"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2
@@ -2273,7 +2277,8 @@
       "kit": [
         "sword",
         "bare"
-      ]
+      ],
+      "horns": "long"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2,
@@ -2486,7 +2491,9 @@
     "look": {
       "body": "dragon",
       "hide": "red_scale",
-      "kit": []
+      "kit": [],
+      "heads": 3,
+      "horns": "ram"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 3,
@@ -2565,7 +2572,9 @@
     "look": {
       "body": "quadruped",
       "hide": "goblin",
-      "kit": []
+      "kit": [],
+      "heads": 5,
+      "tail": "long"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 3,
@@ -3020,7 +3029,8 @@
     "look": {
       "body": "arachnid",
       "hide": "chitin",
-      "kit": []
+      "kit": [],
+      "legs": 6
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2
@@ -3113,11 +3123,9 @@
     "loot_table": [],
     "xp": 1800,
     "look": {
-      "body": "biped",
-      "hide": "pewter",
-      "kit": [
-        "robe"
-      ]
+      "body": "flame",
+      "hide": "air",
+      "kit": []
     },
     "creature_type": "elemental",
     "proficiency_bonus": 3,
@@ -3410,8 +3418,8 @@
     "loot_table": [],
     "xp": 1800,
     "look": {
-      "body": "cube",
-      "hide": "jelly",
+      "body": "flame",
+      "hide": "water",
       "kit": []
     },
     "creature_type": "elemental",
@@ -3577,7 +3585,8 @@
     "look": {
       "body": "quadruped",
       "hide": "iron",
-      "kit": []
+      "kit": [],
+      "shell": true
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 3,
@@ -4815,9 +4824,11 @@
     ],
     "xp": 700,
     "look": {
-      "body": "dragon",
+      "body": "quadruped",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "wings": "bat",
+      "tail": "stinger"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2,
@@ -4913,7 +4924,9 @@
     "look": {
       "body": "dragon",
       "hide": "chitin",
-      "kit": []
+      "kit": [],
+      "legs": 2,
+      "tail": "stinger"
     },
     "creature_type": "dragon",
     "proficiency_bonus": 3,
@@ -5450,8 +5463,8 @@
     "loot_table": [],
     "xp": 5000,
     "look": {
-      "body": "construct",
-      "hide": "ogre",
+      "body": "tree",
+      "hide": "bark",
       "kit": []
     },
     "creature_type": "plant",
@@ -5509,9 +5522,10 @@
     "loot_table": [],
     "xp": 450,
     "look": {
-      "body": "dragon",
+      "body": "quadruped",
       "hide": "pewter",
-      "kit": []
+      "kit": [],
+      "wings": "feather"
     },
     "creature_type": "celestial",
     "proficiency_bonus": 2,
@@ -5574,9 +5588,11 @@
     "loot_table": [],
     "xp": 200,
     "look": {
-      "body": "dragon",
+      "body": "quadruped",
       "hide": "fur",
-      "kit": []
+      "kit": [],
+      "wings": "feather",
+      "beak": true
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2,
@@ -7099,7 +7115,8 @@
     "look": {
       "body": "quadruped",
       "hide": "pewter",
-      "kit": []
+      "kit": [],
+      "horns": "single"
     },
     "creature_type": "celestial",
     "proficiency_bonus": 3,
@@ -7424,9 +7441,11 @@
     "loot_table": [],
     "xp": 450,
     "look": {
-      "body": "dragon",
+      "body": "quadruped",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "wings": "feather",
+      "beak": true
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2,
@@ -7519,9 +7538,10 @@
     "loot_table": [],
     "xp": 7200,
     "look": {
-      "body": "quadruped",
+      "body": "serpent",
       "hide": "red_scale",
-      "kit": []
+      "kit": [],
+      "legs": 10
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 4
@@ -7612,9 +7632,10 @@
     "loot_table": [],
     "xp": 13000,
     "look": {
-      "body": "quadruped",
+      "body": "serpent",
       "hide": "chitin",
-      "kit": []
+      "kit": [],
+      "maw": true
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 5,
@@ -7705,8 +7726,9 @@
     "xp": 450,
     "look": {
       "body": "quadruped",
-      "hide": "human",
-      "kit": []
+      "hide": "fur",
+      "kit": [],
+      "torso": "humanoid"
     },
     "creature_type": "fey",
     "proficiency_bonus": 2,
@@ -7812,9 +7834,12 @@
     ],
     "xp": 1800,
     "look": {
-      "body": "arachnid",
-      "hide": "iron",
-      "kit": []
+      "body": "stalk",
+      "hide": "stone",
+      "kit": [],
+      "eyes": 1,
+      "maw": true,
+      "tentacles": 6
     },
     "creature_type": "aberration",
     "proficiency_bonus": 3,
@@ -9480,7 +9505,10 @@
       "hide": "red_scale",
       "kit": [
         "bare"
-      ]
+      ],
+      "wings": "bat",
+      "horns": "short",
+      "tail": "stinger"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 2,
@@ -9541,7 +9569,11 @@
     "look": {
       "body": "quadruped",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "legs": 2,
+      "beak": true,
+      "wings": "feather",
+      "tail": "long"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2
@@ -10980,7 +11012,9 @@
       "kit": [
         "staff",
         "bare"
-      ]
+      ],
+      "horns": "short",
+      "tail": "long"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 2,
@@ -11095,7 +11129,9 @@
       "hide": "red_scale",
       "kit": [
         "bare"
-      ]
+      ],
+      "horns": "short",
+      "tail": "long"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 3,
@@ -11177,8 +11213,8 @@
     "loot_table": [],
     "xp": 450,
     "look": {
-      "body": "cube",
-      "hide": "jelly",
+      "body": "blob",
+      "hide": "ogre",
       "kit": []
     },
     "creature_type": "ooze",
@@ -11259,8 +11295,8 @@
     "loot_table": [],
     "xp": 1100,
     "look": {
-      "body": "cube",
-      "hide": "jelly",
+      "body": "blob",
+      "hide": "chitin",
       "kit": []
     },
     "creature_type": "ooze",
@@ -11431,7 +11467,8 @@
     "look": {
       "body": "flame",
       "hide": "flame",
-      "kit": []
+      "kit": [],
+      "float": true
     },
     "creature_type": "undead",
     "proficiency_bonus": 2
@@ -11487,9 +11524,10 @@
     "loot_table": [],
     "xp": 100,
     "look": {
-      "body": "arachnid",
+      "body": "blob",
       "hide": "chitin",
-      "kit": []
+      "kit": [],
+      "tentacles": 8
     },
     "creature_type": "aberration",
     "proficiency_bonus": 2,
@@ -12191,7 +12229,9 @@
       "hide": "bone",
       "kit": [
         "bare"
-      ]
+      ],
+      "wings": "bat",
+      "tail": "stinger"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 4,
@@ -12418,7 +12458,8 @@
       "hide": "goblin",
       "kit": [
         "bare"
-      ]
+      ],
+      "horns": "short"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 2,
@@ -12843,7 +12884,8 @@
       "hide": "red_scale",
       "kit": [
         "robe"
-      ]
+      ],
+      "wings": "bat"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 2,
@@ -13030,7 +13072,9 @@
     "look": {
       "body": "construct",
       "hide": "pewter",
-      "kit": []
+      "kit": [],
+      "wings": "bat",
+      "horns": "short"
     },
     "creature_type": "elemental",
     "proficiency_bonus": 2,
@@ -13835,7 +13879,8 @@
       "hide": "chitin",
       "kit": [
         "bare"
-      ]
+      ],
+      "wings": "feather"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 3,
@@ -14541,7 +14586,8 @@
       "hide": "fur",
       "kit": [
         "bare"
-      ]
+      ],
+      "horns": "ram"
     },
     "creature_type": "fey",
     "proficiency_bonus": 2,
@@ -14806,7 +14852,8 @@
       "hide": "red_scale",
       "kit": [
         "robe"
-      ]
+      ],
+      "wings": "bat"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 2,
@@ -14976,7 +15023,8 @@
         "plate",
         "helm",
         "sword"
-      ]
+      ],
+      "wings": "feather"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 4,
@@ -15089,7 +15137,8 @@
       "hide": "red_scale",
       "kit": [
         "bare"
-      ]
+      ],
+      "horns": "long"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 4,
@@ -15924,9 +15973,10 @@
     "loot_table": [],
     "xp": 450,
     "look": {
-      "body": "arachnid",
+      "body": "serpent",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "tentacles": 4
     },
     "creature_type": "aberration",
     "proficiency_bonus": 2,
@@ -16025,7 +16075,9 @@
     "look": {
       "body": "arachnid",
       "hide": "chitin",
-      "kit": []
+      "kit": [],
+      "legs": 6,
+      "tentacles": 4
     },
     "creature_type": "aberration",
     "proficiency_bonus": 2,
@@ -16126,9 +16178,12 @@
     ],
     "xp": 1800,
     "look": {
-      "body": "arachnid",
+      "body": "blob",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "eyes": 1,
+      "maw": true,
+      "tentacles": 2
     },
     "creature_type": "aberration",
     "proficiency_bonus": 3,
@@ -16231,8 +16286,8 @@
     "loot_table": [],
     "xp": 1800,
     "look": {
-      "body": "construct",
-      "hide": "goblin",
+      "body": "blob",
+      "hide": "moss",
       "kit": []
     },
     "creature_type": "plant",
@@ -17508,12 +17563,10 @@
     ],
     "xp": 15000,
     "look": {
-      "body": "biped",
+      "body": "serpent",
       "hide": "red_scale",
-      "kit": [
-        "sword",
-        "bare"
-      ]
+      "kit": [],
+      "torso": "humanoid"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 5,
@@ -17669,7 +17722,10 @@
         "club",
         "crown",
         "bare"
-      ]
+      ],
+      "wings": "bat",
+      "horns": "long",
+      "tail": "long"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 6,
@@ -17822,7 +17878,9 @@
       "kit": [
         "sword",
         "bare"
-      ]
+      ],
+      "wings": "bat",
+      "horns": "long"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 6,
@@ -17946,7 +18004,10 @@
       "kit": [
         "staff",
         "bare"
-      ]
+      ],
+      "wings": "bat",
+      "horns": "long",
+      "tail": "long"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 4,
@@ -20263,7 +20324,10 @@
     "look": {
       "body": "quadruped",
       "hide": "chitin",
-      "kit": []
+      "kit": [],
+      "horns": "long",
+      "tail": "long",
+      "shell": true
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 9,
@@ -20412,9 +20476,11 @@
     ],
     "xp": 50000,
     "look": {
-      "body": "arachnid",
+      "body": "blob",
       "hide": "iron",
-      "kit": []
+      "kit": [],
+      "eyes": 2,
+      "tentacles": 10
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 7,
@@ -20916,7 +20982,8 @@
         "sword",
         "bow",
         "crown"
-      ]
+      ],
+      "wings": "feather"
     },
     "creature_type": "celestial",
     "proficiency_bonus": 7,
@@ -21157,7 +21224,8 @@
       "kit": [
         "plate",
         "sword"
-      ]
+      ],
+      "wings": "feather"
     },
     "creature_type": "celestial",
     "proficiency_bonus": 5,
@@ -21383,7 +21451,8 @@
       "kit": [
         "robe",
         "club"
-      ]
+      ],
+      "wings": "feather"
     },
     "creature_type": "celestial",
     "proficiency_bonus": 4,
@@ -21575,9 +21644,10 @@
     ],
     "xp": 1100,
     "look": {
-      "body": "dragon",
+      "body": "serpent",
       "hide": "goblin",
-      "kit": []
+      "kit": [],
+      "wings": "feather"
     },
     "creature_type": "celestial",
     "proficiency_bonus": 2,
@@ -21836,9 +21906,11 @@
     ],
     "xp": 5900,
     "look": {
-      "body": "arachnid",
+      "body": "serpent",
       "hide": "jelly",
-      "kit": []
+      "kit": [],
+      "eyes": 3,
+      "tentacles": 4
     },
     "creature_type": "aberration",
     "proficiency_bonus": 4,
@@ -21954,7 +22026,7 @@
     ],
     "xp": 5900,
     "look": {
-      "body": "quadruped",
+      "body": "serpent",
       "hide": "goblin",
       "kit": []
     },
@@ -22184,9 +22256,11 @@
     ],
     "xp": 18000,
     "look": {
-      "body": "dragon",
+      "body": "quadruped",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "wings": "feather",
+      "torso": "humanoid"
     },
     "creature_type": "celestial",
     "proficiency_bonus": 6,
@@ -22418,7 +22492,10 @@
     "look": {
       "body": "quadruped",
       "hide": "goblin",
-      "kit": []
+      "kit": [],
+      "shell": true,
+      "tail": "long",
+      "horns": "short"
     },
     "creature_type": "dragon",
     "proficiency_bonus": 6,
@@ -22814,9 +22891,12 @@
     "loot_table": [],
     "xp": 7200,
     "look": {
-      "body": "dragon",
+      "body": "quadruped",
       "hide": "fur",
-      "kit": []
+      "kit": [],
+      "legs": 2,
+      "wings": "feather",
+      "beak": true
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 4,
@@ -22938,9 +23018,11 @@
     ],
     "xp": 7200,
     "look": {
-      "body": "quadruped",
+      "body": "serpent",
       "hide": "iron",
-      "kit": []
+      "kit": [],
+      "legs": 12,
+      "horns": "long"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 4,
@@ -23030,7 +23112,7 @@
     ],
     "xp": 3900,
     "look": {
-      "body": "quadruped",
+      "body": "serpent",
       "hide": "chitin",
       "kit": []
     },
@@ -23235,7 +23317,8 @@
       "hide": "ogre",
       "kit": [
         "bare"
-      ]
+      ],
+      "wings": "bat"
     },
     "creature_type": "elemental",
     "proficiency_bonus": 2,
@@ -23333,7 +23416,8 @@
       "hide": "pewter",
       "kit": [
         "bare"
-      ]
+      ],
+      "wings": "bat"
     },
     "creature_type": "elemental",
     "proficiency_bonus": 2,
@@ -23517,7 +23601,8 @@
       "hide": "pewter",
       "kit": [
         "bare"
-      ]
+      ],
+      "wings": "bat"
     },
     "creature_type": "elemental",
     "proficiency_bonus": 2,
@@ -23564,8 +23649,8 @@
     "loot_table": [],
     "xp": 10,
     "look": {
-      "body": "construct",
-      "hide": "goblin",
+      "body": "tree",
+      "hide": "bark",
       "kit": []
     },
     "creature_type": "plant",
@@ -23611,8 +23696,8 @@
     "loot_table": [],
     "xp": 450,
     "look": {
-      "body": "construct",
-      "hide": "ogre",
+      "body": "tree",
+      "hide": "bark",
       "kit": []
     },
     "creature_type": "plant",
@@ -23668,9 +23753,10 @@
     "loot_table": [],
     "xp": 10,
     "look": {
-      "body": "cube",
-      "hide": "ogre",
-      "kit": []
+      "body": "stalk",
+      "hide": "fungus",
+      "kit": [],
+      "cap": true
     },
     "creature_type": "plant",
     "proficiency_bonus": 2
@@ -23720,9 +23806,11 @@
     "loot_table": [],
     "xp": 50,
     "look": {
-      "body": "cube",
-      "hide": "chitin",
-      "kit": []
+      "body": "stalk",
+      "hide": "fungus",
+      "kit": [],
+      "cap": true,
+      "tentacles": 4
     },
     "creature_type": "plant",
     "proficiency_bonus": 2,
@@ -23880,7 +23968,8 @@
     "look": {
       "body": "quadruped",
       "hide": "iron",
-      "kit": []
+      "kit": [],
+      "horns": "long"
     },
     "creature_type": "construct",
     "proficiency_bonus": 3,
@@ -23950,7 +24039,8 @@
       "hide": "ogre",
       "kit": [
         "bare"
-      ]
+      ],
+      "wings": "bat"
     },
     "creature_type": "construct",
     "proficiency_bonus": 2,
@@ -24779,8 +24869,8 @@
     "loot_table": [],
     "xp": 100,
     "look": {
-      "body": "cube",
-      "hide": "jelly",
+      "body": "blob",
+      "hide": "stone",
       "kit": []
     },
     "creature_type": "ooze",
@@ -24854,7 +24944,8 @@
       "hide": "bone",
       "kit": [
         "bare"
-      ]
+      ],
+      "horns": "long"
     },
     "creature_type": "undead",
     "proficiency_bonus": 2
@@ -25052,7 +25143,8 @@
     "look": {
       "body": "quadruped",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "torso": "humanoid"
     },
     "creature_type": "fiend",
     "proficiency_bonus": 2,
@@ -25187,7 +25279,7 @@
     "loot_table": [],
     "xp": 10,
     "look": {
-      "body": "cube",
+      "body": "blob",
       "hide": "jelly",
       "kit": []
     },
@@ -25491,9 +25583,12 @@
     ],
     "xp": 3900,
     "look": {
-      "body": "arachnid",
+      "body": "blob",
       "hide": "iron",
-      "kit": []
+      "kit": [],
+      "float": true,
+      "wings": "bat",
+      "eyes": 2
     },
     "creature_type": "aberration",
     "proficiency_bonus": 3,
@@ -25586,9 +25681,11 @@
     "loot_table": [],
     "xp": 450,
     "look": {
-      "body": "cube",
+      "body": "blob",
       "hide": "jelly",
-      "kit": []
+      "kit": [],
+      "eyes": 9,
+      "maw": true
     },
     "creature_type": "aberration",
     "proficiency_bonus": 2
@@ -25762,9 +25859,11 @@
     ],
     "xp": 7200,
     "look": {
-      "body": "dragon",
+      "body": "quadruped",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "wings": "feather",
+      "torso": "humanoid"
     },
     "creature_type": "celestial",
     "proficiency_bonus": 4,
@@ -25993,9 +26092,11 @@
     ],
     "xp": 200,
     "look": {
-      "body": "dragon",
+      "body": "quadruped",
       "hide": "ogre",
-      "kit": []
+      "kit": [],
+      "wings": "feather",
+      "torso": "humanoid"
     },
     "proficiency_bonus": 2
   },
@@ -26085,7 +26186,10 @@
       "kit": [
         "plate",
         "sword"
-      ]
+      ],
+      "wings": "bat",
+      "horns": "short",
+      "tail": "long"
     },
     "creature_type": "dragon",
     "proficiency_bonus": 3,
@@ -26221,7 +26325,9 @@
     "look": {
       "body": "quadruped",
       "hide": "fur",
-      "kit": []
+      "kit": [],
+      "legs": 2,
+      "beak": true
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 2
@@ -26470,7 +26576,8 @@
     "look": {
       "body": "arachnid",
       "hide": "chitin",
-      "kit": []
+      "kit": [],
+      "torso": "humanoid"
     },
     "creature_type": "monstrosity",
     "proficiency_bonus": 3,
@@ -26638,7 +26745,8 @@
       "kit": [
         "sword",
         "bow"
-      ]
+      ],
+      "wings": "feather"
     },
     "creature_type": "fey",
     "proficiency_bonus": 2,

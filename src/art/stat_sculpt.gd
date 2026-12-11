@@ -16,7 +16,49 @@ const SIZE := {
 	"gargantuan": 2.7,
 }
 
-const BODIES := ["biped", "hero", "construct", "quadruped", "dragon", "arachnid", "cube", "flame"]
+const BODIES := ["biped", "hero", "construct", "quadruped", "dragon", "arachnid", "cube", "flame", "serpent", "tree", "blob", "blade", "stalk"]
+
+## Optional anatomy words in `look`, combined freely with any body plan that lists them in
+## ANATOMY_SUPPORT. Leaving a word out keeps the body plan's own default, so a look that names
+## none of them compiles to the same recipe as before these words existed.
+## "" for wings/tail means "the body plan's default" (dragons have bat wings and a long tail).
+const ANATOMY_DEFAULTS := {
+	"heads": 1,
+	"legs": 0, # 0 = the body plan's own leg count
+	"tentacles": 0,
+	"eyes": 0, # extra eyes on the main mass (the plan's own eyes stay)
+	"wings": "",
+	"tail": "",
+	"horns": "none",
+	"torso": "none",
+	"beak": false,
+	"float": false,
+	"shell": false,
+	"maw": false,
+	"cap": false,
+}
+const ANATOMY_CHOICES := {
+	"wings": ["none", "bat", "feather"],
+	"tail": ["none", "short", "long", "stinger"],
+	"horns": ["none", "short", "long", "ram", "single"],
+	"torso": ["none", "humanoid"],
+}
+const ANATOMY_RANGES := {"heads": [1, 7], "legs": [0, 12], "tentacles": [0, 12], "eyes": [0, 12]}
+const ANATOMY_SUPPORT := {
+	"biped": ["wings", "horns", "tail", "float"],
+	"construct": ["wings", "horns", "tail", "float"],
+	"hero": [],
+	"quadruped": ["heads", "legs", "wings", "tail", "horns", "beak", "shell", "torso", "float"],
+	"dragon": ["heads", "legs", "wings", "tail", "horns", "beak", "shell", "torso", "float"],
+	"arachnid": ["legs", "tentacles", "eyes", "wings", "torso", "float"],
+	"cube": ["eyes", "float"],
+	"flame": ["float"],
+	"serpent": ["legs", "tentacles", "eyes", "wings", "horns", "torso", "maw", "float"],
+	"tree": [],
+	"blob": ["eyes", "tentacles", "wings", "maw", "float"],
+	"blade": [],
+	"stalk": ["eyes", "tentacles", "maw", "cap"],
+}
 const KITS := ["plate", "helm", "jerkin", "mantle", "sword", "shield", "bow", "club", "staff", "robe", "hat", "hood", "crown", "bare"]
 
 ## One pigment table (style guide palette + hides).
@@ -73,6 +115,13 @@ const PIGMENTS := {
 	"cloth_ochre": Color(0.70, 0.52, 0.24, 0),
 	"cloth_moss": Color(0.34, 0.42, 0.26, 0),
 	"cloth_slate": Color(0.30, 0.38, 0.48, 0),
+	# monster anatomy: elemental bodies, plants, beaks, the clear flight stand
+	"water": Color(0.36, 0.56, 0.80, 0.5),
+	"air": Color(0.82, 0.86, 0.90, 0.5),
+	"bark": Color(0.33, 0.24, 0.16, 0),
+	"leaf": Color(0.33, 0.46, 0.23, 0),
+	"beak": Color(0.80, 0.64, 0.30, 0),
+	"rod": Color(0.86, 0.88, 0.90, 0.5),
 }
 
 ## Hero (party) defaults when the species look gives no list.
@@ -94,6 +143,12 @@ const HIDES := {
 	"flame": ["flame", "flame_core"],
 	"iron": ["iron", "iron"],
 	"pewter": ["pewter", "pewter"],
+	"water": ["water", "water"],
+	"air": ["air", "air"],
+	"bark": ["bark", "leaf"],
+	"moss": ["leaf", "bark"],
+	"stone": ["stone_grey", "iron"],
+	"fungus": ["tiefling_violet", "bone"],
 }
 
 const TYPE_HIDE := {
@@ -296,6 +351,52 @@ static func hero_features(look: Dictionary, scores: Dictionary) -> Dictionary:
 	return f
 
 
+## Normalized anatomy words from a look. Bad values fall back to the default
+## (anatomy_problems says which); words the body plan doesn't support are kept
+## here but ignored by its builder.
+static func anatomy(look: Dictionary) -> Dictionary:
+	var f := ANATOMY_DEFAULTS.duplicate()
+	for k in ANATOMY_RANGES:
+		if look.has(k):
+			var v: Variant = look[k]
+			var rng: Array = ANATOMY_RANGES[k]
+			if (v is int or v is float) and float(v) == floorf(float(v)) and int(v) >= int(rng[0]) and int(v) <= int(rng[1]):
+				f[k] = int(v)
+	for k in ANATOMY_CHOICES:
+		if look.has(k) and (ANATOMY_CHOICES[k] as Array).has(str(look[k])):
+			f[k] = str(look[k])
+	for k in ["beak", "float", "shell", "maw", "cap"]:
+		if look.get(k) is bool:
+			f[k] = bool(look[k])
+	return f
+
+
+## What is wrong with a look's anatomy words: out-of-range or unknown values,
+## odd leg counts on a two-sided body, and words its body plan would ignore.
+static func anatomy_problems(look: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var body := str(look.get("body", "")).to_lower()
+	var supported: Array = ANATOMY_SUPPORT.get(body, [])
+	for k in ANATOMY_DEFAULTS:
+		if not look.has(k):
+			continue
+		var v: Variant = look[k]
+		if ANATOMY_RANGES.has(k):
+			var rng: Array = ANATOMY_RANGES[k]
+			if not ((v is int or v is float) and float(v) == floorf(float(v)) and int(v) >= int(rng[0]) and int(v) <= int(rng[1])):
+				out.append("%s=%s not a whole number in %d..%d" % [k, str(v), int(rng[0]), int(rng[1])])
+		elif ANATOMY_CHOICES.has(k):
+			if not (ANATOMY_CHOICES[k] as Array).has(str(v)):
+				out.append("%s=%s not one of %s" % [k, str(v), ", ".join(PackedStringArray(ANATOMY_CHOICES[k]))])
+		elif not (v is bool):
+			out.append("%s=%s not true/false" % [k, str(v)])
+		if not supported.has(k):
+			out.append("%s ignored by body %s" % [k, body])
+		elif k == "legs" and body != "serpent" and (v is int or v is float) and int(v) % 2 != 0:
+			out.append("legs=%s must be even on body %s" % [str(v), body])
+	return out
+
+
 static func compile(def: Dictionary) -> Dictionary:
 	var why: PackedStringArray = []
 	var look_raw: Variant = def.get("look", {})
@@ -352,6 +453,15 @@ static func compile(def: Dictionary) -> Dictionary:
 		r["why"] = why
 		return r
 	var B := Builder.new(s, bulk, lean, h[0], h[1], hide)
+	B.feat = anatomy(look)
+	var named: PackedStringArray = []
+	for k in ANATOMY_DEFAULTS:
+		if look.has(k):
+			named.append("%s=%s" % [k, str(B.feat[k])])
+	if not named.is_empty():
+		why.append("anatomy " + " ".join(named))
+	for problem in anatomy_problems(look):
+		why.append("look: " + problem)
 	match body:
 		"biped":
 			B.biped(kit, false)
@@ -372,6 +482,16 @@ static func compile(def: Dictionary) -> Dictionary:
 			B.cube()
 		"flame":
 			B.flame()
+		"serpent":
+			B.serpent()
+		"tree":
+			B.tree()
+		"blob":
+			B.blob()
+		"blade":
+			B.blade()
+		"stalk":
+			B.stalk()
 		_:
 			why.append("unknown body %s -> fallback" % body)
 			r = MeshForge.fallback_recipe(s)
@@ -394,6 +514,7 @@ class Builder:
 	var skin: String
 	var cloth: String
 	var hide: String
+	var feat: Dictionary = {} # anatomy words (StatSculpt.anatomy); empty = every body default
 
 	func _init(s_: float, bulk_: float, lean_: float, skin_: String, cloth_: String, hide_: String) -> void:
 		s = s_
@@ -415,6 +536,11 @@ class Builder:
 			"outline": MeshForge.circle(24, 0.43 * s),
 			"levels": [[0, 1.0], [0.055 * s, 1.0], [0.07 * s, 0.95]],
 		})
+		if bool(feat.get("float", false)):
+			# a clear flight stand: the figure is built from the top of the rod up
+			var lift := 0.3 * s
+			T("rod", [Vector4(0, 0.06 * s, 0, 0.02 * s), Vector4(0, 0.07 * s + lift + 0.02 * s, 0, 0.014 * s)], 6, {"ink": 0.0})
+			return 0.07 * s + lift
 		return 0.07 * s
 
 	func E(mat: String, at: Vector3, size: Vector3, extra: Dictionary = {}) -> Dictionary:
@@ -628,6 +754,191 @@ class Builder:
 				Vector4(hand_l.x, hand_l.y, hand_l.z + 0.09 * s, 0.014 * s),
 				Vector4(hand_l.x, hand_l.y - 0.3 * H, hand_l.z + 0.02, 0.008 * s),
 			], 5)
+		# anatomy words (absent = nothing added)
+		var wing_kind := str(feat.get("wings", ""))
+		var wing_root := Vector3(w * 0.55, sh - 0.04 * H, -w * 0.45)
+		if wing_kind == "bat":
+			_bat_wing(wing_root, 0.85, Vector3(wing_root.x, hip, -w * 0.9), -w * 0.9, cloth, tilt)
+		elif wing_kind == "feather":
+			_feather_wing(wing_root, 0.85, skin, cloth, tilt)
+		_horns(str(feat.get("horns", "none")), Vector3(0, head, 0.01 * s), hr, 0.0, tilt)
+		var tail_kind := str(feat.get("tail", ""))
+		if tail_kind in ["short", "long", "stinger"]:
+			var t_len: float = float({"short": 0.35, "long": 0.75, "stinger": 0.7}[tail_kind]) * s
+			var t0 := Vector3(0, hip - 0.02 * H, -w * 0.55)
+			var pts := [
+				Vector4(t0.x, t0.y, t0.z, limb * 0.9),
+				Vector4(0.04 * s, lerpf(t0.y, y0 + 0.03 * s, 0.6), t0.z - t_len * 0.45, limb * 0.6),
+				Vector4(-0.05 * s, y0 + 0.03 * s, t0.z - t_len * 0.8, limb * 0.4),
+			]
+			if tail_kind == "stinger":
+				pts.append(Vector4(-0.03 * s, y0 + 0.18 * s, t0.z - t_len, limb * 0.3))
+			else:
+				pts.append(Vector4(0.06 * s, y0 + 0.02 * s, t0.z - t_len, 0.004))
+			T(skin, pts, 7)
+			if tail_kind == "stinger":
+				var tip: Vector4 = pts[-1]
+				T("bone", [Vector4(tip.x, tip.y, tip.z, limb * 0.35), Vector4(tip.x, tip.y + 0.1 * s, tip.z + 0.04 * s, 0.004)], 5)
+
+	# ------------------------------------------------------------ shared anatomy
+	## Bat wing: arm spar, three finger bones, membrane fanned between them.
+	## k scales the span; trail is where the membrane meets the body at the back.
+	func _bat_wing(root: Vector3, k: float, trail: Vector3, hub_z: float, web: String, extra: Dictionary = {}) -> void:
+		var elbow := root + Vector3(0.28 * s * k, 0.32 * s * k, -0.08 * s * k)
+		var wrist := elbow + Vector3(0.22 * s * k, 0.12 * s * k, -0.12 * s * k)
+		T(skin, [
+			Vector4(root.x, root.y, root.z, 0.035 * s * k),
+			Vector4(elbow.x, elbow.y, elbow.z, 0.025 * s * k),
+			Vector4(wrist.x, wrist.y, wrist.z, 0.018 * s * k),
+		], 6, {"mirror_x": 0.0}.merged(extra))
+		var tips := [
+			wrist + Vector3(0.18 * s * k, -0.08 * s * k, -0.12 * s * k),
+			wrist + Vector3(0.05 * s * k, -0.22 * s * k, -0.3 * s * k),
+			wrist + Vector3(-0.15 * s * k, -0.3 * s * k, -0.38 * s * k),
+		]
+		for t in tips:
+			T(skin, [Vector4(wrist.x, wrist.y, wrist.z, 0.014 * s * k), Vector4(t.x, t.y, t.z, 0.004)], 5, {"mirror_x": 0.0}.merged(extra))
+		var edge := [root, elbow, wrist, tips[0], tips[1], tips[2], trail]
+		var hub := Vector3(lerpf(root.x, wrist.x, 0.5), lerpf(root.y, wrist.y, 0.3) - 0.08 * s * k, lerpf(root.z, hub_z, 0.5))
+		for e in [2, 3, 4, 5, 6]:
+			var p0: Vector3 = edge[e - 1]
+			var p1: Vector3 = edge[e]
+			var r := [[hub.x, hub.y, hub.z], [p0.x, p0.y, p0.z], [p1.x, p1.y, p1.z]]
+			P({
+				"op": "loft",
+				"mat": web,
+				"sides": 3,
+				"mirror_x": 0.0,
+				"rings": [r, [[r[0][0], r[0][1] + 0.004, r[0][2]], [r[1][0], r[1][1] + 0.004, r[1][2]], [r[2][0], r[2][1] + 0.004, r[2][2]]]],
+			}.merged(extra))
+
+	## Feathered wing: a swept arm carrying a feathered panel whose trailing edge
+	## steps back in long primaries, so it reads as a wing from any side.
+	func _feather_wing(root: Vector3, k: float, arm: String, plume: String, extra: Dictionary = {}) -> void:
+		var u := s * k
+		var elbow := root + Vector3(0.26, 0.2, -0.08) * u
+		var wrist := elbow + Vector3(0.24, 0.08, -0.12) * u
+		var tip := wrist + Vector3(0.14, -0.02, -0.1) * u
+		T(arm, [
+			Vector4(root.x, root.y, root.z, 0.034 * u),
+			Vector4(elbow.x, elbow.y, elbow.z, 0.026 * u),
+			Vector4(wrist.x, wrist.y, wrist.z, 0.018 * u),
+		], 6, {"mirror_x": 0.0}.merged(extra))
+		var lead := [root, root.lerp(elbow, 0.5), elbow, elbow.lerp(wrist, 0.5), wrist, tip]
+		var trail: Array = []
+		for i in lead.size():
+			var depth := (0.2 + 0.05 * float(i) + (0.05 if i % 2 == 1 else 0.0)) * u
+			trail.append(lead[i] + Vector3(0.015 * u * float(i), -depth * 0.45, -depth))
+		trail[-1] = tip
+		for i in lead.size() - 1:
+			for tri in [[lead[i], lead[i + 1], trail[i + 1]], [lead[i], trail[i + 1], trail[i]]]:
+				var a: Vector3 = tri[0]
+				var b: Vector3 = tri[1]
+				var c: Vector3 = tri[2]
+				if (b - a).cross(c - a).length_squared() < 1e-10:
+					continue
+				P({
+					"op": "loft",
+					"mat": plume if i % 2 == 0 else arm,
+					"sides": 3,
+					"mirror_x": 0.0,
+					"rings": [[[a.x, a.y, a.z], [b.x, b.y, b.z], [c.x, c.y, c.z]], [[a.x, a.y + 0.005, a.z], [b.x, b.y + 0.005, b.z], [c.x, c.y + 0.005, c.z]]],
+				}.merged(extra))
+
+	## Horns on a head centred at c (radius hr), mirrored about x = mx.
+	func _horns(kind: String, c: Vector3, hr: float, mx: float, extra: Dictionary = {}) -> void:
+		match kind:
+			"short":
+				T("horn", [Vector4(c.x + hr * 0.5, c.y + hr * 0.6, c.z, hr * 0.22), Vector4(c.x + hr * 0.8, c.y + hr * 1.25, c.z - hr * 0.1, 0.004)], 5, {"mirror_x": mx}.merged(extra))
+			"long":
+				T("horn", [
+					Vector4(c.x + hr * 0.5, c.y + hr * 0.55, c.z, hr * 0.25),
+					Vector4(c.x + hr * 1.1, c.y + hr * 1.3, c.z - hr * 0.3, hr * 0.14),
+					Vector4(c.x + hr * 1.3, c.y + hr * 2.1, c.z - hr * 0.9, 0.004),
+				], 6, {"mirror_x": mx}.merged(extra))
+			"ram":
+				T("horn", [
+					Vector4(c.x + hr * 0.55, c.y + hr * 0.55, c.z - hr * 0.1, hr * 0.26),
+					Vector4(c.x + hr * 1.15, c.y + hr * 0.8, c.z - hr * 0.6, hr * 0.22),
+					Vector4(c.x + hr * 1.3, c.y + hr * 0.05, c.z - hr * 0.5, hr * 0.17),
+					Vector4(c.x + hr * 1.05, c.y - hr * 0.25, c.z + hr * 0.2, hr * 0.06),
+				], 6, {"mirror_x": mx}.merged(extra))
+			"single":
+				T("bone", [
+					Vector4(c.x, c.y + hr * 0.6, c.z + hr * 0.5, hr * 0.26),
+					Vector4(c.x, c.y + hr * 1.6, c.z + hr * 1.2, hr * 0.13),
+					Vector4(c.x, c.y + hr * 2.6, c.z + hr * 1.85, 0.004),
+				], 6, extra)
+
+	## n eyes spread over the +z face of an ellipsoid (centre c, radii r).
+	func _eyes(c: Vector3, r: Vector3, n: int, size: float, extra: Dictionary = {}) -> void:
+		for i in n:
+			var dir: Vector3
+			if n == 1:
+				dir = Vector3(0, 0.15, 1)
+			elif n == 2:
+				dir = Vector3(0.38 if i == 0 else -0.38, 0.2, 0.9)
+			else:
+				var t := (float(i) + 0.5) / float(n)
+				var polar := acos(1.0 - t * 0.85)
+				var az := float(i) * 2.39996
+				dir = Vector3(sin(polar) * cos(az), sin(polar) * sin(az) * 0.8 + 0.12, cos(polar))
+			dir = dir.normalized()
+			var p := c + dir * r
+			var es := size * (1.0 if n <= 2 else lerpf(1.0, 0.6, float(i % 3) / 2.0))
+			E("eye", p, Vector3(es, es, es * 0.75), {"shade": false}.merged(extra))
+			E("ink", p + dir * es * 0.55, Vector3(es * 0.5, es * 0.5, es * 0.4), {"wash": false, "ink": 0.0}.merged(extra))
+
+	## n tentacles ringed around c, drooping to the floor at floor_y and curling at the tip.
+	## arc < TAU spreads them over that angle centred on phase (PI / 2 = forward) instead of a ring.
+	## droop is how far toward the floor they sag (1 = they lie on it).
+	func _tentacles(c: Vector3, ring: float, n: int, length: float, thick: float, floor_y: float, mat: String, phase: float = 0.4, arc: float = TAU, droop: float = 1.0) -> void:
+		for i in n:
+			var a := phase + TAU * float(i) / float(n)
+			if arc < TAU:
+				a = phase + arc * ((float(i) / float(n - 1) if n > 1 else 0.5) - 0.5)
+			var d := Vector3(cos(a), 0, sin(a))
+			var side := Vector3(-d.z, 0, d.x) * (1.0 if i % 2 == 0 else -1.0)
+			var p0 := c + d * ring
+			var p1 := p0 + d * length * 0.35 + Vector3(0, length * 0.1, 0)
+			var p2 := p0 + d * length * 0.7 + side * length * 0.1
+			var low := lerpf(p0.y, floor_y + thick * 0.6, droop)
+			p2.y = lerpf(p0.y, low, 0.85)
+			var p3 := p0 + d * length * 0.85 + side * length * 0.3
+			p3.y = low + length * 0.12
+			T(mat, [
+				Vector4(p0.x, p0.y, p0.z, thick),
+				Vector4(p1.x, p1.y, p1.z, thick * 0.8),
+				Vector4(p2.x, p2.y, p2.z, thick * 0.55),
+				Vector4(p3.x, p3.y, p3.z, 0.004),
+			], 6)
+
+	## A round open mouth facing +z with a ring of teeth.
+	func _maw(c: Vector3, r: float) -> void:
+		E("ink", c, Vector3(r, r * 0.78, r * 0.3), {"shade": false})
+		for i in 8:
+			var a := TAU * float(i) / 8.0
+			var p := c + Vector3(cos(a) * r * 0.92, sin(a) * r * 0.72, r * 0.12)
+			var tip := p.lerp(c, 0.4) + Vector3(0, 0, r * 0.12)
+			T("bone", [Vector4(p.x, p.y, p.z, r * 0.13), Vector4(tip.x, tip.y, tip.z, 0.004)], 4, {"wash": false})
+
+	## A person's upper body rising from a waist point (centaur, drider, lamia, naga, marilith).
+	func _upper_body(c: Vector3, k: float) -> void:
+		var u := s * k
+		var sw := 0.11 * u * (1.0 + 0.25 * bulk)
+		E(cloth, c + Vector3(0, 0.13 * u, 0.0), Vector3(sw, 0.16 * u, sw * 0.72))
+		E("skin", c + Vector3(0, 0.25 * u, 0.0), Vector3(sw * 0.9, 0.06 * u, sw * 0.62))
+		T("skin", [
+			Vector4(sw * 0.95, c.y + 0.26 * u, c.z, 0.034 * u),
+			Vector4(sw * 1.3, c.y + 0.11 * u, c.z + 0.03 * u, 0.03 * u),
+			Vector4(sw * 1.05, c.y + 0.02 * u, c.z + 0.12 * u, 0.026 * u),
+		], 8, {"mirror_x": 0.0})
+		E("skin", Vector3(sw * 1.05, c.y + 0.01 * u, c.z + 0.13 * u), Vector3(0.032, 0.036, 0.032) * u, {"mirror_x": 0.0})
+		var hc := c + Vector3(0, 0.4 * u, 0.01 * u)
+		T("skin", [Vector4(0, c.y + 0.29 * u, c.z, 0.03 * u), Vector4(0, hc.y - 0.05 * u, hc.z, 0.028 * u)], 7)
+		E("skin", hc, Vector3(0.07, 0.08, 0.075) * u)
+		E("hair_brown", hc + Vector3(0, 0.025 * u, -0.02 * u), Vector3(0.076, 0.07, 0.075) * u, {"shade": false})
+		E("ink", hc + Vector3(0.026 * u, 0.005 * u, 0.066 * u), Vector3(0.011, 0.013, 0.006) * u, {"mirror_x": hc.x, "wash": false, "ink": 0.0})
 
 	# ------------------------------------------------------------ hero (party)
 	## Close-up quality biped for party pieces: sculpted face (brow, lidded eyes,
@@ -1116,7 +1427,14 @@ class Builder:
 		var sides := 8
 		E(skin, Vector3(0, y0 + bh, -0.02 * s), Vector3(bw, bh * 0.45 if dragon else bh * 0.42, L * 0.62))
 		E(cloth, Vector3(0, y0 + bh * 0.8, 0.02 * s), Vector3(bw * 0.8, bh * 0.3, L * 0.5))
-		for zf in [L * 0.42, -L * 0.4]:
+		var leg_rows: Array = [L * 0.42, -L * 0.4]
+		var legs := int(feat.get("legs", 0))
+		if legs > 0 and legs != 4:
+			leg_rows = []
+			var rows := maxi(legs / 2, 1)
+			for i in rows:
+				leg_rows.append(0.0 if rows == 1 else lerpf(L * 0.46, -L * 0.42, float(i) / float(rows - 1)))
+		for zf in leg_rows:
 			var knee := (0.06 if zf > 0 else -0.07) * s
 			T(skin, [
 				Vector4(bw * 0.8, y0 + bh, zf, limb * 1.6),
@@ -1126,84 +1444,115 @@ class Builder:
 			if dragon:
 				E("bone", Vector3(bw * 1.1, y0 + 0.02 * s, zf + 0.07 * s), Vector3(0.05, 0.02, 0.05) * s, {"mirror_x": 0.0})
 		var nz := L * 0.5
-		var hy := y0 + bh * (2.6 if dragon else 1.45)
-		var hz := nz + (0.38 if dragon else 0.2) * s
-		var head_r := bw * (0.5 if dragon else 0.55)
-		var neck: Array = [Vector4(0, y0 + bh * 1.05, nz, bw * 0.7)]
-		if dragon:
-			neck.append(Vector4(0, y0 + bh * 1.7, nz + 0.12 * s, bw * 0.42))
-			neck.append(Vector4(0, y0 + bh * 2.3, nz + 0.12 * s, bw * 0.34))
-		neck.append(Vector4(0, hy, hz - head_r * 0.6, head_r * 0.8))
+		if str(feat.get("torso", "none")) == "humanoid":
+			_upper_body(Vector3(0, y0 + bh * 1.25, nz * 0.9), 1.0)
+		else:
+			var heads := int(feat.get("heads", 1))
+			if heads <= 1:
+				var hy := y0 + bh * (2.6 if dragon else 1.45)
+				var hz := nz + (0.38 if dragon else 0.2) * s
+				var head_r := bw * (0.5 if dragon else 0.55)
+				var neck: Array = [Vector4(0, y0 + bh * 1.05, nz, bw * 0.7)]
+				if dragon:
+					neck.append(Vector4(0, y0 + bh * 1.7, nz + 0.12 * s, bw * 0.42))
+					neck.append(Vector4(0, y0 + bh * 2.3, nz + 0.12 * s, bw * 0.34))
+				neck.append(Vector4(0, hy, hz - head_r * 0.6, head_r * 0.8))
+				_quad_head(0.0, neck, hy, hz, head_r, dragon)
+			else:
+				# a fan of long necks (hydra, chimera)
+				var head_r := bw * (0.5 if dragon else 0.55) * 0.68
+				for i in heads:
+					var t := float(i) / float(heads - 1) - 0.5
+					var x := t * bw * 3.6
+					var hy := y0 + bh * (2.0 + 1.0 * (0.5 - absf(t)) + 0.15 * float(i % 2))
+					var hz := nz + 0.3 * s - absf(t) * 0.16 * s
+					var neck: Array = [
+						Vector4(x * 0.2, y0 + bh * 1.05, nz, bw * 0.3),
+						Vector4(x * 0.7, y0 + bh * 1.55, nz + 0.16 * s, bw * 0.2),
+						Vector4(x, hy, hz - head_r * 0.6, head_r * 0.7),
+					]
+					_quad_head(x, neck, hy, hz, head_r, dragon, false)
+		if bool(feat.get("shell", false)):
+			E(cloth, Vector3(0, y0 + bh * 1.1, -0.02 * s), Vector3(bw * 1.5, bh * 0.62, L * 0.8), {"sides": 16, "shade": false})
+			for i in 3:
+				E(cloth, Vector3(0, y0 + bh * 1.68, lerpf(L * 0.38, -L * 0.42, float(i) / 2.0)), Vector3(bw * 0.42, bh * 0.14, L * 0.2))
+		var wing_kind := str(feat.get("wings", ""))
+		if wing_kind == "":
+			wing_kind = "bat" if dragon else "none"
+		var wing_root := Vector3(bw * 0.75, y0 + bh * 1.35, L * 0.25)
+		if wing_kind == "bat":
+			# wings: arm spar + three finger bones, membrane between them
+			_bat_wing(wing_root, 1.0, Vector3(wing_root.x, wing_root.y - 0.02 * s, -L * 0.45), -L * 0.3, "belly")
+		elif wing_kind == "feather":
+			_feather_wing(wing_root + Vector3(0, bh * 0.15, 0), 1.0, skin, cloth)
+		var tail_kind := str(feat.get("tail", ""))
+		if tail_kind == "":
+			tail_kind = "long" if dragon else "short"
+		match tail_kind:
+			"long":
+				T(skin, [
+					Vector4(0, y0 + bh, -L * 0.55, bw * 0.6),
+					Vector4(0.08 * s, y0 + bh * 0.6, -L * 0.95, bw * 0.38),
+					Vector4(-0.06 * s, y0 + 0.05 * s, -L * 1.3, bw * 0.2),
+					Vector4(-0.22 * s, y0 + 0.04 * s, -L * 1.5, 0.004),
+				], sides)
+			"short":
+				T(skin, [
+					Vector4(0, y0 + bh * 1.1, -L * 0.55, bw * 0.3),
+					Vector4(0, y0 + bh * 1.0, -L * 0.85, bw * 0.3),
+					Vector4(0, y0 + bh * 0.55, -L * 1.1, bw * 0.12),
+				], sides)
+			"stinger":
+				# arcs up over the back and points forward (manticore, wyvern)
+				var tip := Vector3(0, y0 + bh * 2.5, -L * 0.35)
+				T(skin, [
+					Vector4(0, y0 + bh * 1.05, -L * 0.55, bw * 0.42),
+					Vector4(0, y0 + bh * 1.3, -L * 1.05, bw * 0.3),
+					Vector4(0, y0 + bh * 2.2, -L * 0.95, bw * 0.2),
+					Vector4(tip.x, tip.y, tip.z, bw * 0.14),
+				], sides)
+				T("bone", [Vector4(tip.x, tip.y, tip.z, bw * 0.2), Vector4(tip.x, tip.y - bh * 0.15, tip.z + bw * 1.1, 0.004)], 5)
+
+	## One neck and head at x (mirror plane for its eyes, ears and horns).
+	func _quad_head(x: float, neck: Array, hy: float, hz: float, head_r: float, dragon: bool, ears: bool = true) -> void:
+		var sides := 8
 		T(skin, neck, sides)
-		E(skin, Vector3(0, hy, hz), Vector3(head_r, head_r * 0.85, head_r * 1.15))
-		E(skin, Vector3(0, hy - head_r * 0.15, hz + head_r * 1.3), Vector3(head_r * 0.6, head_r * 0.42, head_r * 1.0))
-		E("ink", Vector3(head_r * 0.55, hy + head_r * 0.3, hz + head_r * 0.6), Vector3(0.014, 0.014, 0.014) * s, {"mirror_x": 0.0})
+		E(skin, Vector3(x, hy, hz), Vector3(head_r, head_r * 0.85, head_r * 1.15))
+		if bool(feat.get("beak", false)):
+			T("beak", [
+				Vector4(x, hy - head_r * 0.05, hz + head_r * 0.8, head_r * 0.5),
+				Vector4(x, hy - head_r * 0.15, hz + head_r * 1.45, head_r * 0.26),
+				Vector4(x, hy - head_r * 0.5, hz + head_r * 1.75, 0.004),
+			], 6)
+		else:
+			E(skin, Vector3(x, hy - head_r * 0.15, hz + head_r * 1.3), Vector3(head_r * 0.6, head_r * 0.42, head_r * 1.0))
+		E("ink", Vector3(x + head_r * 0.55, hy + head_r * 0.3, hz + head_r * 0.6), Vector3(0.014, 0.014, 0.014) * s, {"mirror_x": x})
 		if dragon:
-			E("belly", Vector3(0, hy - head_r * 0.45, hz + head_r * 1.1), Vector3(head_r * 0.5, head_r * 0.18, head_r * 0.9))
+			if not bool(feat.get("beak", false)):
+				E("belly", Vector3(x, hy - head_r * 0.45, hz + head_r * 1.1), Vector3(head_r * 0.5, head_r * 0.18, head_r * 0.9))
 			P({
 				"op": "sweep",
 				"mat": "bone",
 				"sides": 5,
 				"subdivisions": 2,
-				"mirror_x": 0.0,
+				"mirror_x": x,
 				"path": [
-					[head_r * 0.5, hy + head_r * 0.6, hz - head_r * 0.3, 0.025 * s],
-					[head_r * 0.8, hy + head_r * 1.1, hz - head_r * 1.2, 0.014 * s],
-					[head_r * 0.7, hy + head_r * 1.0, hz - head_r * 2.0, 0.002],
+					[x + head_r * 0.5, hy + head_r * 0.6, hz - head_r * 0.3, 0.025 * s],
+					[x + head_r * 0.8, hy + head_r * 1.1, hz - head_r * 1.2, 0.014 * s],
+					[x + head_r * 0.7, hy + head_r * 1.0, hz - head_r * 2.0, 0.002],
 				],
 			})
-			# wings: arm spar + three finger bones, membrane between them
-			var root := Vector3(bw * 0.75, y0 + bh * 1.35, L * 0.25)
-			var elbow := root + Vector3(0.28 * s, 0.32 * s, -0.08 * s)
-			var wrist := elbow + Vector3(0.22 * s, 0.12 * s, -0.12 * s)
-			T(skin, [
-				Vector4(root.x, root.y, root.z, 0.035 * s),
-				Vector4(elbow.x, elbow.y, elbow.z, 0.025 * s),
-				Vector4(wrist.x, wrist.y, wrist.z, 0.018 * s),
-			], 6, {"mirror_x": 0.0})
-			var tips := [
-				wrist + Vector3(0.18 * s, -0.08 * s, -0.12 * s),
-				wrist + Vector3(0.05 * s, -0.22 * s, -0.3 * s),
-				wrist + Vector3(-0.15 * s, -0.3 * s, -0.38 * s),
-			]
-			for t in tips:
-				T(skin, [Vector4(wrist.x, wrist.y, wrist.z, 0.014 * s), Vector4(t.x, t.y, t.z, 0.004)], 5, {"mirror_x": 0.0})
-			var edge := [root, elbow, wrist, tips[0], tips[1], tips[2], Vector3(root.x, root.y - 0.02 * s, -L * 0.45)]
-			var hub := Vector3(lerpf(root.x, wrist.x, 0.5), lerpf(root.y, wrist.y, 0.3) - 0.08 * s, lerpf(root.z, -L * 0.3, 0.5))
-			var rings: Array = []
-			for e in [2, 3, 4, 5, 6]:
-				var p0: Vector3 = edge[e - 1]
-				var p1: Vector3 = edge[e]
-				rings.append([[hub.x, hub.y, hub.z], [p0.x, p0.y, p0.z], [p1.x, p1.y, p1.z]])
-			for r in rings:
-				P({
-					"op": "loft",
-					"mat": "belly",
-					"sides": 3,
-					"mirror_x": 0.0,
-					"rings": [r, [[r[0][0], r[0][1] + 0.004, r[0][2]], [r[1][0], r[1][1] + 0.004, r[1][2]], [r[2][0], r[2][1] + 0.004, r[2][2]]]],
-				})
-			T(skin, [
-				Vector4(0, y0 + bh, -L * 0.55, bw * 0.6),
-				Vector4(0.08 * s, y0 + bh * 0.6, -L * 0.95, bw * 0.38),
-				Vector4(-0.06 * s, y0 + 0.05 * s, -L * 1.3, bw * 0.2),
-				Vector4(-0.22 * s, y0 + 0.04 * s, -L * 1.5, 0.004),
-			], sides)
-		else:
+		elif ears:
 			for side in [1.0, -1.0]:
 				P({
 					"op": "slab",
 					"mat": skin,
 					"sides": 3,
-					"at": [side * head_r * 0.55, hy + head_r * 0.55, hz - head_r * 0.3],
+					"at": [x + side * head_r * 0.55, hy + head_r * 0.55, hz - head_r * 0.3],
 					"outline": MeshForge.circle(3, 0.03 * s),
 					"levels": [[0, 1.0], [0.09 * s, 0.05]],
 				})
-			T(skin, [
-				Vector4(0, y0 + bh * 1.1, -L * 0.55, bw * 0.3),
-				Vector4(0, y0 + bh * 1.0, -L * 0.85, bw * 0.3),
-				Vector4(0, y0 + bh * 0.55, -L * 1.1, bw * 0.12),
-			], sides)
+		_horns(str(feat.get("horns", "none")), Vector3(x, hy, hz), head_r, x)
 
 	# ------------------------------------------------------------ eight legs
 	func arachnid() -> void:
@@ -1212,20 +1561,39 @@ class Builder:
 		E(skin, Vector3(0, y0 + bh, 0.1 * s), Vector3(0.15, 0.1, 0.16) * s)
 		E(skin, Vector3(0, y0 + bh * 1.35, -0.2 * s), Vector3(0.22, 0.18, 0.26) * s)
 		E(cloth, Vector3(0, y0 + bh * 1.95, -0.22 * s), Vector3(0.09, 0.03, 0.12) * s)
-		for i in 4:
-			var z := lerpf(0.2, -0.05, float(i) / 3.0) * s
-			var spread := lerpf(0.35, -0.25, float(i) / 3.0)
+		var pairs := 4
+		if int(feat.get("legs", 0)) > 0:
+			pairs = maxi(int(feat.get("legs", 0)) / 2, 1)
+		for i in pairs:
+			var f := 0.5 if pairs == 1 else float(i) / float(pairs - 1)
+			var z := lerpf(0.2, -0.05, f) * s
+			var spread := lerpf(0.35, -0.25, f)
 			var foot := Vector3(0.44 * s, y0 + 0.01, z + spread * 0.4 * s)
 			T(skin, [
 				Vector4(0.1 * s, y0 + bh, z, 0.035 * s),
 				Vector4(0.26 * s, y0 + bh * 2.1, z + spread * 0.15 * s, 0.028 * s),
 				Vector4(foot.x, foot.y, foot.z, 0.012 * s),
 			], 6, {"mirror_x": 0.0})
-		for side: float in [1.0, -1.0]:
-			T("ink", [
-				Vector4(side * 0.05 * s, y0 + bh * 0.9, 0.24 * s, 0.022 * s),
-				Vector4(side * 0.04 * s, y0 + bh * 0.4, 0.3 * s, 0.004),
-			], 5)
+		if str(feat.get("torso", "none")) == "humanoid":
+			_upper_body(Vector3(0, y0 + bh * 1.3, 0.16 * s), 1.0)
+		else:
+			for side: float in [1.0, -1.0]:
+				T("ink", [
+					Vector4(side * 0.05 * s, y0 + bh * 0.9, 0.24 * s, 0.022 * s),
+					Vector4(side * 0.04 * s, y0 + bh * 0.4, 0.3 * s, 0.004),
+				], 5)
+		var tents := int(feat.get("tentacles", 0))
+		if tents > 0:
+			_tentacles(Vector3(0, y0 + bh * 0.85, 0.24 * s), 0.04 * s, tents, 0.32 * s, 0.022 * s, y0, skin, PI * 0.5, PI * 0.8)
+		var eyes := int(feat.get("eyes", 0))
+		if eyes > 0:
+			_eyes(Vector3(0, y0 + bh * 1.1, 0.12 * s), Vector3(0.12, 0.08, 0.14) * s, eyes, 0.028 * s)
+		match str(feat.get("wings", "")):
+			"bat":
+				var r := Vector3(0.08 * s, y0 + bh * 1.8, -0.05 * s)
+				_bat_wing(r, 0.6, Vector3(r.x, r.y - 0.02 * s, -0.35 * s), -0.3 * s, cloth)
+			"feather":
+				_feather_wing(Vector3(0.08 * s, y0 + bh * 1.8, -0.05 * s), 0.6, skin, cloth)
 
 	# ------------------------------------------------------------ ooze cube
 	func cube() -> void:
@@ -1244,11 +1612,16 @@ class Builder:
 		E("ink", Vector3(0.09 * s, y0 + hw * 1.32, hw * 1.02), Vector3(0.018, 0.02, 0.01) * s)
 		E("ink", Vector3(0.15 * s, y0 + hw * 1.32, hw * 1.02), Vector3(0.018, 0.02, 0.01) * s)
 		T("steel", [Vector4(-0.25 * s, y0 + hw * 0.6, hw * 0.98, 0.012 * s), Vector4(-0.05 * s, y0 + hw * 0.9, hw * 1.0, 0.01 * s)], 4)
+		var eyes := int(feat.get("eyes", 0))
+		if eyes > 0:
+			_eyes(Vector3(0, y0 + hw, 0), Vector3(hw * 0.8, hw * 0.8, hw * 1.02), eyes, 0.05 * s)
 
 	# ------------------------------------------------------------ flame
+	## A rising column of licks; hide picks the element (flame glows, water and air don't).
 	func flame() -> void:
 		var y0 := base()
 		var H := 1.25 * s
+		var lit := hide == "flame"
 		E("ink", Vector3(0, y0 + 0.02 * s, 0), Vector3(0.3, 0.03, 0.3) * s)
 		for i in 5:
 			var a := TAU * float(i) / 5.0
@@ -1259,6 +1632,205 @@ class Builder:
 				var aa := a + t * 2.2
 				var rr := r * (1.0 - t * 0.6) + 0.05 * s * sin(t * 6.0 + float(i))
 				pts.append(Vector4(cos(aa) * rr, y0 + t * H * (0.75 + 0.06 * float(i)), sin(aa) * rr, lerpf(0.11, 0.008, t) * s))
-			T("flame", pts, 7, {"glow": 0.45})
-		E("flame_core", Vector3(0, y0 + 0.55 * H, 0.02 * s), Vector3(0.1, 0.16, 0.08) * s, {"glow": 0.6})
+			T(skin, pts, 7, {"glow": 0.45} if lit else {})
+		E(cloth, Vector3(0, y0 + 0.55 * H, 0.02 * s), Vector3(0.1, 0.16, 0.08) * s, {"glow": 0.6} if lit else {})
 		E("ink", Vector3(0.04 * s, y0 + 0.62 * H, 0.11 * s), Vector3(0.016, 0.026, 0.01) * s, {"mirror_x": 0.0})
+
+	# ------------------------------------------------------------ serpent
+	## A coiled, legless (or many-legged) length rising into a head, a maw or a person.
+	func serpent() -> void:
+		var y0 := base()
+		var r0 := 0.1 * s * (1.0 + 0.35 * bulk)
+		var rise := 0.62 * s
+		var person := str(feat.get("torso", "none")) == "humanoid"
+		if person:
+			rise = 0.4 * s
+		var ground := [
+			Vector3(-0.02 * s, y0 + 0.02 * s, -0.44 * s),
+			Vector3(0.24 * s, y0 + r0 * 0.75, -0.34 * s),
+			Vector3(0.34 * s, y0 + r0, -0.02 * s),
+			Vector3(0.16 * s, y0 + r0, 0.27 * s),
+			Vector3(-0.18 * s, y0 + r0, 0.24 * s),
+			Vector3(-0.27 * s, y0 + r0 * 1.1, -0.06 * s),
+		]
+		var neck_top := Vector3(0, y0 + rise, 0.06 * s)
+		var coil: Array = []
+		var radii := [0.004, r0 * 0.55, r0 * 0.8, r0 * 0.95, r0, r0]
+		for i in ground.size():
+			var g: Vector3 = ground[i]
+			coil.append(Vector4(g.x, g.y, g.z, radii[i]))
+		# the coil lies flat, so it twists about the up axis; the rise uses the default frame
+		T(skin, coil + [Vector4(-0.2 * s, y0 + r0 * 1.3 + rise * 0.08, -0.1 * s, r0)], 10, {"ref": [0.0, 1.0, 0.0]})
+		var last: Vector3 = ground[-1]
+		T(skin, [
+			Vector4(last.x, last.y, last.z, r0),
+			Vector4(-0.08 * s, y0 + r0 * 1.6 + rise * 0.25, -0.1 * s, r0 * 0.95),
+			Vector4(-0.01 * s, y0 + rise * 0.7, -0.02 * s, r0 * 0.9),
+			Vector4(neck_top.x, neck_top.y, neck_top.z, r0 * 0.85),
+		], 10)
+		# belly stripe along the rise
+		T(cloth, [
+			Vector4(-0.06 * s, y0 + r0 * 1.6 + rise * 0.25, -0.1 * s + r0 * 0.6, r0 * 0.5),
+			Vector4(0.0, y0 + rise * 0.7, -0.02 * s + r0 * 0.62, r0 * 0.48),
+			Vector4(neck_top.x, neck_top.y - r0 * 0.3, neck_top.z + r0 * 0.55, r0 * 0.4),
+		], 7, {"flatten": 0.5})
+		var legs := int(feat.get("legs", 0))
+		for i in legs:
+			var gi := 1 + int(float(i) * float(ground.size() - 2) / float(maxi(legs, 1)))
+			var g: Vector3 = ground[gi]
+			var out := Vector3(g.x, 0, g.z).normalized()
+			var side := 1.0 if i % 2 == 0 else -1.0
+			var foot := g + out * r0 * 1.6 * side + Vector3(0, -g.y + y0 + 0.015 * s, 0)
+			if side < 0.0:
+				foot = g - out * r0 * 0.4 + Vector3(0, -g.y + y0 + 0.015 * s, 0)
+			T(skin, [Vector4(g.x, g.y, g.z, r0 * 0.45), Vector4(foot.x, foot.y + r0 * 0.5, foot.z, r0 * 0.32), Vector4(foot.x, foot.y, foot.z, r0 * 0.26)], 6)
+		if person:
+			_upper_body(neck_top + Vector3(0, -0.02 * s, 0), 1.0)
+			return
+		var hr := r0 * 1.25
+		var hc := neck_top + Vector3(0, r0 * 0.6, r0 * 0.5)
+		var wing_kind := str(feat.get("wings", ""))
+		if wing_kind == "bat":
+			var wr := Vector3(r0 * 0.7, y0 + rise * 0.8, 0.0)
+			_bat_wing(wr, 0.8, Vector3(wr.x, wr.y - 0.1 * s, -0.25 * s), -0.2 * s, cloth)
+		elif wing_kind == "feather":
+			_feather_wing(Vector3(r0 * 0.7, y0 + rise * 0.8, 0.0), 0.8, skin, cloth)
+		if bool(feat.get("maw", false)):
+			# the body simply ends in a mouth (purple worm)
+			E(skin, hc, Vector3(r0 * 1.15, r0 * 1.15, r0 * 0.9))
+			_maw(hc + Vector3(0, 0, r0 * 0.85), r0 * 0.85)
+		else:
+			E(skin, hc, Vector3(hr * 0.9, hr * 0.7, hr * 1.1))
+			E(skin, hc + Vector3(0, -hr * 0.15, hr * 0.9), Vector3(hr * 0.6, hr * 0.42, hr * 0.7))
+			E("ink", hc + Vector3(hr * 0.5, hr * 0.25, hr * 0.5), Vector3(0.016, 0.016, 0.016) * s, {"mirror_x": hc.x})
+			_horns(str(feat.get("horns", "none")), hc, hr, hc.x)
+		var eyes := int(feat.get("eyes", 0))
+		if eyes > 0:
+			_eyes(hc + Vector3(0, hr * 0.2, 0), Vector3(hr * 0.75, hr * 0.6, hr * 1.0), eyes, 0.035 * s)
+		var tents := int(feat.get("tentacles", 0))
+		if tents > 0:
+			_tentacles(hc + Vector3(0, -hr * 0.55, hr * 0.45), hr * 0.3, tents, rise * 0.55, r0 * 0.42, y0, skin, PI * 0.5, PI * 0.9, 0.45)
+
+	# ------------------------------------------------------------ tree
+	## Trunk on spread roots, two branch arms, a leafy crown and a knot-hole face.
+	func tree() -> void:
+		var y0 := base()
+		var H := 1.3 * s
+		var tr := 0.12 * s * (1.0 + 0.3 * bulk)
+		T(skin, [
+			Vector4(0, y0, 0, tr * 1.35),
+			Vector4(0.02 * s, y0 + 0.35 * H, 0, tr),
+			Vector4(-0.02 * s, y0 + 0.72 * H, 0.01 * s, tr * 0.85),
+			Vector4(0, y0 + 0.92 * H, 0, tr * 0.55),
+		], 9)
+		for i in 5:
+			var a := 0.5 + TAU * float(i) / 5.0
+			T(skin, [
+				Vector4(0, y0 + 0.12 * s, 0, tr * 0.55),
+				Vector4(cos(a) * tr * 1.8, y0 + 0.05 * s, sin(a) * tr * 1.8, tr * 0.35),
+				Vector4(cos(a) * tr * 2.8, y0 + 0.012 * s, sin(a) * tr * 2.8, 0.006),
+			], 6)
+		var shoulder := Vector3(tr * 0.7, y0 + 0.66 * H, 0)
+		var elbow := shoulder + Vector3(0.2 * s, 0.05 * s, 0.06 * s)
+		var hand := elbow + Vector3(0.08 * s, 0.22 * s, 0.04 * s)
+		T(skin, [
+			Vector4(shoulder.x, shoulder.y, shoulder.z, tr * 0.5),
+			Vector4(elbow.x, elbow.y, elbow.z, tr * 0.36),
+			Vector4(hand.x, hand.y, hand.z, tr * 0.2),
+		], 7, {"mirror_x": 0.0})
+		T(skin, [Vector4(elbow.x, elbow.y, elbow.z, tr * 0.2), Vector4(elbow.x + 0.12 * s, elbow.y + 0.1 * s, elbow.z - 0.06 * s, 0.006)], 5, {"mirror_x": 0.0})
+		E(cloth, hand + Vector3(0, 0.06 * s, 0), Vector3(0.12, 0.1, 0.11) * s, {"mirror_x": 0.0, "sides": 10})
+		E(cloth, Vector3(0, y0 + 1.0 * H, -0.02 * s), Vector3(0.27, 0.2, 0.24) * s, {"sides": 16})
+		E(cloth, Vector3(0.12 * s, y0 + 0.9 * H, -0.12 * s), Vector3(0.16, 0.13, 0.15) * s, {"sides": 12})
+		E(cloth, Vector3(-0.13 * s, y0 + 0.88 * H, -0.08 * s), Vector3(0.15, 0.12, 0.14) * s, {"sides": 12})
+		E("ink", Vector3(0.045 * s, y0 + 0.6 * H, tr * 0.86), Vector3(0.022, 0.03, 0.012) * s, {"mirror_x": 0.0, "wash": false, "ink": 0.0})
+		E("ink", Vector3(0, y0 + 0.5 * H, tr * 0.9), Vector3(0.05, 0.016, 0.012) * s, {"wash": false, "ink": 0.0})
+
+	# ------------------------------------------------------------ blob
+	## A slumped heap of ooze or flesh; eyes, maw, tentacles and wings sit on its front.
+	func blob() -> void:
+		var y0 := base()
+		var R := 0.36 * s * (1.0 + 0.25 * bulk)
+		var c := Vector3(0, y0 + R * 0.42, 0)
+		E(skin, c, Vector3(R, R * 0.5, R * 0.95), {"sides": 18})
+		E(skin, Vector3(R * 0.3, y0 + R * 0.62, -R * 0.15), Vector3(R * 0.58, R * 0.5, R * 0.52), {"sides": 14})
+		E(skin, Vector3(-R * 0.34, y0 + R * 0.5, R * 0.2), Vector3(R * 0.5, R * 0.42, R * 0.5), {"sides": 14})
+		E(cloth, Vector3(R * 0.05, y0 + R * 0.86, 0), Vector3(R * 0.34, R * 0.28, R * 0.34))
+		for i in 3:
+			var a := 0.9 + TAU * float(i) / 3.0
+			E(skin, Vector3(cos(a) * R * 0.95, y0 + R * 0.06, sin(a) * R * 0.92), Vector3(R * 0.22, R * 0.07, R * 0.2))
+		var front := Vector3(0, y0 + R * 0.55, 0)
+		if bool(feat.get("maw", false)):
+			_maw(Vector3(0, y0 + R * 0.38, R * 0.93), R * 0.28)
+		var eyes := int(feat.get("eyes", 0))
+		if eyes > 0:
+			_eyes(front, Vector3(R * 0.95, R * 0.5, R * 0.9), eyes, 0.045 * s)
+		var tents := int(feat.get("tentacles", 0))
+		if tents > 0:
+			_tentacles(Vector3(0, y0 + R * 0.3, 0), R * 0.8, tents, R * 1.1, R * 0.12, y0, skin)
+		match str(feat.get("wings", "")):
+			"bat":
+				var r := Vector3(R * 0.45, y0 + R * 0.75, 0.0)
+				_bat_wing(r, 0.9, Vector3(r.x, r.y - 0.05 * s, -R * 0.9), -R * 0.7, cloth)
+			"feather":
+				_feather_wing(Vector3(R * 0.45, y0 + R * 0.75, 0.0), 0.9, skin, cloth)
+
+	# ------------------------------------------------------------ blade
+	## A weapon hanging point-down over its base on a clear flight stand.
+	func blade() -> void:
+		feat["float"] = true
+		var y0 := base()
+		var L := 0.62 * s
+		var tilt := {"rot": [0, 0, 12.0], "pivot": [0, y0, 0]}
+		P({
+			"op": "slab",
+			"mat": "steel",
+			"sides": 4,
+			"at": [0, y0 + 0.02 * s, 0],
+			"outline": [[-0.045 * s, -0.012 * s], [0.045 * s, -0.012 * s], [0.045 * s, 0.012 * s], [-0.045 * s, 0.012 * s]],
+			"levels": [[0, 0.04], [0.1 * s, 1.0], [L, 1.0]],
+		}.merged(tilt))
+		box("brass", Vector3(0, y0 + 0.02 * s + L + 0.015 * s, 0), Vector3(0.13, 0.015, 0.025) * s, tilt)
+		T("leather", [Vector4(0, y0 + L + 0.05 * s, 0, 0.02 * s), Vector4(0, y0 + L + 0.18 * s, 0, 0.018 * s)], 7, tilt)
+		E("brass", Vector3(0, y0 + L + 0.21 * s, 0), Vector3(0.035, 0.035, 0.035) * s, tilt)
+
+	# ------------------------------------------------------------ stalk
+	## A tapered column of rock or fungus (roper, shrieker): optional cap, eye, maw, tentacles.
+	func stalk() -> void:
+		var y0 := base()
+		var H := 0.95 * s
+		var r0 := 0.22 * s * (1.0 + 0.2 * bulk)
+		var capped := bool(feat.get("cap", false))
+		if capped:
+			H = 0.7 * s
+			r0 = 0.11 * s
+		T(skin, [
+			Vector4(0, y0, 0, r0 * 1.1),
+			Vector4(0, y0 + 0.35 * H, 0.01 * s, r0 * 0.9),
+			Vector4(0, y0 + 0.75 * H, 0, r0 * 0.6),
+			Vector4(0, y0 + H, -0.01 * s, r0 * (0.5 if capped else 0.15)),
+		], 10)
+		if not capped:
+			for i in 3:
+				var a := 1.1 + TAU * float(i) / 3.0
+				E(cloth, Vector3(cos(a) * r0 * 0.75, y0 + (0.2 + 0.2 * float(i)) * H, sin(a) * r0 * 0.75), Vector3(0.07, 0.05, 0.06) * s)
+		else:
+			P({
+				"op": "slab",
+				"mat": skin,
+				"sides": 3,
+				"at": [0, y0 + H * 0.9, 0],
+				"outline": MeshForge.circle(16, 0.32 * s),
+				"levels": [[0, 0.55], [0.05 * s, 1.0], [0.13 * s, 0.75], [0.2 * s, 0.35], [0.22 * s, 0.04]],
+			})
+			for i in 4:
+				var a := 0.4 + TAU * float(i) / 4.0
+				E(cloth, Vector3(cos(a) * 0.17 * s, y0 + H * 0.9 + 0.14 * s, sin(a) * 0.17 * s), Vector3(0.04, 0.018, 0.04) * s, {"wash": false})
+		var eyes := int(feat.get("eyes", 0))
+		if eyes > 0:
+			_eyes(Vector3(0, y0 + 0.62 * H, 0), Vector3(r0 * 0.7, r0 * 0.5, r0 * 0.72), eyes, 0.05 * s)
+		if bool(feat.get("maw", false)):
+			_maw(Vector3(0, y0 + 0.36 * H, r0 * 0.82), r0 * 0.42)
+		var tents := int(feat.get("tentacles", 0))
+		if tents > 0:
+			_tentacles(Vector3(0, y0 + 0.55 * H, 0), r0 * 0.55, tents, 0.5 * s, 0.022 * s, y0, skin)

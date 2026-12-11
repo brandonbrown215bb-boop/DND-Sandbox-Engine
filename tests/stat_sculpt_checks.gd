@@ -31,6 +31,7 @@ static func run_phase0(_assert: Callable) -> void:
 	var invalid_vocab: Array[String] = []
 	var unexpected_fallback: Array[String] = []
 	var invalid_recipe: Array[String] = []
+	var anatomy_issues: Array[String] = []
 
 	for group in [["srd", srd], ["core", core]]:
 		var label: String = group[0]
@@ -60,6 +61,8 @@ static func run_phase0(_assert: Callable) -> void:
 				for k in kit_val:
 					if not StatSculpt.KITS.has(str(k)):
 						invalid_vocab.append("%s:%s(kit=%s)" % [label, mid, str(k)])
+			for problem in StatSculpt.anatomy_problems(look):
+				anatomy_issues.append("%s:%s(%s)" % [label, mid, problem])
 			var recipe := StatSculpt.compile(m)
 			if recipe.has("fallback") and not INTENTIONAL_FALLBACK_IDS.has(mid):
 				unexpected_fallback.append("%s:%s(%s)" % [label, mid, str(recipe.get("fallback", ""))])
@@ -71,6 +74,7 @@ static func run_phase0(_assert: Callable) -> void:
 	_assert.call(invalid_vocab.is_empty(), "Phase 0: all inline look fields use valid StatSculpt vocabulary (invalid: %s)" % ", ".join(invalid_vocab.slice(0, 10)))
 	_assert.call(unexpected_fallback.is_empty(), "Phase 0: no in-scope monster unexpectedly hits fallback (hits: %s)" % ", ".join(unexpected_fallback.slice(0, 10)))
 	_assert.call(invalid_recipe.is_empty(), "Phase 0: all 242 in-scope monster recipes pass MeshForge.validate (bad: %s)" % ", ".join(invalid_recipe.slice(0, 10)))
+	_assert.call(anatomy_issues.is_empty(), "Phase 0: every monster's anatomy words are valid and used by its body plan (issues: %s)" % ", ".join(anatomy_issues.slice(0, 10)))
 
 	# imported_monsters.json is out of scope and ignored by art.
 	var imported := _load_json_array(IMPORTED_MONSTERS_PATH)
@@ -292,6 +296,104 @@ static func run_phase1(_assert: Callable) -> void:
 	_check_mirrored_and_lofted_normals(_assert)
 	_check_translucent_surface_split(_assert)
 	_check_cold_build_budget(_assert)
+	_check_anatomy_words(_assert)
+	_check_flat_coil_frame(_assert)
+
+
+## Optional look anatomy words (heads, wings, tentacles...): defaults change nothing,
+## every supported word changes the figure, bad words are reported, and monsters that
+## used to share one mesh no longer do.
+static func _check_anatomy_words(_assert: Callable) -> void:
+	MeshForge.clear_cache()
+	var stats := {"STR": 14, "DEX": 12, "CON": 14, "INT": 10, "WIS": 10, "CHA": 10}
+	var dragon := {"size": "large", "ability_scores": stats, "look": {"body": "dragon", "hide": "red_scale", "kit": []}}
+	var explicit := dragon.duplicate(true)
+	explicit.look.merge({"heads": 1, "legs": 4, "wings": "bat", "tail": "long", "horns": "none", "torso": "none", "beak": false, "float": false, "shell": false})
+	_assert.call(StatSculpt.compile(dragon).parts == StatSculpt.compile(explicit).parts, "Anatomy: naming a body plan's own defaults compiles to the same parts")
+
+	var samples := {"heads": 3, "legs": 6, "tentacles": 4, "eyes": 3, "wings": "feather", "tail": "stinger", "horns": "long", "torso": "humanoid", "beak": true, "float": true, "shell": true, "maw": true, "cap": true}
+	var ignored: Array[String] = []
+	var broken: Array[String] = []
+	for body in StatSculpt.ANATOMY_SUPPORT:
+		if body == "hero":
+			continue
+		var plain := {"size": "medium", "ability_scores": stats, "look": {"body": body, "hide": "fur", "kit": []}}
+		var plain_parts: Variant = StatSculpt.compile(plain).parts
+		var plain_built := MeshForge.build(StatSculpt.compile(plain), StatSculpt.PIGMENTS)
+		if plain_built.error != "":
+			broken.append("%s(%s)" % [body, plain_built.error])
+		for word in StatSculpt.ANATOMY_SUPPORT[body]:
+			var d := plain.duplicate(true)
+			d.look[word] = samples[word]
+			var r := StatSculpt.compile(d)
+			if r.parts == plain_parts:
+				ignored.append("%s.%s" % [body, word])
+			var b := MeshForge.build(r, StatSculpt.PIGMENTS)
+			if b.error != "" or b.mesh == null or not _all_triangles_match_normals(b.mesh):
+				broken.append("%s.%s(%s)" % [body, word, b.error])
+	_assert.call(ignored.is_empty(), "Anatomy: every supported word changes the figure on every body plan that lists it (ignored: %s)" % ", ".join(ignored))
+	_assert.call(broken.is_empty(), "Anatomy: every body plan and supported word builds cleanly with outward normals (broken: %s)" % ", ".join(broken))
+
+	var probs := StatSculpt.anatomy_problems({"body": "cube", "wings": "bat", "heads": 99, "tail": "curly"})
+	var joined := " | ".join(probs)
+	_assert.call(joined.contains("wings ignored by body cube") and joined.contains("heads=99") and joined.contains("tail=curly"), "Anatomy: unsupported words and bad values are reported (%s)" % joined)
+	_assert.call(" ".join(StatSculpt.anatomy_problems({"body": "quadruped", "legs": 3})).contains("must be even"), "Anatomy: odd leg counts are reported on two-sided bodies")
+	_assert.call(StatSculpt.anatomy_problems({"body": "serpent", "legs": 3}).is_empty(), "Anatomy: serpents may have any leg count")
+	var bad_heads := dragon.duplicate(true)
+	bad_heads.look["heads"] = 99
+	_assert.call(StatSculpt.compile(bad_heads).parts == StatSculpt.compile(dragon).parts, "Anatomy: an out-of-range value falls back to the default instead of guessing")
+
+	var by_id: Dictionary = {}
+	for m in _load_json_array(CORE_MONSTERS_PATH) + _load_json_array(SRD_MONSTERS_PATH):
+		if m is Dictionary:
+			by_id[str(m.get("id", ""))] = m
+	var still_twins: Array[String] = []
+	for pair in [["young_red_dragon", "chimera"], ["phase_spider", "roper"], ["gelatinous_cube", "water_elemental"], ["animated_armor", "treant"], ["brown_bear", "hydra"]]:
+		if not (by_id.has(pair[0]) and by_id.has(pair[1])):
+			still_twins.append("%s/%s(missing)" % pair)
+			continue
+		var k0 := MeshForge.cache_key(StatSculpt.compile(by_id[pair[0]]), StatSculpt.PIGMENTS)
+		var k1 := MeshForge.cache_key(StatSculpt.compile(by_id[pair[1]]), StatSculpt.PIGMENTS)
+		var p0: Variant = StatSculpt.compile(by_id[pair[0]]).parts
+		var p1: Variant = StatSculpt.compile(by_id[pair[1]]).parts
+		if k0 == k1 or p0 == p1:
+			still_twins.append("%s/%s" % pair)
+	_assert.call(still_twins.is_empty(), "Anatomy: monsters that shared one body plan now differ in parts (still alike: %s)" % ", ".join(still_twins))
+
+
+## A flat coil swept with "ref": [0, 1, 0] keeps its frame; the default frame flips 180 degrees
+## where the path turns through the reference axis, which pinches the tube.
+static func _check_flat_coil_frame(_assert: Callable) -> void:
+	var coil := {"op": "sweep", "mat": "pewter", "sides": 8, "ref": [0, 1, 0], "path": [[0.3, 0.1, 0, 0.05], [0, 0.1, 0.3, 0.05], [-0.3, 0.1, 0, 0.05], [0, 0.1, -0.3, 0.05], [0.25, 0.1, -0.05, 0.05]]}
+	var plain := coil.duplicate(true)
+	plain.erase("ref")
+	var with_ref := _max_ring_twist(coil, 8)
+	var without := _max_ring_twist(plain, 8)
+	_assert.call(with_ref < 120.0, "MeshForge: a flat coil with ref [0,1,0] has no frame flip (worst ring step %.1f deg)" % with_ref)
+	_assert.call(without > 150.0, "MeshForge: the default frame still flips on a flat coil, so ref is needed (worst ring step %.1f deg)" % without)
+	var bad := {"name": "bad_ref", "parts": [coil.duplicate(true)]}
+	bad.parts[0]["ref"] = [0, 0, 0]
+	_assert.call(MeshForge.validate(bad, StatSculpt.PIGMENTS).contains("ref"), "MeshForge: a zero sweep ref is rejected by validate")
+
+
+static func _max_ring_twist(part: Dictionary, sides: int) -> float:
+	var f := MeshForge.new()
+	f._part(part, StatSculpt.PIGMENTS)
+	# the tube is rows * sides vertices; each thick end adds a cap of 1 + sides after it
+	var rows := (f.pos.size() - 2 * (1 + sides)) / sides
+	var centers: Array = []
+	for r in rows:
+		var c := Vector3.ZERO
+		for k in sides:
+			c += f.pos[r * sides + k]
+		centers.append(c / float(sides))
+	var worst := 0.0
+	for r in range(1, rows):
+		var a: Vector3 = f.pos[(r - 1) * sides] - centers[r - 1]
+		var b: Vector3 = f.pos[r * sides] - centers[r]
+		if a.length() > 1e-5 and b.length() > 1e-5:
+			worst = maxf(worst, rad_to_deg(a.angle_to(b)))
+	return worst
 
 
 static func _check_night_amount(_assert: Callable) -> void:

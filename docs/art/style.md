@@ -47,6 +47,30 @@ Hero minis (party pieces) add skin, scale, hair and cloth pigments. A species' i
 
 Values live in `StatSculpt.PIGMENTS`. Face details carry no ink outline, so a face reads as paint, not linework.
 
+Monster pigments added for anatomy: `water` and `air` (translucent elemental bodies), `bark` and `leaf` (plants), `beak`, and `rod` (the clear flight stand). Hides using them: `water`, `air`, `bark`, `moss`, `stone`, `fungus`.
+
+## Monster looks
+A monster's inline `look` names a body plan, a hide and (for bipeds) a kit. Body plans: `biped`, `construct`, `quadruped`, `dragon`, `arachnid`, `cube`, `flame`, `serpent`, `tree`, `blob`, `blade`, `stalk` (`hero` is for party pieces).
+
+Optional anatomy words describe what a body plan can't guess. Leaving one out keeps the plan's default, so older looks build exactly as before.
+
+| Word | Values | Body plans that read it |
+|---|---|---|
+| `heads` | 1–7 | quadruped, dragon |
+| `legs` | 0–12, even (0 = the plan's own) | quadruped, dragon, arachnid, serpent (any count) |
+| `wings` | `none`, `bat`, `feather` | biped, construct, quadruped, dragon, arachnid, serpent, blob |
+| `tail` | `none`, `short`, `long`, `stinger` | biped, construct, quadruped, dragon |
+| `horns` | `none`, `short`, `long`, `ram`, `single` | biped, construct, quadruped, dragon, serpent |
+| `torso` | `none`, `humanoid` (a person's upper body in place of the head) | quadruped, dragon, arachnid, serpent |
+| `tentacles` | 0–12 | arachnid, serpent, blob, stalk |
+| `eyes` | 0–12 extra eyes on the main mass | arachnid, cube, serpent, blob, stalk |
+| `beak`, `shell` | true/false | quadruped, dragon |
+| `maw` | true/false: a round toothed mouth | serpent, blob, stalk |
+| `cap` | true/false: a mushroom cap | stalk |
+| `float` | true/false: a clear flight stand | every plan except tree, stalk, blade and hero (`blade` always floats) |
+
+`StatSculpt.anatomy_problems(look)` lists bad values and words a plan would ignore; the logic suite requires every SRD and core monster to have none. To check a look, render the figure; a passing suite only proves it builds.
+
 Damage-type glows (fire, cold, necrotic…) are light, not paint. They're the only saturated colours allowed, and they only appear where the rules say something emits light.
 
 ## Line

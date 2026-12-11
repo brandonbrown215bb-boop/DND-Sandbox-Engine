@@ -162,6 +162,10 @@ static func validate(recipe: Dictionary, pigments: Dictionary) -> String:
 				for row in path:
 					if not (row is Array) or row.size() < 4:
 						return "%s part %d: sweep path row needs 4 values" % [recipe_name, i]
+				if p.has("ref"):
+					var ref: Variant = p.get("ref")
+					if not (ref is Array) or ref.size() != 3 or Vector3(float(ref[0]), float(ref[1]), float(ref[2])).length_squared() < 1e-8:
+						return "%s part %d: sweep ref needs a non-zero [x, y, z]" % [recipe_name, i]
 			"slab":
 				var outline: Variant = p.get("outline")
 				if not (outline is Array) or outline.size() < 3:
@@ -372,12 +376,17 @@ func _sweep(p: Dictionary, c: Color, g: float) -> void:
 	var n := rows.size()
 	var base := _begin()
 	# A fixed reference axis keeps the tube from twisting; swap it if the path runs along it.
+	# A part may name its own ("ref": [0, 1, 0] for a coil lying flat, which turns through
+	# both x and z and would pinch against either horizontal axis).
 	var ref := Vector3(0, 0, 1)
-	for i in n - 1:
-		var d: Vector4 = rows[i + 1] - rows[i]
-		var dv := Vector3(d.x, d.y, d.z)
-		if dv.length_squared() > 1e-10 and absf(dv.normalized().dot(ref)) > 0.97:
-			ref = Vector3(1, 0, 0)
+	if p.has("ref"):
+		ref = _v3(p.ref).normalized()
+	else:
+		for i in n - 1:
+			var d: Vector4 = rows[i + 1] - rows[i]
+			var dv := Vector3(d.x, d.y, d.z)
+			if dv.length_squared() > 1e-10 and absf(dv.normalized().dot(ref)) > 0.97:
+				ref = Vector3(1, 0, 0)
 	for i in n:
 		var a: Vector4 = rows[maxi(0, i - 1)]
 		var b: Vector4 = rows[mini(n - 1, i + 1)]
