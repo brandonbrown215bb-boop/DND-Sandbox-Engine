@@ -1272,9 +1272,6 @@ static func _resolve_steps(cast: SpellResolutionContext, start_step_index: int =
 static func resume_pending_steps(caster: Character, target, settled_result: Dictionary, decisions: Dictionary, ordered_cont: Dictionary) -> Dictionary:
 	return SharedStepExecutor.resume_spell_steps(caster, target, settled_result, decisions, ordered_cont)
 
-static func resume_pending_occurrence(caster: Character, target, settled_result: Dictionary, decisions: Dictionary, ordered_cont: Dictionary, settlement: Dictionary = {}) -> Dictionary:
-	return SharedStepExecutor.resume_spell_steps_occurrence(caster, target, settled_result, decisions, ordered_cont, settlement)
-
 static func resolve(cast: SpellResolutionContext) -> Dictionary:
 	if bool(cast.spell.get("requires_living_target", false)):
 		var target_is_alive: bool = cast.target.is_alive if cast.target is Character else (bool(cast.target.get("is_alive", false)) if cast.target is Dictionary else false)

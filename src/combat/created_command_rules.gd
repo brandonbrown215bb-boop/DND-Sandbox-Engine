@@ -99,18 +99,6 @@ static func policy(template: Dictionary) -> Dictionary:
 	if p is Dictionary and policy_error(p).is_empty(): out.merge(p, true)
 	return out
 
-## Batch 061 compatibility helper: normalize cost/timing spellings when a
-## caller needs comparison. Mixed creation no longer requires equality.
-static func shared_policy(template: Dictionary) -> Dictionary:
-	var p := policy(template)
-	p["cost"] = "none" if str(p.cost) == "free" else str(p.cost)
-	if p.has("order_costs"):
-		var oc := {}
-		for o in p.order_costs: oc[o] = "none" if str(p.order_costs[o]) == "free" else str(p.order_costs[o])
-		p["order_costs"] = oc
-	p["initiative"] = str(p.get("initiative", "owner_turn"))
-	return p
-
 static func _record(owner: Character, actor: Character) -> Dictionary:
 	return owner.spell_effects.get(str(actor.get_meta("created_source_id", "")), {})
 

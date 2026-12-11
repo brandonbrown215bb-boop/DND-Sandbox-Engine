@@ -2044,45 +2044,6 @@ static func resolve_bardic_inspiration(caster: Character, target: Character, dis
 	return {"success": true, "die": die, "message": "%s grants %s Bardic Inspiration (%s)." % [caster.character_name, target.character_name, die]}
 
 
-## Mark a monster for a ranger's concentration-bound Favored Foe feature.
-static func resolve_favored_foe_mark(attacker: Character, target_entity: Dictionary) -> Dictionary:
-	if attacker == null or target_entity.is_empty() or not attacker.has_feature("ranger_favored_foe"):
-		return {"success": false, "message": "Favored Foe needs a valid ranger and target."}
-	var target_id := str(target_entity.get("id", ""))
-	if target_id.is_empty():
-		return {"success": false, "message": "Favored Foe target has no stable combat identity."}
-	var conditions: Dictionary = target_entity.get("conditions", {})
-	conditions["favored_foe"] = 10
-	target_entity["conditions"] = conditions
-	attacker.feature_uses["ranger_favored_foe_target_id"] = target_id
-	attacker.concentrating_on = {
-		"spell_id": "ranger_favored_foe",
-		"targets": [],
-		"effects": []
-	}
-	return {"success": true, "target_id": target_id, "message": "%s marks %s as a Favored Foe." % [attacker.character_name, target_entity.get("name", "the target")]}
-
-
-## Resolve the once-per-turn bonus damage from an active Favored Foe mark.
-static func resolve_favored_foe_damage(attacker: Character, target_entity: Dictionary) -> Dictionary:
-	if attacker == null or target_entity.is_empty() or not attacker.has_feature("ranger_favored_foe"):
-		return {"success": false, "damage": 0, "message": "No Favored Foe damage applies."}
-	var target_id := str(target_entity.get("id", ""))
-	if str(attacker.feature_uses.get("ranger_favored_foe_target_id", "")) != target_id:
-		return {"success": false, "damage": 0, "message": "Target is not the ranger's Favored Foe."}
-	if not target_entity.get("conditions", {}).has("favored_foe") or int(attacker.feature_uses.get("ranger_favored_foe_used_this_turn", 0)) > 0:
-		return {"success": false, "damage": 0, "message": "Favored Foe damage is unavailable this turn."}
-	var dice := "1d4"
-	if attacker.level >= 14:
-		dice = "1d8"
-	elif attacker.level >= 6:
-		dice = "1d6"
-	var rolled := Dice.parse_dice_string(dice)
-	var actual := int(resolve_damage(target_entity, rolled, "", {}, false, false, attacker)["damage"])
-	attacker.feature_uses["ranger_favored_foe_used_this_turn"] = 1
-	return {"success": true, "damage": actual, "dice": dice, "message": "Favored Foe deals +%d %s damage." % [actual, dice]}
-
-
 const REVEALABLE_TRAITS := ["damage_immunities", "condition_immunities", "damage_resistances", "damage_vulnerabilities"]
 
 ## Generic `reveal_target_traits`: while the target is one of the observer's
@@ -4045,10 +4006,6 @@ static func resolve_spell_cast_riders(caster: Character, spell_data: Dictionary,
 	return applied
 
 
-static func _resolve_words_power_spell(caster: Character, target_entity, spell_data: Dictionary, reaction_decisions: Dictionary = {}) -> Dictionary:
-	return SpellHealingResolver._resolve_words_power_spell(caster, target_entity, spell_data, reaction_decisions)
-
-
 static func can_receive_power_word_heal(target: Character) -> bool:
 	return target != null and not target.is_dead()
 
@@ -4145,14 +4102,6 @@ static func spell_effects_for_slot_level(spell_data: Dictionary, slot_level: int
 
 static func _roll_spell_damage(caster: Character, formula: String, repetitions: int, decisions: Dictionary) -> Dictionary:
 	return SpellDamageRolls._roll_spell_damage(caster, formula, repetitions, decisions)
-
-
-static func _roll_sorcerous_burst_damage(caster: Character, formula: String, explode_on: int, ability: String) -> Dictionary:
-	return SpellDamageRolls._roll_sorcerous_burst_damage(caster, formula, explode_on, ability)
-
-
-static func _resolve_sorcerous_burst_explosions(caster: Character, details: Dictionary) -> Dictionary:
-	return SpellDamageRolls._resolve_sorcerous_burst_explosions(caster, details)
 
 
 static func _can_empower(caster: Character, decisions: Dictionary) -> bool:

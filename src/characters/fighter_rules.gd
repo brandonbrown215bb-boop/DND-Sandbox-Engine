@@ -225,9 +225,6 @@ static func improve_scores(c: Character, first: String, second: String) -> bool:
 static func choose_boon(c: Character, ability: String) -> bool:
 	return c.class_id == "fighter" and ClassProgression.choose_epic_boon(c, "fighter_epic_boon", "combat_prowess", ability)
 
-static func _increase_score(c: Character, ability: String, amount: int) -> void:
-	ClassProgression.increase_score(c, ability, amount)
-
 static func mastery(c: Character, weapon: Dictionary) -> String:
 	var id := weapon_kind(weapon)
 	var trained: Array = c.weapon_masteries

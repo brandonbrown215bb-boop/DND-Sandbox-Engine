@@ -249,13 +249,6 @@ static func choose_fiendish_resilience(c: Character, damage_type: String) -> boo
 	return true
 
 
-static func has_fiendish_resilience(c: Character, damage_type: String) -> bool:
-	if c == null or not c.has_feature("fiend_fiendish_resilience") or damage_type == "force":
-		return false
-	var active_type := c.fiendish_resilience_type if not c.fiendish_resilience_type.is_empty() else "fire"
-	return damage_type == active_type
-
-
 ## Hurl Through Hell: Transport target through the Lower Planes on attack hit.
 static func resolve_hurl_through_hell(attacker: Character, target_entity) -> Dictionary:
 	if attacker == null or not attacker.has_feature("fiend_hurl_through_hell") or target_entity == null:
@@ -305,21 +298,6 @@ static func resolve_hurl_through_hell(attacker: Character, target_entity) -> Dic
 		"is_fiend": is_fiend,
 		"message": msg
 	}
-
-
-static func recharge_hurl_through_hell_with_slot(c: Character) -> bool:
-	if c == null or not c.has_feature("fiend_hurl_through_hell"):
-		return false
-	var pool := "fiend_hurl_through_hell"
-	if int(c.feature_uses.get(pool, 1)) > 0:
-		return false
-	for slot_lvl in [5, 4, 3, 2, 1]:
-		var key := str(slot_lvl)
-		if int(c.spell_slots.get(key, 0)) > 0:
-			c.spell_slots[key] -= 1
-			c.feature_uses[pool] = 1
-			return true
-	return false
 
 
 ## Pact of the Blade: bond the melee weapon in the main hand as the pact weapon.
@@ -509,12 +487,6 @@ static func pending_invocation_feat_slots(c: Character) -> Array[Dictionary]:
 		if not c.feature_choices.has(str(slot.slot_id)):
 			pending.append(slot)
 	return pending
-
-
-static func invocation_feat_options(c: Character, category: String = "origin") -> Array[String]:
-	if c == null:
-		return []
-	return FeatRules.options(c, category)
 
 
 static func choose_invocation_feat(c: Character, feat_id: String, picks: Dictionary = {}) -> Dictionary:

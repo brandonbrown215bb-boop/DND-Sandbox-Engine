@@ -3,33 +3,6 @@
 class_name SpellHealingResolver
 extends RefCounted
 
-static func _resolve_words_power_spell(caster: Character, target_entity, spell_data: Dictionary, reaction_decisions: Dictionary = {}) -> Dictionary:
-	var spell_id := str(spell_data.get("id", ""))
-	if spell_id == "power_word_heal":
-		var healed := 0
-		var target_name := "Target"
-		if target_entity is Character:
-			if not CombatAction.can_receive_power_word_heal(target_entity):
-				return {"success": false, "message": "Power Word Heal cannot revive a dead creature."}
-			target_name = target_entity.character_name
-			healed = target_entity.heal(target_entity.max_hp)
-			for condition in ["charmed", "frightened", "paralyzed", "poisoned", "stunned"]:
-				target_entity.remove_condition(condition)
-			if bool(reaction_decisions.get("power_word_heal_stand", false)):
-				CombatAction.stand_after_power_word_heal(target_entity)
-		elif target_entity is Dictionary:
-			target_name = str(target_entity.get("name", "Target"))
-			var old_hp := int(target_entity.get("current_hp", 0))
-			target_entity["current_hp"] = int(target_entity.get("max_hp", old_hp))
-			healed = maxi(0, int(target_entity["current_hp"]) - old_hp)
-			var conditions: Dictionary = target_entity.get("conditions", {})
-			for condition in ["charmed", "frightened", "paralyzed", "poisoned", "stunned"]:
-				conditions.erase(condition)
-			target_entity["conditions"] = conditions
-		return {"success": true, "hit": true, "damage": 0, "healing": healed, "message": "%s regains all Hit Points from Power Word Heal." % target_name}
-	return {"success": false, "message": "Power Word has no valid creature target."}
-
-
 static func spare_the_dying(cast: SpellResolutionContext) -> Dictionary:
 	if not cast.target is Character or cast.target.current_hp != 0 or cast.target.is_dead():
 		return {"success": false, "message": "Spare the Dying requires a living, not-dead creature at 0 Hit Points."}

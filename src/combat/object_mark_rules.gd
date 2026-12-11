@@ -251,11 +251,6 @@ static func toggle_inventory_light_cover(owner: Character, copy_id: String, spel
 	return res
 
 
-## Dismisses a caster's active light mark(s) for a spell across room objects and party inventories.
-static func dismiss_caster_light(caster_id: String, spell_id: String, room: Dictionary = {}, party: Array = []) -> int:
-	return clear_caster_marks(caster_id, spell_id, room, party)
-
-
 ## The brightest uncovered, unexpired light any mark gives, as {bright, dim} hex radii; {} if none.
 static func light_hexes(object: Dictionary, now: int = -1) -> Dictionary:
 	var clock := int(GameManager.campaign_elapsed_seconds) if now < 0 else now

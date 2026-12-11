@@ -12,65 +12,19 @@ static func _create_spell_cast_areas(cast: SpellCastContext) -> void:
 			var dispelled := SpellZoneTerrain.dispel_darkness_in_area(cast.areas, cast.targets)
 			if dispelled > 0:
 				cast.hud.add_log("%s dispels %d magical Darkness area%s." % [str(cast.spell.get("name", "The spell")), dispelled, "" if dispelled == 1 else "s"])
-	if str(cast.spell.get("id", "")) in ["grease", "spike_growth", "moonbeam", "sleet_storm", "cloud_of_daggers", "cloudkill", "fog_cloud", "darkness", "beacon_of_hope"] and cast.targets.is_empty():
-		# A zone remains a valid cast even when no creature starts in it.
-		cast.successful = true
-	if str(cast.spell.get("id", "")) == "entangle":
+	if str(cast.spell.get("id", "")) == "beacon_of_hope" and cast.targets.is_empty():
 		cast.successful = true
 	# A shared zone is a valid cast even when no creature starts in it.
 	if SharedZones.has_zone(cast.spell) and not cast.interrupted:
 		cast.successful = true
 	SpellEffects.reconcile(SpellEncounterLifecycle._casters(cast), cast.areas._spell_effect_targets())
-	var spell_id := str(cast.spell.get("id", ""))
-	var bespoke_legacy_creator := not SharedSpell.uses(cast.spell) and spell_id in ["entangle", "black_tentacles", "wall_of_fire", "moonbeam", "darkness", "sleet_storm"]
-	var handled_by_shared_zone := false
-	if SharedZones.has_zone(cast.spell) and cast.successful and not bespoke_legacy_creator:
-		handled_by_shared_zone = not (await SharedZones.create(cast)).is_empty()
-	if not handled_by_shared_zone and spell_id == "grease" and cast.successful:
-		SpellZoneTerrain._create_grease_zone(cast.areas, cast.caster, cast.target_coord)
-	if not handled_by_shared_zone and spell_id == "spike_growth" and cast.successful:
-		SpellZoneTerrain._create_spike_growth_zone(cast.areas, cast.caster, cast.target_coord, cast.slot_level_used)
-	if not handled_by_shared_zone and spell_id == "entangle" and cast.successful:
-		SpellZoneTerrain._create_entangle_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.restrained_targets)
-	if not handled_by_shared_zone and spell_id == "sleet_storm" and cast.successful:
-		SpellZoneTerrain._create_sleet_storm_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, bool(cast.spell.get("_metamagic_extended", false)))
-	if not handled_by_shared_zone and spell_id in ["cloud_of_daggers", "cloudkill"] and not cast.interrupted:
-		cast.successful = true
-	if not handled_by_shared_zone and spell_id == "cloud_of_daggers" and cast.successful:
-		SpellZoneTerrain._create_cloud_of_daggers_zone(cast.areas, cast.caster, cast.target_coord, cast.slot_level_used, bool(cast.spell.get("_metamagic_extended", false)))
-	if not handled_by_shared_zone and spell_id == "cloudkill" and cast.successful:
-		SpellZoneTerrain._create_cloudkill_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.slot_level_used, bool(cast.spell.get("_metamagic_extended", false)))
-	if not handled_by_shared_zone and spell_id == "fog_cloud" and not cast.interrupted:
-		cast.successful = true
-	if not handled_by_shared_zone and spell_id == "fog_cloud" and cast.successful:
-		SpellZoneTerrain._create_fog_cloud_zone(cast.areas, cast.caster, cast.target_coord, cast.slot_level_used, bool(cast.spell.get("_metamagic_extended", false)))
-	if not handled_by_shared_zone and spell_id == "darkness" and not cast.interrupted:
-		cast.successful = true
-	if not handled_by_shared_zone and spell_id == "darkness" and cast.successful:
-		SpellZoneTerrain._create_darkness_zone(cast.areas, cast.caster, cast.target_coord, bool(cast.spell.get("_metamagic_extended", false)))
-	# Legacy native Conjure Fey (a record without shared execution).
-	if str(cast.spell.get("id", "")) == "conjure_fey" and not SharedSpell.uses(cast.spell) and not cast.interrupted:
-		cast.successful = true
-		var fey_source_id := SpellZoneConjurations._create_conjure_fey_zone(cast.areas, cast.caster, cast.target_coord, cast.area_source_id, cast.slot_level_used)
-		var fey_zone: Dictionary = cast.areas.active_spell_zones.get(fey_source_id, {})
-		if not fey_zone.is_empty():
-			fey_zone["spellcasting_ability"] = SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability())
-			var initial_fey_targets := cast.areas._conjure_fey_targets_within(cast.target_coord)
-			var initial_target_id := str(cast.spell.get("_test_conjure_fey_target_id", ""))
-			if not initial_fey_targets.is_empty():
-				if initial_target_id.is_empty():
-					initial_target_id = await cast.hud.request_conjure_fey_attack_target(initial_fey_targets)
-				var initial_target = cast.areas._conjure_fey_target_by_id(initial_target_id)
-				if initial_target != null:
-					await SpellZoneConjurations._resolve_conjure_fey_attack(cast.areas, fey_zone, initial_target)
-	# Shared step definitions own their burst; only the legacy splash shape uses this resolver.
-	if str(cast.spell.get("id", "")) == "ice_knife" and cast.successful and not SharedSpell.uses(cast.spell):
-		SpellCastResults._resolve_ice_knife_splash(cast, cast.target_coord, cast.spell, cast.slot_level_used, cast.counterspell_decisions)
+	if SharedZones.has_zone(cast.spell) and cast.successful:
+		await SharedZones.create(cast)
 	for id in cast.areas.active_spell_zones:
 		if id in prior_zones: continue
 		var zone: Dictionary = cast.areas.active_spell_zones[id]
 		if zone.has("save_dc"): zone["save_dc"] = SpellPermissionRules.save_dc(cast.caster, cast.spell)
-		if zone.get("spell_id", "") == "conjure_fey" or bool(zone.get("shared_zone", false)):
+		if bool(zone.get("shared_zone", false)):
 			zone["spellcasting_ability"] = SpellPermissionRules.selected_ability(cast.spell, cast.caster.get_spellcasting_ability())
 
 

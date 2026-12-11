@@ -27,17 +27,6 @@ var event_id: String = ""
 var positioned_trap := false
 
 
-## Map string name from JSON or generator to RoomType.
-static func name_to_type(name_str: String) -> RoomType:
-	match name_str.to_upper():
-		"ENTRANCE": return RoomType.ENTRANCE
-		"TRAP": return RoomType.TRAP
-		"COMBAT": return RoomType.COMBAT
-		"LOOT": return RoomType.LOOT
-		"BOSS": return RoomType.BOSS
-		_: return RoomType.EMPTY
-
-
 ## Plain save DTO. Runtime Room objects never cross the save boundary.
 func to_dict() -> Dictionary:
 	return {

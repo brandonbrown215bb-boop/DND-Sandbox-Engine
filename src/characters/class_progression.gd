@@ -1143,10 +1143,6 @@ static func end_book_of_shadows(c: Character) -> Dictionary:
 	return {"ended": true, "removed_instance_id": copy_id}
 
 
-static func cast_wizard_ritual(c: Character, spell_id: String) -> Dictionary:
-	return cast_ritual(c, spell_id)
-
-
 static func _spell_casting_time_seconds(spell: Dictionary) -> int:
 	if spell.has("cast_time_seconds"):
 		return clampi(int(spell.cast_time_seconds), 1, 86400)

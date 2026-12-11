@@ -92,20 +92,6 @@ static func load_cargo(disk: Dictionary, label: String, weight_lb: float, item_i
 	return {"success": true, "ended": false, "loaded_lb": new_total, "remaining_lb": capacity - new_total}
 
 
-static func unload_cargo(disk: Dictionary, index: int) -> Dictionary:
-	var cargo: Array = disk.get("cargo", [])
-	if not bool(disk.get("active", false)) or index < 0 or index >= cargo.size():
-		return {"success": false, "message": "No cargo entry at that index."}
-	var removed: Dictionary = cargo[index]
-	cargo.remove_at(index)
-	var total := 0.0
-	for entry in cargo:
-		total += float(entry.get("weight_lb", 0.0))
-	disk["cargo"] = cargo
-	disk["loaded_lb"] = total
-	return {"success": true, "removed": removed, "loaded_lb": total}
-
-
 static func follow_caster(disk: Dictionary, caster_pos: Vector2i, elevation_change_feet: int = 0, now: int = -1) -> Dictionary:
 	if is_expired(disk, now):
 		var dropped: Array = disk.get("cargo", []).duplicate(true)

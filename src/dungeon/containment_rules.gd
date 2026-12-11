@@ -360,13 +360,6 @@ static func advance_internal_damage(room: Dictionary, party: Array, now_seconds:
 static func involved(room: Dictionary, kind: String, id: String) -> bool:
 	return not relation(room, kind, id).is_empty() or not occupants(room, kind, id).is_empty()
 
-static func object_involved(object: Dictionary) -> bool:
-	if object.is_empty(): return false
-	for room in GameManager.saved_local_room_states():
-		for body in room.get("objects", []):
-			if is_same(body, object): return involved(room, "object", str(object.get("id", "")))
-	return false
-
 static func _present(room: Dictionary, target, kind: String, id: String, admission: bool = true) -> bool:
 	if kind == "character": return target is Character and (not admission or target.is_alive) and (room.get("party_positions", {}).has(id) or room.get("created_actor_positions", {}).has(id))
 	return target is Dictionary and not target.is_empty() and not bool(target.get("removed", false)) and int(target.get("hp", 1)) > 0

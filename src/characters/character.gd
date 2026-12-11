@@ -1436,11 +1436,6 @@ func initialize(p_name: String, p_race_id: String, p_class_id: String, scores: A
 	_recalculate_ac()
 
 
-## Award XP and expose newly reached class-level thresholds to the existing picker.
-func award_xp(amount: int) -> Dictionary:
-	return PermanentProgressionRules.award_xp(self, amount)
-
-
 ## Grant earned campaign-milestone level-up opportunities (capped at total level 20).
 func grant_pending_level_up(count: int = 1) -> void:
 	if count <= 0:
@@ -2782,10 +2777,6 @@ func has_campaign_modifier_source(source_instance_id: String) -> bool:
 	return false
 
 
-func campaign_modifier_source_is_cooling_down(source_instance_id: String, now_seconds: int) -> bool:
-	return campaign_modifier_cooldown_for_source(source_instance_id, now_seconds) > 0
-
-
 func campaign_modifier_cooldown_for_source(source_instance_id: String, now_seconds: int) -> int:
 	for cooldown in campaign_modifier_cooldowns:
 		if str(cooldown.get("owner_id", "")) == character_id and str(cooldown.get("source_instance_id", "")) == source_instance_id and int(cooldown.get("ready_at_seconds", 0)) > now_seconds:
@@ -3080,14 +3071,6 @@ func get_feature(feature_id: String) -> Dictionary:
 		if str(feature.get("id", "")) == feature_id:
 			return feature
 	return {}
-
-
-## Get IDs of all active features.
-func _get_active_feature_ids() -> Array[String]:
-	var ids: Array[String] = []
-	for feature in features:
-		ids.append(feature.get("id", ""))
-	return ids
 
 
 ## Serialize character to dictionary.

@@ -213,11 +213,6 @@ static func _zero_limit_death(actor, id: String) -> bool:
 	actor.corpse_state["cause_source"] = {"policy_id": str(entry.rule_id), "outcome": "death", "source_instance_id": id, "gear": "retained"}
 	return true
 
-static func zero_limit_source(actor) -> String:
-	for id in sources(actor):
-		if sources(actor)[id].has("zero_limit") and _max(actor) == 0: return str(id)
-	return ""
-
 ## Batch 071: a shared spell's cast owns one source on its recipient. The
 ## spell record carries the link so the spell's end (duration, concentration,
 ## encounter end) removes exactly this source through SpellEffects.remove.

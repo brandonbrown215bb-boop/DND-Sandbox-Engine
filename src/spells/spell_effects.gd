@@ -697,24 +697,6 @@ static func recipient_mode(target, source: String) -> String:
 	var conds: Array = record.get("conditions", [])
 	return str(conds[0]) if conds.size() == 1 else ""
 
-## Active per-recipient mode metadata keyed by source_id, optionally filtered by spell_id.
-static func recipient_modes(target, spell_id: String = "") -> Dictionary:
-	var out := {}
-	if target == null: return out
-	for source in records(target):
-		var record: Dictionary = records(target)[source]
-		if not spell_id.is_empty() and str(record.get("spell_id", "")) != spell_id: continue
-		var mode := recipient_mode(target, str(source))
-		if mode.is_empty(): continue
-		out[str(source)] = {
-			"recipient_id": str(record.get("recipient_id", "")),
-			"spell_id": str(record.get("spell_id", "")),
-			"caster_id": str(record.get("caster_id", "")),
-			"mode": mode,
-			"attitude_scope_ids": record.get("attitude_scope_ids", []).duplicate(),
-		}
-	return out
-
 ## True when target holds an active source grant with the given recipient mode (optionally from caster_id_filter).
 static func has_recipient_mode(target, mode: String, caster_id_filter: String = "") -> bool:
 	if target == null or mode.is_empty(): return false

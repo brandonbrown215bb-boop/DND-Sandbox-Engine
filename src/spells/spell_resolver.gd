@@ -219,8 +219,6 @@ static func resolve(caster: Character, target_entity, spell_data: Dictionary, de
 			"slot_level": cast.slot_level,
 			"message": "%s automatically succeeds on its Charisma save and does not carry the message." % str(cast.target.get("name", "The Beast")),
 		}
-	if str(cast.spell.get("ward_kind", "")) == "heroism" and not SharedSpell.uses(cast.spell):
-		return SpellWardResolver.heroism(cast)
 	if CombatAction._spell_directly_damages_target(cast.spell) and not CombatAction._spell_is_area_effect(cast.spell) and SpellEffects.has_spell(cast.target, "sanctuary"):
 		var sanctuary_dc := CombatAction._spell_effect_save_dc(cast.target, "sanctuary", cast.caster.get_spell_save_dc())
 		var sanctuary_save := int(cast.caster.saving_throw_test_to_dc("WIS", sanctuary_dc, false, false, cast.decisions).get("total", 0))

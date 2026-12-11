@@ -57,10 +57,6 @@ static func pool_definition(character: Character, pool_id: String) -> Dictionary
 	return {}
 
 
-static func pool_effect_for_character(character: Character, pool_id: String) -> Dictionary:
-	return pool_definition(character, pool_id)
-
-
 static func pool_definitions_for_data(data: Dictionary, subclass: Dictionary, level: int) -> Dictionary:
 	var raw_features: Array = []
 	for source in [data, subclass]:
@@ -243,21 +239,6 @@ static func get_available_values(character: Character, pool_id: String) -> Array
 	return values
 
 
-static func all_tokens(character: Character) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if character == null:
-		return result
-	for pool in pool_definitions(character):
-		var pool_id := str(pool.get("pool_id", ""))
-		for token in tokens_for_pool(character, pool_id):
-			var enriched := token.duplicate(true)
-			enriched["feature_name"] = str(pool.get("feature_name", pool_id))
-			enriched["target_predicate"] = str(pool.get("target_predicate", "any_visible"))
-			enriched["uses_per_turn"] = int(pool.get("uses_per_turn", 1))
-			result.append(enriched)
-	return result
-
-
 static func find_token(character: Character, pool_id: String, token_id: String) -> Dictionary:
 	if character == null or pool_id.is_empty() or token_id.is_empty():
 		return {}
@@ -436,37 +417,6 @@ static func validate_replacement_request(owner: Character, roller, pool_id: Stri
 	if token.is_empty():
 		return {"valid": false, "reason": "Roll token '%s' is unavailable or already spent." % token_id}
 	return {"valid": true, "pool": pool, "token": token}
-
-
-static func eligible_options_for_test(owners: Array, roller, context: Dictionary = {}) -> Array[Dictionary]:
-	var options: Array[Dictionary] = []
-	for candidate in owners:
-		var owner: Character = candidate if candidate is Character else (candidate.get("character") if candidate is Dictionary else null)
-		if owner == null:
-			continue
-		for pool in pool_definitions(owner):
-			var pool_id := str(pool.get("pool_id", ""))
-			if not can_use_pool_this_turn(owner, pool):
-				continue
-			if not matches_target_predicate(owner, roller, str(pool.get("target_predicate", "any_visible")), context):
-				continue
-			if not can_see_roller(owner, roller, context):
-				continue
-			for token in tokens_for_pool(owner, pool_id):
-				var tid := str(token.get("token_id", token.get("id", "")))
-				options.append({
-					"owner": owner,
-					"owner_id": owner.character_id,
-					"owner_name": owner.character_name,
-					"pool_id": pool_id,
-					"feature_id": str(pool.get("feature_id", "")),
-					"feature_name": str(pool.get("feature_name", pool_id)),
-					"source_name": str(pool.get("feature_name", pool_id)),
-					"token_id": tid,
-					"value": int(token.get("value", 0)),
-					"label": "%s — %s: %d" % [owner.character_name, str(pool.get("feature_name", pool_id)), int(token.get("value", 0))],
-				})
-	return options
 
 
 static func consume_token(owner: Character, pool_id: String, token_id: String) -> Dictionary:

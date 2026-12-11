@@ -152,10 +152,6 @@ static func _roll_exploding_damage(caster: Character, formula: String, policy: D
 	return SpellDamageRolls._resolve_exploding_dice(caster, details)
 
 
-static func _roll_sorcerous_burst_damage(caster: Character, formula: String, explode_on: int, ability: String) -> Dictionary:
-	return _roll_exploding_damage(caster, formula, {"sides": 8, "on": explode_on, "limit": maxi(0, caster.ability_scores.get_ability_modifier(ability))})
-
-
 static func _resolve_exploding_dice(caster: Character, details: Dictionary) -> Dictionary:
 	if not details.has("_explode_on"):
 		return details
@@ -436,10 +432,6 @@ static func attack_numeric_bonus_options(owner: Character, domain: String) -> Ar
 		})
 	options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.get("source_instance_id", "")) < str(b.get("source_instance_id", "")))
 	return options
-
-
-static func weapon_attack_numeric_bonus_options(owner: Character) -> Array[Dictionary]:
-	return attack_numeric_bonus_options(owner, "weapon_attack")
 
 
 ## One optional owned modifier for a failed, loaded EventDialog ability check.
@@ -2311,6 +2303,3 @@ static func settle_pending_concentration_request(caster: Character, target, resu
 		"save_test": save_test
 	}
 
-
-static func _resolve_sorcerous_burst_explosions(caster: Character, details: Dictionary) -> Dictionary:
-	return _resolve_exploding_dice(caster, details)

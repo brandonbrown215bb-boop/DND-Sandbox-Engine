@@ -44,10 +44,6 @@ static func class_allocation(c: Character) -> Dictionary:
 	return {c.class_id: maxi(1, c.level)}
 
 
-static func is_multiclassed(c: Character) -> bool:
-	return class_allocation(c).size() > 1
-
-
 static func prerequisite_error(c: Character, target_class_id: String) -> String:
 	if c == null or c.class_id.is_empty():
 		return "Character has no primary class."

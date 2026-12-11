@@ -22,10 +22,6 @@ static func is_healing_potion(item: Dictionary) -> bool:
 	return kind(item) == "healing_potion"
 
 
-static func is_stabilize_kit(item: Dictionary) -> bool:
-	return kind(item) == "stabilize_kit"
-
-
 static func save_dc(actor: Character, item: Dictionary) -> int:
 	if actor == null:
 		return 10

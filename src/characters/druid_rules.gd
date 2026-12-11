@@ -455,17 +455,6 @@ static func current_multiattack(character: Character) -> Dictionary:
 	return multi.duplicate(true) if multi is Dictionary else {}
 
 
-static func current_actions(character: Character) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for action in current_form(character).get("actions", []):
-		if action is Dictionary: out.append(action.duplicate(true))
-	return out
-
-
-static func form_action_available(character: Character, entry: Dictionary) -> bool:
-	return SharedActorAction.available(character, entry)
-
-
 static func pack_tactics_advantage(character: Character, target: Dictionary, allies: Array) -> bool:
 	if "pack_tactics" not in current_form(character).get("traits", []):
 		return false

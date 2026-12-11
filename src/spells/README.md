@@ -21,7 +21,7 @@ modules so callers do not need to know the file layout.
 | Shared spell validation, Counterspell and ordered resolver dispatch | `SpellResolver` |
 | Saving throws, attacks or separate darts/rays | `SpellSaveResolver`, `SpellAttackResolver`, `SpellProjectileResolver` |
 | Spell scaling, damage rolls, rerolls and damage settlement | `SpellDamageRolls` |
-| Special direct control, healing or ward results | `SpellControlResolver`, `SpellHealingResolver`, `SpellWardResolver` |
+| Special direct control, healing or ward results | `SpellControlResolver`, `SpellHealingResolver` |
 | Apply a resolved spell's conditions, payloads and pushes | `SpellEffectApplication` |
 | Source ownership, clocks, removal and concentration reconciliation | `SpellEffects` |
 | Spell-specific benefit grants and queries | `SpellEffectBenefits` |

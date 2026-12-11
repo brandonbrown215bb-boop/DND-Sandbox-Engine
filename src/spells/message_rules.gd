@@ -133,13 +133,6 @@ static func is_blocked(caster: Character, target_id: String, now_seconds: int) -
 	return now_seconds < int(blocks[target_id])
 
 
-static func block_until(caster: Character, target_id: String) -> int:
-	if caster == null or target_id.is_empty():
-		return 0
-	var blocks: Variant = caster.message_history.get("blocks", {})
-	return int(blocks.get(target_id, 0)) if blocks is Dictionary else 0
-
-
 static func block_sender(caster: Character, target_id: String, now_seconds: int, duration_seconds: int = DEFAULT_SENDING_BLOCK_SECONDS) -> Dictionary:
 	if caster == null or target_id.is_empty() or duration_seconds <= 0:
 		return {"success": false, "message": "Cannot record a message block without a sender, target, and duration."}

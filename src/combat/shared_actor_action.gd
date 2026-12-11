@@ -197,19 +197,6 @@ static func resource_source(actor: Character, action: Dictionary) -> String:
 	var sources := ResourcePoolRules.source_instance_ids(actor, pool_id)
 	return sources[0] if sources.size() == 1 else ""
 
-static func _recharge_map(actor: Character, monster: Dictionary = {}, create: bool = false) -> Dictionary:
-	if not monster.is_empty():
-		if not monster.has("_action_recharge") and create:
-			monster["_action_recharge"] = {}
-		return monster.get("_action_recharge", {})
-	if actor != null:
-		if not actor.has_meta("_action_recharge") and create:
-			actor.set_meta("_action_recharge", {})
-		if actor.has_meta("_action_recharge"):
-			var meta_val: Variant = actor.get_meta("_action_recharge")
-			if meta_val is Dictionary: return meta_val
-	return {}
-
 static func is_recharged(actor: Character, action: Dictionary, monster: Dictionary = {}) -> bool:
 	if not action.has("recharge_min"):
 		return true

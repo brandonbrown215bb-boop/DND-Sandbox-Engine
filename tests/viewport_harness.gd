@@ -2237,7 +2237,10 @@ func test_spell_cast_stage_flow() -> void:
 	pushed_ally.current_hp = pushed_ally.max_hp
 	pushed_ally.is_alive = true
 	combat.player_entities[1]["hex_position"] = Vector2i.ZERO
-	SpellZoneTerrain._create_grease_zone(push_cast.areas, sorcerer, Vector2i(0, -2))
+	push_cast.caster = sorcerer
+	push_cast.spell = DataLoader.get_spell("grease")
+	push_cast.target_coord = Vector2i(0, -2)
+	await SharedZones.create(push_cast)
 	for zone in push_cast.areas.active_spell_zones.values():
 		if str(zone.get("spell_id", "")) == "grease":
 			zone["save_dc"] = 100
@@ -9710,7 +9713,12 @@ func test_shared_distance_predicate_flow() -> void:
 	# source-relative consumer to that exact active instance for its owned cast.
 	owner.concentrating_on["spell_id"] = "cloud_of_daggers"
 	owner.concentrating_on["duration_rounds_remaining"] = 10
-	combat._create_cloud_of_daggers_zone(Vector2i(1, 0), 1, false)
+	var dagger_cast: SpellCastContext = combat._spell_cast_context()
+	dagger_cast.caster = owner
+	dagger_cast.spell = DataLoader.get_spell("cloud_of_daggers")
+	dagger_cast.target_coord = Vector2i(1, 0)
+	dagger_cast.slot_level_used = 2
+	await SharedZones.create(dagger_cast)
 	var source_id := str(owner.concentrating_on.get("cloud_of_daggers_source_id", ""))
 	var zone: Dictionary = combat.active_spell_zones.get(source_id, {})
 	_assert(not source_id.is_empty() and not zone.is_empty() and zone.get("center", Vector2i(-99, -99)) == Vector2i(1, 0), "Existing combat spell-zone owner supplies a represented located source")
@@ -13312,7 +13320,7 @@ func test_shared_timed_temporary_hp_flow() -> void:
 	var false_life := SpellResolutionContext.new()
 	false_life.caster = actor
 	false_life.spell = DataLoader.get_spell("false_life")
-	var ordinary_spell_result := SpellWardResolver.false_life(false_life)
+	var ordinary_spell_result := CombatAction.resolve_spell(actor, actor, false_life.spell, false)
 	_assert(lower.get("success", false) and not lower.get("accepted", true) and equal.get("success", false) and not equal.get("accepted", true) and ordinary_spell_result.get("success", false) and actor.temp_hp == 10 and actor.timed_temporary_hp_current_grant_id == grant_a_id and int(actor.timed_temporary_hp_grants[0].get("expires_at_seconds", -1)) == 1060, "Lower/equal timed offers and an ordinary False Life spell preserve the current grant owner and deadline")
 	var hp_before_partial := actor.current_hp
 	var partial_damage := CombatAction.resolve_damage(actor, 4, "slashing")

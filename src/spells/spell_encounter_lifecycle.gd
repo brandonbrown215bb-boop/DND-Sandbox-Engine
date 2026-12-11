@@ -443,25 +443,5 @@ static func _resolve_ray_of_enfeeblement_repeat_save(cast: SpellCastContext, tar
 		cast.hud.add_log("[color=green]%s succeeds on its Constitution save and ends Ray of Enfeeblement.[/color]" % (target.character_name if target is Character else target.get("name", "The target")))
 
 
-static func _resolve_hold_monster_repeat_save(cast: SpellCastContext, target) -> void:
-	if SpellEffects.has_spell(target, "hold_monster") or SpellEffects.has_spell(target, "hold_person"):
-		SpellEncounterLifecycle._resolve_condition_spell_repeat_saves(cast, target)
-		return
-	for player_entity in cast.players:
-		var caster: Character = player_entity.get("character")
-		if caster == null or str(caster.concentrating_on.get("spell_id", "")) != "hold_monster" or target not in caster.concentrating_on.get("targets", []):
-			continue
-		var repeat_save := CombatAction.resolve_hold_monster_repeat_save(target, int(caster.concentrating_on.get("save_dc", caster.get_spell_save_dc())))
-		var target_name: String = target.character_name if target is Character else str(target.get("name", "The target"))
-		if bool(repeat_save.get("saved", false)):
-			var held_targets: Array = caster.concentrating_on.get("targets", []).duplicate()
-			held_targets.erase(target)
-			caster.concentrating_on["targets"] = held_targets
-			cast.hud.add_log("[color=green]%s succeeds on its Wisdom save and ends Hold Monster (%d vs DC %d).[/color]" % [target_name, int(repeat_save.get("total", 0)), int(repeat_save.get("save_dc", 0))])
-			if held_targets.is_empty():
-				SpellEncounterLifecycle._end_concentration(cast, caster)
-		else:
-			cast.hud.add_log("[color=purple]%s fails its Wisdom save and remains Paralyzed by Hold Monster (%d vs DC %d).[/color]" % [target_name, int(repeat_save.get("total", 0)), int(repeat_save.get("save_dc", 0))])
-
 static func _casters(cast: SpellCastContext) -> Array:
 	return cast.spell_casters if not cast.spell_casters.is_empty() else cast.players.map(func(player): return player.get("character")).filter(func(caster): return caster != null)

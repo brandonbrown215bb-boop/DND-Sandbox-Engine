@@ -387,27 +387,6 @@ static func on_slot_spell_cast(caster: Character, spell_data: Dictionary, slot_l
 	return events
 
 
-static func available_bonus_action_recharge_slots(character: Character, pool_id: String = "") -> Array[int]:
-	var levels: Array[int] = []
-	if character == null:
-		return levels
-	var def := pool_definition(character, pool_id) if not pool_id.is_empty() else (pool_definitions(character)[0] if not pool_definitions(character).is_empty() else {})
-	if def.is_empty() or not bool(def.get("bonus_action_slot_recharge", false)):
-		return levels
-	var resolved_id := str(def.get("pool_id", ""))
-	var state := pool_state(character, resolved_id)
-	if not bool(state.get("active", false)) or not bool(state.get("created_since_long_rest", false)):
-		return levels
-	if int(state.get("current_hp", 0)) >= int(state.get("max_hp", 0)):
-		return levels
-	for key in character.spell_slots:
-		var lvl := int(key)
-		if lvl >= 1 and int(character.spell_slots[key]) > 0:
-			levels.append(lvl)
-	levels.sort()
-	return levels
-
-
 static func recharge_ward_from_slot_bonus_action(character: Character, pool_id: String, slot_level: int) -> Dictionary:
 	if character == null:
 		return {"success": false, "message": "Ward recharge requires a valid character."}

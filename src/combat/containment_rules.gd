@@ -402,21 +402,6 @@ static func admit_to_space(state: Dictionary, creature, context: Dictionary = {}
 	return {"success": true, "occupant_id": cid, "occupant_count": occupants.size()}
 
 
-static func exit_space(state: Dictionary, creature_id: String, context: Dictionary = {}) -> Dictionary:
-	var occupants: Array = state.get("occupants", [])
-	if creature_id not in occupants:
-		return {"success": false, "reason": "not_inside"}
-	var entry: Vector2i = state.get("entry_coord", Vector2i.ZERO)
-	var exit_range := int(state.get("policy", {}).get("exit_range_feet", 5))
-	var spot := _find_legal_exit_coord(entry, exit_range, context, true)
-	if not bool(spot.get("found", false)):
-		state["release_pending"] = true
-		return {"success": false, "deferred": true, "reason": "no_legal_exit_hex"}
-	occupants.erase(creature_id)
-	state["occupants"] = occupants
-	return {"success": true, "occupant_id": creature_id, "coord": spot["coord"]}
-
-
 ## Evaluate an attack, spell, or line-of-sight across the extradimensional window boundary.
 ## Maps `from_inside` / `to_inside` onto synthetic interior/exterior coordinates for BarrierRules.
 static func evaluate_window_crossing(state: Dictionary, kind: String, payload: Dictionary, from_inside: bool, to_inside: bool) -> Dictionary:
@@ -536,17 +521,6 @@ static func load_cargo_item(state: Dictionary, item: Dictionary) -> Dictionary:
 	state["cargo"].append(stored)
 	state["current_weight_lb"] = current + w
 	return {"success": true, "current_weight_lb": state["current_weight_lb"], "item_count": state["cargo"].size()}
-
-
-static func unload_cargo_item(state: Dictionary, item_id: String) -> Dictionary:
-	var cargo: Array = state.get("cargo", [])
-	for i in range(cargo.size()):
-		if str(cargo[i].get("id", "")) == item_id:
-			var removed: Dictionary = cargo[i]
-			cargo.remove_at(i)
-			state["current_weight_lb"] = maxf(0.0, float(state.get("current_weight_lb", 0.0)) - float(removed.get("weight_lb", 0.0)))
-			return {"success": true, "item": removed, "current_weight_lb": state["current_weight_lb"]}
-	return {"success": false, "reason": "item_not_found"}
 
 
 static func update_follow_position(state: Dictionary, caster_coord: Vector2i, caster_elevation_feet: int = 0, context: Dictionary = {}) -> Dictionary:

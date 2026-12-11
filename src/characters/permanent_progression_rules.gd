@@ -394,25 +394,6 @@ static func request_level(c: Character) -> bool:
 	return true
 
 
-static func award_xp(c: Character, amount: int) -> Dictionary:
-	if c == null or amount <= 0 or not enabled(c.class_id) or c.xp < 0 or not saved_error(c.to_dict()).is_empty():
-		return {"success": false, "message": "XP could not be awarded to this character."}
-	var before := c.xp
-	c.xp = mini(2147483647, c.xp + amount)
-	var threshold_level := level_for_xp(c.xp)
-	var eligible_pending := maxi(0, mini(20, threshold_level) - c.level)
-	var old_pending := int(c.permanent_progression.get("pending_levels", 0))
-	c.permanent_progression.pending_levels = mini(20 - c.level, maxi(old_pending, eligible_pending))
-	return {"success": true, "xp_awarded": c.xp - before, "xp_total": c.xp, "threshold_level": threshold_level, "pending_levels": int(c.permanent_progression.pending_levels)}
-
-
-static func level_for_xp(total_xp: int) -> int:
-	var result := 1
-	for index in XP_THRESHOLDS.size():
-		if total_xp < int(XP_THRESHOLDS[index]): break
-		result = index + 1
-	return result
-
 static func available_classes(c: Character) -> Array[String]:
 	var out: Array[String] = []
 	if c == null or not enabled(c.class_id): return out

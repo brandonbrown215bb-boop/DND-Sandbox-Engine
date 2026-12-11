@@ -137,21 +137,6 @@ func move_trigger_area(source_id: String, destination: Vector2i) -> Array[Dictio
 		results.append_array(await _resolve_trigger_deliveries(row.target, row.deliveries))
 	return results
 
-func move_room_trigger_area(source_id: String, destination: Vector2i) -> Array[Dictionary]:
-	var actors: Array = []
-	for target in _spell_effect_targets():
-		actors.append({"id": _trigger_actor_id(target), "position": _spell_zone_target_hex(target), "plane": PhysicalFactsRules.get_plane(target, {"plane": PhysicalFactsRules.get_plane(LocalRoomCombat.room())})})
-	var deliveries := LocalRoomAreas.move_area(LocalRoomCombat.room(), source_id, destination, actors, _trigger_clocks())
-	var results: Array[Dictionary] = []
-	for target in _spell_effect_targets():
-		var actor_id := _trigger_actor_id(target)
-		var selected: Array[Dictionary] = []
-		for delivery in deliveries:
-			var receipt: Array = JSON.parse_string(delivery._trigger_receipt)
-			if receipt[1] == actor_id: selected.append(delivery)
-		results.append_array(await _resolve_trigger_deliveries(target, selected))
-	return results
-
 # Combat owns prompts, reactions, defeat rewards and redraws. Awaited callbacks
 # preserve their existing order around the shared CombatAction resolver.
 var collect_save_decisions: Callable
@@ -880,14 +865,6 @@ func _resolve_spell_zone_movement(target, to_hex: Vector2i) -> Array[Dictionary]
 		results.append({"spell_id": "spike_growth", "damage": int(damage_result.get("damage", 0)), "hex": to_hex})
 		if target is Character and not target.is_alive:
 			end_concentration.call(target)
-	return results
-
-
-func _resolve_spell_zone_path(target, path: Array) -> Array[Dictionary]:
-	var results: Array[Dictionary] = []
-	for index in range(1, path.size()):
-		results.append_array(await _resolve_spell_zone_entries(target, path[index - 1], path[index]))
-		results.append_array(await _resolve_spell_zone_movement(target, path[index]))
 	return results
 
 

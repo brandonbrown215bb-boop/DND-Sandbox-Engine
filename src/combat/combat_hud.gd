@@ -2697,12 +2697,6 @@ func _request_spell_catalog_choice(options: Array[Dictionary], prompt: String) -
 	return options[selected] if selected >= 0 and selected < options.size() else {}
 
 
-## Select one of the three Cunning Action bonus-action options.
-## Test mode chooses Dash so headless action routing remains bounded.
-func request_cunning_action() -> String:
-	return await request_movement_bonus_action(true)
-
-
 ## Select a bonus-action movement option. Cunning Action also exposes Hide;
 ## Step of the Wind is limited to Dash and Disengage.
 func request_movement_bonus_action(include_hide: bool) -> String:

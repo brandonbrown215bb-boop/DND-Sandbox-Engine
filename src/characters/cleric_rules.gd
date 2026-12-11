@@ -107,10 +107,6 @@ static func _apply_damage(target, amount: int, damage_type: String) -> int:
 	return int(CombatAction.resolve_damage(target, amount, damage_type)["damage"])
 
 
-static func _apply_target_condition(target, condition: String, duration: int) -> void:
-	CombatAction.apply_condition(target, condition, duration)
-
-
 static func clear_turning_after_damage(target) -> void:
 	if not target is Dictionary:
 		return

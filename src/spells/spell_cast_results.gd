@@ -119,9 +119,6 @@ static func _resolve_spell_cast_targets(cast: SpellCastContext) -> void:
 	cast.interrupted = false
 	cast.damage_dealt = 0
 	var area_spell_id := str(cast.spell.get("id", ""))
-	if area_spell_id in ["entangle", "sleet_storm", "cloudkill", "conjure_fey"] and not SharedSpell.uses(cast.spell):
-		cast.areas._spell_zone_serial += 1
-		cast.area_source_id = "%s:%s:%d" % [area_spell_id, cast.caster.character_id, cast.areas._spell_zone_serial]
 	# Each creature in an area is affected once, even if forced movement during this cast
 	# carries it onto a hex that is resolved later (e.g. a push along a cube).
 	var resolved_area_creatures: Array = []
@@ -264,14 +261,6 @@ static func _resolve_spell_area_target(cast: SpellCastContext, target_hex: Vecto
 	cast.hud.add_log(str(result.get("message", "%s is affected." % str(target.name))))
 	if not result.get("success", true): cast.interrupted = true
 
-
-static func _resolve_meteor_object_target(cast: SpellCastContext, object: Dictionary) -> void:
-	var result := CombatObjectRules.resolve_meteor_swarm(cast.caster, object, cast.spell, cast.slot_level_used)
-	if not result.get("success", false):
-		return
-	cast.successful = true
-	cast.damage_dealt += int(result.get("damage", 0))
-	cast.hud.add_log(str(result.get("message", "The object is struck by Meteor Swarm.")))
 
 static func _resolve_player_target(cast: SpellCastContext, p_target: Character, target_hex: Vector2i, ignore_spell_range: bool = false) -> void:
 	var paladin_hp_before := p_target.current_hp
@@ -640,52 +629,6 @@ static func has_matching_faces(details: Dictionary, sides: int) -> bool:
 			if seen.has(face): return true
 			seen[face] = true
 	return false
-
-
-static func _resolve_ice_knife_splash(cast: SpellCastContext, center: Vector2i, spell_data: Dictionary, slot_level: int, cast_decisions: Dictionary) -> void:
-	var splash_data := spell_data.duplicate(true)
-	splash_data["attack_type"] = "none"
-	splash_data["damage"] = str(spell_data.get("splash_damage", "2d6"))
-	splash_data["damage_type"] = str(spell_data.get("splash_damage_type", "cold"))
-	splash_data["save"] = str(spell_data.get("splash_save", "DEX"))
-	splash_data["half_on_save"] = true
-	splash_data["range"] = maxi(int(splash_data.get("range", 0)), 9999)
-	splash_data["requires_target_sight"] = false
-	var upcast: Dictionary = splash_data.get("upcast", {}).duplicate(true)
-	upcast.erase("damage_per_level")
-	if upcast.has("splash_damage_per_level"):
-		upcast["damage_per_level"] = upcast["splash_damage_per_level"]
-	splash_data["upcast"] = upcast
-	var radius := maxi(0, int(spell_data.get("splash_radius", 1)))
-	for target_hex in Targeting.get_sphere_targets(center, radius, cast.grid):
-		var p_target: Character = null
-		for player in cast.players:
-			if player["hex_position"] == target_hex and player["character"].is_alive:
-				p_target = player["character"]
-				break
-		var m_target: Dictionary = {}
-		for monster in cast.monsters:
-			if monster["hex_position"] == target_hex and monster["is_alive"]:
-				m_target = monster
-				break
-		var target = p_target if p_target != null else m_target
-		if target is Dictionary and target.is_empty():
-			continue
-		var distance_feet := HexUtils.get_distance(cast.players[cast.player_index].get("hex_position", Vector2i.ZERO), target_hex) * 5
-		var decisions := SpellCastResults._spell_decisions_for_target(cast, cast_decisions, false)
-		if p_target != null:
-			decisions.merge(await cast.collect_stroke_of_luck_save_decision.call(p_target, "Ice Knife"), true)
-			decisions.merge(await cast.collect_bardic_inspiration_save_decision.call(p_target, splash_data), true)
-		var result := CombatAction.resolve_spell(cast.caster, target, splash_data, false, decisions, [], slot_level, distance_feet, cast)
-		result = await SpellCastResults._settle_empowered_spell(cast, target, result, decisions)
-		if int(result.get("damage", 0)) > 0:
-			ClericRules.clear_turning_after_damage(target)
-		cast.hud.add_log(result.get("message", ""))
-		if m_target.size() > 0 and int(m_target.get("current_hp", 0)) <= 0:
-			m_target["is_alive"] = false
-			cast.hud.add_log("[color=green]%s was defeated![/color]" % m_target["name"])
-			cast.tracker.remove_combatant(m_target["id"])
-			cast.trigger_enemy_defeat_features.call(m_target, cast.caster)
 
 
 static func _spell_decisions_for_target(cast: SpellCastContext, cast_decisions: Dictionary, first_target: bool) -> Dictionary:

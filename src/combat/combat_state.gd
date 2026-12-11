@@ -7197,12 +7197,6 @@ func _finish_spell_cast(cast: SpellCastContext) -> void:
 
 
 
-func _resolve_ice_knife_splash(center: Vector2i, spell_data: Dictionary, slot_level: int, cast_decisions: Dictionary) -> void:
-	await SpellCastResults._resolve_ice_knife_splash(_spell_cast_context(), center, spell_data, slot_level, cast_decisions)
-
-
-
-
 func _spell_decisions_for_target(cast_decisions: Dictionary, first_target: bool) -> Dictionary:
 	return SpellCastResults._spell_decisions_for_target(_spell_cast_context(), cast_decisions, first_target)
 
@@ -9190,34 +9184,6 @@ func _collect_zone_save_decisions(target, label: String, spell_data: Dictionary)
 	return decisions
 
 
-func _create_grease_zone(center: Vector2i) -> void:
-	SpellZoneTerrain._create_grease_zone(_spell_zones(), active_character, center)
-
-
-func _create_spike_growth_zone(center: Vector2i, slot_level: int) -> void:
-	SpellZoneTerrain._create_spike_growth_zone(_spell_zones(), active_character, center, slot_level)
-
-
-func _create_entangle_zone(center: Vector2i, source_id: String, restrained_targets: Array) -> void:
-	SpellZoneTerrain._create_entangle_zone(_spell_zones(), active_character, center, source_id, restrained_targets)
-
-
-func _apply_black_tentacles_restrained(target, source_id: String, restrained_targets: Array) -> void:
-	SpellZoneTerrain._apply_black_tentacles_restrained(_spell_zones(), target, source_id, restrained_targets)
-
-
-func _create_black_tentacles_zone(center: Vector2i, source_id: String, restrained_targets: Array, initial_targets: Array, slot_level: int) -> void:
-	SpellZoneTerrain._create_black_tentacles_zone(_spell_zones(), active_character, pending_spell_data, center, source_id, restrained_targets, initial_targets, slot_level)
-
-
-func _create_sleet_storm_zone(center: Vector2i, source_id: String, extended: bool) -> void:
-	SpellZoneTerrain._create_sleet_storm_zone(_spell_zones(), active_character, center, source_id, extended)
-
-
-func _create_plant_growth_zone(center: Vector2i) -> void:
-	SpellZoneTerrain._create_plant_growth_zone(_spell_zones(), active_character, center)
-
-
 func _current_spell_trigger_turn() -> String:
 	return _spell_zones()._current_spell_trigger_turn()
 
@@ -9246,10 +9212,6 @@ func _conjure_animals_zone_source_for_caster(caster: Character) -> String:
 	return _spell_zones()._conjure_animals_zone_source_for_caster(caster)
 
 
-func _create_conjure_animals_zone(center: Vector2i, source_id: String, slot_level: int) -> void:
-	SpellZoneConjurations._create_conjure_animals_zone(_spell_zones(), active_character, center, source_id, slot_level)
-
-
 func _refresh_conjure_animals_strength_advantage(caster: Character) -> void:
 	_spell_zones()._refresh_conjure_animals_strength_advantage(caster)
 
@@ -9267,10 +9229,6 @@ func _highlight_conjure_animals_movement() -> void:
 
 func _conjure_celestial_zone_source_for_caster(caster: Character) -> String:
 	return _spell_zones()._conjure_celestial_zone_source_for_caster(caster)
-
-
-func _create_conjure_celestial_zone(center: Vector2i, source_id: String, slot_level: int, initial_targets: Dictionary) -> void:
-	SpellZoneConjurations._create_conjure_celestial_zone(_spell_zones(), active_character, center, source_id, slot_level, initial_targets)
 
 
 func _highlight_conjure_celestial_movement() -> void:
@@ -9300,10 +9258,6 @@ func _conjure_elemental_zone_source_for_caster(caster: Character) -> String:
 	return _spell_zones()._conjure_elemental_zone_source_for_caster(caster)
 
 
-func _create_conjure_elemental_zone(center: Vector2i, source_id: String, slot_level: int, element: String, damage_type: String) -> void:
-	SpellZoneConjurations._create_conjure_elemental_zone(_spell_zones(), active_character, center, source_id, slot_level, element, damage_type)
-
-
 func _conjure_elemental_has_restrained_target(zone: Dictionary) -> bool:
 	return SpellZoneConjurations._conjure_elemental_has_restrained_target(_spell_zones(), zone)
 
@@ -9320,24 +9274,12 @@ func _conjure_fey_zone_source_for_caster(caster: Character) -> String:
 	return _spell_zones()._conjure_fey_zone_source_for_caster(caster)
 
 
-func _create_conjure_fey_zone(center: Vector2i, source_id: String, slot_level: int) -> String:
-	return SpellZoneConjurations._create_conjure_fey_zone(_spell_zones(), active_character, center, source_id, slot_level)
-
-
-func _create_conjure_minor_elementals_zone(source_id: String, slot_level: int) -> String:
-	return SpellZoneConjurations._create_conjure_minor_elementals_zone(_spell_zones(), active_character, source_id, slot_level)
-
-
 func _attack_rider_zone_source_for_caster(caster: Character) -> String:
 	return _spell_zones()._attack_rider_zone_source_for_caster(caster)
 
 
 func _conjure_woodland_beings_zone_source_for_caster(caster: Character) -> String:
 	return _spell_zones()._conjure_woodland_beings_zone_source_for_caster(caster)
-
-
-func _create_conjure_woodland_beings_zone(source_id: String, slot_level: int) -> String:
-	return SpellZoneConjurations._create_conjure_woodland_beings_zone(_spell_zones(), active_character, source_id, slot_level)
 
 
 func _character_combat_hex(character: Character) -> Vector2i:
@@ -9352,20 +9294,12 @@ func _aura_of_life_zone_source_for_caster(caster: Character) -> String:
 	return _spell_zones()._aura_of_life_zone_source_for_caster(caster)
 
 
-func _create_aura_of_life_zone(source_id: String) -> String:
-	return SpellZoneConjurations._create_aura_of_life_zone(_spell_zones(), active_character, source_id)
-
-
 func _refresh_aura_of_life_protection() -> void:
 	_spell_zones()._refresh_aura_of_life_protection()
 
 
 func _aura_of_life_allows_hp_maximum(target: Character) -> bool:
 	return _spell_zones()._aura_of_life_allows_hp_maximum(target)
-
-
-func _create_spirit_guardians_zone(source_id: String, slot_level: int) -> String:
-	return SpellZoneConjurations._create_spirit_guardians_zone(_spell_zones(), active_character, pending_spell_data, source_id, slot_level)
 
 
 func _spirit_guardians_zone_affects_target(zone: Dictionary, target_id: String) -> bool:
@@ -9764,24 +9698,12 @@ func _resolve_conjure_animals_area_movement(zone: Dictionary, old_coords: Array,
 	return await _spell_zones()._resolve_conjure_animals_area_movement(zone, old_coords, new_coords)
 
 
-func _create_fog_cloud_zone(center: Vector2i, slot_level: int, extended: bool) -> void:
-	SpellZoneTerrain._create_fog_cloud_zone(_spell_zones(), active_character, center, slot_level, extended)
-
-
 func _refresh_fog_cloud_conditions() -> void:
 	_spell_zones()._refresh_fog_cloud_conditions()
 
 
-func _create_darkness_zone(center: Vector2i, extended: bool) -> void:
-	SpellZoneTerrain._create_darkness_zone(_spell_zones(), active_character, center, extended)
-
-
 func _refresh_darkness_conditions() -> void:
 	_spell_zones()._refresh_darkness_conditions()
-
-
-func _create_cloudkill_zone(center: Vector2i, source_id: String, slot_level: int, extended: bool) -> void:
-	SpellZoneTerrain._create_cloudkill_zone(_spell_zones(), active_character, center, source_id, slot_level, extended)
 
 
 func _advance_cloudkill_zones_for_caster(caster: Character) -> void:
@@ -9790,10 +9712,6 @@ func _advance_cloudkill_zones_for_caster(caster: Character) -> void:
 
 func _cloud_of_daggers_can_move(zone: Dictionary) -> bool:
 	return _spell_zones()._cloud_of_daggers_can_move(zone)
-
-
-func _create_cloud_of_daggers_zone(center: Vector2i, slot_level: int, extended: bool) -> void:
-	SpellZoneTerrain._create_cloud_of_daggers_zone(_spell_zones(), active_character, center, slot_level, extended)
 
 
 func _highlight_cloud_of_daggers_movement() -> void:
@@ -9813,10 +9731,6 @@ func _moonbeam_zone_source_for_caster(caster: Character) -> String:
 
 func _moonbeam_can_move(zone: Dictionary) -> bool:
 	return _spell_zones()._moonbeam_can_move(zone)
-
-
-func _create_moonbeam_zone(center: Vector2i, slot_level: int, initial_targets: Array, source_id: String, shape_locked_targets: Array) -> void:
-	SpellZoneTerrain._create_moonbeam_zone(_spell_zones(), active_character, center, slot_level, initial_targets, source_id, shape_locked_targets)
 
 
 func _highlight_moonbeam_movement() -> void:
@@ -9900,10 +9814,6 @@ func _resolve_spell_zone_movement(target, to_hex: Vector2i) -> Array[Dictionary]
 	return await _spell_zones()._resolve_spell_zone_movement(target, to_hex)
 
 
-func _resolve_spell_zone_path(target, path: Array) -> Array[Dictionary]:
-	return await _spell_zones()._resolve_spell_zone_path(target, path)
-
-
 func _resolve_spell_zone_end_turn(target, coord: Vector2i) -> Array[Dictionary]:
 	if CombatAction.has_condition(target, "ethereal"): return []
 	return await _spell_zones()._resolve_spell_zone_end_turn(target, coord)
@@ -9985,12 +9895,6 @@ func _resolve_ray_of_enfeeblement_repeat_save(target) -> void:
 
 
 
-func _resolve_hold_monster_repeat_save(target) -> void:
-	SpellEncounterLifecycle._resolve_hold_monster_repeat_save(_spell_cast_context(), target)
-
-
-
-
 func _end_concentration(caster: Character) -> void:
 	SpellEncounterLifecycle._end_concentration(_spell_cast_context(), caster)
 	_highlight_reachable()
@@ -10043,13 +9947,6 @@ func _recover_wizard_spell_slots(character: Character) -> void:
 		hud.add_log("No spell slots needed recovery.")
 	else:
 		hud.add_log("[color=green]%s recovered spell slots: %s[/color]" % [character.character_name, ", ".join(recovered_slots)])
-
-
-func _lowest_available_spell_slot(character: Character, max_level: int) -> int:
-	for level in range(1, max_level + 1):
-		if int(character.spell_slots.get(str(level), 0)) > 0:
-			return level
-	return 0
 
 
 func _check_opportunity_attacks_for_path(entity, entity_dict: Dictionary, path: Array, is_entity_monster: bool, movement_mode: String = "", provokes: bool = true):

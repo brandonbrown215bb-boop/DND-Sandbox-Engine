@@ -17,36 +17,6 @@ static func get_martial_arts_die(level: int) -> String:
 	return "1d6"
 
 
-## Return the Unarmored Movement speed bonus in grid tiles (5 ft per tile).
-## Level 2-5: +10 ft (2 tiles), Level 6-9: +15 ft (3 tiles),
-## Level 10-13: +20 ft (4 tiles), Level 14-17: +25 ft (5 tiles),
-## Level 18-20: +30 ft (6 tiles).
-static func get_unarmored_movement_bonus(level: int) -> int:
-	if level >= 18:
-		return 6
-	elif level >= 14:
-		return 5
-	elif level >= 10:
-		return 4
-	elif level >= 6:
-		return 3
-	elif level >= 2:
-		return 2
-	return 0
-
-
-## Return maximum Focus points based on Monk level (equal to level at level 2+).
-static func get_max_focus(level: int) -> int:
-	return level if level >= 2 else 0
-
-
-## Return maximum uses of Wholeness of Body (Wisdom modifier, minimum 1).
-static func get_wholeness_of_body_max_uses(c: Character) -> int:
-	if c == null:
-		return 0
-	return maxi(1, c.ability_scores.get_ability_modifier("WIS"))
-
-
 ## Activate Wholeness of Body healing as a Bonus Action.
 ## Restores HP equal to 1 roll of Martial Arts die + Wisdom modifier.
 static func use_wholeness_of_body(monk: Character) -> Dictionary:
