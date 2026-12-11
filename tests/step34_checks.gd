@@ -36,6 +36,7 @@ static func run(_assert: Callable) -> void:
 	_check_net_binding_and_rescue(_assert)
 	_check_healers_kit(_assert)
 	_check_healing_potions_and_antidote(_assert)
+	_check_magic_potion_effects(_assert)
 	_check_wizard_spellbook_cxm59(_assert)
 	_check_warlock_book_of_shadows_cxm59(_assert)
 	_check_class_training_ui_no_leaks(_assert)
@@ -216,6 +217,49 @@ static func _check_healing_potions_and_antidote(_assert: Callable) -> void:
 	budget.reset(drinker)
 	var anti_res := ConsumableAttackRules.use_healing_potion(drinker, drinker, anti, budget)
 	_assert.call(not bool(anti_res.get("success", true)) and str(anti_res.get("reason", "")) == "not_healing_potion" and budget.bonus_action_available and drinker.inventory.copies.records.has(anti), "Step34: Antidote stays distinct from Healing Potions and is not consumed")
+
+
+static func _check_magic_potion_effects(_assert: Callable) -> void:
+	var failed_drinks: Array[String] = []
+	for item_id in ["elixir_of_health", "potion_of_heroism", "potion_of_speed", "potion_of_water_breathing"]:
+		var drinker := _make_char("Drinker", "fighter")
+		var copy_id := _add_copy(drinker, item_id)
+		var speed := drinker.get_speed()
+		var ac := drinker.get_ac()
+		if item_id == "elixir_of_health":
+			drinker.add_condition("blinded", -1, "disease:sight_rot")
+			drinker.add_condition("deafened", 5)
+			drinker.add_condition("poisoned", 5)
+			drinker.add_condition("prone", 5)
+		elif item_id == "potion_of_water_breathing":
+			BreathRules.sync(drinker, "water")
+			_assert.call(not drinker.breath.is_empty(), "Step34: submerged fighter must hold their breath before drinking")
+
+		var result := drinker.inventory.consume_instance(copy_id, drinker)
+		if not result.get("success", false) or drinker.inventory.copies.records.has(copy_id):
+			failed_drinks.append("%s (%s)" % [item_id, result.get("message", "")])
+
+		match item_id:
+			"elixir_of_health":
+				_assert.call(not drinker.has_condition("blinded") and not drinker.condition_sources.has("blinded") and not drinker.has_condition("deafened") and not drinker.has_condition("poisoned") and drinker.has_condition("prone"), "Step34: Elixir cures Sight Rot, Deafened and Poisoned while leaving Prone alone")
+			"potion_of_heroism":
+				_assert.call(drinker.temp_hp == 10 and drinker.conditions.get("blessed") == 600 and drinker.concentrating_on.is_empty(), "Step34: Heroism gives 10 temporary HP and 600 turns of Bless without concentration")
+				drinker.current_hp = 0
+				drinker.is_alive = false
+				var save := drinker.make_death_save()
+				_assert.call(int(save.get("bless_bonus", 0)) in range(1, 5), "Step34: potion Bless adds a d4 to a death save")
+			"potion_of_speed":
+				var budget := CombatTurnBudget.new()
+				budget.reset(drinker)
+				_assert.call(drinker.conditions.get("hasted") == 10 and drinker.get_speed() == speed * 2 and drinker.get_ac() == ac + 2 and budget.hasted_actions == 1, "Step34: Speed doubles movement, adds 2 AC and grants a limited action")
+				for turn in range(10):
+					drinker.tick_conditions()
+				_assert.call(drinker.get_speed() == speed and drinker.get_ac() == ac and not CombatAction.is_incapacitated(drinker), "Step34: Speed wears off after ten turns without lethargy")
+			"potion_of_water_breathing":
+				BreathRules.sync(drinker, "water")
+				_assert.call(drinker.conditions.get("breathe_water") == 14400 and drinker.breath.is_empty(), "Step34: Water Breathing stops the underwater breath countdown for 14,400 turns")
+
+	_assert.call(failed_drinks.is_empty(), "Step34: all converted potions accept their effects and consume the exact copy (failures=%s)" % str(failed_drinks))
 
 
 static func _check_wizard_spellbook_cxm59(_assert: Callable) -> void:

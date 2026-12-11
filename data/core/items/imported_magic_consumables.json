@@ -13,8 +13,25 @@
     "name": "Elixir of Health",
     "description": "When you drink this potion, you are cured of all magical contagions. In addition, the following conditions end on you: Blinded, Deafened, Paralyzed, and Poisoned. The clear, red liquid has tiny bubbles of light in it.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "remove_condition",
+        "condition": "blinded"
+      },
+      {
+        "type": "remove_condition",
+        "condition": "deafened"
+      },
+      {
+        "type": "remove_condition",
+        "condition": "paralyzed"
+      },
+      {
+        "type": "remove_condition",
+        "condition": "poisoned"
+      }
+    ],
     "value": 0
   },
   {
@@ -447,8 +464,18 @@
     "name": "Potion of Heroism",
     "description": "When you drink this potion, you gain 10 Temporary Hit Points that last for 1 hour. For the same duration, you are under the effect of the Bless spell (no {@status Concentration} required). This potion's blue liquid bubbles and steams as if boiling.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "temporary_hp",
+        "value": "10"
+      },
+      {
+        "type": "apply_condition",
+        "condition": "blessed",
+        "duration": 600
+      }
+    ],
     "value": 0
   },
   {
@@ -695,8 +722,14 @@
     "name": "Potion of Speed",
     "description": "When you drink this potion, you gain the effect of the Haste spell for 1 minute (no {@status Concentration} required) without suffering the wave of lethargy that typically occurs when the effect ends. This potion's yellow fluid is streaked with black and swirls on its own.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "apply_condition",
+        "condition": "hasted",
+        "duration": 10
+      }
+    ],
     "value": 0
   },
   {
@@ -843,8 +876,14 @@
     "name": "Potion of Water Breathing",
     "description": "You can breathe underwater for 24 hours after drinking this potion. This potion's cloudy green fluid smells of the sea and has a jellyfish-like bubble floating in it.",
     "type": "consumable",
-    "action_cost": "action",
-    "effects": [],
+    "action_cost": "bonus_action",
+    "effects": [
+      {
+        "type": "apply_condition",
+        "condition": "breathe_water",
+        "duration": 14400
+      }
+    ],
     "value": 0
   }
 ]
