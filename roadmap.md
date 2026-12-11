@@ -182,6 +182,52 @@ obvious candidates.
 [Step 27's bounded fall and phase work](docs/planning/vocabulary-slices.md#step-27-falling-and-phase) previously left multi-creature Feather Fall, timed descent and Monk Slow Fall Reaction open; those follow-ups are now implemented and verified in the logic suite ([Wave 3 loose ends](docs/planning/vocabulary-slices.md#wave-3-loose-ends), awaiting owner playtest).
 
 
+## Built but not in the game, and code not yet sunset
+
+Found in the 2026-12-11 dead-code sweep. Native code for spells that now run
+from shared data, plus about 60 functions nothing called, was deleted then.
+What's below is still live or still missing.
+
+**Built and checked, but nothing in the game calls it.** You can't playtest these
+yet. Hook each one up or drop it:
+- Swallowing and cargo (`CombatContainmentRules`, Step 33 / CXM-56).
+- Multi-creature Feather Fall, timed slow descent and Monk Slow Fall
+  (`FallRules`, Step 27/29 follow-ups). The plain 30-foot fall does work.
+- Potion mixing works in dungeon rooms only, not in combat (Step 37).
+
+**Gaps you'll notice in play:**
+- Conditions never time out outside combat. They only count down on combat
+  rounds, so a condition picked up while exploring (Potion of Poison, for example)
+  stays until a fight runs it down or something removes it. Mixed potions are
+  the one exception (they track their own clock).
+- Most magic potions do nothing. Of about 40 imported potions, only the healing
+  grades and Poison have executable effects; the rest say "no supported use".
+  That also limits potion mixing to healing potions in practice.
+
+**Spell-ID branches still live (ADR-0018 debt).** About 258 lines in 33 files
+still check a spell by name even though that spell runs from shared data.
+They can't be deleted; each needs converting to data first. Biggest first:
+- **Combat areas,** `combat_spell_zones.gd` (57 lines): ongoing Sleet Storm,
+  Moonbeam, Black Tentacles, Wall of Fire, Cloud of Daggers, Grease, Entangle,
+  Spike Growth behavior.
+- **Out-of-combat room areas,** `local_room_combat.gd` (26), `local_room_rules.gd`
+  (22), `local_room_view.gd` (16): room-side area effects and their log lines
+  are picked by spell ID.
+- **Save validators,** `dungeon_persistence.gd` (20), `spell_effect_persistence.gd`
+  (5) and the `combat_state.gd` restore list: Aid, Barkskin, Identify and the
+  area spells are checked by name on load. `SpellEffects.MANAGED_SPELLS` (38
+  spells) and `PERSISTED_AREA_MARKER_SPELLS` (10) are the same kind of list.
+  The legacy Barkskin grant helper stays only for old saves' `ac_floor` records.
+- **Smaller clusters:** `combat_action.gd` (13), `spell_effect_benefits.gd` (12),
+  `spell_cast_results.gd` (11, Chain Lightning), `spell_effect_application.gd`
+  (10, Detect Magic), `shared_zones.gd` (8), and a few lines in about 20 other files.
+- **Class features:** about 290 references to 77 class-feature IDs in code.
+- **Spells with no shared definition yet:** 184 of 362 loaded spells still
+  run only on the native path.
+
+Also left alone: about 40 uncalled helper functions in UI, art, overworld and
+autoload code (harmless), and `ActionBar`, which only a test uses.
+
 ## Loose ends that aren't CXM items
 
 - **Subclasses:** *(implemented and verified in logic suite, awaiting owner playtest)* Bard (`college_of_lore` L3), Druid (`circle_of_the_land` L3–5) and Paladin (`oath_of_devotion` L5 oath spells added to L3) are loaded; all 12 core SRD classes now have subclasses through level 5 ([Wave 3 loose ends](docs/planning/vocabulary-slices.md#wave-3-loose-ends)).
@@ -191,7 +237,7 @@ obvious candidates.
 - **Content corrections:** *(verified in logic suite)* all 12 core SRD class starting equipment packages audited against SRD 5.2.1 Option A + Option B/gold alternatives with 0 missing item IDs (`Step43InvocationsChecks`, [Final roadmap cleanup](docs/planning/vocabulary-slices.md#final-roadmap-cleanup-step-43-and-step-17-loose-ends)).
 - **Container volume** isn't enforced (only weight is). We chose that on
   purpose, so leave it until something in Crown needs it.
-- **Falling follow-ups (from Steps 27/29):** *(implemented and verified in logic suite, awaiting owner playtest)* multi-creature slow-descent Reaction (up to five falling creatures within 60 ft on one cast), sustained 60-foot-per-round timed descent with mid-air expiry, and data-driven Monk Slow Fall Reaction (`5 × class level` damage reduction) are implemented in `FallRules` ([Wave 3 loose ends](docs/planning/vocabulary-slices.md#wave-3-loose-ends)).
+- **Falling follow-ups (from Steps 27/29):** *(logic suite only, not reachable in play; see "Built but not in the game" above)* multi-creature slow-descent Reaction (up to five falling creatures within 60 ft on one cast), sustained 60-foot-per-round timed descent with mid-air expiry, and data-driven Monk Slow Fall Reaction (`5 × class level` damage reduction) are implemented in `FallRules` ([Wave 3 loose ends](docs/planning/vocabulary-slices.md#wave-3-loose-ends)).
 
 ## Decisions waiting on you
 
