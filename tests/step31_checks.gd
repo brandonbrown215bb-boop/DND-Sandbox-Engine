@@ -36,6 +36,7 @@ static func run(_assert: Callable) -> void:
 	_check_backgrounds_cxm04(_assert)
 	_check_multiclass_cxm63(_assert)
 	_check_multiclass_earned_gate(_assert)
+	_check_multiclass_druid_features(_assert)
 	_check_ui_panels_no_leaks(_assert)
 
 
@@ -300,6 +301,27 @@ static func _check_multiclass_cxm63(_assert: Callable) -> void:
 	restored.from_dict(dto)
 	MulticlassRules.sync_after_restore(restored)
 	_assert.call(restored.level == 5 and restored.class_levels == {"wizard": 3, "warlock": 2} and restored.spell_slots == {"1": 4, "2": 2} and restored.pact_spell_slots == {"1": 2} and restored.max_hp == lockwiz.max_hp and HitDiceRules.remaining_pool(restored, "warlock") == 2, "Step31 CXM-63: save/load round-trip retains class levels, Hit Dice, ordinary & Pact slots, and HP without replaying grants")
+
+
+static func _check_multiclass_druid_features(_assert: Callable) -> void:
+	# Druid features key off Druid levels, not the first class.
+	var fd := _make_char("FighterDruid", "human", "fighter", {"STR": 14, "WIS": 14})
+	MulticlassRules.advance_level(fd, "druid")
+	MulticlassRules.advance_level(fd, "druid")
+	_assert.call(fd.class_id == "fighter" and fd.get_class_level("druid") == 2 and fd.has_feature("druid_wild_shape"), "Step31 multiclass Druid: Fighter 1 / Druid 2 has Wild Shape")
+	var options := DruidRules.eligible_form_options(fd)
+	_assert.call(not options.is_empty(), "Step31 multiclass Druid: a non-Druid-first character gets Wild Shape form options")
+	var learned := false
+	for form in options:
+		if DruidRules.learn_form(fd, str(form.get("id", ""))):
+			learned = true
+			break
+	var known := DruidRules.known_form_ids(fd)
+	var shaped := DruidRules.validate_form(fd, known[0]) if not known.is_empty() else {}
+	_assert.call(learned and bool(shaped.get("success", false)), "Step31 multiclass Druid: can learn a form and Wild Shape into it (%s)" % str(shaped.get("message", "")))
+	var loaded := Character.new()
+	loaded.from_dict(JSON.parse_string(JSON.stringify(fd.to_dict())))
+	_assert.call(DruidRules.known_form_ids(loaded) == known and ClassProgression.saved_choices_error(JSON.parse_string(JSON.stringify(fd.to_dict()))).is_empty(), "Step31 multiclass Druid: known forms survive save and load")
 
 
 static func _check_multiclass_earned_gate(_assert: Callable) -> void:

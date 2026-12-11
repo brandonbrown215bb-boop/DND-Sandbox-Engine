@@ -198,8 +198,17 @@ yet. Hook each one up or drop it:
 **Gaps you'll notice in play:**
 - Conditions never time out outside combat. They only count down on combat
   rounds, so a condition picked up while exploring (Potion of Poison, for example)
-  stays until a fight runs it down or something removes it. Mixed potions are
-  the one exception (they track their own clock).
+  stays until a fight runs it down or something removes it. Mixed potions and
+  shared-spell grants are the exceptions (they track the campaign clock). The
+  2026-12-11 SRD conditions audit found this in about a dozen conditions plus
+  every potion buff, so it's the biggest single rules gap left in Crown. Fix:
+  one elapsed-time expiry for ordinary conditions and timed modifiers, keeping
+  "until your next turn" effects on their turn boundary.
+- Other Crown gaps from that audit: Pass without Trace doesn't stop tracking;
+  Heat Metal only imposes Disadvantage on the next attack, not all attacks and
+  checks; Phantasmal Force damages on the target's turn instead of the caster's;
+  temporary HP silently keep the larger amount instead of letting the player
+  choose; the Wight's risen zombie never enters play.
 - About half the magic potions still do nothing. Working (2026-12-11, logic
   suite only): healing grades, Poison, Elixir of Health, Heroism, Speed, Water
   Breathing, all ten Resistance potions and Invulnerability (`damage_resistance`
@@ -227,6 +236,10 @@ They can't be deleted; each needs converting to data first. Biggest first:
   `spell_cast_results.gd` (11, Chain Lightning), `spell_effect_application.gd`
   (10, Detect Magic), `shared_zones.gd` (8), and a few lines in about 20 other files.
 - **Class features:** about 290 references to 77 class-feature IDs in code.
+  The audit named the ones that are whole states only their own feature can
+  grant: Rage upkeep, Reckless Attack, Steady Aim, Bardic Inspiration (granting
+  the die), Gentle Repose's preserved corpse, and Brutal Strike's Hamstring and
+  Sundering Blow.
 - **Spells with no shared definition yet:** 184 of 362 loaded spells still
   run only on the native path.
 

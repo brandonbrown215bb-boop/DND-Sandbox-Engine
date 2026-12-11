@@ -2371,6 +2371,10 @@ static func resolve_weapon_attack(attacker: Character, target_entity, weapon_dat
 	if item_attack > 0:
 		attack_result["total"] = int(attack_result.get("total", 0)) + item_attack
 		attack_result["activity_modifiers"].append({"label": "Weapon bonus", "value": item_attack})
+	var corroded := ItemCorrosionRules.weapon_penalty(attacker, str(weapon_data.get("id", "")))
+	if corroded > 0:
+		attack_result["total"] = int(attack_result.get("total", 0)) - corroded
+		attack_result["activity_modifiers"].append({"label": "Corroded weapon", "value": -corroded})
 	apply_blade_ward_attack_penalty(target_entity, attacker, attack_result)
 	var stroke_result := RogueRules.apply_stroke_of_luck_to_attack(attacker, attack_result, bool(reaction_decisions.get("stroke_of_luck", false)))
 	attack_result = stroke_result.get("result", attack_result)
@@ -2798,10 +2802,6 @@ static func _settle_weapon_attack_hit(stage: Dictionary) -> Dictionary:
 	if item_damage > 0:
 		damage_roll += item_damage
 		damage_detail["modifiers"].append({"label": "Weapon bonus", "value": item_damage})
-	var corroded := ItemCorrosionRules.weapon_penalty(attacker, str(weapon_data.get("id", "")))
-	if corroded > 0:
-		damage_roll -= corroded
-		damage_detail["modifiers"].append({"label": "Corroded weapon", "value": -corroded})
 	# Batch 009: enlarged weapons deal an extra 1d4 (doubled on a crit); reduced ones 1d4 less, never below 1.
 	var size_dice := 2 if bool(attack_result.get("is_crit", false)) else 1
 	if has_marker(attacker, "weapon_damage_d4_bonus"):

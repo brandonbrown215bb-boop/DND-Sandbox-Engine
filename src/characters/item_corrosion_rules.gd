@@ -1,11 +1,13 @@
 ## Acid damage to one exact nonmagical weapon, ammunition or armor copy.
-## Each hit adds one point (-1 to that weapon's damage, or -1 to armor AC);
-## five points destroy the copy. Ammunition is destroyed outright.
-## Mending clears an armor copy's points. Weapon points stay.
+## Each hit adds one point (-1 to that weapon's attack rolls, or -1 to the AC the armor offers).
+## A weapon is destroyed at five points; armor when its offered AC would reach 10.
+## Ammunition is destroyed outright. Mending clears either (SRD 5.2.1 Gray Ooze).
 class_name ItemCorrosionRules
 extends RefCounted
 
 const DESTROYED_AT := 5
+## Highest point count any saved armor copy can hold (plate: AC 18 is destroyed at 8 points).
+const MAX_SAVED_POINTS := 9
 
 
 static func eligible_error(character: Character, copy_id: String) -> String:
@@ -27,7 +29,9 @@ static func corrode(character: Character, copy_id: String) -> Dictionary:
 	var record := character.inventory.get_instance(copy_id)
 	var item := DataLoader.get_item(str(record["definition_id"]))
 	var level := int(record["state"].get("corrosion", 0)) + 1
-	if str(item.get("type", "")) == "ammunition" or level >= DESTROYED_AT:
+	var is_armor := str(item.get("type", "")) == "armor"
+	var destroyed := (int(item.get("ac", 10)) - level <= 10) if is_armor else level >= DESTROYED_AT
+	if str(item.get("type", "")) == "ammunition" or destroyed:
 		character.inventory.remove_exact(copy_id, "destruction")
 		return {"success": true, "destroyed": true, "level": level, "message": "%s is eaten away." % str(item.get("name", "The item"))}
 	record["state"]["corrosion"] = level
@@ -35,16 +39,16 @@ static func corrode(character: Character, copy_id: String) -> Dictionary:
 	return {"success": true, "destroyed": false, "level": level, "message": "%s corrodes (-%d)." % [str(item.get("name", "The item")), level]}
 
 
-## Mending: removes an armor copy's corrosion. Weapons stay corroded.
+## Mending: removes an armor or weapon copy's corrosion.
 static func repair(character: Character, copy_id: String) -> Dictionary:
 	var record := character.inventory.get_instance(copy_id)
 	if record.is_empty(): return {"success": false, "message": "That item copy is not here."}
 	var item := DataLoader.get_item(str(record.get("definition_id", "")))
 	if int(record.get("state", {}).get("corrosion", 0)) <= 0: return {"success": false, "message": "Nothing to mend."}
-	if str(item.get("type", "")) != "armor": return {"success": false, "message": "Mending can't undo this damage."}
+	if str(item.get("type", "")) not in ["armor", "weapon"]: return {"success": false, "message": "Mending can't undo this damage."}
 	record["state"].erase("corrosion")
 	character.inventory.update_instance(record)
-	return {"success": true, "message": "%s is mended." % str(item.get("name", "The armor"))}
+	return {"success": true, "message": "%s is mended." % str(item.get("name", "The item"))}
 
 
 static func weapon_penalty(character: Character, weapon_id: String) -> int:
@@ -61,7 +65,7 @@ static func armor_penalty(character: Character) -> int:
 static func state_error(state: Dictionary) -> String:
 	if not state.has("corrosion"): return ""
 	var value: Variant = state["corrosion"]
-	if (not value is int and not value is float) or float(value) != floorf(float(value)) or int(value) < 1 or int(value) >= DESTROYED_AT: return "item corrosion is invalid"
+	if (not value is int and not value is float) or float(value) != floorf(float(value)) or int(value) < 1 or int(value) > MAX_SAVED_POINTS: return "item corrosion is invalid"
 	return ""
 
 

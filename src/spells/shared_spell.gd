@@ -1662,7 +1662,7 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 						result["hit"] = false
 						result["message"] = "%s needs a selected nonmagical equipped weapon." % str(spell.get("name", "Magic Weapon"))
 						return result
-					var magic_weapon_bonus := mini(3, 1 + floori(float(slot_level - 2) / 2.0))
+					var magic_weapon_bonus := weapon_ward_bonus(slot_level)
 					SpellEffects.grant_magic_weapon(target, ward_cast, magic_weapon_id, magic_weapon_bonus)
 					result["weapon_id"] = magic_weapon_id
 					result["weapon_bonus"] = magic_weapon_bonus
@@ -1905,3 +1905,8 @@ static func _grant_monster_benefits(target: Dictionary, cast: Dictionary, benefi
 	SpellEffects.records(target)[source] = record
 	target["spell_effects"] = SpellEffects.records(target)
 	return true
+
+
+## SRD 5.2.1 Magic Weapon: +1, +2 with a level 3-5 slot, +3 with level 6+.
+static func weapon_ward_bonus(slot_level: int) -> int:
+	return 1 if slot_level < 3 else (2 if slot_level < 6 else 3)

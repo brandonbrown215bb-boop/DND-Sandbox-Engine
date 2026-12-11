@@ -254,6 +254,8 @@ static func run(check: Callable) -> void:
 	var ac_corroded := armored.get_ac()
 	ItemCorrosionRules.corrode(armored, main_dagger)
 	var dagger_points := [ItemCorrosionRules.points(armored, main_dagger), ItemCorrosionRules.points(armored, off_dagger), ItemCorrosionRules.weapon_penalty(armored, "dagger")]
+	var reloaded_armored := Character.new()
+	reloaded_armored.from_dict(armored.to_dict())
 	state["party_positions"][smith.character_id] = [1, 1]
 	state["party_positions"][armored.character_id] = [1, 1]
 	var mend_party: Array = [smith, armored]
@@ -268,12 +270,18 @@ static func run(check: Callable) -> void:
 	check.call(not no_slot_curse.get("success", true) and lifted.get("success", false) and not armored.has_condition("cursed") and smith.spell_slots["3"] == 0 and not lifted_again.get("success", true), "Remove Curse in a room needs a touch and a level 3 slot, ends the creature's curse, and refuses when there is none")
 	state["party_positions"].erase(smith.character_id)
 	state["party_positions"].erase(armored.character_id)
-	var reloaded_armored := Character.new()
-	reloaded_armored.from_dict(armored.to_dict())
-	check.call(first_hit.get("success", false) and second_hit.get("level", 0) == 2 and ac_corroded == ac_before - 2 and dagger_points == [1, 0, 1] and mended.get("success", false) and mended.get("seconds", 0) == 60 and armored.get_ac() == ac_before and not mended_again.get("success", true) and ItemCorrosionRules.points(armored, main_dagger) == 1 and ItemCorrosionRules.points(reloaded_armored, main_dagger) == 1, "Acid corrodes only the exact armor or weapon copy hit, stacks, Mending clears armor but not weapon damage, and it saves")
+	check.call(first_hit.get("success", false) and second_hit.get("level", 0) == 2 and ac_corroded == ac_before - 2 and dagger_points == [1, 0, 1] and mended.get("success", false) and mended.get("seconds", 0) == 60 and armored.get_ac() == ac_before and mended_again.get("success", false) and ItemCorrosionRules.points(armored, main_dagger) == 0 and ItemCorrosionRules.points(reloaded_armored, main_dagger) == 1, "Acid corrodes only the exact armor or weapon copy hit, stacks, saves, and Mending clears the armor and then the weapon")
 	var breaking := ItemCorrosionRules.corrode(armored, main_dagger)
-	for i in 3: breaking = ItemCorrosionRules.corrode(armored, main_dagger)
+	for i in 4: breaking = ItemCorrosionRules.corrode(armored, main_dagger)
 	check.call(breaking.get("destroyed", false) and armored.inventory.get_instance(main_dagger).is_empty() and not armored.inventory.get_instance(off_dagger).is_empty(), "Five points of corrosion destroy that one copy and leave its twin")
+	# Gray Ooze armor (SRD 5.2.1): destroyed when its offered AC would reach 10, not after five hits.
+	armored.inventory.add_item("leather_armor")
+	armored.inventory.copies.sync(armored.inventory)
+	var leather := str(armored.inventory.copies.backpack.back())
+	var leather_hit := ItemCorrosionRules.corrode(armored, leather)
+	var chain_hits: Array = []
+	for i in 6: chain_hits.append(ItemCorrosionRules.corrode(armored, armor_copy))
+	check.call(leather_hit.get("destroyed", false) and not chain_hits[4].get("destroyed", true) and chain_hits[5].get("destroyed", false) and SharedSpell.weapon_ward_bonus(2) == 1 and SharedSpell.weapon_ward_bonus(3) == 2 and SharedSpell.weapon_ward_bonus(5) == 2 and SharedSpell.weapon_ward_bonus(6) == 3, "Leather (AC 11) corrodes away in one hit, Chain Mail (AC 16) survives five and breaks on the sixth; Magic Weapon is +2 from a level-3 slot")
 	check.call(fresh_meal.get("success", false) and not rotten_meal.get("success", true) and float(feast_food.get("food_servings", 1)) == 0.0 and float(water_after.get("water_gallons", 0)) == 30.0, "Conjured food can be eaten while fresh, is gone after 24 hours, and the conjured water is still there")
 	purifier.spell_slots["1"] = 3
 	var far_area := LocalRoomRules.create_or_destroy_water_area(state, "rain", Vector2i(999, 999), purifier, [purifier])

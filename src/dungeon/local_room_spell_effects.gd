@@ -142,7 +142,7 @@ static func offers(spell: Dictionary, caster: Character, target) -> bool:
 				return _npc_message_target_error(target).is_empty()
 			return false
 		"end_curses": return target is Character and _curse_count(spell, target) > 0
-		"repair_corrosion": return target is Character and ItemCorrosionRules.armor_penalty(target) > 0
+		"repair_corrosion": return target is Character and (ItemCorrosionRules.armor_penalty(target) > 0 or ItemCorrosionRules.points(target, str(target.inventory.copies.equipped.get(Inventory.Slot.WEAPON, ""))) > 0)
 	return true
 
 
@@ -408,9 +408,11 @@ static func _end_curses(caster: Character, target: Character, spell: Dictionary)
 
 static func _repair(caster: Character, target: Character, spell: Dictionary) -> Dictionary:
 	target.inventory.copies.sync(target.inventory)
+	# Worn armor first; if it's fine, the wielded weapon. One copy per casting.
 	var worn := str(target.inventory.copies.equipped.get(Inventory.Slot.BODY, ""))
-	if worn.is_empty(): return LocalRoomRules.failure("They aren't wearing armor.")
-	if ItemCorrosionRules.points(target, worn) <= 0: return LocalRoomRules.failure("There's no corrosion on their armor to mend.")
+	if worn.is_empty() or ItemCorrosionRules.points(target, worn) <= 0:
+		worn = str(target.inventory.copies.equipped.get(Inventory.Slot.WEAPON, ""))
+	if worn.is_empty() or ItemCorrosionRules.points(target, worn) <= 0: return LocalRoomRules.failure("There's no corrosion on their armor or weapon to mend.")
 	return {"success": true, "_commit": func(_slot_level: int) -> Dictionary:
 		var mended := ItemCorrosionRules.repair(target, worn)
 		return {"message": "%s casts %s. %s" % [caster.character_name, str(spell.get("name", "")), str(mended.get("message", ""))]}}

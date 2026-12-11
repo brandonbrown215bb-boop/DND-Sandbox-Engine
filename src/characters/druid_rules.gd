@@ -16,7 +16,7 @@ static func wild_companion_forms() -> Array[Dictionary]:
 
 
 static func wild_companion_state(character: Character) -> Dictionary:
-	if character == null or character.class_id != "druid" or not character.has_feature("druid_wild_companion"):
+	if character == null or character.get_class_level("druid") < 1 or not character.has_feature("druid_wild_companion"):
 		return {}
 	var form_id := str(character.feature_uses.get(WILD_COMPANION_FORM_KEY, ""))
 	var form := form_data(form_id)
@@ -29,7 +29,7 @@ static func wild_companion_state(character: Character) -> Dictionary:
 
 static func nature_magician_options(character: Character) -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
-	if character == null or character.class_id != "druid" or character.level < 20 or not character.has_feature("druid_nature_magician") or character.feature_uses.get("druid_nature_magician", 0) <= 0:
+	if character == null or character.get_class_level("druid") < 1 or character.level < 20 or not character.has_feature("druid_nature_magician") or character.feature_uses.get("druid_nature_magician", 0) <= 0:
 		return options
 	var wild_shape_uses := int(character.feature_uses.get("druid_wild_shape_uses", 0))
 	var slot_table: Dictionary = DataLoader.get_character_class("druid").get("spell_slots_by_character_level", {})
@@ -61,7 +61,7 @@ static func use_nature_magician(character: Character, uses: int) -> Dictionary:
 
 
 static func summon_wild_companion(character: Character, form_id: String, cost: String) -> Dictionary:
-	if character == null or character.class_id != "druid" or not character.has_feature("druid_wild_companion"):
+	if character == null or character.get_class_level("druid") < 1 or not character.has_feature("druid_wild_companion"):
 		return {"success": false, "message": "Wild Companion is unavailable."}
 	if not character.is_alive or CombatAction.is_incapacitated(character):
 		return {"success": false, "message": "You cannot summon a familiar right now."}
@@ -97,7 +97,7 @@ static func form_options(character: Character) -> Array[Dictionary]:
 
 static func eligible_form_options(character: Character) -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
-	if character == null or character.class_id != "druid" or character.get_class_level("druid") < 2:
+	if character == null or character.get_class_level("druid") < 1 or character.get_class_level("druid") < 2:
 		return options
 	var class_data := DataLoader.get_character_class("druid")
 	for form in class_data.get("wild_shape_forms", []):
@@ -108,7 +108,7 @@ static func eligible_form_options(character: Character) -> Array[Dictionary]:
 
 
 static func is_eligible_form(character: Character, form: Dictionary) -> bool:
-	return character != null and character.class_id == "druid" and form_allowed_at_level(form, character.get_class_level("druid"))
+	return character != null and character.get_class_level("druid") >= 1 and form_allowed_at_level(form, character.get_class_level("druid"))
 
 
 static func form_allowed_at_level(form: Dictionary, level: int) -> bool:
@@ -121,7 +121,7 @@ static func form_allowed_at_level(form: Dictionary, level: int) -> bool:
 
 
 static func known_form_capacity(character: Character) -> int:
-	if character == null or character.class_id != "druid": return 0
+	if character == null or character.get_class_level("druid") < 1: return 0
 	var level := character.get_class_level("druid")
 	return form_capacity_at_level(level) if level >= 2 else 0
 
@@ -167,7 +167,7 @@ static func pending_known_form_count(character: Character) -> int:
 
 
 static func learn_form(character: Character, form_id: String) -> bool:
-	if character == null or character.class_id != "druid" or pending_known_form_count(character) <= 0:
+	if character == null or character.get_class_level("druid") < 1 or pending_known_form_count(character) <= 0:
 		return false
 	if form_id in known_form_ids(character):
 		return false
@@ -181,7 +181,7 @@ static func learn_form(character: Character, form_id: String) -> bool:
 
 
 static func replace_known_form(character: Character, old_form_id: String, new_form_id: String) -> bool:
-	if character == null or character.class_id != "druid" or known_form_ids(character).is_empty():
+	if character == null or character.get_class_level("druid") < 1 or known_form_ids(character).is_empty():
 		return false
 	if int(character.feature_uses.get(FORM_REPLACEMENT_RESOURCE_ID, 0)) < 1:
 		return false
@@ -199,7 +199,7 @@ static func replace_known_form(character: Character, old_form_id: String, new_fo
 
 
 static func wild_resurgence_state(character: Character) -> Dictionary:
-	if character == null or character.class_id != "druid" or not character.has_feature("druid_wild_resurgence"):
+	if character == null or character.get_class_level("druid") < 1 or not character.has_feature("druid_wild_resurgence"):
 		return {}
 	var wild_uses := int(character.feature_uses.get("druid_wild_shape_uses", 0))
 	if wild_uses <= 0:
@@ -248,7 +248,7 @@ static func form_data(form_id: String) -> Dictionary:
 
 
 static func validate_form(character: Character, form_id: String) -> Dictionary:
-	if character == null or character.class_id != "druid" or not character.has_feature("druid_wild_shape"):
+	if character == null or character.get_class_level("druid") < 1 or not character.has_feature("druid_wild_shape"):
 		return {"success": false, "message": "Only a Druid with Wild Shape can transform."}
 	for form in form_options(character):
 		if str(form.get("id", "")) == form_id:
@@ -365,7 +365,7 @@ static func restore_saved_form(character: Character, saved_state: Variant) -> vo
 	var form := form_data(form_id)
 	var original_scores: Variant = saved_state.get("original_ability_scores", {})
 	var original_speed: Variant = saved_state.get("original_speed", null)
-	if character.class_id != "druid" or form.is_empty() or not original_scores is Dictionary or original_scores.size() != 6 or not (original_speed is int or original_speed is float):
+	if character.get_class_level("druid") < 1 or form.is_empty() or not original_scores is Dictionary or original_scores.size() != 6 or not (original_speed is int or original_speed is float):
 		if original_scores is Dictionary and original_scores.size() == 6:
 			var restored_scores := AbilityScores.new()
 			restored_scores.from_dict(original_scores)
@@ -387,9 +387,9 @@ static func saved_error(dto: Dictionary) -> String:
 	# Earlier saves have no timer or drop receipt. Keep their saved body and gear.
 	if not state.has("remaining_seconds"): return ""
 	var form_id := str(state.get("form_id", ""))
-	var level := int(dto.get("class_levels", {}).get("druid", dto.get("level", 0)))
+	var level := int(dto.get("class_levels", {}).get("druid", dto.get("level", 0) if dto.get("class_id", "") == "druid" else 0))
 	var form := form_data(form_id)
-	if dto.get("class_id", "") != "druid" or level < 2 or form.is_empty(): return "invalid saved Wild Shape source"
+	if level < 2 or form.is_empty(): return "invalid saved Wild Shape source"
 	if not Character._saved_integer(state.remaining_seconds, 1, level * 1800):
 		return "invalid saved Wild Shape duration"
 	var scores: Variant = state.get("original_ability_scores")
@@ -505,7 +505,7 @@ static func armor_class(character: Character) -> int:
 
 
 static func can_cast_spells(character: Character) -> bool:
-	return not is_shaped(character) or character.class_id == "druid" and character.get_class_level("druid") >= 18 and character.has_feature("druid_beast_spells")
+	return not is_shaped(character) or character.get_class_level("druid") >= 1 and character.get_class_level("druid") >= 18 and character.has_feature("druid_beast_spells")
 
 
 static func can_cast_spell(character: Character, spell_data: Dictionary) -> bool:
@@ -517,7 +517,7 @@ static func can_cast_spell(character: Character, spell_data: Dictionary) -> bool
 
 
 static func ignores_free_material_components(character: Character, spell_data: Dictionary) -> bool:
-	return is_shaped(character) and character.class_id == "druid" and character.get_class_level("druid") >= 18 and character.has_feature("druid_beast_spells") and can_cast_spell(character, spell_data)
+	return is_shaped(character) and character.get_class_level("druid") >= 1 and character.get_class_level("druid") >= 18 and character.has_feature("druid_beast_spells") and can_cast_spell(character, spell_data)
 
 
 static func revert_for_incapacitation(character: Character) -> void:
