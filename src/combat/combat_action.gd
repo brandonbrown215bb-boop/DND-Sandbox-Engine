@@ -681,7 +681,7 @@ static func is_frightened_source_in_sight(entity, origin: Vector2i, candidate_en
 ## Current AC of a player Character or monster Dictionary, before cover.
 static func entity_ac(target) -> int:
 	if target is Character: return target.get_ac()
-	if target is Dictionary: return SpellEffects.effective_ac(target, int(target.get("armor_class", 10)) + (2 if has_condition(target, "shield_of_faith") else 0)) + HitWardRules.ac_bonus(target)
+	if target is Dictionary: return SpellEffects.effective_ac(target, int(target.get("armor_class", 10))) + HitWardRules.ac_bonus(target)
 	return 10
 
 

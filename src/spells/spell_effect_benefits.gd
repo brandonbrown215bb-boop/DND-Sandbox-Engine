@@ -232,11 +232,36 @@ static func maximize_healing(target, rolled_amount: int, maximum_amount: int) ->
 
 
 static func effective_ac(target, base_ac: int) -> int:
-	var result := base_ac + CombatAction.marker_ac_bonus(target)
+	var result := base_ac + CombatAction.marker_ac_bonus(target) + condition_ac_bonus(target)
+	var floor_ac := 0
 	for record in SpellEffects.records(target).values():
-		if str(record.get("spell_id", "")) == "barkskin":
-			result = maxi(result, int(record.get("ac_floor", 0)))
-	return result
+		if not record is Dictionary: continue
+		# Legacy saved native records carry ac_floor directly.
+		floor_ac = maxi(floor_ac, int(record.get("ac_floor", 0)))
+		# Characters read source benefits through SourceBenefitRules; monsters here.
+		if target is Dictionary and int(record.get("remaining_seconds", 1)) > 0:
+			for benefit in record.get("source_benefits", []):
+				if benefit is Dictionary:
+					floor_ac = maxi(floor_ac, int(benefit.get("ac_floor", 0)))
+					if str(benefit.get("stat", "")) == "AC": result += int(benefit.get("amount", 0))
+	return maxi(result, floor_ac) if floor_ac > 0 else result
+
+
+## AC from `grant_condition` effects with `ac_bonus` (Shield of Faith) while the
+## granting record's condition is held. The same condition never stacks.
+static func condition_ac_bonus(target) -> int:
+	var by_condition := {}
+	for record in SpellEffects.records(target).values():
+		if not record is Dictionary: continue
+		var spell := DataLoader.get_spell(str(record.get("spell_id", "")))
+		for effect in spell.get("effects", []):
+			if not effect is Dictionary or str(effect.get("type", "")) != "grant_condition" or not effect.has("ac_bonus"): continue
+			var condition := str(effect.get("condition", ""))
+			if condition in record.get("conditions", []) and CombatAction.has_condition(target, condition):
+				by_condition[condition] = maxi(int(by_condition.get(condition, -99)), int(effect.ac_bonus))
+	var total := 0
+	for amount in by_condition.values(): total += int(amount)
+	return total
 
 
 static func end_mage_armor_if_armored(target) -> void:

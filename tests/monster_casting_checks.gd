@@ -35,6 +35,7 @@ static func run(host: Node, check: Callable) -> void:
 	battle.monster_entities.erase(mage)
 	await _srd(battle, a, b, check)
 	await _bonus(battle, a, b, check)
+	_ac_data(battle, a, check)
 	battle.queue_free()
 	await host.get_tree().process_frame
 	GameManager.current_state = prior[0]
@@ -244,3 +245,34 @@ static func _bonus(battle: CombatState, a: Character, b: Character, check: Calla
 	battle.monster_entities.erase(chief)
 	battle.monster_entities.erase(guard)
 	battle.monster_entities.erase(bodyguard)
+
+
+## Shield of Faith's +2 and Barkskin's floor come from spell data, not spell IDs.
+static func _ac_data(battle: CombatState, a: Character, check: Callable) -> void:
+	var base := a.get_ac()
+	SpellEffects.grant(a, SpellEffects.begin_cast(a, DataLoader.get_spell("shield_of_faith")), "shield_of_faith")
+	check.call(a.get_ac() == base + 2, "Shield of Faith's +2 AC comes from its grant_condition ac_bonus")
+	DataLoader.spells["faith_glow_fixture"] = {"id":"faith_glow_fixture", "name":"Faith Glow", "level":1, "casting_time":"action", "target":"single", "effects":[{"type":"grant_condition", "condition":"shield_of_faith", "ac_bonus":1}]}
+	var b := ConversionBatch002Checks.actor("Monster AC data B", "cleric", 3)
+	var b_base := b.get_ac()
+	SpellEffects.grant(b, SpellEffects.begin_cast(b, DataLoader.get_spell("faith_glow_fixture")), "shield_of_faith")
+	check.call(b.get_ac() == b_base + 1, "Renamed condition-AC spell copy grants its own ac_bonus")
+	SpellEffects.grant(b, SpellEffects.begin_cast(b, DataLoader.get_spell("shield_of_faith")), "shield_of_faith")
+	check.call(b.get_ac() == b_base + 2, "The same AC condition from two spells doesn't stack; the larger applies")
+	DataLoader.spells.erase("faith_glow_fixture")
+	var target := Controls._enemy(battle, "Monster AC data target", Vector2i(3, -3))
+	target.armor_class = 11
+	var sof_cast := SpellEffects.begin_cast(a, DataLoader.get_spell("shield_of_faith"))
+	SpellEffects.grant(target, sof_cast, "shield_of_faith")
+	check.call(CombatAction.entity_ac(target) == 13, "Monster Shield of Faith adds its data ac_bonus")
+	SpellEffects.remove(target, str(sof_cast.get("source_id", "")))
+	var bark_cast := SpellEffects.begin_cast(a, DataLoader.get_spell("barkskin"))
+	SharedSpell._grant_monster_benefits(target, bark_cast, [{"ac_floor":17}])
+	check.call(CombatAction.entity_ac(target) == 17, "Monster Barkskin AC floor comes from its grant_source_benefits data")
+	SpellEffects.remove(target, str(bark_cast.get("source_id", "")))
+	var copy_cast := bark_cast.duplicate(true)
+	copy_cast["spell_id"] = "oak_hide_fixture"
+	copy_cast["source_id"] = "oak_hide_fixture_source"
+	SharedSpell._grant_monster_benefits(target, copy_cast, [{"ac_floor":15}])
+	check.call(CombatAction.entity_ac(target) == 15, "Renamed AC-floor copy works on a monster without the barkskin ID")
+	battle.monster_entities.erase(target)

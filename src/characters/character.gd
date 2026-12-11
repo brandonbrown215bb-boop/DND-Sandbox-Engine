@@ -1980,8 +1980,6 @@ func get_ac() -> int:
 	ac += int(protection.addition)
 	# Hit-ward reactions (Shield) add their declared AC bonus.
 	ac += HitWardRules.ac_bonus(self)
-	if has_condition("shield_of_faith"):
-		ac += 2
 	ac += get_modifier("stat", "AC")
 
 	# Defense Fighting Style applies only while armor is worn.

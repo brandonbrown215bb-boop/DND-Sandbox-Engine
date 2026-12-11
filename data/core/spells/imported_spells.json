@@ -4743,7 +4743,8 @@
     "effects": [
       {
         "type": "grant_condition",
-        "condition": "shield_of_faith"
+        "condition": "shield_of_faith",
+        "ac_bonus": 2
       }
     ],
     "classes": [

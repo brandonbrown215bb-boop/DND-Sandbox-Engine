@@ -13,6 +13,13 @@ renamed fixture demonstrates the operation; Evoker catalog conversion remains
 separate.
 
 Batch L adds a bounded `grant_source_benefits` self-cast host for fixed AC and walking-speed additions; see [source carriers](source-benefit-carriers.md) for syntax, independent-review status and limits.
+On a monster target, `grant_source_benefits` stores the benefits on its spell
+record and `effective_ac` applies `ac_floor` and `stat: "AC"` from it (Barkskin
+on a monster). A `grant_condition` effect may carry `ac_bonus` (integer, -10 to
+10): while the record's condition is held, the holder's AC changes by that
+amount; the same condition from several spells doesn't stack (Shield of Faith
+is `{"condition": "shield_of_faith", "ac_bonus": 2}`). Neither path checks a
+spell ID.
 
 `bind_tether` supports several Character-anchored recipients under one cast;
 see [tethers](tethers.md) for capacity, exact relation selection and cleanup.

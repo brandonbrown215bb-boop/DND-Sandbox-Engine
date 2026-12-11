@@ -74,7 +74,8 @@ New work follows ADR-0018: behavior comes from data blocks (`room_effect`,
 `illusion`, `message_exchange`, invocation effects; see
 [shared spells](docs/mechanics/shared-spells.md)), never from a spell or
 feature ID, and each new block gets a check that a renamed copy still
-works. Champion, Monk and Sorcerer features now run from their effects; Find
+works. Shield of Faith's +2 AC and Barkskin's AC floor now come from spell
+data (`ac_bonus`, `ac_floor`), including on monsters. Champion, Monk and Sorcerer features now run from their effects; Find
 Steed, Animate Objects and Animate Dead now run from a data `saved_summon`
 contract, so they're off the `AVAILABLE_SLICES` allowlist. Eldritch Smite is now a
 `post_hit_rider` effect offered after a hit in live combat (it was never offered

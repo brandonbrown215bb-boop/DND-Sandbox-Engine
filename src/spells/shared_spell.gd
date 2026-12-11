@@ -298,6 +298,9 @@ static func _validate_single_effect(effect: Variant) -> String:
 		else:
 			allowed.append("condition")
 			if effect.get("condition", "") not in CONDITIONS: return "Unsupported shared condition."
+		if kind == "grant_condition" and effect.has("ac_bonus"):
+			allowed.append("ac_bonus")
+			if not effect["ac_bonus"] is int and not (effect["ac_bonus"] is float and effect["ac_bonus"] == floor(effect["ac_bonus"])) or absi(int(effect["ac_bonus"])) > 10: return "ac_bonus must be an integer from -10 to 10."
 		if kind == "grant_condition" and effect.has("source_damage_rider"):
 			allowed.append("source_damage_rider")
 			var rider_error := source_damage_rider_error(effect["source_damage_rider"])
@@ -1433,6 +1436,8 @@ static func apply_custom_effects(caster: Character, target, effects: Array, resu
 				var resolved := SourceBenefitRules.resolved_benefits(effect.benefits, slot_level, int(spell.get("level", 1)))
 				if target is Character and SourceBenefitRules.grant(target, result.get("effect_cast", {}), resolved, slot_level):
 					messages.append("%s gains source-owned benefits." % target_name)
+				elif target is Dictionary and _grant_monster_benefits(target, result.get("effect_cast", {}), resolved):
+					messages.append("%s gains source-owned benefits." % target_name)
 			"create_actor":
 				if target is Character and target == caster:
 					if spell.has("_placement") and PlacementRules.decode(spell._placement).is_empty():
@@ -1890,3 +1895,16 @@ static func damage_choice_error(spell: Dictionary) -> String:
 		var limit: Variant = policy.get("max_extra")
 		if not (limit is String and limit == "spellcasting_modifier") and not _integer(limit, 0, 20): return "exploding_dice.max_extra must be 'spellcasting_modifier' or an integer."
 	return ""
+
+
+## A monster keeps shared source benefits on its spell record; only the parts
+## monsters read (ac_floor and stat AC through effective_ac) apply.
+static func _grant_monster_benefits(target: Dictionary, cast: Dictionary, benefits: Array) -> bool:
+	var source := str(cast.get("source_id", ""))
+	if source.is_empty() or not SourceBenefitRules.benefits_error(benefits).is_empty(): return false
+	var record: Dictionary = SpellEffects.records(target).get(source, cast).duplicate(true)
+	record["source_benefits"] = benefits.duplicate(true)
+	if not record.has("conditions"): record["conditions"] = []
+	SpellEffects.records(target)[source] = record
+	target["spell_effects"] = SpellEffects.records(target)
+	return true

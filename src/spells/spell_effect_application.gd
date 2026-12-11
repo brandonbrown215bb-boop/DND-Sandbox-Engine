@@ -65,11 +65,6 @@ static func _apply_spell_specific(cast: SpellCastContext, p_target: Character = 
 			SpellEffects.grant(detector, detect_cast, "detect_magic", "start", detect_duration)
 			var found := DetectMagicRules.auras_within(origin, cast.players, cast.monsters, cast.areas.active_spell_zones)
 			cast.hud.add_log("[color=cyan]Detect Magic senses %d represented magical effect%s within 30 feet for up to 10 minutes.[/color]" % [found.size(), "" if found.size() == 1 else "s"])
-	if str(spell_data.get("id", "")) == "barkskin" and bool(resolution.get("success", false)):
-		var barkskin_target = p_target if p_target != null else m_target
-		if not m_target.is_empty() or p_target != null:
-			if SpellEffects.grant_barkskin(barkskin_target, resolution.get("effect_cast", {}), 17):
-				cast.hud.add_log("[color=cyan]%s's AC can't be lower than 17 for 1 hour.[/color]" % (p_target.character_name if p_target != null else str(m_target.get("name", "The target"))))
 	if str(spell_data.get("room_effect", {}).get("type", "")) == "end_curses" and resolution.get("success", false):
 		if p_target != null and p_target.has_condition("cursed"):
 			p_target.remove_condition("cursed")

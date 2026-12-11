@@ -967,6 +967,7 @@ static func run(check: Callable) -> void:
 	b1r2_faith_caster.ability_scores.constitution = 10
 	b1r2_faith_caster.base_ac = 13
 	b1r2_faith_caster.add_condition("shield_of_faith", 100)
+	SpellEffects.grant(b1r2_faith_caster, SpellEffects.begin_cast(b1r2_faith_caster, DataLoader.get_spell("shield_of_faith")), "shield_of_faith")
 	b1r2_faith_caster.concentrating_on = {
 		"spell_id": "shield_of_faith",
 		"targets": [b1r2_faith_caster],
@@ -1174,6 +1175,7 @@ static func run(check: Callable) -> void:
 	pause_target.ability_scores.constitution = 10 # +0 CON save
 	pause_target.features.append({"id": "rogue_stroke_of_luck"})
 	pause_target.feature_uses["rogue_stroke_of_luck"] = 1
+	SpellEffects.grant(pause_target, SpellEffects.begin_cast(pause_target, DataLoader.get_spell("shield_of_faith")), "shield_of_faith")
 	pause_target.add_condition("shield_of_faith", 100)
 	pause_target.concentrating_on = {
 		"spell_id": "shield_of_faith",
